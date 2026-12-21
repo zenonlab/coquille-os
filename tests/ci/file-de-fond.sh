@@ -35,6 +35,9 @@ outils)
   sh coquille/outils/paquet.sh outils
   sh outils/depot-paquets.sh publier zenonlab-outils
   sh outils/depot-paquets.sh conf >> /etc/pacman.conf
+  # The image ships a keyring without its local master key (run 50850999898: « no secret key available to sign with »):
+  # --init creates it when missing (pacman-key(8)), then the repository key is added and locally signed.
+  pacman-key --init > /dev/null
   pacman-key --add outils/coquille-depot.asc > /dev/null
   pacman-key --lsign-key "$(gpg --show-keys --with-colons outils/coquille-depot.asc | awk -F: '$1=="fpr"{print $10; exit}')" > /dev/null
   pacman -Sy --noconfirm zenonlab-outils > /dev/null
