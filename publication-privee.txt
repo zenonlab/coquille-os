@@ -1,0 +1,5 @@
+# Paths that NEVER leave this machine in the public copy (zenonlab/coquille-os), one per line: `<path> <reason>`.
+# Read by outils/publier-public.sh ONLY; a path listed here that no longer exists is refused (a dead line hides nothing).
+fond-ram-rem.png the operator's own generated wallpaper (his images are private)
+fonds-prompts.md the operator's prompts for his wallpapers
+brief-chatgpt-fond.md the operator's brief for his wallpaper

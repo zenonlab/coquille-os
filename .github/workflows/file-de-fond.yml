@@ -1,0 +1,30 @@
+# The bench's background queue on GitHub's Linux machine (KVM measured usable there). Started by hand or by the
+# bench's remote template, never by a push: a run builds the tools and a VM disk from nothing (tens of minutes).
+# The steps live in tests/ci/file-de-fond.sh (one local command per step); this file only starts the container.
+name: background queue
+on:
+  workflow_dispatch:
+concurrency:
+  group: background-queue
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 — pinned 2026-12-04
+      - name: Arch container, systemd as PID 1
+        run: |
+          test -c /dev/kvm
+          docker run -d --name arch --privileged --cgroupns=host -e container=docker \
+            -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v /dev:/dev -v "$GITHUB_WORKSPACE:/depot" \
+            archlinux:latest /usr/lib/systemd/systemd
+          docker exec arch systemctl is-system-running --wait || docker exec arch systemctl --failed --no-pager
+      - name: tools package, signed repository, memory door
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh outils
+      - name: bench VM disk from nothing
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh image
+      - name: bench VM starts and answers
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh demarrer
