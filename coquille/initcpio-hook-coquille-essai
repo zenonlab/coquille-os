@@ -1,0 +1,18 @@
+#!/usr/bin/ash
+# mkinitcpio RUNTIME hook `coquille-essai` (busybox initramfs only; a systemd initramfs runs
+# coquille-essai-initrd.service instead). Installed in /usr/lib/initcpio/hooks/coquille-essai by the PKGBUILD.
+# `run_hook` runs before the root is mounted; the root device is waited for first (poll_device of mkinitcpio's
+# init_functions), then coquille/essai-demarrage.sh decides. Never fails the boot.
+
+run_hook() {
+    # shellcheck disable=SC2154 # $root is set by mkinitcpio's init from the kernel line
+    local dev
+    dev=$(resolve_device "$root") || dev=
+    if [ -n "$dev" ]; then
+        sh /usr/lib/coquille/essai-demarrage.sh "$dev"
+    else
+        sh /usr/lib/coquille/essai-demarrage.sh
+    fi
+}
+
+# vim: set ft=sh ts=4 sw=4 et:

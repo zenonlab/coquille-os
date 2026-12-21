@@ -1,0 +1,13 @@
+# Automatic update (OS gap 17/21, coquille/src/settings/updates_auto.rs): SHORT process, started by
+# coquille-maj-auto.timer only if the Settings > Updates switch turned it on (`systemctl --user enable --now`).
+[Unit]
+Description=Coquille automatic update (Arch news read, snapshot before)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Same database copy as coquille.service (checkupdates, Settings > Updates): one copy on the disk, never /tmp.
+Environment=CHECKUPDATES_DB=%h/.cache/coquille/checkup-db
+ExecStart=/usr/bin/coquille maj-auto
+Nice=19
+IOSchedulingClass=idle

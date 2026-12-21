@@ -1,0 +1,19 @@
+# Piece "motdepasse" of the coquille (polkit password agent, 29/11/2026): ITS crate (files in
+# src/password/). 🛑 Depends on the socle ONLY, never on another piece. No new library: slint and the socle.
+[package]
+name = "coquille-password"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/password/mod.rs"
+
+[dependencies]
+coquille-foundation.workspace = true
+coquille-password-ui = { path = "../password-ui" }
+slint.workspace = true
+
+[dev-dependencies]
+coquille-foundation = { workspace = true, features = ["essais"] }

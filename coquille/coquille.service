@@ -1,0 +1,36 @@
+# USER service of the coquille (bar, dock... in one program): a crash NEVER leaves the desktop without
+# bar or dock, systemd restarts it. Started by hyprland.lua (`hyprland.start`) after the import of the
+# Wayland/Hyprland environment; installed by the package (PKGBUILD) in /usr/lib/systemd/user/.
+# 🛑 Type=dbus: « started » = name fr.coquille.Coquille acquired (the D-Bus daemon observes it), never an assumed delay.
+# 🛑 Code 3 = a coquille already runs on the session: above all, no restart loop.
+# End of session (compositor gone) = exit 0: no restart. Log: journald (capped by journald.conf).
+[Unit]
+Description=Hyprland desktop shell (bar, dock, launcher, notifications, gauge, settings)
+# 🛑 Bound to the graphical SESSION, OFFICIAL way (Hyprland wiki 0.57 « Systemd », updated on 29/08/2026; source
+# 0.57.2 src/Compositor.cpp read on 02/12/2026): Hyprland starts hyprland-session.target, and when it closes stops
+# graphical-session.target (WAITING for the bound services) then removes HYPRLAND_INSTANCE_SIGNATURE from the systemd
+# environment. PartOf = the coquille stops with the session; no restart with a stale signature (02/12: 7 min
+# on the dead instance). Start: always by hyprland.lua AFTER import-environment (variables on top of its
+# own); never WantedBy= the target (Hyprland runs the import and the target in parallel, the coquille would start without
+# our variables). Session KILLED outright (no closing): core.rs judges the compositor's death by its pidfd.
+PartOf=graphical-session.target
+After=graphical-session.target
+# Health of the real hardware, checked once the shell runs (coquille-sante.service, ordered After= this unit).
+Wants=coquille-sante.service
+
+[Service]
+# 🛑 KillMode=mixed (systemd.kill): SIGTERM to the COQUILLE alone, which finishes the recording in progress (SIGINT to
+# wf-recorder, file closed) then exits; SIGKILL to the rest AFTER its exit. Without it, wf-recorder got SIGTERM, only
+# read it at the next frame and blocked the stop for 90 s (measured on 02/12). Guard 79.
+KillMode=mixed
+Type=dbus
+BusName=fr.coquille.Coquille
+# Copy of checkupdates' package database (Settings > Updates) on the DISK, never /tmp (in RAM:
+# 8.8 MB left in memory, measured on 30/11/2026). Reused at every search: size bounded to one database.
+Environment=CHECKUPDATES_DB=%h/.cache/coquille/checkup-db
+ExecStart=/usr/bin/coquille
+# Session reached ⇒ the next-boot trial of the automatic update is disarmed (maj-demarrage-ok.sh, doc
+# coquille-maj-auto.md). `-`: a refusal never fails the coquille. Only touches /var/lib/coquille/essai when it exists.
+ExecStartPost=-/usr/bin/pkexec /usr/lib/coquille/maj-demarrage-ok.sh
+Restart=on-failure
+RestartPreventExitStatus=3

@@ -1,0 +1,14 @@
+# Brick "reglages-hypr" of the coquille's socle: ITS crate (file src/settings_hypr.rs). SINGLE DOOR of the
+# user's settings kept for Hyprland (~/.config/coquille/hyprland.lua), 29/11/2026. No library.
+[package]
+name = "coquille-settings-hypr"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/settings_hypr.rs"
+
+[dependencies]
+coquille-files.workspace = true

@@ -1,0 +1,221 @@
+# 🛑 SINGLE SOURCE of the theme of the WHOLE desktop (colours, radii, spacings, fonts, durations).
+# GENERATES, through `sh coquille/theme/generer.sh`:
+#   - coquille/theme/theme.slint  (Slint global `Theme`, imported by every piece of the coquille)
+#   - gtk4.css                     (GTK 4 apps; gtk3.sh in turn derives the GTK 3 colours from it)
+# ⚠️ NEVER write a colour elsewhere: tests/verifier.sh turns red on any hard-coded colour in the coquille,
+#   on any generated file that diverges, and on any colour of a historical file that is not here.
+# Format: one line = « kind name value ». Kinds: color, radius (px), space (px), size (px), font, duration (ms),
+#   gtk (libadwaita variable of gtk4.css = name of a colour above), light (light-mode value), qt (qt6ct
+#   roles). Names: lowercase and dashes.
+
+# Tokyo Night palette (indigo background, lavender text, SINGLE neon cyan accent).
+color background          #1a1b26
+color background-deep  #16161e
+color card         #1f2335
+color border       #2a2e42
+color inactive       #3b4261
+color text         #c0caf5
+color blue          #7aa2f7
+color violet        #bb9af7
+color neon          #7dcfff
+# Colours already present in the desktop (urgency, secondary text, highlight, terminal, Qt).
+color red         #f7768e
+color pink          #ff9eb0
+color text-soft    #a9b1d6
+color gray          #565f89
+color highlight  #24283b
+color terminal-black #15161e
+color green          #9ece6a
+color yellow         #e0af68
+color white         #ffffff
+color black          #000000
+
+# LIGHT MODE (OS gap 12/21, doc coquille-mode-clair.md): 2nd value of a colour, Tokyo Night Day palette (same
+# family as the dark one: grey-lavender background, indigo text, SINGLE deep cyan accent). « light name value »: the name
+# MUST exist above (generer.sh refuses otherwise); a colour without a « light » line keeps its value in both.
+light background          #e1e2e7
+light background-deep  #d0d5e3
+light card         #eceef3
+light border       #c4c8da
+light inactive       #a8aecb
+light text         #343b58
+light blue          #2e7de9
+light violet        #9854f1
+light neon          #007197
+light red         #f52a65
+light pink          #d20065
+light text-soft    #4c5579
+light gray          #6172b0
+light highlight  #c4c8da
+light terminal-black #e9e9ed
+light green          #587539
+light yellow         #8c6c3e
+
+# Shapes and rhythm: CLOSED scales (21/12/2026). A piece writes Theme.<kind>-<name>, never a px literal
+# (guard 187). A missing step is added HERE, never written in a piece.
+radius hair 2
+radius small 4
+radius soft 8
+radius medium 10
+radius large 16
+radius pill 999
+space none 0
+space hair 1
+space micro 2
+space tiny 4
+space small 6
+space compact 8
+space medium 10
+space snug 12
+space large 14
+space roomy 16
+space wide 20
+space huge 24
+space spacious 28
+space vast 32
+space grand 36
+space giant 40
+space edge 52
+size text-caption 10
+size text-small 11
+size text-footnote 12
+size text-body 13
+size text 14
+size text-glyph 15
+size text-large 16
+size text-title 18
+size text-heading 20
+size text-title-large 24
+size text-display-small 26
+size text-display 28
+size text-title-xl 32
+size text-clock-small 40
+size text-glyph-large 44
+size text-number 48
+size text-clock 96
+size text-hero 120
+size stroke-none 0
+size stroke 1
+size stroke-thick 2
+size tracking-tight 0.6
+size tracking-normal 0.8
+size tracking-wide 1
+size icon 36
+# Geometry: a CLOSED grid (21/12/2026). Width, height, position of a piece = Theme.dim-<n>, never a px
+# literal (guard 188). Grid: 1, even up to 160, then multiples of 10; `unbounded` = no maximum.
+dim 1 1
+dim 2 2
+dim 4 4
+dim 6 6
+dim 8 8
+dim 10 10
+dim 12 12
+dim 14 14
+dim 16 16
+dim 18 18
+dim 20 20
+dim 22 22
+dim 24 24
+dim 26 26
+dim 28 28
+dim 30 30
+dim 32 32
+dim 34 34
+dim 36 36
+dim 38 38
+dim 40 40
+dim 42 42
+dim 44 44
+dim 46 46
+dim 48 48
+dim 50 50
+dim 52 52
+dim 54 54
+dim 56 56
+dim 58 58
+dim 60 60
+dim 64 64
+dim 70 70
+dim 72 72
+dim 74 74
+dim 76 76
+dim 78 78
+dim 80 80
+dim 86 86
+dim 90 90
+dim 92 92
+dim 96 96
+dim 100 100
+dim 110 110
+dim 112 112
+dim 116 116
+dim 120 120
+dim 126 126
+dim 130 130
+dim 132 132
+dim 140 140
+dim 150 150
+dim 154 154
+dim 160 160
+dim 170 170
+dim 180 180
+dim 190 190
+dim 200 200
+dim 220 220
+dim 230 230
+dim 240 240
+dim 250 250
+dim 260 260
+dim 270 270
+dim 280 280
+dim 290 290
+dim 300 300
+dim 320 320
+dim 330 330
+dim 350 350
+dim 380 380
+dim 410 410
+dim 420 420
+dim 440 440
+dim 470 470
+dim 480 480
+dim 520 520
+dim 590 590
+dim 700 700
+dim 720 720
+dim unbounded 100000
+font interface Inter
+font mono      JetBrainsMono Nerd Font Propo
+font emoji     Noto Color Emoji
+duration  animation 150
+
+# gtk4.css: libadwaita variables (same names as adw-gtk3 in GTK 3, see gtk3.sh).
+gtk accent-color                 neon
+gtk accent-bg-color              neon
+gtk accent-fg-color              background-deep
+gtk window-bg-color              background
+gtk window-fg-color              text
+gtk view-bg-color                background
+gtk view-fg-color                text
+gtk headerbar-bg-color           background-deep
+gtk headerbar-fg-color           text
+gtk sidebar-bg-color             background-deep
+gtk sidebar-fg-color             text
+gtk secondary-sidebar-bg-color   background-deep
+gtk card-bg-color                card
+gtk card-fg-color                text
+gtk popover-bg-color             card
+gtk popover-fg-color             text
+gtk dialog-bg-color              card
+gtk dialog-fg-color              text
+gtk thumbnail-bg-color           card
+gtk headerbar-border-color       border
+gtk sidebar-border-color         border
+
+# Qt 6 apps (qt6ct, Fusion style): the 21 QPalette roles IN qt6ct's ORDER (WindowText, Button, Light, Midlight,
+# Dark, Mid, Text, BrightText, ButtonText, Base, Window, Shadow, Highlight, HighlightedText, Link, LinkVisited,
+# AlternateBase, NoRole, ToolTipBase, ToolTipText, PlaceholderText), each = name of a colour above. generer.sh
+# writes qt6ct-tokyo-night.conf (dark) and qt6ct-tokyo-night-day.conf (« light » values). « qt active » also serves
+# inactive windows; « qt disabled » = disabled elements.
+qt active text card border highlight background-deep card text white text background-deep background black neon background-deep blue violet card black background-deep text gray
+qt disabled gray card border highlight background-deep card gray white gray background-deep background black border gray blue violet card black background-deep text gray

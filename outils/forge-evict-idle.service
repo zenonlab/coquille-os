@@ -1,0 +1,16 @@
+# Idle build folders give their memory back when the machine runs under forge's floors and no build runs
+# (13/12/2026, operator's agreement). The rule lives in forge ALONE (`forge --evict-idle`: floors of
+# /etc/forge-machine.conf, oldest idle first, never tmp, never a folder whose .forge-building lock a build
+# holds), the same on Windows (the disque-ram service calls it). 🛑 Never delete build folders here or in a script:
+# a second evictor copies the lock rule and drifts. Shipped by the zenonlab-outils package, enabled by outils/poser-forge.sh (guard 64).
+[Unit]
+Description=forge: idle build folders give their memory back under the floors
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/forge --evict-idle
+Environment=FORGE_MACHINE_CONF=/etc/forge-machine.conf
+# "floors clear" goes to stdout every minute: dropped; what was evicted or kept goes to stderr, in the journal.
+StandardOutput=null
+Nice=19
+IOSchedulingClass=idle

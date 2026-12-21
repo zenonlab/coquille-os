@@ -1,0 +1,16 @@
+# Brick "materiel" of the coquille's socle: ITS crate (file src/hardware.rs). Hardware as the kernel sees it (sysfs)
+# and hwdata names; ONLY reader of pci.ids/usb.ids (29/11/2026). No extra library: libc, already there.
+[package]
+name = "coquille-hardware"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/hardware.rs"
+
+[dependencies]
+libc.workspace = true
+coquille-i18n.workspace = true
+coquille-sizes.workspace = true

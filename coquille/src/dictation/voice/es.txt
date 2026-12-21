@@ -1,0 +1,25 @@
+# Voice commands of the dictation in Spanish (format: fr.txt).
+# Windows 11 voice typing, list « Español (España) » of support.microsoft.com « Use voice typing to talk instead of
+# type on your PC » (read 07/12/2026). `punto` alone only: « un punto importante » stays text. Known, not done: the
+# opening ¿ and ¡ (Windows types only the closing sign too).
+stop|pausa la escritura por voz
+stop|pausa el dictado
+stop|detén la escritura por voz
+stop|detén el dictado
+stop|detén la escucha
+stop|detén el modo de dictado
+stop|detén el modo de voz
+stop|pausa el modo de voz
+erase|elimina eso
+erase|borra eso
+line|nueva línea
+line|salto de línea
+paragraph|nuevo párrafo
+sign|?|none|end|signo de interrogación
+sign|?|none|end|signos de interrogación
+sign|!|none|end|signo de exclamación
+sign|!|none|end|signos de exclamación
+sign|;|none|end|punto y coma
+sign|:|none|end|dos puntos
+sign|,|none|end|coma
+sign|.|none|alone|punto

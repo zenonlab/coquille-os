@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/sauvegarde.sh` (Settings > Backup, coquille/src/settings/backup.rs).
+     English message + French translation (xml:lang, chosen by the locale our agent announces). auth_admin_keep: enabling
+     then « Back up now » do not ask for the password again within 5 minutes (non-destructive gesture). -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.sauvegarde">
+    <description>Set the system backup</description>
+    <description xml:lang="fr">Régler la sauvegarde du système</description>
+    <message>Set the backup of the system snapshots to an external disk.</message>
+    <message xml:lang="fr">Régler la sauvegarde des instantanés du système sur un disque externe.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/sauvegarde.sh</annotate>
+  </action>
+</policyconfig>

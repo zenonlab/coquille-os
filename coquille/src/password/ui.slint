@@ -1,0 +1,78 @@
+// System password window (the shell's polkit agent): NORMAL WINDOW (class coquille-motdepasse),
+// created on demand and destroyed after the answer; Hyprland centres it, rounds it and sets the neon border (this file
+// draws NO frame). 🛑 No colour written here: everything comes from Theme. Enter = confirm, Escape = cancel.
+// Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 480 × 300.
+import { Theme } from "../../theme/theme.slint";
+import { Button, FieldPwd, Targets, Glyph, Fit, Label } from "../../theme/components.slint";
+export { Targets }
+
+export component Password inherits Window {
+    // Sentence of the action (given by polkit, translated by it when the action is).
+    in property <string> message;
+    // « Account: arch » (or « Administrator account: root »).
+    in property <string> count;
+    in property <string> prompt: @tr("Password");
+    in property <string> error;
+    // True between sending the password and the answer: button frozen, no second keystroke sent.
+    in property <bool> busy;
+    in-out property <string> pwd;
+    in-out property <bool> visible-pwd;
+    callback validate();
+    callback cancel();
+    title: @tr("Authentication");
+    background: Theme.background;
+    default-font-family: Theme.font-interface;
+    default-font-size: Theme.size-text;
+    // The field takes the keyboard when created (ChampMdp); Escape, which the field does not handle, bubbles up here.
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.cancel();
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            padding: Theme.space-spacious;
+            spacing: Theme.space-large;
+            HorizontalLayout {
+                spacing: Theme.space-large;
+                Glyph {
+                    text: "\u{F033E}";
+                    font-size: Theme.size-text-display;
+                    color: Theme.neon;
+                    width: Theme.dim-36;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: Theme.space-micro;
+                    Label { fit: Fit.line; text: @tr("Authentication required"); font-size: Theme.size-text-title; font-weight: 600; color: Theme.text; }
+                    Label { fit: Fit.line; text: root.count; font-size: Theme.size-text-footnote; color: Theme.gray; }
+                }
+            }
+            Label {
+                fit: Fit.wrap;
+                text: root.message;
+                font-size: Theme.size-text;
+                color: Theme.text-soft;
+            }
+            Rectangle { vertical-stretch: 1; }
+            FieldPwd {
+                name: root.prompt;
+                prompt: root.prompt;
+                name-display: @tr("{}: show", root.prompt);
+                text-cancel: @tr("Cancel");
+                text-validate: root.busy ? @tr("Checking…") : @tr("Authenticate");
+                pwd <=> root.pwd;
+                visible-pwd <=> root.visible-pwd;
+                error: root.error;
+                validate => {
+                    if !root.busy && root.pwd != "" {
+                        root.validate();
+                    }
+                }
+                cancel => { root.cancel(); }
+            }
+        }
+    }
+}

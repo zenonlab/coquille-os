@@ -1,0 +1,6 @@
+# Fichiers locaux
+*.png
+
+.claude/worktrees/
+# Coverage written by a test binary started by hand (02/12/2026)
+*.profraw

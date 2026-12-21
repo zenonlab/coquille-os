@@ -1,0 +1,37 @@
+/* GTK 3 rules (Thunar...) over the adw-gtk3-dark theme. Colours: NONE hard-coded here, only the names
+   (@accent_color...) generated from gtk4.css by gtk3.sh, which assembles this file into ~/.config/gtk-3.0/gtk.css.
+   No transparency, no shadow (Pareto's law): rounded corners and a single cyan accent. */
+
+/* Selection: rounded pill in the cyan accent, dark text (like GTK 4 apps). */
+.thunar .view:selected,
+.thunar .view:selected:focus {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-radius: 8px;
+}
+
+/* Side panel one shade darker than the files, separated by a 1 px line. */
+.thunar .sidebar,
+.thunar .sidebar .view {
+  background-color: @sidebar_bg_color;
+  color: @sidebar_fg_color;
+}
+.thunar .sidebar {
+  border-right: 1px solid @sidebar_border_color;
+}
+
+/* Top bar: title bar background, separating line. */
+.thunar toolbar,
+.thunar .location-bar {
+  background-color: @headerbar_bg_color;
+  border-bottom: 1px solid @headerbar_border_color;
+}
+
+/* Fields and buttons: rounded corners, focus underlined by the accent. */
+.thunar entry,
+.thunar button {
+  border-radius: 8px;
+}
+.thunar entry:focus {
+  border-color: @accent_color;
+}

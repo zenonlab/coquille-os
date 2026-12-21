@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/demarrage.sh` (launcher « Restart into Windows », Settings > Power
+     « System started by default », coquille/src/boot_choice.rs). English message + French translation (xml:lang,
+     chosen by the locale our agent announces). auth_admin_keep: changing the firmware boot asks for the password,
+     kept a few minutes like the other system settings. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.demarrage">
+    <description>Choose the system that starts</description>
+    <description xml:lang="fr">Choisir le système qui démarre</description>
+    <message>Choose whether the computer starts Windows or Linux.</message>
+    <message xml:lang="fr">Choisir si l'ordinateur démarre Windows ou Linux.</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/demarrage.sh</annotate>
+  </action>
+</policyconfig>

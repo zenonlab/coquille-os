@@ -1,0 +1,24 @@
+# Voice commands of the dictation in German (format: fr.txt).
+# Windows 11 voice typing, list « Deutsch (Deutschland) » of support.microsoft.com « Use voice typing to talk
+# instead of type on your PC » (read 07/12/2026). `punkt` alone only: « ein wichtiger punkt » stays text.
+stop|spracheingabe pausieren
+stop|diktat pausieren
+stop|spracheingabe stoppen
+stop|diktat stoppen
+stop|spracherkennung beenden
+stop|diktieren stoppen
+stop|sprachmodus stoppen
+stop|sprachmodus pausieren
+erase|lösch das
+erase|das hier streichen
+line|neue zeile
+line|zeilenumbruch
+paragraph|neuer absatz
+sign|?|none|end|fragezeichen
+sign|!|none|end|ausrufezeichen
+sign|;|none|end|strichpunkt
+sign|;|none|end|semikolon
+sign|:|none|end|doppelpunkt
+sign|,|none|end|komma
+sign|.|none|end|satzende
+sign|.|none|alone|punkt

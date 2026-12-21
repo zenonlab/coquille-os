@@ -1,0 +1,80 @@
+// Login screen (piece « accueil », program `coquille accueil` started by greetd): NORMAL WINDOW (class
+// coquille-accueil) centred by the login screen's Hyprland (accueil.lua), which rounds it and sets the neon border (this
+// file draws NO frame). 🛑 No colour written here: everything comes from Theme. Enter = log in.
+// Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 440 × 460.
+import { Theme } from "../../theme/theme.slint";
+import { Button, ButtonRound, FieldPwd, Target, Targets, Glyph, Fit, Label } from "../../theme/components.slint";
+export { Targets }
+
+export component Home inherits Window {
+    // Full name and login name of the chosen account; `plusieurs` = arrows to change account.
+    in property <string> name;
+    in property <string> login;
+    in property <bool> several;
+    in property <string> hour;
+    in property <string> prompt: @tr("Password");
+    in property <string> error;
+    // True between sending and greetd's answer: button frozen, no second keystroke sent.
+    in property <bool> busy;
+    in-out property <string> pwd;
+    in-out property <bool> visible-pwd;
+    callback validate();
+    callback cancel();
+    callback count(int);
+    callback turn_off();
+    callback restart();
+    title: @tr("Login");
+    background: Theme.background;
+    default-font-family: Theme.font-interface;
+    default-font-size: Theme.size-text;
+    VerticalLayout {
+        padding: Theme.space-vast;
+        spacing: Theme.space-roomy;
+        Label { fit: Fit.line; text: root.hour; font-size: Theme.size-text-clock-small; font-weight: 300; color: Theme.text; horizontal-alignment: center; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.space-snug;
+            ButtonRound { name: @tr("Previous account"); glyph: "\u{F0141}"; visible: root.several; click => { root.count(-1); } }
+            Glyph { text: "\u{F0009}"; font-size: Theme.size-text-glyph-large; color: Theme.neon; width: Theme.dim-56; }
+            ButtonRound { name: @tr("Next account"); glyph: "\u{F0142}"; visible: root.several; click => { root.count(1); } }
+        }
+        // Account shown READABLE BY NAME (« Account: <login> »): an AI or a test knows which account is chosen before
+        // typing a password (01/12: « Next account » chosen blind landed on another account).
+        Target {
+            name: @tr("Account: {}", root.login);
+            VerticalLayout {
+                spacing: Theme.space-micro;
+                Label { fit: Fit.line; text: root.name; font-size: Theme.size-text-title; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                // Login name in small type ONLY if it differs from the name shown (without a full name, « arch » was written
+                // twice, screenshot of 30/11).
+                if root.login != root.name: Label { fit: Fit.line; text: root.login; font-size: Theme.size-text-footnote; color: Theme.gray; horizontal-alignment: center; }
+            }
+        }
+        // Identity and field = ONE group (like Windows 11 and macOS); the free space goes UNDER the field, the power
+        // buttons stay at the bottom (90 px gap between name and field seen in the render of 01/12).
+        Rectangle { height: Theme.dim-8; }
+        FieldPwd {
+            name: root.prompt;
+            prompt: root.prompt;
+            name-display: @tr("{}: show", root.prompt);
+            text-validate: root.busy ? @tr("Checking…") : @tr("Sign in");
+            pwd <=> root.pwd;
+            visible-pwd <=> root.visible-pwd;
+            error: root.error;
+            cancellable: false;
+            validate => {
+                if !root.busy && root.pwd != "" {
+                    root.validate();
+                }
+            }
+            cancel => { root.cancel(); }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: Theme.space-tiny;
+            ButtonRound { name: @tr("Restart"); glyph: "\u{F0709}"; click => { root.restart(); } }
+            ButtonRound { name: @tr("Shut down"); glyph: "\u{F0425}"; click => { root.turn_off(); } }
+        }
+    }
+}

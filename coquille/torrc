@@ -1,0 +1,9 @@
+# Tor of the coquille (Settings > Private network, doc coquille-tor.md): a CLIENT only.
+# 🛑 SOCKS on loopback ONLY (any other address would let the LAN use it). ⚠️ Same value as tor.rs SOCKS (test).
+SocksPort 127.0.0.1:9050
+# Refuse requests that resolved the name locally (DNS leak): apps must hand the NAME to Tor (socks5h, socks4a).
+SafeSocks 1
+ClientOnly 1
+# The data directory is given by the unit (%S/coquille-tor); keep its writes rare (SSD).
+AvoidDiskWrites 1
+Log notice stdout

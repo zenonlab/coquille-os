@@ -1,0 +1,5753 @@
+# French catalogue of the WHOLE coquille (Rust tr!/trf!/trn! and every Slint @tr): ONE file per language,
+# <code>.po beside the template coquille.pot (src/i18n.rs). Judged by tests/statique/100-traductions.sh.
+msgid ""
+msgstr ""
+"Project-Id-Version: coquille\n"
+"PO-Revision-Date: 2026-12-05 00:00+0000\n"
+"Last-Translator: arch-config\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid " + 1 to 0|"
+msgstr " + 1 à 0|"
+
+msgid "+ Print Screen"
+msgstr "+ Impr. écran"
+
+#, rust-format
+msgid "1 to {} or Enter: choose   ·   Esc: close"
+msgstr "1 à {} ou Entrée : choisir   ·   Échap : fermer"
+
+msgctxt "PanelSettings"
+msgid "14 days"
+msgstr "14 jours"
+
+msgid "25 European languages, detected automatically"
+msgstr "25 langues européennes, détectées seules"
+
+msgctxt "PanelSettings"
+msgid "35 days"
+msgstr "35 jours"
+
+msgctxt "PanelSettings"
+msgid "7 days"
+msgstr "7 jours"
+
+msgid "8 to 63 characters"
+msgstr "8 à 63 caractères"
+
+msgid "< 1%"
+msgstr "< 1 %"
+
+msgid ""
+"A check failed after the automatic update and the return could not be set. "
+"Open Settings > Updates to roll back by hand."
+msgstr ""
+"Un contrôle a échoué après la mise à jour automatique et le retour n'a pas "
+"pu être préparé. Ouvrez Réglages > Mises à jour pour revenir en arrière à la "
+"main."
+
+msgid ""
+"A check failed after the automatic update. Your system goes back to the "
+"snapshot taken before it at the next startup."
+msgstr ""
+"Un contrôle a échoué après la mise à jour automatique. Votre système revient "
+"à l'instantané pris avant elle au prochain démarrage."
+
+msgid "A copy in progress may have been lost: eject it next time."
+msgstr "Une copie en cours a pu être perdue : éjectez-la la prochaine fois."
+
+msgid "A device"
+msgstr "Un appareil"
+
+msgid "A file of the launcher cannot be read."
+msgstr "Un fichier du lanceur ne peut pas être lu."
+
+msgid "A file on the stick is still open: close it, then eject again."
+msgstr ""
+"Un fichier de la clé est encore ouvert : fermez-le, puis éjectez de nouveau."
+
+msgctxt "PanelSettings"
+msgid "ACCOUNTS ON THIS COMPUTER"
+msgstr "COMPTES DE L'ORDINATEUR"
+
+msgctxt "PanelSettings"
+msgid "ADD AN ACCOUNT"
+msgstr "AJOUTER UN COMPTE"
+
+msgctxt "Dashboard"
+msgid "ADDED BY"
+msgstr "AJOUTÉE PAR"
+
+msgid "AI"
+msgstr "IA"
+
+msgctxt "PanelSettings"
+msgid "APPEARANCE"
+msgstr "APPARENCE"
+
+msgctxt "Dashboard"
+msgid "APPLICATION"
+msgstr "APPLICATION"
+
+msgctxt "Dashboard"
+msgid "APPLICATIONS"
+msgstr "APPLICATIONS"
+
+msgctxt "PanelSettings"
+msgid "APPS"
+msgstr "APPLICATIONS"
+
+msgctxt "PanelSettings"
+msgid "ARRANGEMENT"
+msgstr "DISPOSITION"
+
+msgctxt "Dashboard"
+msgid "AT STARTUP"
+msgstr "AU DÉMARRAGE"
+
+msgctxt "PanelSettings"
+msgid "AUTOMATIC CLEANUP"
+msgstr "NETTOYAGE AUTOMATIQUE"
+
+msgctxt "PanelSettings"
+msgid "AUTOMATIC UPDATE"
+msgstr "MISE À JOUR AUTOMATIQUE"
+
+#, rust-format
+msgid "Above {}"
+msgstr "Au-dessus de {}"
+
+msgid "Accept"
+msgstr "Accepter"
+
+msgctxt "PanelSettings"
+msgid "Accept"
+msgstr "Accepter"
+
+msgid "Access refused by the system."
+msgstr "Accès refusé par le système."
+
+msgctxt "PanelSettings"
+msgid "Accessibility"
+msgstr "Accessibilité"
+
+msgctxt "SettingsFrame"
+msgid "Accessibility"
+msgstr "Accessibilité"
+
+msgctxt "PanelSettings"
+msgid "Account name"
+msgstr "Nom du compte"
+
+msgctxt "PanelSettings"
+msgid "Account name (lower case, no accents)"
+msgstr "Nom du compte (minuscules, sans accent)"
+
+msgid "Account name: lowercase letters, digits, “-” or “_”, no accent."
+msgstr "Nom de compte : minuscules, chiffres, « - » ou « _ », sans accent."
+
+msgctxt "PanelSettings"
+msgid "Account password"
+msgstr "Mot de passe du compte"
+
+#, rust-format
+msgid "Account: {}"
+msgstr "Compte : {}"
+
+msgctxt "Home"
+msgid "Account: {}"
+msgstr "Compte : {}"
+
+msgctxt "PanelSettings"
+msgid "Accounts"
+msgstr "Comptes"
+
+msgctxt "SettingsFrame"
+msgid "Accounts"
+msgstr "Comptes"
+
+msgid "Active time"
+msgstr "Temps d'activité"
+
+msgctxt "PanelSettings"
+msgid "Add"
+msgstr "Ajouter"
+
+msgctxt "PanelSettings"
+msgid "Add a fingerprint"
+msgstr "Ajouter une empreinte"
+
+msgctxt "PanelSettings"
+msgid "Add an IKEv2 VPN"
+msgstr "Ajouter un VPN IKEv2"
+
+msgctxt "PanelSettings"
+msgid "Add: {}"
+msgstr "Ajouter : {}"
+
+msgid "Adding the account"
+msgstr "Ajout du compte"
+
+msgid "Adding the printer…"
+msgstr "Ajout de l'imprimante…"
+
+msgctxt "PanelSettings"
+msgid "Address and port given by your network"
+msgstr "Adresse et port donnés par votre réseau"
+
+msgctxt "PanelSettings"
+msgid "Address of a .pac file given by your network"
+msgstr "Adresse d'un fichier .pac fournie par votre réseau"
+
+msgctxt "PanelSettings"
+msgid "Administrator"
+msgstr "Administrateur"
+
+#, rust-format
+msgid "Administrator account: {}"
+msgstr "Compte administrateur : {}"
+
+msgctxt "AdvancedHeader"
+msgid "Advanced"
+msgstr "Avancé"
+
+msgctxt "PanelSettings"
+msgid "Advanced for windows"
+msgstr "Avancé pour les fenêtres"
+
+msgctxt "PanelSettings"
+msgid "Advanced for {}"
+msgstr "Avancé pour {}"
+
+msgid "All apps (default)"
+msgstr "Toutes les applis (par défaut)"
+
+msgctxt "PanelSettings"
+msgid ""
+"All the computer's hardware and its driver. A device without a driver does "
+"not work."
+msgstr ""
+"Tout le matériel de l'ordinateur et son pilote. Un appareil sans pilote ne "
+"fonctionne pas."
+
+msgctxt "PanelSettings"
+msgid "Allow"
+msgstr "Autoriser"
+
+msgid "Allowed"
+msgstr "Autorisée"
+
+msgid "Always"
+msgstr "Toujours"
+
+msgctxt "PanelSettings"
+msgid "Always"
+msgstr "Toujours"
+
+msgctxt "PanelSettings"
+msgid "Always on: {}"
+msgstr "Toujours activé : {}"
+
+msgid "An application asks to run a program as administrator."
+msgstr "Une application demande à lancer un programme en administrateur."
+
+#, rust-format
+msgid "An application asks to run as administrator: {}"
+msgstr "Une application demande à lancer en administrateur : {}"
+
+msgctxt "PanelSettings"
+msgid ""
+"Anyone who turns on the computer gets into your session without a password. "
+"Applies at the next start."
+msgstr ""
+"Quiconque allume l'ordinateur entre dans votre session sans mot de passe. "
+"S'applique au prochain démarrage."
+
+msgid "App launcher"
+msgstr "Lanceur d'applications"
+
+msgid "App, file or calculation  ·  / to change mode"
+msgstr "Application, fichier ou calcul  ·  / pour changer de mode"
+
+msgid "Applications"
+msgstr "Applications"
+
+msgctxt "Bar"
+msgid "Applications"
+msgstr "Applications"
+
+msgctxt "PanelSettings"
+msgid "Applied at once, kept at the next start."
+msgstr "Réglé tout de suite, gardé au prochain démarrage."
+
+msgctxt "PanelSettings"
+msgid "Apply"
+msgstr "Appliquer"
+
+msgctxt "PanelSettings"
+msgid "Apply the format"
+msgstr "Appliquer le format"
+
+msgctxt "PanelSettings"
+msgid "Apply the language"
+msgstr "Appliquer la langue"
+
+msgctxt "PanelSettings"
+msgid "Apps"
+msgstr "Applications"
+
+msgctxt "SettingsFrame"
+msgid "Apps"
+msgstr "Applications"
+
+msgctxt "PanelSettings"
+msgid "Apps change at once, the terminal at its next window."
+msgstr "Les applis changent tout de suite, le terminal à sa prochaine fenêtre."
+
+msgid "April"
+msgstr "avril"
+
+msgid "Arabic"
+msgstr "Arabe"
+
+msgctxt "Capture"
+msgid "Area"
+msgstr "Zone"
+
+msgctxt "Dashboard"
+msgid "Area"
+msgstr "Zone"
+
+msgid "Ask every time"
+msgstr "Demander à chaque fois"
+
+msgid "Ask the AI"
+msgstr "Demander à l'IA"
+
+msgid "Ask the local AI your question"
+msgstr "Pose ta question à l'IA locale"
+
+msgid "At least 8 characters."
+msgstr "8 caractères au moins."
+
+msgctxt "Dashboard"
+msgid "At startup"
+msgstr "Au démarrage"
+
+#, rust-format
+msgid ""
+"At the next start, the system will be back to its state of {}. The current "
+"system is kept, your files are not touched."
+msgstr ""
+"Au prochain démarrage, le système sera revenu à l'état du {}. Le système "
+"actuel est gardé, vos fichiers ne sont pas touchés."
+
+msgid "August"
+msgstr "août"
+
+msgid "Austria"
+msgstr "Autriche"
+
+msgctxt "Password"
+msgid "Authenticate"
+msgstr "Valider"
+
+msgid "Authentication"
+msgstr "Authentification"
+
+msgctxt "Password"
+msgid "Authentication"
+msgstr "Authentification"
+
+msgctxt "Password"
+msgid "Authentication required"
+msgstr "Authentification requise"
+
+msgid "Automatic"
+msgstr "Automatique"
+
+msgctxt "PanelSettings"
+msgid "Automatic cleanup"
+msgstr "Nettoyage automatique"
+
+msgctxt "PanelSettings"
+msgid "Automatic login"
+msgstr "Connexion automatique"
+
+msgid "Automatic time"
+msgstr "Heure automatique"
+
+msgid "Automatic update"
+msgstr "Mise à jour automatique"
+
+msgctxt "PanelSettings"
+msgid "Automatic update"
+msgstr "Mise à jour automatique"
+
+msgid "Available"
+msgstr "Disponible"
+
+msgctxt "PanelSettings"
+msgid "BACKUP DISK"
+msgstr "DISQUE DE SAUVEGARDE"
+
+msgctxt "PanelSettings"
+msgid "BATTERY"
+msgstr "BATTERIE"
+
+msgctxt "PanelSettings"
+msgid "BATTERY USE BY APP"
+msgstr "USAGE DE LA BATTERIE PAR APPLI"
+
+msgctxt "PanelSettings"
+msgid "BY APP"
+msgstr "PAR APPLI"
+
+msgctxt "MenuTray"
+msgid "Back"
+msgstr "Retour"
+
+#, rust-format
+msgid "Back to the state before “{}” ({}) in {} s."
+msgstr "Retour à l'état d'avant « {} » ({}) dans {} s."
+
+msgctxt "PanelSettings"
+msgid "Back up now"
+msgstr "Sauvegarder maintenant"
+
+msgctxt "PanelSettings"
+msgid "Back up: {}"
+msgstr "Sauvegarder : {}"
+
+#, rust-format
+msgid "Backed up to {}"
+msgstr "Sauvegardé vers {}"
+
+msgid "Background work"
+msgstr "Travail en arrière-plan"
+
+msgctxt "PanelSettings"
+msgid "Backup"
+msgstr "Sauvegarde"
+
+msgctxt "SettingsFrame"
+msgid "Backup"
+msgstr "Sauvegarde"
+
+msgctxt "PanelSettings"
+msgid "Backup disk"
+msgstr "Disque de sauvegarde"
+
+msgid "Backup in progress…"
+msgstr "Sauvegarde en cours…"
+
+msgid "Balanced"
+msgstr "Équilibré"
+
+msgctxt "PanelSettings"
+msgid "Banners"
+msgstr "Bannières"
+
+#. Coquille drawn by the processor only: told, never offered.
+msgctxt "PanelSettings"
+msgid "Bar, dock and panels: drawn by the processor, no graphics memory."
+msgstr ""
+"Barre, dock et panneaux : dessinés par le processeur, sans mémoire graphique."
+
+msgid "Batteries"
+msgstr "Batteries"
+
+#, rust-format
+msgid "Battery health: {}% of its original capacity."
+msgstr "Santé de la batterie : {} % de sa capacité d'origine."
+
+#, rust-format
+msgid ""
+"Battery health: {}% of its original capacity. Consider replacing the battery."
+msgstr ""
+"Santé de la batterie : {} % de sa capacité d'origine. Pensez à remplacer la "
+"batterie."
+
+msgctxt "PanelSettings"
+msgid "Battery use by app"
+msgstr "Usage de la batterie par appli"
+
+#, rust-format
+msgid "Battery {}"
+msgstr "Batterie {}"
+
+msgid "Belgian (AZERTY)"
+msgstr "Belge (AZERTY)"
+
+msgid "Belgium"
+msgstr "Belgique"
+
+#, rust-format
+msgid "Below {}"
+msgstr "En dessous de {}"
+
+msgctxt "PanelSettings"
+msgid "Block"
+msgstr "Couper"
+
+msgctxt "PanelSettings"
+msgid "Block: {}"
+msgstr "Couper : {}"
+
+msgid "Blocked"
+msgstr "Bloqué"
+
+msgid "Blue-yellow (tritanopia)"
+msgstr "Bleu-jaune (tritanopie)"
+
+msgctxt "Bar"
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgctxt "PanelSettings"
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgctxt "SettingsFrame"
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#, rust-format
+msgid "Bluetooth adapter {}"
+msgstr "Adaptateur Bluetooth {}"
+
+msgid "Bluetooth connection"
+msgstr "Connexion Bluetooth"
+
+msgid "Bluetooth disconnection"
+msgstr "déconnexion Bluetooth"
+
+msgid "Bluetooth search"
+msgstr "Recherche Bluetooth"
+
+msgctxt "Bar"
+msgid "Bluetooth settings"
+msgstr "Réglages Bluetooth"
+
+msgid "Bluetooth trust"
+msgstr "Confiance Bluetooth"
+
+msgid "Bluetooth unavailable: the bluetooth service is not running."
+msgstr "Bluetooth indisponible : le service bluetooth ne tourne pas."
+
+msgid "Bluetooth: the request failed."
+msgstr "Bluetooth : la demande a échoué."
+
+msgctxt "PanelSettings"
+msgid "Border width"
+msgstr "Épaisseur de la bordure"
+
+msgctxt "PanelSettings"
+msgid "Bottom-left corner"
+msgstr "Coin inférieur gauche"
+
+msgctxt "PanelSettings"
+msgid "Bottom-right corner"
+msgstr "Coin inférieur droit"
+
+msgid "Brazil"
+msgstr "Brésil"
+
+msgctxt "PanelSettings"
+msgid "Brightness"
+msgstr "Luminosité"
+
+msgctxt "PanelSettings"
+msgid "Brightness cannot be set on display {}."
+msgstr "La luminosité de l'écran {} ne peut pas être réglée."
+
+msgid "Brightness down"
+msgstr "Baisser la luminosité"
+
+msgid "Brightness key"
+msgstr "Touche de luminosité"
+
+msgctxt "PanelSettings"
+msgid "Brightness of {}"
+msgstr "Luminosité de {}"
+
+msgid "Brightness up"
+msgstr "Augmenter la luminosité"
+
+msgctxt "Dashboard"
+msgid "CAPTURE AND RECORDING"
+msgstr "CAPTURE ET ENREGISTREMENT"
+
+msgctxt "Dashboard"
+msgid "CLIPBOARD"
+msgstr "PRESSE-PAPIERS"
+
+msgctxt "PanelSettings"
+msgid "CLIPBOARD"
+msgstr "PRESSE-PAPIERS"
+
+msgctxt "PanelSettings"
+msgid "COMFORT"
+msgstr "CONFORT"
+
+msgctxt "PanelSettings"
+msgid "COMPUTER NAME"
+msgstr "NOM DE L'ORDINATEUR"
+
+msgctxt "Dashboard"
+msgid "CPU"
+msgstr "PROCESSEUR"
+
+msgid "Calculation  ·  Enter: copy the result"
+msgstr "Calcul  ·  Entrée : copier le résultat"
+
+msgid "Camera"
+msgstr "Caméra"
+
+msgctxt "PanelSettings"
+msgid "Camera available"
+msgstr "Caméra accessible"
+
+msgid "Camera available to apps"
+msgstr "Caméra accessible aux applis"
+
+msgid "Camera turned off for every app"
+msgstr "Caméra coupée pour toutes les applis"
+
+msgid "Camera unchanged (password cancelled)."
+msgstr "Caméra inchangée (mot de passe annulé)."
+
+msgid "Cameras"
+msgstr "Caméras"
+
+msgid "Canada"
+msgstr "Canada"
+
+msgid "Canadian French"
+msgstr "Canadien français"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "Capture"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "Dashboard"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "PanelSettings"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "Password"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "PanelSettings"
+msgid "Cancel the rollback"
+msgstr "Annuler le retour"
+
+msgid "Cancelled."
+msgstr "Annulé."
+
+msgid "Cancelled: nothing was changed."
+msgstr "Annulé : rien n'a été modifié."
+
+msgid "Cancelled: nothing was deleted."
+msgstr "Annulé : rien n'a été supprimé."
+
+#, rust-format
+msgid "Cannot change “{}”."
+msgstr "Impossible de modifier « {} »."
+
+#, rust-format
+msgid "Cannot eject “{}”"
+msgstr "Impossible d'éjecter « {} »"
+
+#, rust-format
+msgid "Cannot end “{}” (already closed, or not yours)."
+msgstr "Impossible de terminer « {} » (déjà fermé, ou pas à vous)."
+
+#, rust-format
+msgid "Cannot open the stick “{}”"
+msgstr "Impossible d'ouvrir la clé « {} »"
+
+msgid "Capacity"
+msgstr "Capacité"
+
+msgid "Capture an area, a window or the screen"
+msgstr "Capturer une zone, une fenêtre ou l'écran"
+
+msgid "Capture the active window"
+msgstr "Capturer la fenêtre active"
+
+msgid "Capture the whole screen"
+msgstr "Capturer tout l'écran"
+
+msgctxt "PanelSettings"
+msgid ""
+"Card used by each app at its next start. “None” = drawn by the processor."
+msgstr ""
+"Carte utilisée par chaque appli à son prochain lancement. « Aucune » = "
+"dessin par le processeur."
+
+#, rust-format
+msgid "Card {}"
+msgstr "Carte {}"
+
+#, rust-format
+msgid "Card {}:{}"
+msgstr "Carte {}:{}"
+
+msgctxt "PanelSettings"
+msgid "Change picture every"
+msgstr "Changer d'image toutes les"
+
+msgctxt "PanelSettings"
+msgid "Change the password"
+msgstr "Changer le mot de passe"
+
+msgid "Changing the automatic login"
+msgstr "Changement de la connexion automatique"
+
+msgid "Changing the password"
+msgstr "Changement du mot de passe"
+
+msgid "Changing the role"
+msgstr "Changement du rôle"
+
+msgid "Checking the model…"
+msgstr "Vérification du modèle…"
+
+msgctxt "Home"
+msgid "Checking…"
+msgstr "Vérification…"
+
+msgctxt "Password"
+msgid "Checking…"
+msgstr "Vérification…"
+
+msgid "Chinese"
+msgstr "Chinois"
+
+msgid "Choice not saved."
+msgstr "Choix non enregistré."
+
+msgid "Choice remembered"
+msgstr "Choix mémorisé"
+
+msgctxt "PanelSettings"
+msgid "Choose which apps start by themselves when you sign in."
+msgstr ""
+"Choisissez les applications qui démarrent seules à l'ouverture de session."
+
+msgctxt "PanelSettings"
+msgid "Clean up"
+msgstr "Nettoyer"
+
+msgctxt "PanelSettings"
+msgid "Clean up: {}"
+msgstr "Nettoyer : {}"
+
+msgctxt "History"
+msgid "Clear all"
+msgstr "Tout effacer"
+
+msgctxt "PanelSettings"
+msgid "Clear clipboard history"
+msgstr "Effacer l'historique du presse-papiers"
+
+msgctxt "PanelSettings"
+msgid "Clear history"
+msgstr "Effacer l'historique"
+
+msgctxt "Capture"
+msgid "Click a window  ·  Esc to cancel"
+msgstr "Cliquez une fenêtre  ·  Échap pour annuler"
+
+msgid "Clipboard"
+msgstr "Presse-papiers"
+
+msgid "Clipboard history"
+msgstr "Historique du presse-papiers"
+
+msgctxt "Dashboard"
+msgid "Clipboard history"
+msgstr "Historique du presse-papiers"
+
+msgid "Clipboard history cleared."
+msgstr "Historique du presse-papiers effacé."
+
+msgctxt "History"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "GroupNotifs"
+msgid "Close group: {}"
+msgstr "Fermer le groupe : {}"
+
+msgid "Close the desktop (windows to the previous one)"
+msgstr "Fermer le bureau (fenêtres au précédent)"
+
+msgid "Close the window"
+msgstr "Fermer la fenêtre"
+
+msgctxt "CardView"
+msgid "Close: {}"
+msgstr "Fermer : {}"
+
+msgctxt "PanelSettings"
+msgid "Colour filter"
+msgstr "Filtre de couleur"
+
+msgctxt "PanelSettings"
+msgid "Colours"
+msgstr "Couleurs"
+
+msgid "Computer name"
+msgstr "Nom de l'ordinateur"
+
+msgctxt "PanelSettings"
+msgid "Computer name"
+msgstr "Nom de l'ordinateur"
+
+msgid "Computer name: the hostname service is not responding."
+msgstr "Nom de l'ordinateur : le service hostname ne répond pas."
+
+msgctxt "PanelSettings"
+msgid "Configuration script"
+msgstr "Script de configuration"
+
+msgctxt "PanelSettings"
+msgid "Confirm the password"
+msgstr "Confirmer le mot de passe"
+
+msgid "Connect"
+msgstr "Connecter"
+
+msgctxt "PanelSettings"
+msgid "Connect"
+msgstr "Connecter"
+
+msgctxt "PanelSettings"
+msgid "Connect: {}"
+msgstr "Connecter : {}"
+
+msgid "Connected"
+msgstr "Connecté"
+
+msgctxt "PanelSettings"
+msgid "Connected"
+msgstr "Connecté"
+
+msgid "Connecting to PipeWire…"
+msgstr "Connexion à PipeWire…"
+
+msgid "Connecting…"
+msgstr "Connexion…"
+
+msgctxt "PanelSettings"
+msgid "Connecting…"
+msgstr "Connexion…"
+
+msgid "Connection sharing: no Wi-Fi card."
+msgstr "Partage de connexion : aucune carte Wi-Fi."
+
+msgid "Connection sharing: unknown user, nothing is created"
+msgstr "Partage de connexion : utilisateur inconnu, rien n'est créé"
+
+msgctxt "PanelSettings"
+msgid "Cooler"
+msgstr "Moins chaud"
+
+msgctxt "PanelSettings"
+msgid ""
+"Copies the system snapshots to an external disk, every hour while it is "
+"plugged in. Only the changes are sent after the first time."
+msgstr ""
+"Copie des instantanés du système sur un disque externe, chaque heure quand "
+"il est branché. Seuls les changements sont envoyés après la première fois."
+
+msgid "Copy text"
+msgstr "Copier le texte"
+
+msgid "Copy the answer"
+msgstr "Copier la réponse"
+
+msgid "Copy the text of a screen area"
+msgstr "Copier le texte d'une zone de l'écran"
+
+msgctxt "PanelSettings"
+msgid "Corner rounding"
+msgstr "Arrondi des coins"
+
+msgid "Could not sign out."
+msgstr "Impossible de se déconnecter."
+
+#, rust-format
+msgid "Current: {}"
+msgstr "Actuelle : {}"
+
+msgctxt "PanelSettings"
+msgid "Custom shortcuts"
+msgstr "Raccourcis personnalisés"
+
+msgctxt "PanelSettings"
+msgid "DATE AND TIME"
+msgstr "DATE ET HEURE"
+
+msgctxt "PanelSettings"
+msgid "DEFAULT APPS"
+msgstr "APPLICATIONS PAR DÉFAUT"
+
+msgctxt "PanelSettings"
+msgid "DEVICES"
+msgstr "APPAREILS"
+
+msgctxt "PanelSettings"
+msgid "DICTATION LANGUAGE (SUPER+H)"
+msgstr "LANGUE DE DICTÉE (SUPER+H)"
+
+msgctxt "Dashboard"
+msgid "DISK"
+msgstr "DISQUE"
+
+msgctxt "PanelSettings"
+msgid "DISKS"
+msgstr "DISQUES"
+
+msgctxt "PanelSettings"
+msgid "DOCK"
+msgstr "DOCK"
+
+msgid "Dashboard"
+msgstr "Tableau de bord"
+
+msgctxt "Dashboard"
+msgid "Dashboard"
+msgstr "Tableau de bord"
+
+msgid "Data"
+msgstr "Donnée"
+
+msgctxt "Bar"
+msgid "Date"
+msgstr "Date"
+
+msgctxt "PanelSettings"
+msgid "Date and language"
+msgstr "Date et langue"
+
+msgctxt "SettingsFrame"
+msgid "Date and language"
+msgstr "Date et langue"
+
+msgid "Date and language: the system service is not responding."
+msgstr "Date et langue : le service du système ne répond pas."
+
+msgctxt "PanelSettings"
+msgid "Dates, times and numbers. Applies at the next sign-in."
+msgstr ""
+"Dates, heures et nombres. S'applique à la prochaine ouverture de session."
+
+msgid "December"
+msgstr "décembre"
+
+msgctxt "PanelSettings"
+msgid "Decline"
+msgstr "Refuser"
+
+msgid "Dedicated memory"
+msgstr "Mémoire dédiée"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgctxt "PanelSettings"
+msgid "Default"
+msgstr "Par défaut"
+
+msgctxt "LineVolume"
+msgid "Default device: {}"
+msgstr "Appareil par défaut : {}"
+
+msgid "Default printer"
+msgstr "Imprimante par défaut"
+
+msgid "Default printer set."
+msgstr "Imprimante par défaut choisie."
+
+#, rust-format
+msgid "Default printer, {} document waiting"
+msgid_plural "Default printer, {} documents waiting"
+msgstr[0] "Imprimante par défaut, {} document en attente"
+msgstr[1] "Imprimante par défaut, {} documents en attente"
+
+msgctxt "PanelSettings"
+msgid "Default: {}"
+msgstr "Par défaut : {}"
+
+msgctxt "PanelSettings"
+msgid "Delay before repeat"
+msgstr "Attente avant répétition"
+
+msgctxt "PanelSettings"
+msgid "Delete"
+msgstr "Supprimer"
+
+msgctxt "PanelSettings"
+msgid "Delete: {}"
+msgstr "Supprimer : {}"
+
+msgid "Deleted files, on every disk. They can no longer be restored."
+msgstr ""
+"Fichiers supprimés, sur tous les disques. Ils ne pourront plus être "
+"restaurés."
+
+msgctxt "PanelSettings"
+msgid "Desktop"
+msgstr "Bureau"
+
+msgctxt "Bar"
+msgid "Desktop {}"
+msgstr "Bureau {}"
+
+msgctxt "PanelSettings"
+msgid ""
+"Desktop, Settings and GTK apps change at once; Thunar and Qt apps at their "
+"next start."
+msgstr ""
+"Bureau, Réglages et applis GTK changent tout de suite ; Thunar et les applis "
+"Qt au prochain lancement."
+
+msgid "Device"
+msgstr "Appareil"
+
+msgid "Device changes cannot be followed."
+msgstr "Les changements de périphériques ne peuvent pas être suivis."
+
+msgctxt "PanelSettings"
+msgid "Devices"
+msgstr "Périphériques"
+
+msgctxt "SettingsFrame"
+msgid "Devices"
+msgstr "Périphériques"
+
+msgctxt "PanelSettings"
+msgid "Devices will connect with this name and password."
+msgstr "Les appareils s'y connecteront avec ce nom et ce mot de passe."
+
+msgid "Dictate text (Esc stops)"
+msgstr "Dicter du texte (Échap arrête)"
+
+msgid "Dictation could not be installed"
+msgstr "Installation de la dictée impossible"
+
+msgid "Dictation unavailable"
+msgstr "Dictée impossible"
+
+msgid "Dictation unavailable: models folder"
+msgstr "Dictée impossible : dossier des modèles"
+
+msgid "Dictation unavailable: unreadable model"
+msgstr "Dictée impossible : modèle illisible"
+
+msgid "Disabled"
+msgstr "Désactivée"
+
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+msgctxt "PanelSettings"
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+msgctxt "PanelSettings"
+msgid "Disconnect: {}"
+msgstr "Déconnecter : {}"
+
+msgid "Disconnected"
+msgstr "Déconnecté"
+
+msgid "Disconnecting…"
+msgstr "Déconnexion…"
+
+msgid "Disk"
+msgstr "Disque"
+
+msgid "Disk drives"
+msgstr "Disques"
+
+#, rust-format
+msgid "Disk {}"
+msgstr "Disque {}"
+
+#, rust-format
+msgid "Disk {} ({})"
+msgstr "Disque {} ({})"
+
+#, rust-format
+msgid "Display on {}"
+msgstr "Écran sur {}"
+
+msgid "Display settings"
+msgstr "Réglages des écrans"
+
+msgid "Displays"
+msgstr "Écrans"
+
+msgctxt "PanelSettings"
+msgid "Displays"
+msgstr "Écrans"
+
+msgctxt "SettingsFrame"
+msgid "Displays"
+msgstr "Écrans"
+
+msgid "Do not disturb"
+msgstr "Ne pas déranger"
+
+msgctxt "Bar"
+msgid "Do not disturb"
+msgstr "Ne pas déranger"
+
+msgctxt "Dashboard"
+msgid "Do not disturb"
+msgstr "Ne pas déranger"
+
+msgctxt "Gauge"
+msgid "Do not disturb"
+msgstr "Ne pas déranger"
+
+msgctxt "History"
+msgid "Do not disturb"
+msgstr "Ne pas déranger"
+
+msgctxt "PanelSettings"
+msgid "Do not disturb: Super+Shift+N. A priority app still gets through."
+msgstr "Ne pas déranger : Super+Maj+N. Une appli prioritaire passe quand même."
+
+msgid "Done."
+msgstr "Fait."
+
+msgid "Downloaded model refused: different checksum"
+msgstr "Modèle téléchargé refusé : empreinte différente"
+
+msgctxt "PanelSettings"
+msgid ""
+"Downloaded on first use,\n"
+"then recognised on this computer only."
+msgstr ""
+"Téléchargé au premier usage,\n"
+"puis reconnu sur cet ordinateur seulement."
+
+#, rust-format
+msgid "Downloading the model ({} MB)…"
+msgstr "Téléchargement du modèle ({} Mo)…"
+
+msgctxt "PanelSettings"
+msgid "Drag a display to place it, then “Apply” on its card."
+msgstr "Glissez un écran pour le placer, puis « Appliquer » sur sa carte."
+
+msgctxt "Capture"
+msgid "Drag to select an area  ·  Enter to capture  ·  Esc to cancel"
+msgstr ""
+"Glissez pour choisir une zone  ·  Entrée pour capturer  ·  Échap pour annuler"
+
+#, rust-format
+msgid "Driver {}"
+msgstr "Pilote {}"
+
+msgid "Drop-down terminal"
+msgstr "Terminal escamotable"
+
+msgid "Dutch"
+msgstr "Néerlandais"
+
+msgctxt "PanelSettings"
+msgid "ETHERNET"
+msgstr "ETHERNET"
+
+msgctxt "PanelSettings"
+msgid "Earlier: {}"
+msgstr "Plus tôt : {}"
+
+msgctxt "PanelSettings"
+msgid "Edit"
+msgstr "Modifier"
+
+msgctxt "PanelSettings"
+msgid "Edit: {}"
+msgstr "Modifier : {}"
+
+msgid "Eject"
+msgstr "Éjecter"
+
+msgid "Eject it before removing it."
+msgstr "Éjectez-la avant de la retirer."
+
+msgid "Email"
+msgstr "Courriel"
+
+msgid "Emoji: a word (heart, laugh, fire…)"
+msgstr "Émoji : un mot (cœur, rire, feu…)"
+
+msgid "Emojis"
+msgstr "Émojis"
+
+msgctxt "PanelSettings"
+msgid "End"
+msgstr "Fin"
+
+msgctxt "PanelSettings"
+msgid "End earlier"
+msgstr "Fin plus tôt"
+
+msgctxt "PanelSettings"
+msgid "End later"
+msgstr "Fin plus tard"
+
+msgctxt "Dashboard"
+msgid "End task"
+msgstr "Terminer"
+
+msgctxt "Dashboard"
+msgid "End task…"
+msgstr "Terminer…"
+
+#, rust-format
+msgid "End “{}” (no. {})? What is not saved will be lost."
+msgstr "Terminer « {} » (n° {}) ? Ce qui n'est pas enregistré sera perdu."
+
+msgid "English"
+msgstr "Anglais"
+
+msgid "English (system default)"
+msgstr "Anglais (par défaut du système)"
+
+msgid "Enter"
+msgstr "Entrée"
+
+msgid "Enter: ask, then copy the answer   ·   Esc: close"
+msgstr "Entrée : demander, puis copier la réponse   ·   Échap : fermer"
+
+msgid "Enter: copy   ·   Tab: pin   ·   Esc: close"
+msgstr "Entrée : copier   ·   Tab : épingler   ·   Échap : fermer"
+
+msgid "Enter: go to the window   ·   ↑ ↓: choose   ·   Esc: close"
+msgstr "Entrée : aller à la fenêtre   ·   ↑ ↓ : choisir   ·   Échap : fermer"
+
+msgid "Enter: open   ·   Tab: preview a file   ·   Esc: close"
+msgstr "Entrée : ouvrir   ·   Tab : aperçu d'un fichier   ·   Échap : fermer"
+
+msgid "Enter: open this mode   ·   Esc: close"
+msgstr "Entrée : ouvrir ce mode   ·   Échap : fermer"
+
+msgid "Enter: right now   ·   Esc: cancel"
+msgstr "Entrée : tout de suite   ·   Échap : annuler"
+
+msgid "Enter: type and copy   ·   ↑ ↓: choose   ·   Esc: close"
+msgstr "Entrée : taper et copier   ·   ↑ ↓ : choisir   ·   Échap : fermer"
+
+msgid "Esc"
+msgstr "Échap"
+
+msgid "Ethernet unavailable: NetworkManager is not running."
+msgstr "Ethernet indisponible : NetworkManager n'est pas lancé."
+
+msgid "Ethernet: the state could not be read."
+msgstr "Ethernet : l'état n'a pas pu être lu."
+
+msgid "Every day: trash and cache older than 30 days."
+msgstr "Chaque jour : corbeille et cache de plus de 30 jours."
+
+msgid "Exited (active)"
+msgstr "Terminé (actif)"
+
+msgid "Extend the desktop"
+msgstr "Étendre le bureau"
+
+msgctxt "PanelSettings"
+msgid "FIND SOFTWARE"
+msgstr "TROUVER UN LOGICIEL"
+
+msgctxt "PanelSettings"
+msgid "FIREWALL"
+msgstr "PARE-FEU"
+
+msgctxt "PanelSettings"
+msgid "FONTS"
+msgstr "POLICES"
+
+msgctxt "PanelSettings"
+msgid "FREE UP SPACE"
+msgstr "LIBÉRER DE LA PLACE"
+
+msgid "Failed"
+msgstr "En échec"
+
+msgid "Failed."
+msgstr "Échec."
+
+msgid "February"
+msgstr "février"
+
+msgid "File"
+msgstr "Fichier"
+
+#, rust-format
+msgid "File  ·  {}"
+msgstr "Fichier  ·  {}"
+
+msgid "File not found"
+msgstr "Fichier introuvable"
+
+msgid "File received from the phone"
+msgstr "Fichier reçu du téléphone"
+
+#, rust-format
+msgid "File refused: {} could not be imported (OpenVPN)."
+msgstr "Fichier refusé : {} n'a pas pu être importé (OpenVPN)."
+
+#, rust-format
+msgid "File refused: {}."
+msgstr "Fichier refusé : {}."
+
+msgctxt "PanelSettings"
+msgid "Find"
+msgstr "Chercher"
+
+msgctxt "PanelSettings"
+msgid "Find printers"
+msgstr "Chercher des imprimantes"
+
+msgctxt "PanelSettings"
+msgid "Fingerprint"
+msgstr "Empreinte digitale"
+
+msgid "Fingerprint saved."
+msgstr "Empreinte enregistrée."
+
+msgctxt "PanelSettings"
+msgid "Firewall"
+msgstr "Pare-feu"
+
+msgid "Firewall unchanged (password cancelled)."
+msgstr "Pare-feu inchangé (mot de passe annulé)."
+
+msgid "First plug in an external disk formatted in btrfs."
+msgstr "Branchez d'abord un disque externe formaté en btrfs."
+
+msgid "Float or tile the window"
+msgstr "Détacher ou rattacher la fenêtre"
+
+msgctxt "PanelSettings"
+msgid "Focus follows the mouse"
+msgstr "Le focus suit la souris"
+
+msgid "Folder"
+msgstr "Dossier"
+
+#, rust-format
+msgid "Folder  ·  {}"
+msgstr "Dossier  ·  {}"
+
+msgid "Folders"
+msgstr "Dossiers"
+
+msgid "Forbidden: this account cannot be changed this way."
+msgstr "Interdit : ce compte ne peut pas être changé ainsi."
+
+msgctxt "PanelSettings"
+msgid "Forget"
+msgstr "Oublier"
+
+msgid "Forget network"
+msgstr "Oublier le réseau"
+
+msgctxt "PanelSettings"
+msgid "Forget: {}"
+msgstr "Oublier : {}"
+
+msgid "Found, not paired"
+msgstr "Trouvé, non associé"
+
+msgid "France"
+msgstr "France"
+
+#, rust-format
+msgid "Free ({} × {})"
+msgstr "Libre ({} × {})"
+
+msgctxt "PanelSettings"
+msgid "FreeSync"
+msgstr "FreeSync"
+
+msgid "French"
+msgstr "Français"
+
+msgid "French (AZERTY)"
+msgstr "Français (AZERTY)"
+
+msgid "Friday"
+msgstr "vendredi"
+
+msgctxt "PanelSettings"
+msgid "Full name"
+msgstr "Nom complet"
+
+msgctxt "PanelSettings"
+msgid "Full name (e.g. Jane Smith)"
+msgstr "Nom complet (ex. Élise Martin)"
+
+msgid "Full screen"
+msgstr "Plein écran"
+
+msgctxt "Capture"
+msgid "Full screen"
+msgstr "Écran entier"
+
+msgctxt "Dashboard"
+msgid "Full screen"
+msgstr "Écran entier"
+
+msgid "Full-screen games and videos"
+msgstr "Jeux et vidéos plein écran"
+
+msgctxt "Dashboard"
+msgid "GPU"
+msgstr "CARTE GRAPHIQUE"
+
+#, rust-format
+msgid "GPU {}"
+msgstr "Carte graphique {}"
+
+msgid "Game controllers"
+msgstr "Manettes"
+
+msgctxt "Dashboard"
+msgid "Game mode"
+msgstr "Mode jeu"
+
+msgctxt "PanelSettings"
+msgid "Gap at screen edges"
+msgstr "Marge au bord de l'écran"
+
+msgctxt "PanelSettings"
+msgid "Gap between windows"
+msgstr "Espace entre les fenêtres"
+
+msgid "German"
+msgstr "Allemand"
+
+msgid "German (QWERTZ)"
+msgstr "Allemand (QWERTZ)"
+
+msgid "Germany"
+msgstr "Allemagne"
+
+msgid "Go to desktop 1 to 10"
+msgstr "Aller au bureau 1 à 10"
+
+msgid "Go to the window above"
+msgstr "Aller à la fenêtre du haut"
+
+msgid "Go to the window below"
+msgstr "Aller à la fenêtre du bas"
+
+msgid "Go to the window on the left"
+msgstr "Aller à la fenêtre de gauche"
+
+msgid "Go to the window on the right"
+msgstr "Aller à la fenêtre de droite"
+
+msgid "Graphics cards"
+msgstr "Cartes graphiques"
+
+msgctxt "PanelSettings"
+msgid "Graphics cards"
+msgstr "Cartes graphiques"
+
+msgctxt "SettingsFrame"
+msgid "Graphics cards"
+msgstr "Cartes graphiques"
+
+msgid "Greyscale"
+msgstr "Nuances de gris"
+
+msgctxt "GroupNotifs"
+msgid "Group: {}"
+msgstr "Groupe : {}"
+
+msgctxt "History"
+msgid "Group: {}"
+msgstr "Groupe : {}"
+
+msgctxt "PanelSettings"
+msgid "HDR"
+msgstr "HDR"
+
+msgctxt "PanelSettings"
+msgid "HOT CORNERS"
+msgstr "COINS ACTIFS"
+
+msgid "Hard disk"
+msgstr "Disque dur"
+
+msgctxt "PanelSettings"
+msgid "Headsets, mice, keyboards and phones nearby."
+msgstr "Casques, souris, claviers et téléphones à proximité."
+
+msgid "Help"
+msgstr "Aide"
+
+msgctxt "PanelSettings"
+msgid "Hide the dock automatically"
+msgstr "Masquer automatiquement le dock"
+
+msgctxt "PanelSettings"
+msgid "High contrast"
+msgstr "Contraste élevé"
+
+msgctxt "Dashboard"
+msgid "Home"
+msgstr "Accueil"
+
+msgid "Home folder not found: trash and thumbnails not measured."
+msgstr "Dossier personnel introuvable : corbeille et miniatures non mesurées."
+
+msgctxt "PanelSettings"
+msgid "Hotspot"
+msgstr "Partage de connexion"
+
+msgctxt "PanelSettings"
+msgid "Hotspot network name"
+msgstr "Nom du réseau partagé"
+
+msgctxt "PanelSettings"
+msgid "Hotspot password"
+msgstr "Mot de passe du partage"
+
+msgctxt "PanelSettings"
+msgid "How the computer appears on the network and to other devices."
+msgstr ""
+"Le nom sous lequel l'ordinateur apparaît sur le réseau et aux autres "
+"appareils."
+
+msgid "Hyprland answered wrongly"
+msgstr "Hyprland a répondu de travers"
+
+msgid "Hyprland is not responding"
+msgstr "Hyprland ne répond pas"
+
+msgid "Hyprland update held back"
+msgstr "Mise à jour de Hyprland retenue"
+
+msgid "Hyprland updated"
+msgstr "Hyprland mis à jour"
+
+msgid "IKEv2 VPN"
+msgstr "VPN IKEv2"
+
+msgctxt "PanelSettings"
+msgid "INPUT"
+msgstr "ENTRÉE"
+
+msgctxt "PanelSettings"
+msgid "INSTALLED APPS"
+msgstr "APPLICATIONS INSTALLÉES"
+
+msgctxt "PanelSettings"
+msgid "Identify"
+msgstr "Identifier"
+
+msgid "Image or binary data: only text can be pinned"
+msgstr "Image ou données binaires : seul le texte s'épingle"
+
+msgid "Images"
+msgstr "Images"
+
+msgctxt "PanelSettings"
+msgid ""
+"Images from the folder {} (PNG, JPEG; GIF, WEBP or a video for an animated "
+"background)."
+msgstr ""
+"Images du dossier {} (PNG, JPEG ; GIF, WEBP ou vidéo pour un fond animé)."
+
+msgctxt "PanelSettings"
+msgid "Import"
+msgstr "Importer"
+
+msgctxt "PanelSettings"
+msgid "Import: {}"
+msgstr "Importer : {}"
+
+msgid "In use"
+msgstr "Utilisée"
+
+msgid "Incorrect password."
+msgstr "Mot de passe incorrect."
+
+msgid "Insert an emoji"
+msgstr "Insérer un émoji"
+
+msgctxt "PanelSettings"
+msgid "Install"
+msgstr "Installer"
+
+msgctxt "PanelSettings"
+msgid ""
+"Install or uninstall software from Arch's official repositories, and choose "
+"the app that opens each type of file. A snapshot is taken before each change."
+msgstr ""
+"Installer ou désinstaller un logiciel depuis les dépôts officiels d'Arch, et "
+"choisir l'application qui ouvre chaque type de fichier. Un instantané est "
+"pris avant chaque changement."
+
+msgctxt "PanelSettings"
+msgid "Install {}"
+msgstr "Installer {}"
+
+#, rust-format
+msgid "Install: {}"
+msgstr "Installation : {}"
+
+#, rust-format
+msgid "Installing the model ({} MB)…"
+msgstr "Installation du modèle ({} Mo)…"
+
+#, rust-format
+msgid "Installing “{}”…"
+msgstr "Installation de « {} »…"
+
+#, rust-format
+msgid "Installing: {} of {}…"
+msgstr "Installation : {} sur {}…"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgctxt "PanelSettings"
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Invalid full name."
+msgstr "Nom complet invalide."
+
+msgid "Italian"
+msgstr "Italien"
+
+msgid "Italy"
+msgstr "Italie"
+
+msgid "January"
+msgstr "janvier"
+
+msgid "Japanese"
+msgstr "Japonais"
+
+msgctxt "PanelSettings"
+msgid "Join"
+msgstr "Se connecter"
+
+msgid "July"
+msgstr "juillet"
+
+msgid "June"
+msgstr "juin"
+
+msgid "KDE Connect did not start (kdeconnect package installed?)."
+msgstr "KDE Connect n'a pas démarré (paquet kdeconnect installé ?)."
+
+msgctxt "PanelSettings"
+msgid "KEYBOARD"
+msgstr "CLAVIER"
+
+msgctxt "PanelSettings"
+msgid "KNOWN NETWORKS"
+msgstr "RÉSEAUX CONNUS"
+
+msgctxt "PanelSettings"
+msgid "Keep"
+msgstr "Conserver"
+
+msgctxt "PanelSettings"
+msgid "Keep these settings? Reverting in {} s"
+msgstr "Conserver ces paramètres ? Retour automatique dans {} s"
+
+msgid "Keyboards"
+msgstr "Claviers"
+
+msgid "Korean"
+msgstr "Coréen"
+
+msgid "Landscape"
+msgstr "Paysage"
+
+msgid "Landscape (flipped)"
+msgstr "Paysage retourné"
+
+msgctxt "PanelSettings"
+msgid "Larger pointer"
+msgstr "Pointeur plus grand"
+
+msgctxt "PanelSettings"
+msgid "Larger text"
+msgstr "Texte plus grand"
+
+#, rust-format
+msgid "Last backup succeeded: {}."
+msgstr "Dernière sauvegarde réussie : {}."
+
+msgctxt "PanelSettings"
+msgid "Later: {}"
+msgstr "Plus tard : {}"
+
+msgid "Launch an application"
+msgstr "Lancer une application"
+
+msgid "Launch an application (key alone)"
+msgstr "Lancer une application (touche seule)"
+
+msgid "Launcher"
+msgstr "Lanceur"
+
+msgctxt "PanelSettings"
+msgid "Layout"
+msgstr "Disposition"
+
+#, rust-format
+msgid "Left of {}"
+msgstr "À gauche de {}"
+
+msgctxt "PanelSettings"
+msgid "Less brightness on {}"
+msgstr "Moins de luminosité sur {}"
+
+msgctxt "PanelSettings"
+msgid "Letters, digits and hyphens"
+msgstr "Lettres, chiffres et tirets"
+
+msgctxt "PanelSettings"
+msgid "Light mode"
+msgstr "Mode clair"
+
+msgid "Light mode could not change."
+msgstr "Le mode clair n'a pas pu changer."
+
+msgid "Linked"
+msgstr "Relié"
+
+msgctxt "PanelSettings"
+msgid ""
+"Links a phone that has the KDE Connect app, on the same Wi-Fi: "
+"notifications, battery, files."
+msgstr ""
+"Relie un téléphone qui a l'appli KDE Connect, sur le même Wi-Fi : "
+"notifications, batterie, fichiers."
+
+msgctxt "PanelSettings"
+msgid "Live captions"
+msgstr "Sous-titres en direct"
+
+msgid "Live captions (turn on or off)"
+msgstr "Sous-titres en direct (allumer ou éteindre)"
+
+msgid "Live captions: loading…"
+msgstr "Sous-titres en direct : chargement…"
+
+msgid "Live captions: waiting for sound…"
+msgstr "Sous-titres en direct : en attente de son…"
+
+msgid "Loading…"
+msgstr "Chargement…"
+
+msgid "Location"
+msgstr "Position"
+
+msgid "Lock"
+msgstr "Verrouiller"
+
+msgid "Lock the screen"
+msgstr "Verrouiller l'écran"
+
+msgctxt "PanelSettings"
+msgid "Lock the session after"
+msgstr "Verrouiller la session après"
+
+msgid "Lock, log out, restart, shut down"
+msgstr "Verrouiller, déconnecter, redémarrer, éteindre"
+
+msgid "Logical processors"
+msgstr "Processeurs logiques"
+
+msgctxt "Home"
+msgid "Login"
+msgstr "Connexion"
+
+msgid "Login failed."
+msgstr "La connexion a échoué."
+
+msgctxt "PanelSettings"
+msgid "Longer interval"
+msgstr "Intervalle plus long"
+
+msgctxt "PanelSettings"
+msgid "Looking for a phone… Open KDE Connect on the phone, on the same Wi-Fi."
+msgstr ""
+"Recherche d'un téléphone… Ouvrez KDE Connect sur le téléphone, sur le même "
+"Wi-Fi."
+
+msgid "Looking for printers…"
+msgstr "Recherche des imprimantes…"
+
+msgid "Looking for scanners…"
+msgstr "Recherche des scanners…"
+
+msgid "Looking for updates…"
+msgstr "Recherche des mises à jour…"
+
+msgctxt "LineVolume"
+msgid "Lower the volume of {}"
+msgstr "Baisser le volume de {}"
+
+msgid "Luxembourg"
+msgstr "Luxembourg"
+
+msgctxt "Dashboard"
+msgid "MEMORY"
+msgstr "MÉMOIRE"
+
+msgctxt "PanelSettings"
+msgid "ML-KEM with X25519 or P-384: safe against future quantum computers"
+msgstr ""
+"ML-KEM avec X25519 ou P-384 : sûr face aux futurs ordinateurs quantiques"
+
+msgctxt "PanelSettings"
+msgid "MOUSE AND TOUCHPAD"
+msgstr "SOURIS ET PAVÉ TACTILE"
+
+msgctxt "Dashboard"
+msgid "MUSIC"
+msgstr "MUSIQUE"
+
+msgctxt "PanelSettings"
+msgid "MY PASSWORD"
+msgstr "MON MOT DE PASSE"
+
+msgctxt "PanelSettings"
+msgid "Magnifier"
+msgstr "Loupe"
+
+msgctxt "PanelSettings"
+msgid ""
+"Magnifier: Super+= and Super+-. Screen reader: Super+Ctrl+Enter. On-screen "
+"keyboard: Super+Ctrl+O. Live captions: Super+Ctrl+L."
+msgstr ""
+"Loupe : Super+= et Super+-. Lecteur d'écran : Super+Ctrl+Entrée. Clavier "
+"visuel : Super+Ctrl+O. Sous-titres en direct : Super+Ctrl+L."
+
+msgid "Magnifier: zoom in"
+msgstr "Loupe : agrandir"
+
+msgid "Magnifier: zoom out"
+msgstr "Loupe : réduire"
+
+msgctxt "PanelSettings"
+msgid "Main display"
+msgstr "Écran principal"
+
+msgctxt "PanelSettings"
+msgid "Main display {}"
+msgstr "Écran principal {}"
+
+msgctxt "PanelSettings"
+msgid "Make administrator"
+msgstr "Rendre administrateur"
+
+msgctxt "PanelSettings"
+msgid "Make administrator: {}"
+msgstr "Rendre administrateur : {}"
+
+msgid "March"
+msgstr "mars"
+
+msgid "Maximise the window (the bar stays)"
+msgstr "Agrandir la fenêtre (la barre reste)"
+
+msgid "May"
+msgstr "mai"
+
+msgid "Measuring, since the panel opened…"
+msgstr "Mesure en cours, depuis l'ouverture du panneau…"
+
+msgid "Measuring…"
+msgstr "Mesure…"
+
+msgid "Media key"
+msgstr "Touche multimédia"
+
+msgid "Memory"
+msgstr "Mémoire"
+
+msgctxt "Dashboard"
+msgid "Memory"
+msgstr "Mémoire"
+
+msgid "Mexico"
+msgstr "Mexique"
+
+msgid "Mice"
+msgstr "Souris"
+
+msgid "Microphone"
+msgstr "Micro"
+
+msgctxt "PanelSettings"
+msgid "Microphone available"
+msgstr "Micro accessible"
+
+msgctxt "PanelSettings"
+msgid "Microphone available to apps"
+msgstr "Micro accessible aux applis"
+
+msgctxt "PanelSettings"
+msgid "Microphone off for every app"
+msgstr "Micro coupé pour toutes les applis"
+
+msgid "Microphone unreachable"
+msgstr "Micro injoignable"
+
+msgid "Microphone unreachable (PipeWire)"
+msgstr "Micro injoignable (PipeWire)"
+
+#, rust-format
+msgid "Mirror {}"
+msgstr "Copier {}"
+
+msgid "Mobile hotspot"
+msgstr "Partage de connexion"
+
+#, rust-format
+msgid "Mobile hotspot: {}."
+msgstr "Partage de connexion : {}."
+
+msgctxt "PanelSettings"
+msgid "Mode"
+msgstr "Mode"
+
+msgctxt "Launcher"
+msgid "Mode: {}"
+msgstr "Mode : {}"
+
+msgid "Model"
+msgstr "Modèle"
+
+msgid "Model error"
+msgstr "Erreur du modèle"
+
+msgid "Monday"
+msgstr "lundi"
+
+msgctxt "PanelSettings"
+msgid "More brightness on {}"
+msgstr "Plus de luminosité sur {}"
+
+msgid "Morocco"
+msgstr "Maroc"
+
+msgid "Mount points"
+msgstr "Montages"
+
+msgctxt "PanelSettings"
+msgid "Mouse and keyboard"
+msgstr "Souris et clavier"
+
+msgctxt "SettingsFrame"
+msgid "Mouse and keyboard"
+msgstr "Souris et clavier"
+
+msgid "Move with the mouse"
+msgstr "Déplacer à la souris"
+
+msgid "Music"
+msgstr "Musique"
+
+msgid "Mute"
+msgstr "Couper le son"
+
+msgctxt "LineTrack"
+msgid "Mute {}"
+msgstr "Couper le son de {}"
+
+msgctxt "LineVolume"
+msgid "Mute {}"
+msgstr "Couper le son de {}"
+
+msgctxt "LineTrack"
+msgid "Muted"
+msgstr "Muet"
+
+msgctxt "LineVolume"
+msgid "Muted"
+msgstr "Muet"
+
+msgctxt "PanelSettings"
+msgid "NETWORKS"
+msgstr "RÉSEAUX"
+
+msgctxt "PanelSettings"
+msgid "NIGHT LIGHT"
+msgstr "VEILLEUSE"
+
+msgctxt "PanelSettings"
+msgid "Name or description (e.g. gimp)"
+msgstr "Nom ou description (ex. : gimp)"
+
+msgctxt "PanelSettings"
+msgid "Natural mouse scrolling"
+msgstr "Défilement naturel de la souris"
+
+msgctxt "PanelSettings"
+msgid "Natural touchpad scrolling"
+msgstr "Défilement naturel du pavé tactile"
+
+msgid "Netherlands"
+msgstr "Pays-Bas"
+
+msgid "Network"
+msgstr "Réseau"
+
+msgctxt "Bar"
+msgid "Network"
+msgstr "Réseau"
+
+#, rust-format
+msgid "Network ({})"
+msgstr "Réseau ({})"
+
+msgctxt "PanelSettings"
+msgid "Network name"
+msgstr "Nom du réseau"
+
+msgctxt "PanelSettings"
+msgid ""
+"Network name: {}\n"
+"Password: {}"
+msgstr ""
+"Nom du réseau : {}\n"
+"Mot de passe : {}"
+
+msgctxt "Bar"
+msgid "Network settings"
+msgstr "Réglages réseau"
+
+msgid "Never"
+msgstr "Jamais"
+
+msgctxt "PanelSettings"
+msgid "New IKEv2 VPN"
+msgstr "Nouveau VPN IKEv2"
+
+msgid "New empty desktop"
+msgstr "Nouveau bureau vide"
+
+msgctxt "PanelSettings"
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+msgctxt "PanelSettings"
+msgid "New password (at least 8 characters)"
+msgstr "Nouveau mot de passe (8 caractères au moins)"
+
+msgctxt "PanelSettings"
+msgid "Next FreeSync of {}"
+msgstr "FreeSync suivant de {}"
+
+msgctxt "PanelSettings"
+msgid "Next GPU for {}"
+msgstr "Carte suivante pour {}"
+
+msgctxt "PanelSettings"
+msgid "Next HDR of {}"
+msgstr "HDR suivant de {}"
+
+msgctxt "Home"
+msgid "Next account"
+msgstr "Compte suivant"
+
+msgctxt "PanelSettings"
+msgid "Next colour filter"
+msgstr "Filtre de couleur suivant"
+
+msgctxt "PanelSettings"
+msgid "Next colours of {}"
+msgstr "Couleurs suivantes de {}"
+
+msgid "Next desktop"
+msgstr "Bureau suivant"
+
+msgctxt "PanelSettings"
+msgid "Next disk"
+msgstr "Disque suivant"
+
+msgctxt "PanelSettings"
+msgid "Next gesture of the bottom-left corner"
+msgstr "Geste suivant du coin inférieur gauche"
+
+msgctxt "PanelSettings"
+msgid "Next gesture of the bottom-right corner"
+msgstr "Geste suivant du coin inférieur droit"
+
+msgctxt "PanelSettings"
+msgid "Next gesture of the top-left corner"
+msgstr "Geste suivant du coin supérieur gauche"
+
+msgctxt "PanelSettings"
+msgid "Next gesture of the top-right corner"
+msgstr "Geste suivant du coin supérieur droit"
+
+msgctxt "PanelSettings"
+msgid "Next interface font"
+msgstr "Police d'interface suivante"
+
+msgctxt "PanelSettings"
+msgid "Next language"
+msgstr "Langue suivante"
+
+msgctxt "PanelSettings"
+msgid "Next layout"
+msgstr "Disposition suivante"
+
+msgctxt "PanelSettings"
+msgid "Next mode of {}"
+msgstr "Mode suivant de {}"
+
+msgctxt "PanelSettings"
+msgid "Next position of {}"
+msgstr "Position suivante de {}"
+
+msgctxt "PanelSettings"
+msgid "Next regional format"
+msgstr "Format régional suivant"
+
+msgctxt "PanelSettings"
+msgid "Next rotation of {}"
+msgstr "Rotation suivante de {}"
+
+msgctxt "PanelSettings"
+msgid "Next scale of {}"
+msgstr "Échelle suivante de {}"
+
+msgctxt "PanelSettings"
+msgid "Next system"
+msgstr "Système suivant"
+
+msgctxt "PanelSettings"
+msgid "Next terminal font"
+msgstr "Police du terminal suivante"
+
+msgid "Next track"
+msgstr "Morceau suivant"
+
+msgctxt "Dashboard"
+msgid "Next track"
+msgstr "Piste suivante"
+
+msgctxt "PanelSettings"
+msgid "Next use of {}"
+msgstr "Utilisation suivante de {}"
+
+msgctxt "PanelSettings"
+msgid "No Bluetooth adapter (bluetooth service stopped?)."
+msgstr "Aucun adaptateur Bluetooth (service bluetooth arrêté ?)."
+
+msgid "No Ethernet port managed by NetworkManager."
+msgstr "Aucun port Ethernet géré par NetworkManager."
+
+msgctxt "PanelSettings"
+msgid ""
+"No VPN. Download your provider's WireGuard (.conf) or OpenVPN (.ovpn) file: "
+"it will show up here."
+msgstr ""
+"Aucun VPN. Téléchargez le fichier WireGuard (.conf) ou OpenVPN (.ovpn) de "
+"votre fournisseur : il apparaîtra ici."
+
+msgctxt "PanelSettings"
+msgid "No Wi-Fi card managed by NetworkManager."
+msgstr "Aucune carte Wi-Fi gérée par NetworkManager."
+
+msgid "No account"
+msgstr "Aucun compte"
+
+msgctxt "PanelSettings"
+msgid "No app found."
+msgstr "Aucune appli trouvée."
+
+msgctxt "PanelSettings"
+msgid "No app has asked for permission."
+msgstr "Aucune appli n'a demandé d'autorisation."
+
+msgctxt "PanelSettings"
+msgid "No app has sent a notification yet."
+msgstr "Aucune appli n'a encore envoyé de notification."
+
+msgctxt "PanelSettings"
+msgid "No app is listening to the microphone or filming."
+msgstr "Aucune appli n'écoute le micro ni ne filme."
+
+msgctxt "PanelSettings"
+msgid "No app is playing sound."
+msgstr "Aucune application ne joue de son."
+
+msgctxt "Dashboard"
+msgid "No application is playing sound."
+msgstr "Aucune application ne joue de son."
+
+msgid "No application starts with the session"
+msgstr "Aucune application ne démarre avec la session"
+
+msgctxt "PanelSettings"
+msgid "No audio output."
+msgstr "Aucune sortie audio."
+
+msgid "No backup made yet."
+msgstr "Aucune sauvegarde faite pour l'instant."
+
+msgid "No battery: computer on mains power."
+msgstr "Aucune batterie : ordinateur sur secteur."
+
+msgid "No desktop installed."
+msgstr "Aucun bureau installé."
+
+msgid "No desktop session to open automatically."
+msgstr "Aucune session de bureau à ouvrir automatiquement."
+
+msgid "No device read."
+msgstr "Aucun appareil lu."
+
+msgctxt "PanelSettings"
+msgid "No devices. Put the device in pairing mode, then “Search”."
+msgstr ""
+"Aucun appareil. Mettez l'appareil en mode appairage puis « Rechercher »."
+
+msgctxt "PanelSettings"
+msgid "No display read (is Hyprland not answering?)."
+msgstr "Aucun écran lu (Hyprland ne répond pas ?)."
+
+msgid "No driver: the device does not work"
+msgstr "Aucun pilote : l'appareil ne fonctionne pas"
+
+msgid "No filter"
+msgstr "Aucun filtre"
+
+msgid "No fingerprint reader on this computer."
+msgstr "Aucun lecteur d'empreintes sur cet ordinateur."
+
+msgid "No fingerprint saved yet."
+msgstr "Aucune empreinte enregistrée pour l'instant."
+
+msgid "No generated language read."
+msgstr "Aucune langue générée lue."
+
+msgctxt "PanelSettings"
+msgid "No graphics card read."
+msgstr "Aucune carte graphique lue."
+
+msgctxt "PanelSettings"
+msgid "No images: drop images or videos (MP4, WEBM…) into {}."
+msgstr "Aucune image : déposez des images ou des vidéos (MP4, WEBM…) dans {}."
+
+msgctxt "Dashboard"
+msgid "No load reading for this device"
+msgstr "Pas de mesure de charge pour cet appareil"
+
+msgctxt "PanelSettings"
+msgid "No microphone."
+msgstr "Aucun micro."
+
+msgctxt "PanelSettings"
+msgid "No network visible yet."
+msgstr "Aucun réseau visible pour l'instant."
+
+msgctxt "History"
+msgid "No notifications"
+msgstr "Aucune notification"
+
+msgid "No preview for this type of file"
+msgstr "Pas d'aperçu pour ce type de fichier"
+
+msgid "No printer found on the network or through USB."
+msgstr "Aucune imprimante trouvée sur le réseau ni en USB."
+
+msgctxt "PanelSettings"
+msgid "No printer installed. “Find” finds those on the network and on USB."
+msgstr ""
+"Aucune imprimante installée. « Chercher » trouve celles du réseau et en USB."
+
+msgctxt "PanelSettings"
+msgid "No proxy for any address"
+msgstr "Sans proxy pour : aucune adresse"
+
+msgctxt "PanelSettings"
+msgid "No proxy for: localhost, *.local"
+msgstr "Sans proxy pour : localhost, *.local"
+
+msgctxt "PanelSettings"
+msgid "No proxy for: {}"
+msgstr "Sans proxy pour : {}"
+
+msgid "No proxy: direct connections."
+msgstr "Aucun proxy : connexions directes."
+
+msgid "No results"
+msgstr "Aucun résultat"
+
+msgid "No scanner plugged in or on the network."
+msgstr "Aucun scanner branché ni sur le réseau."
+
+msgid "No snapshot yet."
+msgstr "Aucun instantané pour l'instant."
+
+#, rust-format
+msgid "No software found for “{}”."
+msgstr "Aucun logiciel trouvé pour « {} »."
+
+msgid "No sound output."
+msgstr "Aucune sortie son."
+
+msgid "No text found"
+msgstr "Aucun texte trouvé"
+
+msgid "No time service on this machine."
+msgstr "Aucun service de temps sur cette machine."
+
+msgid "No zoom"
+msgstr "Coupée"
+
+msgid "None"
+msgstr "Aucune"
+
+msgid "None (processor)"
+msgstr "Aucune (processeur)"
+
+msgid "Normal"
+msgstr "Normale"
+
+#, rust-format
+msgid "Not applied: {}."
+msgstr "Non appliqué : {}."
+
+msgid "Not backed up"
+msgstr "Non sauvegardé"
+
+msgid "Not enough room on this disk for a first full backup."
+msgstr ""
+"Pas assez de place sur ce disque pour une première sauvegarde complète."
+
+msgid ""
+"Not paused. A pause holds the search and the automatic update for 7, 14 or "
+"35 days."
+msgstr ""
+"Aucune pause. Une pause suspend la recherche et la mise à jour automatique "
+"pendant 7, 14 ou 35 jours."
+
+msgid "Nothing"
+msgstr "Rien"
+
+msgctxt "Dashboard"
+msgid "Nothing copied recently."
+msgstr "Rien de copié récemment."
+
+msgctxt "Dashboard"
+msgid "Nothing playing."
+msgstr "Rien en lecture."
+
+msgid "Notification centre"
+msgstr "Centre de notifications"
+
+msgctxt "GroupNotifs"
+msgid "Notification history"
+msgstr "Historique des notifications"
+
+msgctxt "CardView"
+msgid "Notification: {}"
+msgstr "Notification : {}"
+
+#. Read by name (no action: activating does nothing).
+msgctxt "History"
+msgid "Notification: {}"
+msgstr "Notification : {}"
+
+msgid "Notifications"
+msgstr "Notifications"
+
+msgctxt "History"
+msgid "Notifications"
+msgstr "Notifications"
+
+msgctxt "PanelSettings"
+msgid "Notifications"
+msgstr "Notifications"
+
+msgctxt "SettingsFrame"
+msgid "Notifications"
+msgstr "Notifications"
+
+msgid "November"
+msgstr "novembre"
+
+msgid "ONNX Runtime missing: install the onnxruntime-cpu package"
+msgstr "ONNX Runtime absent : installer le paquet onnxruntime-cpu"
+
+msgctxt "PanelSettings"
+msgid "OUTPUT"
+msgstr "SORTIE"
+
+msgid "October"
+msgstr "octobre"
+
+msgctxt "PanelSettings"
+msgid "Off"
+msgstr "Désactivé"
+
+msgid ""
+"Off. When on, it removes the trash and the cache older than 30 days every "
+"day."
+msgstr ""
+"Coupé. Activé, il retire chaque jour la corbeille et le cache de plus de 30 "
+"jours."
+
+msgid ""
+"Off. When on, the system updates itself once a day, after a snapshot, unless "
+"an Arch news item asks for a manual intervention."
+msgstr ""
+"Coupée. Allumée, le système se met à jour une fois par jour, après un "
+"instantané, sauf si une actualité d'Arch demande une intervention manuelle."
+
+msgid ""
+"Off. When on, your devices linked through Tailscale see and control this "
+"screen (VNC), with this account's user name and password."
+msgstr ""
+"Coupé. Activé, vos appareils reliés par Tailscale voient et pilotent cet "
+"écran (VNC), avec l'identifiant et le mot de passe de ce compte."
+
+msgid "Off: no rollback possible from Settings."
+msgstr "Coupé : aucun retour possible depuis Réglages."
+
+msgid "Off: nothing is measured."
+msgstr "Coupé : rien n'est mesuré."
+
+msgid "Off: nothing runs in the background"
+msgstr "Désactivé : rien ne tourne en arrière-plan"
+
+msgctxt "PanelSettings"
+msgid "Off: nothing runs in the background."
+msgstr "Désactivé : rien ne tourne en arrière-plan."
+
+#, rust-format
+msgid ""
+"Off: nothing runs. On, apps set to the SOCKS proxy {} go out through the Tor "
+"network."
+msgstr ""
+"Coupé : rien ne tourne. Allumé, les applications réglées sur le proxy SOCKS "
+"{} sortent par le réseau Tor."
+
+msgctxt "PanelSettings"
+msgid "Off: the computer accepts incoming connections"
+msgstr "Inactif : l'ordinateur accepte les connexions entrantes"
+
+msgctxt "PanelSettings"
+msgid "Off: the server's classic proposals"
+msgstr "Désactivé : propositions classiques du serveur"
+
+msgctxt "PanelSettings"
+msgid "On"
+msgstr "Activé"
+
+msgid "On (experimental)"
+msgstr "Activé (expérimental)"
+
+msgid "On demand"
+msgstr "À la demande"
+
+msgid "On mains power: nothing is measured."
+msgstr "Sur secteur : rien n'est mesuré."
+
+msgctxt "History"
+msgid "On while a window is full screen"
+msgstr "Actif tant qu'une fenêtre est en plein écran"
+
+msgid ""
+"On, waiting for Tailscale: nothing listens until Tailscale is connected."
+msgstr ""
+"Activé, en attente de Tailscale : rien n'écoute tant que Tailscale n'est pas "
+"connecté."
+
+#. ⚠️ Order = acc-toggle index (access.rs TOGGLE_*).
+msgctxt "PanelSettings"
+msgid "On-screen keyboard"
+msgstr "Clavier visuel"
+
+msgid "On-screen keyboard (open or close)"
+msgstr "Clavier visuel (ouvrir ou fermer)"
+
+#, rust-format
+msgid ""
+"On. Address {}:{}, reserved to your Tailscale network. User name “{}”, this "
+"account's password."
+msgstr ""
+"Activé. Adresse {}:{}, réservée à votre réseau Tailscale. Identifiant "
+"« {} », mot de passe de ce compte."
+
+#, rust-format
+msgid "On. Last pass {}: {}."
+msgstr "Allumée. Dernier passage {} : {}."
+
+#, rust-format
+msgid ""
+"On: Tor runs. Apps set to the SOCKS proxy {} go out through the Tor network."
+msgstr ""
+"Allumé : Tor tourne. Les applications réglées sur le proxy SOCKS {} sortent "
+"par le réseau Tor."
+
+msgctxt "PanelSettings"
+msgid ""
+"On: change any desktop shortcut by typing the new combination. Off, the "
+"original shortcuts come back; your choices are kept."
+msgstr ""
+"Activé : chaque raccourci du bureau se change en tapant la nouvelle "
+"combinaison. Coupé, les raccourcis d'origine reviennent ; vos choix sont "
+"gardés."
+
+msgid "On: first pass during the day."
+msgstr "Allumée : premier passage dans la journée."
+
+msgctxt "PanelSettings"
+msgid "On: incoming connections blocked"
+msgstr "Actif : connexions entrantes bloquées"
+
+msgctxt "PanelSettings"
+msgid ""
+"On: “Roll back” on a snapshot puts the system back in that state at the next "
+"start. Your files are not touched."
+msgstr ""
+"Activé : « Revenir » sur un instantané remet le système dans cet état au "
+"prochain démarrage. Vos fichiers ne sont pas touchés."
+
+msgid "Only display"
+msgstr "Seul écran"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Open a terminal"
+msgstr "Ouvrir un terminal"
+
+msgid "Open files"
+msgstr "Ouvrir les fichiers"
+
+msgid "Open settings"
+msgstr "Ouvrir les réglages"
+
+msgid "OpenVPN file to import"
+msgstr "Fichier OpenVPN à importer"
+
+msgid "Other devices"
+msgstr "Autres périphériques"
+
+msgctxt "PanelSettings"
+msgid "Output device, microphone, volume of each app and dictation language."
+msgstr ""
+"Appareil de sortie, micro, volume de chaque application et langue de dictée."
+
+msgctxt "PanelSettings"
+msgid "PAUSE"
+msgstr "PAUSE"
+
+#, rust-format
+msgid "PCI device {}:{}"
+msgstr "Appareil PCI {}:{}"
+
+msgid "PCI slot"
+msgstr "Emplacement PCI"
+
+msgid "PDF documents"
+msgstr "Documents PDF"
+
+msgctxt "PanelSettings"
+msgid "PERMISSIONS GIVEN"
+msgstr "AUTORISATIONS DONNÉES"
+
+msgctxt "PanelSettings"
+msgid "POWER PROFILE"
+msgstr "PROFIL D'ÉNERGIE"
+
+msgctxt "PanelSettings"
+msgid "PRINTERS"
+msgstr "IMPRIMANTES"
+
+msgctxt "PanelSettings"
+msgid "PRIVATE NETWORK (VPN)"
+msgstr "RÉSEAU PRIVÉ (VPN)"
+
+msgctxt "Dashboard"
+msgid "PROGRAM"
+msgstr "PROGRAMME"
+
+msgctxt "PanelSettings"
+msgid "PROXY"
+msgstr "PROXY"
+
+msgid "Package cache"
+msgstr "Cache des paquets"
+
+msgid "Pair"
+msgstr "Associer"
+
+msgid "Paired"
+msgstr "Appairé"
+
+msgid "Paired, out of range"
+msgstr "Associé, hors de portée"
+
+msgid "Pairing request: check the code on the phone"
+msgstr "Demande d'association : vérifiez le code sur le téléphone"
+
+msgid "Pairing requested: accept on the phone"
+msgstr "Association demandée : acceptez sur le téléphone"
+
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "Home"
+msgid "Password"
+msgstr "Mot de passe"
+
+#. Caption: the name « Password required » reads as a warning.
+msgctxt "PanelSettings"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "Password"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "PanelSettings"
+msgid "Password (at least 8 characters)"
+msgstr "Mot de passe (8 caractères au moins)"
+
+msgid "Password cancelled."
+msgstr "Mot de passe annulé."
+
+msgctxt "PanelSettings"
+msgid "Password for “{}”"
+msgstr "Mot de passe pour « {} »"
+
+msgid "Password refused by the network: check it and type it again."
+msgstr "Mot de passe refusé par le réseau : vérifiez-le et retapez-le."
+
+msgctxt "PanelSettings"
+msgid "Password required"
+msgstr "Mot de passe demandé"
+
+msgctxt "Dashboard"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "PanelSettings"
+msgid "Pause for 14 days"
+msgstr "Suspendre 14 jours"
+
+msgctxt "PanelSettings"
+msgid "Pause for 35 days"
+msgstr "Suspendre 35 jours"
+
+msgctxt "PanelSettings"
+msgid "Pause for 7 days"
+msgstr "Suspendre 7 jours"
+
+#, rust-format
+msgid "Paused until {}: no search and no automatic update until then."
+msgstr ""
+"En pause jusqu'au {} : aucune recherche ni mise à jour automatique d'ici là."
+
+msgid "Performance"
+msgstr "Performances"
+
+msgctxt "Dashboard"
+msgid "Performance"
+msgstr "Performances"
+
+msgid "Period"
+msgstr "point"
+
+msgid "Permission not removed."
+msgstr "Autorisation non retirée."
+
+msgctxt "PanelSettings"
+msgid "Phone"
+msgstr "Téléphone"
+
+msgctxt "SettingsFrame"
+msgid "Phone"
+msgstr "Téléphone"
+
+msgid "Pinned"
+msgstr "Épinglé"
+
+msgctxt "Dashboard"
+msgid "Play"
+msgstr "Lecture"
+
+msgid "Play or pause"
+msgstr "Lecture ou pause"
+
+msgctxt "Bar"
+msgid "Play or pause: {}"
+msgstr "Lecture ou pause : {}"
+
+msgctxt "PanelSettings"
+msgid "Plug in an external disk formatted as btrfs."
+msgstr "Branchez un disque externe formaté en btrfs."
+
+msgctxt "PanelSettings"
+msgid "Pointer size"
+msgstr "Taille du pointeur"
+
+msgctxt "PanelSettings"
+msgid "Pointer speed"
+msgstr "Vitesse du pointeur"
+
+msgid "Polish"
+msgstr "Polonais"
+
+msgid "Portrait"
+msgstr "Portrait"
+
+msgid "Portrait (flipped)"
+msgstr "Portrait retourné"
+
+msgid "Portugal"
+msgstr "Portugal"
+
+msgid "Portuguese"
+msgstr "Portugais"
+
+msgctxt "PanelSettings"
+msgid "Position"
+msgstr "Position"
+
+msgctxt "PanelSettings"
+msgid "Post-quantum encryption"
+msgstr "Chiffrement post-quantique"
+
+msgid "Power"
+msgstr "Alimentation"
+
+msgctxt "Bar"
+msgid "Power"
+msgstr "Alimentation"
+
+msgctxt "PanelSettings"
+msgid "Power"
+msgstr "Alimentation"
+
+msgctxt "SettingsFrame"
+msgid "Power"
+msgstr "Alimentation"
+
+msgid "Power saver"
+msgstr "Économie d'énergie"
+
+msgid "Power: a number key  ·  / to change mode"
+msgstr "Alimentation : une touche chiffre  ·  / pour changer de mode"
+
+msgid "Power: the battery could not be read (UPower)."
+msgstr "Alimentation : la batterie n'a pas pu être lue (UPower)."
+
+msgid "Power: the power profile service is not responding."
+msgstr "Alimentation : le service des profils d'énergie ne répond pas."
+
+msgid "Power: the power source could not be read (UPower)."
+msgstr "Alimentation : l'alimentation n'a pas pu être lue (UPower)."
+
+msgid "Preparing dictation…"
+msgstr "Préparation de la dictée…"
+
+msgid "Preparing preview…"
+msgstr "Aperçu en préparation…"
+
+msgid "Preparing the video as an animated wallpaper…"
+msgstr "Préparation de la vidéo en fond animé…"
+
+msgid "Preview"
+msgstr "Aperçu"
+
+msgid "Previews of images and videos, made again when a folder is reopened."
+msgstr "Aperçus des images et des vidéos, recréés quand on rouvre un dossier."
+
+msgctxt "PanelSettings"
+msgid "Previous FreeSync of {}"
+msgstr "FreeSync précédent de {}"
+
+msgctxt "PanelSettings"
+msgid "Previous GPU for {}"
+msgstr "Carte précédente pour {}"
+
+msgctxt "PanelSettings"
+msgid "Previous HDR of {}"
+msgstr "HDR précédent de {}"
+
+msgctxt "Home"
+msgid "Previous account"
+msgstr "Compte précédent"
+
+msgctxt "PanelSettings"
+msgid "Previous colour filter"
+msgstr "Filtre de couleur précédent"
+
+msgctxt "PanelSettings"
+msgid "Previous colours of {}"
+msgstr "Couleurs précédentes de {}"
+
+msgid "Previous desktop"
+msgstr "Bureau précédent"
+
+msgctxt "PanelSettings"
+msgid "Previous disk"
+msgstr "Disque précédent"
+
+msgctxt "PanelSettings"
+msgid "Previous gesture of the bottom-left corner"
+msgstr "Geste précédent du coin inférieur gauche"
+
+msgctxt "PanelSettings"
+msgid "Previous gesture of the bottom-right corner"
+msgstr "Geste précédent du coin inférieur droit"
+
+msgctxt "PanelSettings"
+msgid "Previous gesture of the top-left corner"
+msgstr "Geste précédent du coin supérieur gauche"
+
+msgctxt "PanelSettings"
+msgid "Previous gesture of the top-right corner"
+msgstr "Geste précédent du coin supérieur droit"
+
+msgctxt "PanelSettings"
+msgid "Previous interface font"
+msgstr "Police d'interface précédente"
+
+msgctxt "PanelSettings"
+msgid "Previous language"
+msgstr "Langue précédente"
+
+msgctxt "PanelSettings"
+msgid "Previous layout"
+msgstr "Disposition précédente"
+
+msgctxt "PanelSettings"
+msgid "Previous mode of {}"
+msgstr "Mode précédent de {}"
+
+msgctxt "PanelSettings"
+msgid "Previous position of {}"
+msgstr "Position précédente de {}"
+
+msgctxt "PanelSettings"
+msgid "Previous regional format"
+msgstr "Format régional précédent"
+
+msgctxt "PanelSettings"
+msgid "Previous rotation of {}"
+msgstr "Rotation précédente de {}"
+
+msgctxt "PanelSettings"
+msgid "Previous scale of {}"
+msgstr "Échelle précédente de {}"
+
+msgctxt "PanelSettings"
+msgid "Previous system"
+msgstr "Système précédent"
+
+msgctxt "PanelSettings"
+msgid "Previous terminal font"
+msgstr "Police du terminal précédente"
+
+msgid "Previous track"
+msgstr "Morceau précédent"
+
+msgctxt "Dashboard"
+msgid "Previous track"
+msgstr "Piste précédente"
+
+msgctxt "PanelSettings"
+msgid "Previous use of {}"
+msgstr "Utilisation précédente de {}"
+
+#, rust-format
+msgid "Print Screen{}"
+msgstr "Impr. écran{}"
+
+msgctxt "PanelSettings"
+msgid "Print job: {}"
+msgstr "Impression en attente : {}"
+
+msgid "Printer"
+msgstr "Imprimante"
+
+msgid "Printer added."
+msgstr "Imprimante ajoutée."
+
+msgid "Printer removed."
+msgstr "Imprimante retirée."
+
+msgid "Printer unreachable: address not found."
+msgstr "Imprimante injoignable : adresse introuvable."
+
+msgctxt "SettingsFrame"
+msgid "Printers"
+msgstr "Imprimantes"
+
+msgctxt "PanelSettings"
+msgid "Printers and scanners"
+msgstr "Imprimantes et scanners"
+
+msgid "Printing a test page…"
+msgstr "Impression d'une page de test…"
+
+msgctxt "PanelSettings"
+msgid "Priority"
+msgstr "Prioritaire"
+
+msgctxt "PanelSettings"
+msgid "Privacy"
+msgstr "Confidentialité"
+
+msgctxt "SettingsFrame"
+msgid "Privacy"
+msgstr "Confidentialité"
+
+msgctxt "SettingsFrame"
+msgid "Private network"
+msgstr "Réseau privé"
+
+msgctxt "PanelSettings"
+msgid "Private network and firewall"
+msgstr "Réseau privé et pare-feu"
+
+msgctxt "Dashboard"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "Dashboard"
+msgid "Processes  ›"
+msgstr "Processus  ›"
+
+msgid "Processor"
+msgstr "Processeur"
+
+msgctxt "Dashboard"
+msgid "Processor"
+msgstr "Processeur"
+
+msgid "Processor share since the panel opened, on battery."
+msgstr "Part du processeur depuis l'ouverture du panneau, sur batterie."
+
+msgid "Processors"
+msgstr "Processeurs"
+
+msgctxt "PanelSettings"
+msgid "Proxy address"
+msgstr "Adresse du proxy"
+
+msgctxt "PanelSettings"
+msgid "Proxy configuration script"
+msgstr "Script de configuration du proxy"
+
+msgctxt "PanelSettings"
+msgid "Proxy exceptions"
+msgstr "Exceptions du proxy"
+
+msgctxt "PanelSettings"
+msgid "Proxy port"
+msgstr "Port du proxy"
+
+msgctxt "PanelSettings"
+msgid "Proxy script address"
+msgstr "Adresse du script de proxy"
+
+msgctxt "PanelSettings"
+msgid "Proxy server"
+msgstr "Serveur proxy"
+
+msgid "Proxy: GTK apps settings not written (see the journal)."
+msgstr "Proxy : réglages des applis GTK non écrits (voir le journal)."
+
+msgid "Proxy: settings unreadable."
+msgstr "Proxy : réglages illisibles."
+
+#, rust-format
+msgid "Proxy: {}."
+msgstr "Proxy : {}."
+
+msgctxt "PanelSettings"
+msgid ""
+"Push the pointer into a corner of the screen to trigger its gesture. Corners "
+"between two screens stay inactive."
+msgstr ""
+"Poussez le pointeur dans un coin de l'écran pour déclencher son geste. Les "
+"coins entre deux écrans restent inactifs."
+
+msgctxt "PanelSettings"
+msgid "Put the computer to sleep after"
+msgstr "Mettre l'ordinateur en veille après"
+
+msgid "Quick settings"
+msgstr "Réglages rapides"
+
+msgctxt "PanelSettings"
+msgid "REGIONAL FORMAT"
+msgstr "FORMAT RÉGIONAL"
+
+msgctxt "PanelSettings"
+msgid "REMOTE DESKTOP"
+msgstr "BUREAU À DISTANCE"
+
+msgctxt "PanelSettings"
+msgid "RIGHT NOW"
+msgstr "EN CE MOMENT"
+
+msgctxt "PanelSettings"
+msgid "ROLLBACK"
+msgstr "RETOUR EN ARRIÈRE"
+
+msgctxt "LineVolume"
+msgid "Raise the volume of {}"
+msgstr "Monter le volume de {}"
+
+msgid "Read"
+msgstr "Lecture"
+
+msgctxt "PanelSettings"
+msgid "Reading the brightness…"
+msgstr "Lecture de la luminosité…"
+
+msgctxt "PanelSettings"
+msgid "Reading the disks…"
+msgstr "Lecture des disques…"
+
+msgid "Reading the fingerprint reader…"
+msgstr "Lecture du lecteur d'empreintes…"
+
+msgctxt "PanelSettings"
+msgid "Reading the hardware…"
+msgstr "Lecture du matériel…"
+
+msgid "Reading the services…"
+msgstr "Lecture des services…"
+
+msgid "Reading…"
+msgstr "Lecture…"
+
+msgctxt "PanelSettings"
+msgid "Reading…"
+msgstr "Lecture…"
+
+msgid "Ready"
+msgstr "Prête"
+
+msgid "Receive"
+msgstr "Réception"
+
+#, rust-format
+msgid "Recent file  ·  {}"
+msgstr "Fichier récent  ·  {}"
+
+msgctxt "PanelSettings"
+msgid ""
+"Recent printers (AirPrint, IPP Everywhere) install without a driver. The "
+"print service runs only while it is in use."
+msgstr ""
+"Les imprimantes récentes (AirPrint, IPP Everywhere) s'installent sans "
+"pilote. Le service d'impression ne tourne que pendant qu'on s'en sert."
+
+msgctxt "Dashboard"
+msgid "Record"
+msgstr "Enregistrer"
+
+msgctxt "folder"
+msgid "Recording"
+msgstr "Enregistrement"
+
+msgid "Recording failed"
+msgstr "Enregistrement impossible"
+
+msgid "Recording finished"
+msgstr "Enregistrement terminé"
+
+msgid "Recording interrupted"
+msgstr "Enregistrement interrompu"
+
+msgctxt "folder"
+msgid "Recordings"
+msgstr "Enregistrements"
+
+msgid "Red-green, green weak (deuteranopia)"
+msgstr "Rouge-vert, vert faible (deutéranopie)"
+
+msgid "Red-green, red weak (protanopia)"
+msgstr "Rouge-vert, rouge faible (protanopie)"
+
+msgctxt "PanelSettings"
+msgid "Reduce animations"
+msgstr "Réduire les animations"
+
+msgctxt "PanelSettings"
+msgid "Refresh"
+msgstr "Actualiser"
+
+msgid "Refused"
+msgstr "Refusée"
+
+msgid "Refused: this service needs administrator rights"
+msgstr "Refusé : ce service demande les droits d'administration"
+
+#, rust-format
+msgid "Refused: {}. Type another combination (Esc: cancel)."
+msgstr "Refusé : {}. Tapez une autre combinaison (Échap : annuler)."
+
+msgid "Regional format"
+msgstr "Format régional"
+
+msgctxt "PanelSettings"
+msgid "Regional format"
+msgstr "Format régional"
+
+msgctxt "PanelSettings"
+msgid "Remote desktop"
+msgstr "Bureau à distance"
+
+msgid "Remote desktop: the service could not be started."
+msgstr "Bureau à distance : le service n'a pas pu être démarré."
+
+msgid "Remote desktop: the service could not be stopped."
+msgstr "Bureau à distance : le service n'a pas pu être arrêté."
+
+msgctxt "PanelSettings"
+msgid "Remove"
+msgstr "Retirer"
+
+msgctxt "PanelSettings"
+msgid "Remove the administrator role"
+msgstr "Retirer le rôle d'administrateur"
+
+msgctxt "PanelSettings"
+msgid "Remove the administrator role: {}"
+msgstr "Retirer le rôle d'administrateur : {}"
+
+msgctxt "PanelSettings"
+msgid "Remove: {}"
+msgstr "Retirer : {}"
+
+msgctxt "PanelSettings"
+msgid "Remove: {} {}"
+msgstr "Retirer : {} {}"
+
+msgid "Removing the account"
+msgstr "Suppression du compte"
+
+msgid "Removing the printer…"
+msgstr "Retrait de l'imprimante…"
+
+msgctxt "PanelSettings"
+msgid "Rename"
+msgstr "Renommer"
+
+msgctxt "PanelSettings"
+msgid "Repeat rate"
+msgstr "Vitesse de répétition"
+
+msgid "Resize with the mouse"
+msgstr "Redimensionner à la souris"
+
+msgctxt "PanelSettings"
+msgid ""
+"Resolution, scale, rotation, FreeSync: tried at once, the previous one comes "
+"back by itself unless confirmed."
+msgstr ""
+"Résolution, échelle, rotation, FreeSync : essayés tout de suite, l'ancien "
+"revient seul sans confirmation."
+
+msgid "Restart"
+msgstr "Redémarrer"
+
+msgctxt "Dashboard"
+msgid "Restart"
+msgstr "Redémarrer"
+
+msgctxt "Home"
+msgid "Restart"
+msgstr "Redémarrer"
+
+msgid "Restart into Windows"
+msgstr "Redémarrer sur Windows"
+
+msgctxt "PanelSettings"
+msgid "Restart now"
+msgstr "Redémarrer maintenant"
+
+msgid "Restart when convenient"
+msgstr "Redémarrez quand cela vous convient"
+
+msgid "Restore or float the window"
+msgstr "Restaurer ou détacher la fenêtre"
+
+msgctxt "PanelSettings"
+msgid "Resume updates"
+msgstr "Reprendre les mises à jour"
+
+msgctxt "PanelSettings"
+msgid "Return to a snapshot"
+msgstr "Retour à un instantané"
+
+msgctxt "PanelSettings"
+msgid "Revert"
+msgstr "Rétablir"
+
+#, rust-format
+msgid "Right of {}"
+msgstr "À droite de {}"
+
+msgctxt "PanelSettings"
+msgid "Roll back"
+msgstr "Revenir"
+
+msgctxt "PanelSettings"
+msgid "Roll back: {}, {}"
+msgstr "Revenir : {}, {}"
+
+msgid "Rollback cancelled: nothing was changed."
+msgstr "Retour annulé : rien n'a été modifié."
+
+msgid ""
+"Rollback impossible here: this system is not installed on subvolumes. "
+"Nothing was changed."
+msgstr ""
+"Retour impossible ici : ce système n'est pas installé en sous-volumes. Rien "
+"n'a été modifié."
+
+msgid "Rollback to a snapshot"
+msgstr "Retour à un instantané"
+
+msgctxt "PanelSettings"
+msgid "Rotation"
+msgstr "Rotation"
+
+msgid "Run an application"
+msgstr "Exécuter une application"
+
+msgid "Running"
+msgstr "En cours"
+
+msgid "Russian"
+msgstr "Russe"
+
+msgctxt "PanelSettings"
+msgid "SCHEDULED DO NOT DISTURB"
+msgstr "NE PAS DÉRANGER PROGRAMMÉ"
+
+msgctxt "Dashboard"
+msgid "SCOPE"
+msgstr "LIEU"
+
+msgctxt "Dashboard"
+msgid "SERVICE"
+msgstr "SERVICE"
+
+msgctxt "PanelSettings"
+msgid "SHORTCUTS"
+msgstr "RACCOURCIS"
+
+msgctxt "PanelSettings"
+msgid "SIGN-IN OPTIONS"
+msgstr "OPTIONS DE CONNEXION"
+
+msgctxt "PanelSettings"
+msgid "SLEEP"
+msgstr "MISE EN VEILLE"
+
+msgctxt "PanelSettings"
+msgid "SLIDESHOW"
+msgstr "DIAPORAMA"
+
+msgctxt "Dashboard"
+msgid "SOUND"
+msgstr "SON"
+
+msgctxt "PanelSettings"
+msgid "STARTUP"
+msgstr "DÉMARRAGE"
+
+msgctxt "PanelSettings"
+msgid "STARTUP APPS"
+msgstr "APPLICATIONS AU DÉMARRAGE"
+
+msgctxt "Dashboard"
+msgid "STATUS"
+msgstr "ÉTAT"
+
+msgctxt "Dashboard"
+msgid "SYSTEM"
+msgstr "SYSTÈME"
+
+msgctxt "PanelSettings"
+msgid "SYSTEM LANGUAGE"
+msgstr "LANGUE DU SYSTÈME"
+
+msgctxt "PanelSettings"
+msgid "SYSTEM SNAPSHOTS"
+msgstr "INSTANTANÉS DU SYSTÈME"
+
+msgctxt "PanelSettings"
+msgid "SYSTEM SOUNDS"
+msgstr "SONS DU SYSTÈME"
+
+msgid "Saturday"
+msgstr "samedi"
+
+msgctxt "PanelSettings"
+msgid "Saved"
+msgstr "Enregistré"
+
+#, rust-format
+msgid "Saved: {}"
+msgstr "Enregistrées : {}"
+
+msgctxt "PanelSettings"
+msgid "Scale"
+msgstr "Échelle"
+
+msgctxt "PanelSettings"
+msgid "Scan"
+msgstr "Numériser"
+
+msgid "Scan done."
+msgstr "Numérisation faite."
+
+#, rust-format
+msgid "Scan saved: {}"
+msgstr "Numérisation enregistrée : {}"
+
+#, rust-format
+msgid "Scan {}.png"
+msgstr "Numérisation {}.png"
+
+msgctxt "PanelSettings"
+msgid "Scan: {}"
+msgstr "Numériser : {}"
+
+msgctxt "PanelSettings"
+msgid "Scanner: {}"
+msgstr "Scanner : {}"
+
+msgid "Scanning…"
+msgstr "Numérisation…"
+
+msgctxt "PanelSettings"
+msgid "Scheduled do not disturb"
+msgstr "Ne pas déranger programmé"
+
+msgctxt "PanelSettings"
+msgid "Scheduled night light"
+msgstr "Veilleuse programmée"
+
+msgctxt "PanelSettings"
+msgid "Screen reader"
+msgstr "Lecteur d'écran"
+
+msgid "Screen reader (turn on or off)"
+msgstr "Lecteur d'écran (allumer ou éteindre)"
+
+msgid "Screen sharing"
+msgstr "Partage d'écran"
+
+#, rust-format
+msgid "Screens connected but not used by the desktop: {}"
+msgstr "Écrans branchés mais non utilisés par le bureau : {}"
+
+msgctxt "folder"
+msgid "Screenshot"
+msgstr "Capture"
+
+msgid "Screenshot copied"
+msgstr "Capture copiée"
+
+msgid "Screenshot failed"
+msgstr "Capture impossible"
+
+msgid "Screenshots"
+msgstr "Captures d'écran"
+
+msgctxt "folder"
+msgid "Screenshots"
+msgstr "Captures"
+
+msgctxt "PanelSettings"
+msgid "Scroll speed"
+msgstr "Vitesse de défilement"
+
+msgctxt "Launcher"
+msgid "Search"
+msgstr "Recherche"
+
+msgctxt "PanelSettings"
+msgid "Search"
+msgstr "Rechercher"
+
+msgid "Search an open window"
+msgstr "Rechercher une fenêtre ouverte"
+
+msgctxt "PanelSettings"
+msgid "Search for a city or a region"
+msgstr "Chercher une ville ou une région"
+
+msgctxt "Dashboard"
+msgid "Search for a service"
+msgstr "Rechercher un service"
+
+msgctxt "PanelSettings"
+msgid "Search for a time zone"
+msgstr "Chercher un fuseau"
+
+msgid "Search for an application"
+msgstr "Rechercher une application"
+
+msgid "Search the clipboard"
+msgstr "Rechercher dans le presse-papiers"
+
+msgctxt "PanelSettings"
+msgid "Searching…"
+msgstr "Recherche…"
+
+msgctxt "Dashboard"
+msgid "See all  ›"
+msgstr "Tout voir  ›"
+
+msgid "See all open windows"
+msgstr "Voir toutes les fenêtres ouvertes"
+
+msgid "Send"
+msgstr "Envoyer"
+
+msgctxt "PanelSettings"
+msgid "Send a file"
+msgstr "Envoyer un fichier"
+
+msgid "Send the window to desktop 1 to 10"
+msgstr "Envoyer la fenêtre au bureau 1 à 10"
+
+msgid "Send the window to the left screen"
+msgstr "Envoyer la fenêtre sur l'écran de gauche"
+
+msgid "Send the window to the right screen"
+msgstr "Envoyer la fenêtre sur l'écran de droite"
+
+#, rust-format
+msgid "Send to {}"
+msgstr "Envoyer à {}"
+
+msgid "September"
+msgstr "septembre"
+
+msgctxt "PanelSettings"
+msgid "Server address"
+msgstr "Adresse du serveur"
+
+#, rust-format
+msgid "Server {}:{}"
+msgstr "Serveur {}:{}"
+
+msgctxt "Dashboard"
+msgid "Services"
+msgstr "Services"
+
+#, rust-format
+msgid "Services that failed: {}"
+msgstr "Services en échec : {}"
+
+msgid "Set by hand."
+msgstr "Réglée à la main."
+
+msgctxt "PanelSettings"
+msgid "Set the time automatically"
+msgstr "Régler l'heure automatiquement"
+
+msgid "Setting the default printer…"
+msgstr "Choix de l'imprimante par défaut…"
+
+msgid "Settings"
+msgstr "Réglages"
+
+msgctxt "PanelSettings"
+msgid "Settings"
+msgstr "Réglages"
+
+msgctxt "SettingsFrame"
+msgid "Settings"
+msgstr "Réglages"
+
+#, rust-format
+msgid "Shared: “{}”"
+msgstr "Partagé : « {} »"
+
+msgid "Shift"
+msgstr "Maj"
+
+msgid "Shortcuts unreadable: hyprland.lua not found."
+msgstr "Raccourcis illisibles : hyprland.lua introuvable."
+
+msgid "Shortcuts: type a word"
+msgstr "Raccourcis : tape un mot"
+
+msgctxt "PanelSettings"
+msgid "Shorter interval"
+msgstr "Intervalle plus court"
+
+msgid "Show"
+msgstr "Voir"
+
+msgid "Show desktop"
+msgstr "Afficher le bureau"
+
+msgid "Show the desktop (and come back)"
+msgstr "Montrer le bureau (et revenir)"
+
+msgctxt "GroupNotifs"
+msgid "Show the others: {}"
+msgstr "Afficher les autres : {}"
+
+msgid "Show this help"
+msgstr "Afficher cette aide"
+
+msgid "Shut down"
+msgstr "Éteindre"
+
+msgctxt "Home"
+msgid "Shut down"
+msgstr "Éteindre"
+
+msgid "Sign in"
+msgstr "Connexion"
+
+msgctxt "Home"
+msgid "Sign in"
+msgstr "Se connecter"
+
+msgctxt "PanelSettings"
+msgid "Sign in"
+msgstr "Se connecter"
+
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+msgctxt "PanelSettings"
+msgid "Sign out now"
+msgstr "Se déconnecter maintenant"
+
+msgctxt "PanelSettings"
+msgid "Sign-in, important alert, USB drive plugged in."
+msgstr "Connexion, alerte importante, clé USB branchée."
+
+msgctxt "PanelSettings"
+msgid "Slideshow"
+msgstr "Diaporama"
+
+msgctxt "PanelSettings"
+msgid "Smaller pointer"
+msgstr "Pointeur plus petit"
+
+msgctxt "PanelSettings"
+msgid "Smaller text"
+msgstr "Texte plus petit"
+
+msgid "Snap the window to the bottom"
+msgstr "Placer la fenêtre en bas"
+
+msgid "Snap the window to the left"
+msgstr "Placer la fenêtre à gauche"
+
+msgid "Snap the window to the right"
+msgstr "Placer la fenêtre à droite"
+
+msgid "Snap the window to the top"
+msgstr "Placer la fenêtre en haut"
+
+msgid "Snapshots unreadable: snapper is not set up on this system."
+msgstr "Instantanés illisibles : snapper n'est pas configuré sur ce système."
+
+msgid "Software downloaded by updates. The installed versions are kept."
+msgstr ""
+"Logiciels téléchargés par les mises à jour. Les versions installées sont "
+"gardées."
+
+msgctxt "PanelSettings"
+msgid "Software search"
+msgstr "Recherche de logiciels"
+
+msgid "Something does not work on this computer"
+msgstr "Quelque chose ne fonctionne pas sur cet ordinateur"
+
+msgctxt "Dashboard"
+msgid "Sort by CPU"
+msgstr "Trier par processeur"
+
+msgctxt "Dashboard"
+msgid "Sort by GPU"
+msgstr "Trier par carte graphique"
+
+msgctxt "Dashboard"
+msgid "Sort by disk"
+msgstr "Trier par disque"
+
+msgctxt "Dashboard"
+msgid "Sort by memory"
+msgstr "Trier par mémoire"
+
+msgid "Sound"
+msgstr "Son"
+
+msgctxt "PanelSettings"
+msgid "Sound"
+msgstr "Son"
+
+msgctxt "SettingsFrame"
+msgid "Sound"
+msgstr "Son"
+
+msgid "Sound output unreachable"
+msgstr "Sortie son injoignable"
+
+msgid "Sound output unreachable (PipeWire)"
+msgstr "Sortie son injoignable (PipeWire)"
+
+msgid "Space"
+msgstr "Espace"
+
+msgctxt "Preview"
+msgid "Space or Esc: close   ·   Enter: open"
+msgstr "Espace ou Échap : fermer   ·   Entrée : ouvrir"
+
+msgctxt "PanelSettings"
+msgid ""
+"Space used on each disk, and what can be freed without losing anything "
+"important."
+msgstr ""
+"Place occupée sur chaque disque, et ce qu'on peut libérer sans rien perdre "
+"d'important."
+
+msgid "Spain"
+msgstr "Espagne"
+
+msgid "Spanish"
+msgstr "Espagnol"
+
+msgid "Speakers"
+msgstr "Haut-parleurs"
+
+msgid "Speak…"
+msgstr "Parlez…"
+
+msgctxt "Dashboard"
+msgid "Start"
+msgstr "Démarrer"
+
+msgctxt "PanelSettings"
+msgid "Start"
+msgstr "Début"
+
+msgctxt "Dashboard"
+msgid "Start at login: {}"
+msgstr "Lancer au démarrage : {}"
+
+msgctxt "PanelSettings"
+msgid "Start earlier"
+msgstr "Début plus tôt"
+
+msgctxt "PanelSettings"
+msgid "Start later"
+msgstr "Début plus tard"
+
+msgid "Start or stop screen recording"
+msgstr "Démarrer ou arrêter l'enregistrement de l'écran"
+
+msgctxt "Dashboard"
+msgid "Start the service at boot"
+msgstr "Lancer le service au démarrage"
+
+msgid "Starting the sharing…"
+msgstr "Démarrage du partage…"
+
+msgid "Starting…"
+msgstr "Démarrage…"
+
+msgctxt "Dashboard"
+msgid "Startup"
+msgstr "Démarrage"
+
+msgctxt "PanelSettings"
+msgid "Startup apps"
+msgstr "Applications au démarrage"
+
+msgid "Startup unchanged (password cancelled)."
+msgstr "Démarrage inchangé (mot de passe annulé)."
+
+#, rust-format
+msgid "Stick “{}” ejected"
+msgstr "Clé « {} » éjectée"
+
+#, rust-format
+msgid "Stick “{}” mounted"
+msgstr "Clé « {} » montée"
+
+#, rust-format
+msgid "Stick “{}” removed without being ejected"
+msgstr "Clé « {} » retirée sans être éjectée"
+
+msgctxt "Dashboard"
+msgid "Stop"
+msgstr "Arrêter"
+
+msgctxt "Dashboard"
+msgid "Stop  {}"
+msgstr "Arrêter  {}"
+
+msgctxt "Bar"
+msgid "Stop recording"
+msgstr "Arrêter l'enregistrement"
+
+msgid "Stopped"
+msgstr "Arrêté"
+
+msgid "Stopping the sharing…"
+msgstr "Arrêt du partage…"
+
+msgid "Stopping…"
+msgstr "Arrêt…"
+
+msgctxt "PanelSettings"
+msgid "Storage"
+msgstr "Stockage"
+
+msgctxt "SettingsFrame"
+msgid "Storage"
+msgstr "Stockage"
+
+msgid "Storage controllers"
+msgstr "Contrôleurs de stockage"
+
+msgctxt "PanelSettings"
+msgid "Stronger magnifier"
+msgstr "Loupe plus forte"
+
+msgid "Sunday"
+msgstr "dimanche"
+
+msgid "Swap"
+msgstr "Échange"
+
+msgid "Swiss"
+msgstr "Suisse"
+
+msgid "Switch to the next window"
+msgstr "Passer à la fenêtre suivante"
+
+msgid "Switzerland"
+msgstr "Suisse"
+
+msgid "Synchronised through the Internet."
+msgstr "Synchronisée par Internet."
+
+msgid "System"
+msgstr "Système"
+
+msgid "System apps"
+msgstr "Applis du système"
+
+msgid "System devices"
+msgstr "Périphériques système"
+
+msgid "System disk"
+msgstr "Disque du système"
+
+msgid "System language"
+msgstr "Langue du système"
+
+msgctxt "PanelSettings"
+msgid "System language"
+msgstr "Langue du système"
+
+msgctxt "PanelSettings"
+msgid ""
+"System software, from Arch's official repositories. A snapshot is taken "
+"before and after each update: you can always go back."
+msgstr ""
+"Logiciels du système, depuis les dépôts officiels d'Arch. Un instantané est "
+"pris avant et après chaque mise à jour : on peut toujours revenir en arrière."
+
+msgctxt "PanelSettings"
+msgid "System sounds"
+msgstr "Sons du système"
+
+msgctxt "PanelSettings"
+msgid "System started by default"
+msgstr "Système démarré par défaut"
+
+msgid "System update"
+msgstr "Mise à jour du système"
+
+msgctxt "PanelSettings"
+msgid "TIME ZONE"
+msgstr "FUSEAU HORAIRE"
+
+msgctxt "PanelSettings"
+msgid "TOR NETWORK"
+msgstr "RÉSEAU TOR"
+
+msgctxt "PanelSettings"
+msgid "Tap to click"
+msgstr "Toucher le pavé pour cliquer"
+
+msgid "Task manager"
+msgstr "Gestionnaire des tâches"
+
+msgctxt "PanelSettings"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "PanelSettings"
+msgid "Test page"
+msgstr "Page de test"
+
+msgid "Test page sent."
+msgstr "Page de test envoyée."
+
+msgctxt "PanelSettings"
+msgid "Test page: {}"
+msgstr "Page de test : {}"
+
+msgid "Text"
+msgstr "Texte"
+
+#, rust-format
+msgid "Text  ·  {}"
+msgstr "Texte  ·  {}"
+
+msgid "Text copied"
+msgstr "Texte copié"
+
+msgctxt "PanelSettings"
+msgid "Text size"
+msgstr "Taille du texte"
+
+msgid "The AI could not answer."
+msgstr "L'IA n'a pas pu répondre."
+
+msgid "The AI is writing…"
+msgstr "L'IA écrit…"
+
+msgid "The Settings window could not open."
+msgstr "La fenêtre des Réglages n'a pas pu s'ouvrir."
+
+msgid "The Tor setting could not be saved."
+msgstr "Le réglage de Tor n'a pas pu être enregistré."
+
+msgid "The action failed (detail in the journal)"
+msgstr "L'action a échoué (détail dans le journal)"
+
+msgid "The automatic cleanup could not be scheduled."
+msgstr "Le nettoyage automatique n'a pas pu être programmé."
+
+msgid "The automatic cleanup setting could not be saved."
+msgstr "Le réglage du nettoyage automatique n'a pas pu être enregistré."
+
+msgid "The automatic update could not be scheduled."
+msgstr "La mise à jour automatique n'a pas pu être programmée."
+
+msgid "The automatic update setting could not be saved."
+msgstr "Le réglage de la mise à jour automatique n'a pas pu être enregistré."
+
+msgid "The backup setting failed."
+msgstr "Le réglage de la sauvegarde a échoué."
+
+msgid "The battery use setting could not be saved."
+msgstr "Le réglage de l'usage de la batterie n'a pas pu être enregistré."
+
+msgid "The camera cannot be changed."
+msgstr "Impossible de changer la caméra."
+
+msgid "The camera could not be changed."
+msgstr "La caméra n'a pas pu être changée."
+
+msgid "The change cannot be started."
+msgstr "Impossible de lancer le changement."
+
+msgid "The characters “:” and line break are refused."
+msgstr "Les caractères « : » et retour à la ligne sont refusés."
+
+msgid "The clipboard history could not be cleared."
+msgstr "L'historique du presse-papiers n'a pas pu être effacé."
+
+msgid "The clipboard history is unavailable."
+msgstr "L'historique du presse-papiers est indisponible."
+
+msgid "The colour filter could not be saved."
+msgstr "Le filtre de couleur n'a pas pu être enregistré."
+
+msgid "The computer cannot be shut down."
+msgstr "Impossible d'éteindre l'ordinateur."
+
+msgid "The computer could not restart."
+msgstr "L'ordinateur n'a pas pu redémarrer."
+
+msgid "The computer name cannot be empty."
+msgstr "Le nom de l'ordinateur ne peut pas être vide."
+
+msgid "The computer name cannot start or end with a hyphen or a dot."
+msgstr ""
+"Le nom de l'ordinateur ne peut ni commencer ni finir par un tiret ou un "
+"point."
+
+msgid "The computer name is limited to 64 characters."
+msgstr "Le nom de l'ordinateur est limité à 64 caractères."
+
+msgid ""
+"The computer name takes only letters without accents, digits and hyphens."
+msgstr ""
+"Le nom de l'ordinateur ne prend que des lettres sans accents, des chiffres "
+"et des tirets."
+
+msgid "The custom shortcuts could not be applied."
+msgstr "Les raccourcis personnalisés n'ont pas pu être appliqués."
+
+msgid "The custom shortcuts setting could not be saved."
+msgstr "Le réglage des raccourcis personnalisés n'a pas pu être enregistré."
+
+msgid "The default application cannot be saved."
+msgstr "Impossible d'enregistrer l'application par défaut."
+
+msgid "The default printer could not be set."
+msgstr "L'imprimante par défaut n'a pas pu être choisie."
+
+msgid "The desktop (Hyprland) does not answer."
+msgstr "Le bureau (Hyprland) ne répond pas."
+
+msgctxt "PanelSettings"
+msgid "The desktop changes card at the next session."
+msgstr "Le bureau change de carte à la prochaine session."
+
+#, rust-format
+msgid "The desktop configuration has errors: {}"
+msgstr "La configuration du bureau contient des erreurs : {}"
+
+msgid ""
+"The desktop did not start last time: the backup desktop opens instead. "
+"Restart the computer to try again."
+msgstr ""
+"Le bureau n'a pas démarré la dernière fois : le bureau de secours s'ouvre à "
+"la place. Redémarrez l'ordinateur pour réessayer."
+
+#, rust-format
+msgid "The desktop holds graphics cards it should leave free: {}"
+msgstr ""
+"Le bureau occupe des cartes graphiques qu'il devrait laisser libres : {}"
+
+msgid "The desktop's graphics card could not be saved."
+msgstr "La carte graphique du bureau n'a pas pu être enregistrée."
+
+msgid "The disk service (udisks2) is not responding."
+msgstr "Le service des disques (udisks2) ne répond pas."
+
+msgid "The display setting could not be applied."
+msgstr "Le réglage de l'écran n'a pas pu être appliqué."
+
+msgid "The displays could not be read."
+msgstr "Les écrans n'ont pas pu être lus."
+
+msgid "The do not disturb schedule could not be saved."
+msgstr "L'horaire de « Ne pas déranger » n'a pas pu être enregistré."
+
+msgctxt "PanelSettings"
+msgid "The dock always stays visible."
+msgstr "Le dock reste toujours visible."
+
+msgctxt "PanelSettings"
+msgid ""
+"The dock folds away when a window covers it; push the pointer to the bottom "
+"edge to bring it back."
+msgstr ""
+"Le dock se replie quand une fenêtre le recouvre ; poussez le pointeur contre "
+"le bord bas pour le faire revenir."
+
+msgid "The dock setting could not be saved."
+msgstr "Le réglage du dock n'a pas pu être enregistré."
+
+msgid "The file chooser does not open (desktop portal missing)."
+msgstr "Le choix des fichiers ne s'ouvre pas (portail du bureau absent)."
+
+msgid "The fingerprint enrolment could not be started."
+msgstr "L'enregistrement de l'empreinte n'a pas pu démarrer."
+
+msgid "The fingerprint reader could not be read."
+msgstr "Le lecteur d'empreintes n'a pas pu être lu."
+
+msgid "The fingerprint service (fprintd) is not installed."
+msgstr "Le service d'empreintes (fprintd) n'est pas installé."
+
+msgid ""
+"The fingerprint was not saved. Try again and touch the reader several times."
+msgstr ""
+"L'empreinte n'a pas été enregistrée. Réessayez en touchant le lecteur "
+"plusieurs fois."
+
+msgctxt "PanelSettings"
+msgid ""
+"The firewall blocks every incoming connection you did not ask for. The "
+"private network (VPN) encrypts your traffic up to the chosen server. The "
+"proxy routes your connections through an intermediate server (company, "
+"school)."
+msgstr ""
+"Le pare-feu bloque toute connexion entrante non demandée. Le réseau privé "
+"(VPN) chiffre votre trafic jusqu'au serveur choisi. Le proxy fait passer vos "
+"connexions par un serveur intermédiaire (entreprise, école)."
+
+msgid "The firewall could not be changed."
+msgstr "Le pare-feu n'a pas pu être changé."
+
+msgctxt "PanelSettings"
+msgid "The folder's images follow the order of their names (videos left out)."
+msgstr ""
+"Les images du dossier défilent dans l'ordre de leur nom (vidéos écartées)."
+
+msgid "The graphics card choice could not be saved."
+msgstr "Le choix de la carte graphique n'a pas pu être enregistré."
+
+msgid "The hot corners setting could not be saved."
+msgstr "Le réglage des coins actifs n'a pas pu être enregistré."
+
+msgid "The installed fonts are not read yet."
+msgstr "Les polices installées ne sont pas encore lues."
+
+msgid "The installed fonts could not be read."
+msgstr "Les polices installées n'ont pas pu être lues."
+
+#, rust-format
+msgid "The last backup failed ({}). Is the disk plugged in?"
+msgstr "La dernière sauvegarde a échoué ({}). Le disque est-il branché ?"
+
+msgid "The linked phone is not responding."
+msgstr "Le téléphone relié ne répond pas."
+
+msgid "The live captions setting could not be saved."
+msgstr "Le réglage des sous-titres en direct n'a pas pu être enregistré."
+
+#, rust-format
+msgid ""
+"The local AI is not responding ({}). Address and model: ~/.config/coquille/"
+"ia.conf."
+msgstr ""
+"L'IA locale ne répond pas ({}). Adresse et modèle : ~/.config/coquille/"
+"ia.conf."
+
+msgid "The login service is not responding."
+msgstr "Le service de connexion ne répond pas."
+
+msgid "The login service stopped: try again."
+msgstr "Le service de connexion s'est arrêté : réessayez."
+
+msgid "The main display could not change."
+msgstr "L'écran principal n'a pas pu changer."
+
+msgid "The model could not be downloaded (network?)"
+msgstr "Téléchargement du modèle impossible (réseau ?)"
+
+#, rust-format
+msgid "The model could not be installed (tar, code {})"
+msgstr "Installation du modèle impossible (tar, code {})"
+
+msgid "The mouse and keyboard setting could not be applied."
+msgstr "Le réglage de la souris et du clavier n'a pas pu être appliqué."
+
+msgid "The night light could not change."
+msgstr "La veilleuse n'a pas pu changer."
+
+msgid "The night light setting could not be saved."
+msgstr "Le réglage de la veilleuse n'a pas pu être enregistré."
+
+msgid "The on-screen keyboard could not be opened or closed."
+msgstr "Le clavier visuel n'a pas pu être ouvert ou fermé."
+
+msgid "The package manager cannot be started."
+msgstr "Impossible de lancer le gestionnaire de paquets."
+
+msgid "The password service stopped: try again."
+msgstr "Le service de mot de passe s'est arrêté : réessayez."
+
+msgctxt "PanelSettings"
+msgid ""
+"The people who use the computer. An administrator can install apps and "
+"change the system settings."
+msgstr ""
+"Les personnes qui utilisent l'ordinateur. Un administrateur peut installer "
+"des applis et changer les réglages du système."
+
+msgid "The permission service is not responding."
+msgstr "Le service des autorisations ne répond pas."
+
+msgid "The phone did not receive the files."
+msgstr "Le téléphone n'a pas reçu les fichiers."
+
+#, rust-format
+msgid "The phone refused ({})."
+msgstr "Le téléphone a refusé ({})."
+
+msgid "The printer could not be added."
+msgstr "L'imprimante n'a pas pu être ajoutée."
+
+msgid "The printer could not be removed."
+msgstr "L'imprimante n'a pas pu être retirée."
+
+msgid "The printing service cannot be started."
+msgstr "Impossible de lancer le service d'impression."
+
+msgctxt "PanelSettings"
+msgid ""
+"The profile trades processor speed against power use. Delays count from the "
+"last action."
+msgstr ""
+"Le profil règle la vitesse du processeur contre sa consommation. Les délais "
+"comptent depuis le dernier geste."
+
+msgid "The proxy could not be applied."
+msgstr "Le proxy n'a pas pu être appliqué."
+
+msgid "The question could not be sent (curl missing?)."
+msgstr "La question n'a pas pu partir (curl absent ?)."
+
+msgid "The recorder could not start."
+msgstr "L'enregistreur n'a pas pu démarrer."
+
+msgid "The remote desktop setting could not be saved."
+msgstr "Le réglage du bureau à distance n'a pas pu être enregistré."
+
+msgid "The reply could not be sent to the system."
+msgstr "La réponse n'a pas pu être envoyée au système."
+
+msgid "The request could not be sent to the system."
+msgstr "La demande n'a pas pu être envoyée au système."
+
+msgid "The rollback cannot be started: nothing was changed."
+msgstr "Impossible de lancer le retour : rien n'a été modifié."
+
+msgid "The rollback failed: the current system stayed in place."
+msgstr "Le retour a échoué : le système actuel est resté en place."
+
+msgctxt "PanelSettings"
+msgid "The same, a second time"
+msgstr "Le même, une seconde fois"
+
+msgid "The scan failed."
+msgstr "La numérisation a échoué."
+
+msgid "The screen reader setting could not be saved."
+msgstr "Le réglage du lecteur d'écran n'a pas pu être enregistré."
+
+msgid "The screenshot holds no readable text."
+msgstr "La capture ne contient pas de texte lisible."
+
+msgid "The search failed."
+msgstr "La recherche a échoué."
+
+msgid "The search failed: check the Internet connection."
+msgstr "La recherche a échoué : vérifiez la connexion à Internet."
+
+msgid "The service manager is not responding"
+msgstr "Le gestionnaire des services ne répond pas"
+
+msgid "The setting cannot be started."
+msgstr "Impossible de lancer le réglage."
+
+msgid "The shortcut capture could not end."
+msgstr "La saisie du raccourci n'a pas pu se terminer."
+
+msgid "The shortcut capture could not start."
+msgstr "La saisie du raccourci n'a pas pu commencer."
+
+msgid "The shortcut could not be applied."
+msgstr "Le raccourci n'a pas pu être appliqué."
+
+msgid "The sleep setting could not be applied."
+msgstr "Le réglage de la mise en veille n'a pas pu être appliqué."
+
+msgid "The sleep setting could not be saved."
+msgstr "Le réglage de la mise en veille n'a pas pu être enregistré."
+
+msgid "The slideshow could not be scheduled."
+msgstr "Le diaporama n'a pas pu être programmé."
+
+msgid "The slideshow could not change."
+msgstr "Le diaporama n'a pas pu changer."
+
+msgid "The snapshot rollback setting could not be saved."
+msgstr "Le réglage du retour à un instantané n'a pas pu être enregistré."
+
+msgid "The sound (PipeWire) is not responding."
+msgstr "Le son (PipeWire) ne répond pas."
+
+msgid "The sound service cannot be reached."
+msgstr "Le service du son est injoignable."
+
+msgid "The stick is already open."
+msgstr "La clé est déjà ouverte."
+
+msgid "The storage cannot be measured."
+msgstr "Impossible de mesurer le stockage."
+
+msgid "The system is up to date. A snapshot was taken before."
+msgstr "Le système est à jour. Un instantané a été pris avant."
+
+msgid "The system refused the operation."
+msgstr "Le système a refusé l'opération."
+
+msgid "The system sounds setting could not be saved."
+msgstr "Le réglage des sons du système n'a pas pu être enregistré."
+
+msgid "The system started by default could not be changed."
+msgstr "Le système démarré par défaut n'a pas pu être changé."
+
+msgid "The system's password service is not responding."
+msgstr "Le service de mot de passe du système ne répond pas."
+
+msgid "The test page could not be sent."
+msgstr "La page de test n'a pas pu être envoyée."
+
+msgid "The two passwords differ."
+msgstr "Les deux mots de passe sont différents."
+
+msgid "The update failed. The system stayed as it was before (snapshot taken)."
+msgstr ""
+"La mise à jour a échoué. Le système est resté dans l'état d'avant "
+"(instantané pris)."
+
+msgid "The update pause could not be saved."
+msgstr "La pause des mises à jour n'a pas pu être enregistrée."
+
+msgid "The update search cannot be started."
+msgstr "Impossible de lancer la recherche des mises à jour."
+
+msgid "The wallpaper could not be saved."
+msgstr "Le fond d'écran n'a pas pu être enregistré."
+
+msgid "The wallpaper could not change."
+msgstr "Le fond d'écran n'a pas pu changer."
+
+msgid "The window look setting could not be applied."
+msgstr "Le réglage de l'apparence des fenêtres n'a pas pu être appliqué."
+
+msgid "This accessibility setting could not be applied."
+msgstr "Ce réglage d'accessibilité n'a pas pu être appliqué."
+
+msgid "This accessibility setting could not be saved."
+msgstr "Ce réglage d'accessibilité n'a pas pu être enregistré."
+
+msgid "This account name already exists."
+msgstr "Ce nom de compte existe déjà."
+
+msgid ""
+"This disk cannot take the backup (it must be formatted in btrfs, and "
+"external)."
+msgstr ""
+"Ce disque ne peut pas recevoir la sauvegarde (il doit être formaté en btrfs, "
+"et externe)."
+
+msgid "This font could not be applied."
+msgstr "Cette police n'a pas pu être appliquée."
+
+msgid "This item could not be pinned."
+msgstr "Cet élément n'a pas pu être épinglé."
+
+msgid "This video could not be read."
+msgstr "Cette vidéo n'a pas pu être lue."
+
+msgid "Thumbnails"
+msgstr "Miniatures"
+
+msgid "Thursday"
+msgstr "jeudi"
+
+msgid "Time zone"
+msgstr "Fuseau horaire"
+
+msgctxt "PanelSettings"
+msgid ""
+"Time zone and language change at once. Open applications follow the language "
+"at the next sign-in."
+msgstr ""
+"Le fuseau horaire et la langue changent tout de suite. Les applications "
+"ouvertes suivent la langue à la prochaine connexion."
+
+msgctxt "PanelSettings"
+msgid "Top-left corner"
+msgstr "Coin supérieur gauche"
+
+msgctxt "PanelSettings"
+msgid "Top-right corner"
+msgstr "Coin supérieur droit"
+
+msgctxt "PanelSettings"
+msgid "Tor network"
+msgstr "Réseau Tor"
+
+msgid "Tor: the service could not be started."
+msgstr "Tor : le service n'a pas pu démarrer."
+
+msgid "Tor: the service could not be stopped."
+msgstr "Tor : le service n'a pas pu s'arrêter."
+
+msgid "Total"
+msgstr "Totale"
+
+msgid ""
+"Touch the reader again and again, lifting your finger each time, until it is "
+"saved."
+msgstr ""
+"Touchez le lecteur encore et encore, en levant le doigt à chaque fois, "
+"jusqu'à l'enregistrement."
+
+msgid "Touch up"
+msgstr "Retoucher"
+
+msgid "Touchpads"
+msgstr "Pavés tactiles"
+
+msgid "Trash"
+msgstr "Corbeille"
+
+msgctxt "PanelSettings"
+msgid "Trust"
+msgstr "Faire confiance"
+
+msgid "Tuesday"
+msgstr "mardi"
+
+msgid "Turkish"
+msgstr "Turc"
+
+msgctxt "PanelSettings"
+msgid "Turn off"
+msgstr "Désactiver"
+
+msgctxt "PanelSettings"
+msgid "Turn off the displays after"
+msgstr "Éteindre les écrans après"
+
+msgctxt "PanelSettings"
+msgid "Turn on"
+msgstr "Activer"
+
+msgid "Turned off"
+msgstr "Éteint"
+
+msgid "Type"
+msgstr "Type"
+
+#, rust-format
+msgid "Type the new combination for “{}” (Esc: cancel)."
+msgstr "Tapez la nouvelle combinaison pour « {} » (Échap : annuler)."
+
+msgid ""
+"Type your question then Enter: this PC's AI answers here, nothing goes out "
+"to the Internet."
+msgstr ""
+"Tape ta question puis Entrée : l'IA de ce PC répond ici, rien ne sort sur "
+"Internet."
+
+msgid "UK English"
+msgstr "Anglais britannique"
+
+msgid "US English (QWERTY)"
+msgstr "Anglais américain (QWERTY)"
+
+msgid "USB controllers and hubs"
+msgstr "Contrôleurs et concentrateurs USB"
+
+#, rust-format
+msgid "USB device {}:{}"
+msgstr "Appareil USB {}:{}"
+
+msgid "USB sticks"
+msgstr "Clés USB"
+
+msgctxt "PanelSettings"
+msgid "Unblock"
+msgstr "Rétablir"
+
+msgctxt "PanelSettings"
+msgid "Unblock: {}"
+msgstr "Rétablir : {}"
+
+msgctxt "PanelSettings"
+msgid "Uninstall"
+msgstr "Désinstaller"
+
+msgctxt "PanelSettings"
+msgid "Uninstall {}"
+msgstr "Désinstaller {}"
+
+#, rust-format
+msgid "Uninstall: {}"
+msgstr "Désinstallation : {}"
+
+#, rust-format
+msgid "Uninstalling “{}”…"
+msgstr "Désinstallation de « {} »…"
+
+msgid "United Kingdom"
+msgstr "Royaume-Uni"
+
+msgid "United States"
+msgstr "États-Unis"
+
+msgid "Unknown"
+msgstr "Inconnue"
+
+msgctxt "LineTrack"
+msgid "Unmute {}"
+msgstr "Rétablir le son de {}"
+
+msgctxt "LineVolume"
+msgid "Unmute {}"
+msgstr "Rétablir le son de {}"
+
+msgid "Unpair"
+msgstr "Dissocier"
+
+msgctxt "PanelSettings"
+msgid "Update all"
+msgstr "Tout mettre à jour"
+
+msgid "Update cancelled: nothing was changed."
+msgstr "Mise à jour annulée : rien n'a été modifié."
+
+msgid "Update check failed"
+msgstr "Échec du contrôle de mise à jour"
+
+msgid "Update rolled back"
+msgstr "Mise à jour annulée"
+
+#, rust-format
+msgid ""
+"Updated: {}. They take effect at the next startup; nothing restarts by "
+"itself."
+msgstr ""
+"Mis à jour : {}. Ils prennent effet au prochain démarrage ; rien ne "
+"redémarre tout seul."
+
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgctxt "PanelSettings"
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgctxt "SettingsFrame"
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgid "Updates are paused: no search until the end of the pause."
+msgstr "Mises à jour en pause : aucune recherche avant la fin de la pause."
+
+msgid "Updating…"
+msgstr "Mise à jour en cours…"
+
+msgctxt "PanelSettings"
+msgid "Use"
+msgstr "Utilisation"
+
+msgid "User name asked at connection"
+msgstr "Identifiant demandé à la connexion"
+
+msgctxt "PanelSettings"
+msgid "Username"
+msgstr "Identifiant"
+
+msgctxt "PanelSettings"
+msgid "Username for “{}”"
+msgstr "Identifiant pour « {} »"
+
+msgid "Utilization"
+msgstr "Utilisation"
+
+msgctxt "PanelSettings"
+msgid "VISION"
+msgstr "VUE"
+
+msgid "VPN connection"
+msgstr "Connexion du VPN"
+
+msgid "VPN disconnection"
+msgstr "Déconnexion du VPN"
+
+msgid "VPN import"
+msgstr "Import du VPN"
+
+msgid "VPN imported, but its connection is not found: reopen Private network."
+msgstr "VPN importé, mais sa connexion est introuvable : rouvrez Réseau privé."
+
+msgid "VPN imported, but not found: reopen Private network."
+msgstr "VPN importé, mais introuvable : rouvrez Réseau privé."
+
+#, rust-format
+msgid "VPN not created: {}."
+msgstr "VPN non créé : {}."
+
+#, rust-format
+msgid "VPN not set: {}."
+msgstr "VPN non réglé : {}."
+
+msgctxt "PanelSettings"
+msgid "VPN password"
+msgstr "Mot de passe du VPN"
+
+msgctxt "PanelSettings"
+msgid "VPN server"
+msgstr "Serveur VPN"
+
+msgid "VPN setting refused."
+msgstr "Réglage du VPN refusé."
+
+msgid "VPN user name and password required."
+msgstr "Identifiant et mot de passe du VPN requis."
+
+msgctxt "PanelSettings"
+msgid "VPN username"
+msgstr "Identifiant du VPN"
+
+msgid "VPN: NetworkManager refused the VPN setting."
+msgstr "VPN : NetworkManager a refusé le réglage du VPN."
+
+msgid "Video"
+msgstr "Vidéo"
+
+msgid "Video wallpaper"
+msgstr "Fond vidéo"
+
+msgid "Videos"
+msgstr "Vidéos"
+
+msgctxt "Bar"
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Volume down"
+msgstr "Baisser le son"
+
+#. Value read by name (genre 3, never activated): Text is not AT-SPI.
+msgctxt "LineVolume"
+msgid "Volume of {}: {}"
+msgstr "Volume de {} : {}"
+
+msgid "Volume up"
+msgstr "Monter le son"
+
+msgctxt "PanelSettings"
+msgid "WHAT IS BACKED UP"
+msgstr "CE QUI EST SAUVEGARDÉ"
+
+msgctxt "PanelSettings"
+msgid "WINDOWS"
+msgstr "FENÊTRES"
+
+msgid "Waiting for the administrator password…"
+msgstr "En attente du mot de passe d'administrateur…"
+
+msgid "Wallpaper"
+msgstr "Fond d'écran"
+
+msgctxt "PanelSettings"
+msgid "Wallpaper"
+msgstr "Fond d'écran"
+
+msgctxt "SettingsFrame"
+msgid "Wallpaper"
+msgstr "Fond d'écran"
+
+msgctxt "folder"
+msgid "Wallpapers"
+msgstr "fonds"
+
+msgctxt "PanelSettings"
+msgid "Warmer"
+msgstr "Plus chaud"
+
+msgctxt "PanelSettings"
+msgid "Warmth"
+msgstr "Chaleur"
+
+msgctxt "PanelSettings"
+msgid "Weaker magnifier"
+msgstr "Loupe moins forte"
+
+msgid "Web browser"
+msgstr "Navigateur web"
+
+msgid "Wednesday"
+msgstr "mercredi"
+
+msgctxt "PanelSettings"
+msgid "What you copy is kept in a history (Super+V)."
+msgstr "Ce que vous copiez est gardé dans un historique (Super+V)."
+
+msgctxt "PanelSettings"
+msgid ""
+"Who is using the microphone, the camera or the screen right now, and what "
+"you allowed each app."
+msgstr ""
+"Qui utilise le micro, la caméra ou l'écran en ce moment, et ce que vous avez "
+"autorisé à chaque appli."
+
+msgctxt "PanelSettings"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgctxt "SettingsFrame"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wi-Fi agent"
+msgstr "Agent Wi-Fi"
+
+msgid "Wi-Fi connection"
+msgstr "Connexion Wi-Fi"
+
+msgid "Wi-Fi password: 8 to 63 characters"
+msgstr "mot de passe Wi-Fi : 8 à 63 caractères"
+
+msgid "Wi-Fi unavailable: NetworkManager is not running."
+msgstr "Wi-Fi indisponible : NetworkManager ne tourne pas."
+
+msgid "Wi-Fi: the request failed."
+msgstr "Wi-Fi : la demande a échoué."
+
+msgid "Wi-Fi: unknown user, connection not created"
+msgstr "Wi-Fi : utilisateur inconnu, connexion non créée"
+
+msgctxt "Capture"
+msgid "Window"
+msgstr "Fenêtre"
+
+msgid "Windows"
+msgstr "Fenêtres"
+
+msgid "Windows overview"
+msgstr "Vue des fenêtres"
+
+msgid "WireGuard file to import"
+msgstr "Fichier WireGuard à importer"
+
+msgctxt "PanelSettings"
+msgid "Wireless networks nearby; type the password right here."
+msgstr "Réseaux sans fil à proximité ; le mot de passe se tape ici même."
+
+msgid "Write"
+msgstr "Écriture"
+
+msgid "You"
+msgstr "Vous"
+
+msgid "You can remove it."
+msgstr "Vous pouvez la retirer."
+
+msgid "Your system is up to date."
+msgstr "Votre système est à jour."
+
+msgid "accessibility: configuration folder not found"
+msgstr "accessibilité : dossier de configuration introuvable"
+
+msgid "add Super, Ctrl or Alt"
+msgstr "ajoutez Super, Ctrl ou Alt"
+
+#, rust-format
+msgid "address “{}” invalid (letters, digits, dots and dashes only)"
+msgstr ""
+"adresse « {} » invalide (lettres, chiffres, points et tirets seulement)"
+
+msgid "already up to date"
+msgstr "déjà à jour"
+
+msgctxt "PanelSettings"
+msgid "blocked: hears nothing"
+msgstr "coupée : n'entend plus rien"
+
+msgid "capture surface refused"
+msgstr "surface de capture refusée"
+
+#, rust-format
+msgid "desktop {}"
+msgstr "bureau {}"
+
+msgid "enter the script address"
+msgstr "indiquez l'adresse du script"
+
+msgid "enter the server address"
+msgstr "indiquez l'adresse du serveur"
+
+msgid "enterprise or WEP network: not handled by the shell"
+msgstr "réseau d'entreprise ou WEP : non géré par la coquille"
+
+#, rust-format
+msgid "exception “{}” invalid"
+msgstr "exception « {} » invalide"
+
+msgid "grim could not be started"
+msgstr "grim n'a pas pu être lancé"
+
+msgid "grim could not capture the screen"
+msgstr "grim n'a pas pu capturer l'écran"
+
+msgid "grim could not freeze the screen"
+msgstr "grim n'a pas pu figer l'écran"
+
+msgid "grim returned no image"
+msgstr "grim n'a pas rendu d'image"
+
+msgid "hidden desktop"
+msgstr "bureau caché"
+
+msgctxt "PanelSettings"
+msgid "http://wpad.example.com/proxy.pac"
+msgstr "http://wpad.exemple.fr/proxy.pac"
+
+msgid "in progress"
+msgstr "en cours"
+
+#, rust-format
+msgid "invalid address: {}"
+msgstr "adresse invalide : {}"
+
+msgid "invalid server address"
+msgstr "adresse du serveur invalide"
+
+msgid "key not supported"
+msgstr "touche non prise en charge"
+
+msgid "label"
+msgstr "étiquette"
+
+msgid "left click"
+msgstr "clic gauche"
+
+msgid "left index finger"
+msgstr "index gauche"
+
+msgid "left little finger"
+msgstr "auriculaire gauche"
+
+msgid "left middle finger"
+msgstr "majeur gauche"
+
+msgid "left ring finger"
+msgstr "annulaire gauche"
+
+msgid "left thumb"
+msgstr "pouce gauche"
+
+msgid "listens to the microphone"
+msgstr "écoute le micro"
+
+msgctxt "History"
+msgid "missed"
+msgstr "manquée"
+
+msgid "modified %Y-%m-%d at %H:%M"
+msgstr "modifié le %d/%m/%Y à %H:%M"
+
+msgctxt "Gauge"
+msgid "muted"
+msgstr "muet"
+
+msgid "network name: 1 to 32 characters"
+msgstr "nom du réseau : 1 à 32 caractères"
+
+msgid "night light: configuration folder not found"
+msgstr "veilleuse : dossier de configuration introuvable"
+
+msgid "no active window to capture"
+msgstr "aucune fenêtre active à capturer"
+
+msgid "no address (Address)"
+msgstr "aucune adresse (Address)"
+
+msgid "no display found"
+msgstr "aucun écran trouvé"
+
+msgid "none"
+msgstr "aucun"
+
+msgid "not measured"
+msgstr "non mesurée"
+
+msgid "nothing to pin"
+msgstr "rien à épingler"
+
+#, rust-format
+msgid "number expected for {}: {}"
+msgstr "nombre attendu pour {} : {}"
+
+msgid "off"
+msgstr "coupée"
+
+msgctxt "Gauge"
+msgid "off"
+msgstr "désactivé"
+
+msgctxt "Gauge"
+msgid "on"
+msgstr "activé"
+
+msgid "password text"
+msgstr "mot de passe"
+
+msgid "password: 8 to 63 characters"
+msgstr "mot de passe : 8 à 63 caractères"
+
+#, rust-format
+msgid "port “{}” invalid (1 to 65535)"
+msgstr "port « {} » invalide (1 à 65535)"
+
+msgid "postponed: heavy work or a full-screen app was running"
+msgstr "reportée : un travail lourd ou une appli en plein écran tournait"
+
+msgid "power profile"
+msgstr "profil d'énergie"
+
+msgid "power profile restored at start"
+msgstr "profil d'énergie remis au démarrage"
+
+msgid "private key missing or invalid"
+msgstr "clé privée absente ou invalide"
+
+msgctxt "PanelSettings"
+msgid "proxy.example.com"
+msgstr "proxy.exemple.fr"
+
+msgid "refused by the system"
+msgstr "refusée par le système"
+
+msgid "right click"
+msgstr "clic droit"
+
+msgid "right index finger"
+msgstr "index droit"
+
+msgid "right little finger"
+msgstr "auriculaire droit"
+
+msgid "right middle finger"
+msgstr "majeur droit"
+
+msgid "right ring finger"
+msgstr "annulaire droit"
+
+msgid "right thumb"
+msgstr "pouce droit"
+
+msgid "satty could not open"
+msgstr "satty n'a pas pu s'ouvrir"
+
+msgid "screen reading interrupted"
+msgstr "lecture de l'écran interrompue"
+
+#, rust-format
+msgid "script address “{}” invalid (http:// or https://)"
+msgstr "adresse du script « {} » invalide (http:// ou https://)"
+
+msgid "server (Peer) missing or public key invalid"
+msgstr "serveur (Peer) absent ou clé publique invalide"
+
+msgid "skipped: Hyprland is not held back in pacman.conf"
+msgstr "sautée : Hyprland n'est pas retenu dans pacman.conf"
+
+msgid ""
+"skipped: an Arch news item asks for a manual intervention, update by hand "
+"after reading it"
+msgstr ""
+"sautée : une actualité d'Arch demande une intervention manuelle, mettez à "
+"jour à la main après l'avoir lue"
+
+msgid "skipped: no snapshot could be taken, nothing was changed"
+msgstr "sautée : aucun instantané n'a pu être pris, rien n'a été modifié"
+
+msgid "skipped: the Arch news could not be read"
+msgstr "sautée : les actualités d'Arch n'ont pas pu être lues"
+
+msgid "skipped: the installed packages are inconsistent, check them by hand"
+msgstr ""
+"sautée : les paquets installés sont incohérents, vérifiez-les à la main"
+
+msgid "skipped: update once by hand first"
+msgstr "sautée : faites d'abord une mise à jour à la main"
+
+msgid "skipped: updates are paused"
+msgstr "sautée : mises à jour en pause"
+
+msgid "stick"
+msgstr "clé"
+
+msgid "stopping connection sharing"
+msgstr "arrêt du partage de connexion"
+
+msgid "text reading could not start"
+msgstr "la lecture du texte n'a pas pu démarrer"
+
+msgid "the VPN settings do not have the expected form"
+msgstr "les réglages du VPN n'ont pas la forme attendue"
+
+msgid "the VPN username was lost: type it again"
+msgstr "l'identifiant du VPN a été perdu : saisissez-le de nouveau"
+
+msgid ""
+"the check after the update failed and the return to the snapshot could not "
+"be set: roll back by hand"
+msgstr ""
+"le contrôle après la mise à jour a échoué et le retour à l'instantané n'a "
+"pas pu être préparé : revenez en arrière à la main"
+
+msgid ""
+"the check after the update failed: the system goes back to the snapshot "
+"taken before at the next startup"
+msgstr ""
+"le contrôle après la mise à jour a échoué : le système revient à "
+"l'instantané pris avant au prochain démarrage"
+
+msgid "the file cannot be read"
+msgstr "le fichier ne peut pas être lu"
+
+msgid "the frozen screen could not be shown"
+msgstr "l'écran figé n'a pas pu s'afficher"
+
+msgid "the screen image is larger than expected"
+msgstr "l'image de l'écran est plus grande que prévu"
+
+msgid "the screenshot could not be saved"
+msgstr "la capture n'a pas pu être enregistrée"
+
+msgid "the screenshots folder is not accessible"
+msgstr "le dossier des captures est inaccessible"
+
+msgid "the search failed"
+msgstr "la recherche a échoué"
+
+msgid "the update failed, the snapshot taken before stays"
+msgstr "la mise à jour a échoué, l'instantané pris avant reste"
+
+msgid "this VPN has no VPN section"
+msgstr "ce VPN n'a pas de section VPN"
+
+msgid "this VPN is not an OpenVPN one"
+msgstr "ce VPN n'est pas un OpenVPN"
+
+#, rust-format
+msgid "too long to be pinned ({} KiB at most)"
+msgstr "trop long pour être épinglé ({} Kio au plus)"
+
+#, rust-format
+msgid "unknown section “{}”"
+msgstr "section inconnue « {} »"
+
+msgid "unknown user: VPN not created"
+msgstr "utilisateur inconnu : VPN non créé"
+
+msgid "unknown user: VPN not made private"
+msgstr "utilisateur inconnu : VPN non rendu privé"
+
+#, rust-format
+msgid "unreadable line: {}"
+msgstr "ligne illisible : {}"
+
+msgid "updated, snapshot taken before"
+msgstr "mise à jour faite, instantané pris avant"
+
+msgid "username and password required"
+msgstr "identifiant et mot de passe requis"
+
+msgid "uses the camera or records the screen"
+msgstr "utilise la caméra ou filme l'écran"
+
+#, rust-format
+msgid "wf-recorder stopped (code {})."
+msgstr "wf-recorder s'est arrêté (code {})."
+
+msgid "window"
+msgstr "fenêtre"
+
+msgid "windows unreadable: Hyprland is not responding"
+msgstr "fenêtres illisibles : Hyprland ne répond pas"
+
+msgctxt "GroupNotifs"
+msgid "{n} other"
+msgid_plural "{n} others"
+msgstr[0] "{n} autre"
+msgstr[1] "{n} autres"
+
+msgctxt "PanelSettings"
+msgid "{n} scanner found"
+msgid_plural "{n} scanners found"
+msgstr[0] "{n} scanner trouvé"
+msgstr[1] "{n} scanners trouvés"
+
+#, rust-format
+msgid ""
+"{}\n"
+"In Pictures › Screenshots. Click to edit it."
+msgstr ""
+"{}\n"
+"Dans Images › Captures. Cliquez pour la retoucher."
+
+#, rust-format
+msgid ""
+"{}\n"
+"In Videos › Recordings."
+msgstr ""
+"{}\n"
+"Dans Vidéos › Enregistrements."
+
+#, rust-format
+msgid "{} (Bluetooth): connected"
+msgstr "{} (Bluetooth) : connecté"
+
+#, rust-format
+msgid "{} (Bluetooth): connected, IP address {}"
+msgstr "{} (Bluetooth) : connecté, adresse IP {}"
+
+#, rust-format
+msgid "{} (Bluetooth): connecting…"
+msgstr "{} (Bluetooth) : connexion…"
+
+#, rust-format
+msgid "{} (Downloads folder)"
+msgstr "{} (dossier Téléchargements)"
+
+#, rust-format
+msgid "{} (device {})"
+msgstr "{} (appareil {})"
+
+#, rust-format
+msgid "{} (missing)"
+msgstr "{} (absente)"
+
+msgctxt "PanelSettings"
+msgid "{} (you)"
+msgstr "{} (vous)"
+
+#, rust-format
+msgid "{} ({})"
+msgstr "{} ({})"
+
+#, rust-format
+msgid "{} ({}, removable)"
+msgstr "{} ({}, amovible)"
+
+#, rust-format
+msgid "{} First pass during the day."
+msgstr "{} Premier passage dans la journée."
+
+#, rust-format
+msgid "{} GB"
+msgstr "{} Go"
+
+#, rust-format
+msgid "{} GiB"
+msgstr "{} Gio"
+
+#, rust-format
+msgid "{} KB/s"
+msgstr "{} Ko/s"
+
+#, rust-format
+msgid "{} KiB"
+msgstr "{} Kio"
+
+#, rust-format
+msgid "{} Last pass {}: {} freed ({})."
+msgstr "{} Dernier passage {} : {} libérés ({})."
+
+#, rust-format
+msgid "{} MB"
+msgstr "{} Mo"
+
+#, rust-format
+msgid "{} MB/s"
+msgstr "{} Mo/s"
+
+#, rust-format
+msgid "{} MiB"
+msgstr "{} Mio"
+
+#, rust-format
+msgid "{} TB"
+msgstr "{} To"
+
+#, rust-format
+msgid ""
+"{} accepted your configuration and is installed. It takes effect at the next "
+"startup."
+msgstr ""
+"{} accepte votre configuration et est installé. Il prend effet au prochain "
+"démarrage."
+
+#, rust-format
+msgid "{} at {}"
+msgstr "{} à {}"
+
+#, rust-format
+msgid "{} byte"
+msgid_plural "{} bytes"
+msgstr[0] "{} octet"
+msgstr[1] "{} octets"
+
+#, rust-format
+msgid "{} bytes"
+msgstr "{} octets"
+
+#, rust-format
+msgid "{} day"
+msgid_plural "{} days"
+msgstr[0] "{} jour"
+msgstr[1] "{} jours"
+
+#, rust-format
+msgid "{} devices, 1 of them without a driver."
+msgstr "{} appareils, dont 1 sans pilote."
+
+#, rust-format
+msgid "{} devices, all with their driver."
+msgstr "{} appareils, tous avec leur pilote."
+
+#, rust-format
+msgid "{} devices, {} of them without a driver."
+msgstr "{} appareils, dont {} sans pilote."
+
+#, rust-format
+msgid "{} document waiting"
+msgid_plural "{} documents waiting"
+msgstr[0] "{} document en attente"
+msgstr[1] "{} documents en attente"
+
+#, rust-format
+msgid "{} does not accept your configuration: nothing was installed."
+msgstr "{} n'accepte pas votre configuration : rien n'a été installé."
+
+#, rust-format
+msgid "{} exceptions at most"
+msgstr "{} exceptions au plus"
+
+#, rust-format
+msgid "{} file"
+msgid_plural "{} files"
+msgstr[0] "{} fichier"
+msgstr[1] "{} fichiers"
+
+#, rust-format
+msgid "{} free of {}"
+msgstr "{} libres sur {}"
+
+#, rust-format
+msgid "{} h"
+msgstr "{} h"
+
+#, rust-format
+msgid "{} h {} min"
+msgstr "{} h {}"
+
+#, rust-format
+msgid "{} hour"
+msgid_plural "{} hours"
+msgstr[0] "{} heure"
+msgstr[1] "{} heures"
+
+#, rust-format
+msgid "{} in {} s"
+msgstr "{} dans {} s"
+
+#, rust-format
+msgid "{} is already taken by “{}”. Choose another combination."
+msgstr "{} est déjà pris par « {} ». Choisissez une autre combinaison."
+
+#, rust-format
+msgid "{} item"
+msgid_plural "{} items"
+msgstr[0] "{} élément"
+msgstr[1] "{} éléments"
+
+#, rust-format
+msgid "{} kB"
+msgstr "{} ko"
+
+#, rust-format
+msgid "{} min"
+msgstr "{} min"
+
+#, rust-format
+msgid "{} minute"
+msgid_plural "{} minutes"
+msgstr[0] "{} minute"
+msgstr[1] "{} minutes"
+
+#, rust-format
+msgid "{} not found: HOME is not set."
+msgstr "{} introuvable : HOME n'est pas défini."
+
+#, rust-format
+msgid "{} notification during “Do not disturb”"
+msgid_plural "{} notifications during “Do not disturb”"
+msgstr[0] "{} notification pendant « Ne pas déranger »"
+msgstr[1] "{} notifications pendant « Ne pas déranger »"
+
+#, rust-format
+msgid "{} of {}"
+msgstr "{} sur {}"
+
+msgctxt "PanelSettings"
+msgid "{} of {}"
+msgstr "{} de {}"
+
+#, rust-format
+msgid "{} of {} ({})"
+msgstr "{} sur {} ({})"
+
+#, rust-format
+msgid "{} of {} start with the session"
+msgstr "{} sur {} démarrent avec la session"
+
+msgctxt "GroupNotifs"
+msgid "{} pending"
+msgstr "{} en attente"
+
+#, rust-format
+msgid "{} pinned apps at most"
+msgstr "{} applis épinglées au plus"
+
+#, rust-format
+msgid "{} pinned at most: unpin first"
+msgstr "{} épinglés au plus : désépingle d'abord"
+
+#, rust-format
+msgid "{} problem found at startup"
+msgid_plural "{} problems found at startup"
+msgstr[0] "{} problème trouvé au démarrage"
+msgstr[1] "{} problèmes trouvés au démarrage"
+
+#, rust-format
+msgid "{} program open"
+msgid_plural "{} programs open"
+msgstr[0] "{} programme ouvert"
+msgstr[1] "{} programmes ouverts"
+
+#, rust-format
+msgid "{} service"
+msgid_plural "{} services"
+msgstr[0] "{} service"
+msgstr[1] "{} services"
+
+#, rust-format
+msgid "{} thread"
+msgid_plural "{} threads"
+msgstr[0] "{} fil"
+msgstr[1] "{} fils"
+
+#, rust-format
+msgid "{} update available."
+msgid_plural "{} updates available."
+msgstr[0] "{} mise à jour disponible."
+msgstr[1] "{} mises à jour disponibles."
+
+#, rust-format
+msgid "{} word"
+msgid_plural "{} words"
+msgstr[0] "{} mot"
+msgstr[1] "{} mots"
+
+#, rust-format
+msgid "{} word in the clipboard."
+msgid_plural "{} words in the clipboard."
+msgstr[0] "{} mot dans le presse-papiers."
+msgstr[1] "{} mots dans le presse-papiers."
+
+msgctxt "PanelSettings"
+msgid "{} · administrator"
+msgstr "{} · administrateur"
+
+#, rust-format
+msgid "{} · battery {}%"
+msgstr "{} · batterie {} %"
+
+#, rust-format
+msgid "{} · battery {}% (charging)"
+msgstr "{} · batterie {} % (en charge)"
+
+msgctxt "PanelSettings"
+msgid "{} · standard user"
+msgstr "{} · utilisateur standard"
+
+#, rust-format
+msgid "{} · {}"
+msgstr "{} · {}"
+
+#, rust-format
+msgid "{} — {}, installed"
+msgstr "{} — {}, installé"
+
+#, rust-format
+msgid "{} — {}, {} MB to download"
+msgstr "{} — {}, {} Mo à télécharger"
+
+#, rust-format
+msgid "{}%"
+msgstr "{} %"
+
+#, rust-format
+msgid "{}%, charging"
+msgstr "{} %, en charge"
+
+#, rust-format
+msgid "{}%, charging, full in {}"
+msgstr "{} %, en charge, pleine dans {}"
+
+#, rust-format
+msgid "{}%, empty"
+msgstr "{} %, vide"
+
+#, rust-format
+msgid "{}%, full"
+msgstr "{} %, pleine"
+
+#, rust-format
+msgid "{}%, on battery"
+msgstr "{} %, sur batterie"
+
+#, rust-format
+msgid "{}%, on battery, {} left"
+msgstr "{} %, sur batterie, {} restantes"
+
+#, rust-format
+msgid "{}%, plugged in"
+msgstr "{} %, branchée"
+
+#, rust-format
+msgid "{}, {} 1, {}"
+msgstr "{} 1er {} {}"
+
+#, rust-format
+msgid "{}, {} failed"
+msgstr "{}, {} en échec"
+
+#, rust-format
+msgid "{}, {} running"
+msgstr "{}, {} en cours"
+
+#, rust-format
+msgid "{}, {} {}, {}"
+msgstr "{0} {2} {1} {3}"
+
+#, rust-format
+msgid "{}-{}-{} at {}"
+msgstr "{2}/{1}/{0} à {3}"
+
+#, rust-format
+msgid "{}: authentication refused."
+msgstr "{} : authentification refusée."
+
+#, rust-format
+msgid "{}: cable plugged in, not connected"
+msgstr "{} : câble branché, non connecté"
+
+#, rust-format
+msgid "{}: cable unplugged"
+msgstr "{} : câble débranché"
+
+#, rust-format
+msgid "{}: cleaned."
+msgstr "{} : nettoyé."
+
+#, rust-format
+msgid "{}: cleaning…"
+msgstr "{} : nettoyage…"
+
+#, rust-format
+msgid "{}: connected"
+msgstr "{} : connecté"
+
+#, rust-format
+msgid "{}: connected, IP address {}"
+msgstr "{} : connecté, adresse IP {}"
+
+#, rust-format
+msgid "{}: connecting…"
+msgstr "{} : connexion…"
+
+#, rust-format
+msgid "{}: insufficient rights."
+msgstr "{} : droits insuffisants."
+
+msgctxt "PanelSettings"
+msgid "{}: next"
+msgstr "{} : suivante"
+
+#, rust-format
+msgid "{}: not managed by NetworkManager"
+msgstr "{} : non géré par NetworkManager"
+
+msgctxt "PanelSettings"
+msgid "{}: previous"
+msgstr "{} : précédente"
+
+msgctxt "Home"
+msgid "{}: show"
+msgstr "{} : afficher"
+
+msgctxt "PanelSettings"
+msgid "{}: show"
+msgstr "{} : afficher"
+
+msgctxt "Password"
+msgid "{}: show"
+msgstr "{} : afficher"
+
+#, rust-format
+msgid "{}: the cleaning failed."
+msgstr "{} : le nettoyage a échoué."
+
+#, rust-format
+msgid "{}: the request failed."
+msgstr "{} : la demande a échoué."
+
+#, rust-format
+msgid "{}: the service is not running."
+msgstr "{} : le service ne tourne pas."
+
+#, rust-format
+msgid "{}: {}"
+msgstr "{} : {}"
+
+msgctxt "PanelSettings"
+msgid "{}: {}"
+msgstr "{} : {}"
+
+#, rust-format
+msgid "{}×"
+msgstr "{} ×"
+
+#, rust-format
+msgid "“{}”"
+msgstr "« {} »"
+
+#, rust-format
+msgid ""
+"“{}”\n"
+"{}"
+msgstr ""
+"« {} »\n"
+"{}"
+
+#, rust-format
+msgid "“{}” could not be installed."
+msgstr "« {} » n'a pas pu être installé."
+
+#, rust-format
+msgid "“{}” could not be uninstalled."
+msgstr "« {} » n'a pas pu être désinstallé."
+
+#, rust-format
+msgid "“{}” is installed. A snapshot was taken before."
+msgstr "« {} » est installé. Un instantané a été pris avant."
+
+#, rust-format
+msgid ""
+"“{}” is the only screen of the desktop: it can be neither turned off nor "
+"mirrored"
+msgstr ""
+"« {} » est le seul écran du bureau : il ne peut être ni éteint ni copié"
+
+#, rust-format
+msgid "“{}” is uninstalled. A snapshot was taken before."
+msgstr "« {} » est désinstallé. Un instantané a été pris avant."
+
+#, rust-format
+msgid "“{}” restarted"
+msgstr "« {} » redémarré"
+
+#, rust-format
+msgid "“{}” started"
+msgstr "« {} » démarré"
+
+#, rust-format
+msgid "“{}” stopped"
+msgstr "« {} » arrêté"
+
+#, rust-format
+msgid "“{}” wants to connect to this computer."
+msgstr "« {} » veut se connecter à cet ordinateur."
+
+#, rust-format
+msgid "“{}” wants to pair with this computer."
+msgstr "« {} » veut s'appairer à cet ordinateur."
+
+#, rust-format
+msgid "“{}” wants to pair. Is the code {} also shown on the device?"
+msgstr ""
+"« {} » veut s'appairer. Le code {} s'affiche-t-il aussi sur l'appareil ?"
+
+#, rust-format
+msgid "“{}” was told to end."
+msgstr "« {} » a reçu l'ordre de se terminer."
+
+#, rust-format
+msgid "“{}” will no longer start at the next startup"
+msgstr "« {} » ne se lancera plus au prochain démarrage"
+
+#, rust-format
+msgid "“{}” will no longer start with the machine"
+msgstr "« {} » ne démarrera plus avec la machine"
+
+#, rust-format
+msgid "“{}” will start at the next startup"
+msgstr "« {} » se lancera au prochain démarrage"
+
+#, rust-format
+msgid "“{}” will start with the machine"
+msgstr "« {} » démarrera avec la machine"
+
+#, rust-format
+msgid "“{}”: {}."
+msgstr "« {} » : {}."
+
+msgctxt "MenuTray"
+msgid "‹  Back"
+msgstr "‹  Retour"
+
+msgid "↑ ↓: browse   ·   Esc: close"
+msgstr "↑ ↓ : parcourir   ·   Échap : fermer"
+
+#, rust-format
+msgid "↓ {}  ↑ {}"
+msgstr "↓ {}  ↑ {}"
+
+#~ msgid "default Bluetooth agent"
+#~ msgstr "agent Bluetooth par défaut"
+
+#, rust-format
+#~ msgid "{} problem(s) found at startup: {}"
+#~ msgstr "{} problème(s) trouvé(s) au démarrage : {}"
+
+#~ msgid "1 to 4 or Enter: choose   ·   Esc: close"
+#~ msgstr "1 à 4 ou Entrée : choisir   ·   Échap : fermer"
+
+#~ msgid "Power: keys 1 to 4  ·  / to change mode"
+#~ msgstr "Alimentation : touches 1 à 4  ·  / pour changer de mode"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Magnifier: Super+= and Super+-. Screen reader: Super+Ctrl+Enter."
+#~ msgstr "Loupe : Super+= et Super+-. Lecteur d'écran : Super+Ctrl+Entrée."
+
+#~ msgctxt "PanelSettings"
+#~ msgid ""
+#~ "The time zone changes the time at once. The language applies at the next "
+#~ "sign-in."
+#~ msgstr ""
+#~ "Le fuseau change l'heure tout de suite. La langue s'applique à la "
+#~ "prochaine ouverture de session."
+
+#, rust-format
+#~ msgid "{}.{} GB"
+#~ msgstr "{},{} Go"
+
+#, rust-format
+#~ msgid "{}.{} MB"
+#~ msgstr "{},{} Mo"
+
+#, rust-format
+#~ msgid "{}.{} MB/s"
+#~ msgstr "{},{} Mo/s"
+
+#, rust-format
+#~ msgid "{}.{} TB"
+#~ msgstr "{},{} To"
+
+#, rust-format
+#~ msgid "{}.{} kB"
+#~ msgstr "{},{} ko"
+
+#, rust-format
+#~ msgid "{}.{}×"
+#~ msgstr "{},{} ×"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Printers"
+#~ msgstr "Imprimantes"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Private network"
+#~ msgstr "Réseau privé"
+
+#, rust-format
+#~ msgid "Automatic cleanup: {}"
+#~ msgstr "Nettoyage automatique : {}"
+
+#, rust-format
+#~ msgid "Cannot change “{}”: {}"
+#~ msgstr "Impossible de changer « {} » : {}"
+
+#, rust-format
+#~ msgid "D-Bus reply: {}"
+#~ msgstr "réponse D-Bus : {}"
+
+#, rust-format
+#~ msgid "End of shortcut capture: {}"
+#~ msgstr "Fin de saisie : {}"
+
+#, rust-format
+#~ msgid "History unavailable: {}"
+#~ msgstr "Historique indisponible : {}"
+
+#, rust-format
+#~ msgid "Light mode: {}"
+#~ msgstr "Mode clair : {}"
+
+#, rust-format
+#~ msgid "Night light: {}"
+#~ msgstr "Veilleuse : {}"
+
+#, rust-format
+#~ msgid "Night light: {}: {}"
+#~ msgstr "Veilleuse : {} : {}"
+
+#, rust-format
+#~ msgid "Remote desktop: {}."
+#~ msgstr "Bureau à distance : {}."
+
+#, rust-format
+#~ msgid "Shortcut capture impossible: {}"
+#~ msgstr "Saisie du raccourci impossible : {}"
+
+#, rust-format
+#~ msgid "Slideshow: {}"
+#~ msgstr "Diaporama : {}"
+
+#, rust-format
+#~ msgid "The AI answered an error: {}"
+#~ msgstr "L'IA a répondu une erreur : {}"
+
+#, rust-format
+#~ msgid "Tor: {}."
+#~ msgstr "Tor : {}."
+
+#, rust-format
+#~ msgid "accessibility not kept: {}"
+#~ msgstr "accessibilité non gardée : {}"
+
+#, rust-format
+#~ msgid "accessibility: {}"
+#~ msgstr "accessibilité : {}"
+
+#, rust-format
+#~ msgid "automatic cleaning: timer not changed: {}"
+#~ msgstr "nettoyage automatique : minuteur non changé : {}"
+
+#, rust-format
+#~ msgid "battery use: {}"
+#~ msgstr "usage de la batterie : {}"
+
+#, rust-format
+#~ msgid "cannot pin: {}"
+#~ msgstr "épingler impossible : {}"
+
+#, rust-format
+#~ msgid "custom shortcuts: {}"
+#~ msgstr "raccourcis personnalisés : {}"
+
+#, rust-format
+#~ msgid "display: {}"
+#~ msgstr "écran : {}"
+
+#, rust-format
+#~ msgid "graphics card choice not saved: {}"
+#~ msgstr "choix de carte non enregistré : {}"
+
+#, rust-format
+#~ msgid "light mode: {} not changed: {}"
+#~ msgstr "mode clair : {} non changé : {}"
+
+#, rust-format
+#~ msgid "main display: {}"
+#~ msgstr "écran principal : {}"
+
+#, rust-format
+#~ msgid "mouse and keyboard: {}"
+#~ msgstr "souris et clavier : {}"
+
+#, rust-format
+#~ msgid "restart: {}"
+#~ msgstr "redémarrage : {}"
+
+#, rust-format
+#~ msgid "rollback to a snapshot: {}"
+#~ msgstr "retour à un instantané : {}"
+
+#, rust-format
+#~ msgid "screen reader: {}: {}"
+#~ msgstr "lecteur d'écran : {} : {}"
+
+#, rust-format
+#~ msgid "sleep not kept: {}"
+#~ msgstr "mise en veille non gardée : {}"
+
+#, rust-format
+#~ msgid "slideshow: timer not changed: {}"
+#~ msgstr "diaporama : minuteur non changé : {}"
+
+#, rust-format
+#~ msgid "system sounds: {}"
+#~ msgstr "sons du système : {}"
+
+#, rust-format
+#~ msgid "{} unreadable: {}"
+#~ msgstr "{} illisible : {}"
+
+#, rust-format
+#~ msgid "{} %, charging, full in {}"
+#~ msgstr "{} %, en charge, pleine dans {}"
+
+#, rust-format
+#~ msgid "{} %, on battery"
+#~ msgstr "{} %, sur batterie"
+
+#, rust-format
+#~ msgid "{} %, on battery, {} left"
+#~ msgstr "{} %, sur batterie, {} restantes"
+
+#, rust-format
+#~ msgid "{} %, plugged in"
+#~ msgstr "{} %, branchée"
+
+#, rust-format
+#~ msgid "Disk {}{}"
+#~ msgstr "Disque {}{}"

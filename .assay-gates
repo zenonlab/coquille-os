@@ -1,0 +1,49 @@
+# Exceptions of `assay gates` (the shared gates: English, machine path, personal data), one per line:
+# <gate> <path> <type> <reason>. A folder ends with `/`. Types: translation, fixture, covered, oracle.
+# An exception that excuses nothing is RED: remove it in the commit that removes its cause.
+# Checked by tests/statique/111-gardes-communes.sh.
+
+# ENGLISH: the OS ships a French translation; these files ARE that translation or read it.
+english emojis-fr.txt translation French CLDR names of the emoji picker
+english emojis-en.txt translation English CLDR names of the emoji picker, place names keep their own accented letters
+english coquille/translations/ translation one catalogue per language (coquille-traductions doc)
+english outils/guide-premier-demarrage.fr.txt translation French first-startup guide
+english coquille/coquille-reglages.desktop translation Name[fr], GenericName[fr], Keywords[fr] of the desktop entry
+english coquille/fr.coquille.camera.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.comptes.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.paquets.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.parefeu.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.demarrage.policy translation xml:lang="fr" messages of polkit
+english outils/redemarrer-sur-linux.ps1 translation French name and description of the Desktop shortcut shown on a French Windows
+english coquille/fr.coquille.revenir.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.maj-auto.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.sauvegarde.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.maj-auto-retour.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.maj-demarrage-ok.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.maj-hyprland.policy translation xml:lang="fr" messages of polkit
+english thunar-apercu.xml translation xml:lang="fr" name of the Thunar action
+english hyprland.lua translation matches the French window title of Firefox picture-in-picture
+english outils/installer.sh translation Name[fr] of the first-startup desktop entry it writes
+english outils/repliquer.sh translation Comment[fr] of the Claude Code desktop entry it writes
+english coquille/src/ covered French literals judged by tests/statique/100-traductions.sh (francais_rs): tests, voice commands, journal
+english tests/vm/ covered the VM runs in French: routes name controls by their fr.po msgstr (tests/statique/103-parcours-noms-traduits.sh)
+english tests/statique/ fixture French samples that prove the language gates (100, 103, 109) and quotes of the French interface
+english tests/donnees/ fixture French interface text read by the VM routes
+english tests/banc/a-faire.txt covered the `(operateur)` tag is the locked bench's data contract (tests/statique/36-a-faire.sh)
+english assay.conf covered the same `(operateur)` tag, read by assay to skip the operator's tasks
+
+# MACHINE PATH: in an OS configuration, /home and /mnt are paths of the PRODUCT (the filesystem it configures, the
+# WSL mounts of its workshop), never of a maintainer: the account name in them is judged by the `identity` gate,
+# the workshop's places live in coquille/outils/lieux.sh alone.
+machine-path coquille/ covered OS filesystem paths; account names judged by `identity`, workshop places by lieux.sh
+machine-path outils/ covered installer and replication tools write the installed system's /home and /mnt
+machine-path tests/ covered checks and routes name the OS filesystem and the workshop mounts
+machine-path vm_session.sh covered paths inside the preview VM
+machine-path vm_demarrer.sh covered workshop mount of the preview VM disk
+machine-path vm_capture.sh covered workshop mount of the captures
+machine-path poser-bureau.sh covered paths of the installed desktop
+machine-path qt6ct.conf covered absolute path rewritten by vm_theme.sh at install
+
+# FLEET IP: Tailscale is SIMULATED with addresses of its block to prove remote desktop.
+fleet-ip coquille/src/remote_desktop.rs fixture CGNAT addresses of the simulated Tailscale peers in unit tests
+fleet-ip tests/vm/62-bureau-distance.sh fixture CGNAT addresses of the simulated Tailscale peers in the VM route

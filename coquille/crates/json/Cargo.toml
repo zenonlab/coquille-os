@@ -1,0 +1,15 @@
+# Brick "json" of the coquille's socle: ITS crate (file src/json.rs, unchanged). A change recompiles only
+# it and what uses it (operator 29/11/2026: never a big core in a single crate).
+[package]
+name = "coquille-json"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/json.rs"
+
+[dependencies]
+
+

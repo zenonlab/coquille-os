@@ -1,0 +1,70 @@
+# TOOLS PACKAGE of the OS (20/12/2026): forge + stack (the build door of every Rust project), assay (the bench and
+# the gates every stack hook runs) and admit (the machine's memory door), built from their PUBLISHED repositories
+# (github.com/zenonlab) at the revisions coquille/outils/paquet.sh fetched (`outils` profile); admit at the revision
+# forge pins (one ledger format on the machine, never the newest beside an older library).
+# 🛑 Shipped and UPDATED like the coquille: signed [coquille] repository, pacman (installer.sh, the fake PC chain, the
+#    automatic update). NEVER built from source on the installed machine: until 20/12 outils/poser-forge.sh built them
+#    once at install and nothing ever updated them (admit's floor fix would never have reached an installed system).
+# 🛑 Built by coquille/outils/paquet.sh SEUL (sources in $OUTILS_FORGE, $OUTILS_ASSAY, $OUTILS_ADMIT, repository in
+#    $OUTILS_DEPOT; pkgver and the three revisions written into a COPY of this file). `source=()` is intended.
+# Machine setup (machine file, park, cargo wrapper, units) = outils/poser-forge.sh, shipped here, run by the install
+# script at every install and upgrade. Guards 64 and 73.
+pkgname=zenonlab-outils
+pkgver=0
+pkgrel=1
+_forge=
+_assay=
+_admit=
+pkgdesc='forge, stack, assay and admit: the build door, the bench and the memory door of the OS'
+arch=('x86_64')
+url='https://github.com/zenonlab'
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'rust' 'git' 'systemd')
+makedepends=('cargo')
+options=('!lto' '!debug')
+install=zenonlab-outils.install
+# The machine file keeps this machine's edits across upgrades (pacman writes .pacnew); keys forge learned since are
+# added by poser-forge.sh from the default shipped beside it.
+backup=('etc/forge-machine.conf')
+source=()
+
+# One target folder PER repository: the remapped prefixes differ, one shared folder would rebuild every dependency.
+_cargo() {   # <source folder> <cargo arguments>
+  d=$1; shift
+  # 🛑 Paths of the build machine REMOVED from the binaries (same rule as the coquille's PKGBUILD). Guard 73.
+  RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$d=/src" \
+    cargo build --release --locked --manifest-path "$d/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-$srcdir/target}/$(basename "$d")" "$@"
+}
+
+build() {
+  _cargo "$OUTILS_FORGE" -p forge -p stack
+  _cargo "$OUTILS_ASSAY" -p assay
+  _cargo "$OUTILS_ADMIT" -p admit-cli --bin admit
+}
+
+package() {
+  t=${CARGO_TARGET_DIR:-$srcdir/target}
+  install -Dm755 "$t/$(basename "$OUTILS_FORGE")/release/forge" "$pkgdir/usr/lib/zenonlab/bin/forge"
+  install -Dm755 "$t/$(basename "$OUTILS_FORGE")/release/stack" "$pkgdir/usr/lib/zenonlab/bin/stack"
+  install -Dm755 "$t/$(basename "$OUTILS_ASSAY")/release/assay" "$pkgdir/usr/lib/zenonlab/bin/assay"
+  install -Dm755 "$t/$(basename "$OUTILS_ADMIT")/release/admit" "$pkgdir/usr/lib/zenonlab/bin/admit"
+  install -d "$pkgdir/usr/bin"
+  for b in forge stack assay admit; do ln -s "../lib/zenonlab/bin/$b" "$pkgdir/usr/bin/$b"; done
+  # forge reads its machine file BESIDE its real executable (current_exe): that place points to /etc.
+  ln -s /etc/forge-machine.conf "$pkgdir/usr/lib/zenonlab/bin/forge-machine.conf"
+  install -Dm644 "$OUTILS_DEPOT/outils/forge-machine-linux.conf" "$pkgdir/etc/forge-machine.conf"
+  install -Dm644 "$OUTILS_DEPOT/outils/forge-machine-linux.conf" "$pkgdir/usr/lib/zenonlab/outils/forge-machine-linux.conf"
+  install -Dm755 "$OUTILS_DEPOT/outils/poser-forge.sh" "$pkgdir/usr/lib/zenonlab/outils/poser-forge.sh"
+  # poser-forge.sh asks lieux.sh where the build door is (the ONE decision of the system, guard 133).
+  install -Dm644 "$OUTILS_DEPOT/coquille/outils/lieux.sh" "$pkgdir/usr/lib/zenonlab/coquille/outils/lieux.sh"
+  install -Dm755 "$OUTILS_FORGE/tools/cargo-lock.sh" "$pkgdir/usr/lib/zenonlab/cargo-lock.sh"
+  # One line per file, never a loop: `depot-paquets.sh verifier` reads every `$OUTILS_DEPOT/<file>` here to know what this
+  # package ships (a `$u` would make the whole outils/ folder shipped: every change there, a rebuild).
+  install -Dm644 "$OUTILS_DEPOT/outils/forge-evict-idle.service" "$pkgdir/usr/lib/systemd/system/forge-evict-idle.service"
+  install -Dm644 "$OUTILS_DEPOT/outils/forge-evict-idle.timer" "$pkgdir/usr/lib/systemd/system/forge-evict-idle.timer"
+  install -Dm644 "$OUTILS_DEPOT/outils/forge-evict-idle.shutdown.service" "$pkgdir/usr/lib/systemd/system/forge-evict-idle.shutdown.service"
+  # What this package ships, read by `depot-paquets.sh verifier` (stale against the published repositories = refused).
+  install -d "$pkgdir/usr/share/zenonlab"
+  printf 'forge %s\nassay %s\nadmit %s\n' "$_forge" "$_assay" "$_admit" > "$pkgdir/usr/share/zenonlab/revisions"
+  install -Dm644 "$OUTILS_FORGE/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

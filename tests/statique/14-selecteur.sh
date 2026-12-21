@@ -1,0 +1,77 @@
+# BENCH SELECTOR (assay, `select rules`/`select covers`, C3 and C34): fixed cases. A piece replays only itself; the
+# socle replays everything; a desktop file replays only its routes and its checks; a .md replays neither Rust nor VM.
+# The rules live in tests/banc/assay/regles-rust.txt and regles-vm.txt; assay applies them, never a shell copy.
+# couvre: tests/banc tests/statique tests/vm assay.conf coquille/src/pieces.rs coquille/src/main.rs
+# sabotage: the rule that gives a piece its own -p removed ; the infrastructure rule turned from smoke to all
+. "$(dirname "$0")/commun.sh"
+# Asked of the tree this check judges: the mirror names it (`.arbre-miroir`, the tree being committed, rules files
+# included); a check read outside the mirror asks HEAD. ONE call per step, one case per line (`--each`, paths split by
+# tabs): the rules and the tree are read once (a call is ~0.3 s in the mirror, 21/12).
+T=$(cat "$racine/.arbre-miroir" 2>/dev/null) || T=; [ -n "$T" ] || T=HEAD
+sel() { (cd "$racine" && assay select "$1" --tree "$2" --each); }
+tab=$(printf '\t')
+# <want>@<case>: exact lines, in the order of the cases. Two pieces: each its own `-p` (02/12: `-p` merged, the 2nd
+# became a test name filter, 0 test, false green). The accueil is a piece although main.rs starts it (30/11: 18 s).
+RUST="-p coquille-launcher -p coquille@coquille/src/launcher/mod.rs
+-p coquille-dashboard -p coquille@coquille/src/dashboard/ui.slint
+-p coquille-home -p coquille@coquille/src/home/mod.rs
+-p coquille-password -p coquille-settings -p coquille@coquille/src/settings/view.rs${tab}coquille/src/password/mod.rs${tab}coquille/src/settings/wifi/ui.slint
+tout@coquille/src/bus/dbus.rs
+tout@coquille/src/json.rs
+@hyprland.lua
+@README.md
+@vm_demarrer.sh"
+cas_rust() {
+  echo "$RUST" | cut -d@ -f2 | sel rust "$1" | W="$RUST" awk '
+    BEGIN { n = split(ENVIRON["W"], L, "\n") }
+    { split(L[NR], p, "@"); if ($0 != p[1]) printf "rust %s: got [%s], want [%s]\n", p[2], $0, p[1] }
+    END { if (NR != n) print "rust: " NR " lines for " n " cases" }'
+}
+# Words a selection must hold or must not hold; `tout` is the all-word.
+cas_vm() {
+  printf '%s\n' README.md coquille/src/bridge/mod.rs vm_demarrer.sh vm_capture.sh coquille/theme/tokens.txt \
+    coquille/outils/chantier.sh coquille/src/dashboard/mod.rs hyprland.lua | sel vm "$1" | awk '
+    NR == 1 && $0 != "" { print "vm .md: " $0 }
+    NR == 2 && $0 != "tout" { print "vm socle: " $0 }
+    NR == 3 && (" " $0 " ") !~ / 01-coquille / { print "vm_demarrer.sh without smoke: " $0 }
+    NR >= 4 && NR <= 6 && (" " $0 " ") ~ / tout | 02-lanceur / { print "infrastructure (case " NR ") not smoke only: " $0 }
+    NR == 7 && ((" " $0 " ") !~ / 16-tableau / || (" " $0 " ") !~ / 20-relance /) { print "vm task manager: " $0 }
+    NR == 7 && (" " $0 " ") ~ / 02-lanceur / { print "vm dashboard replays the launcher" }
+    NR == 8 && (" " $0 " ") !~ / 13-mode-jeu / { print "vm hyprland.lua without game mode: " $0 }
+    END { if (NR != 8) print "vm: " NR " lines for 8 cases" }'
+}
+# Static: a touched check replays alone (+ those that cover everything); the library or the runner = everything;
+# a file replays the checks one of whose `# couvre:` names it (patterns included: *.css).
+cas_statique() {
+  printf '%s\n' tests/statique/commun.sh tests/verifier.sh tests/statique/12-chantier.sh gtk4.css README.md \
+    | sel statique "$1" | awk '
+    NR <= 2 && $0 != "tout" { print "static: library or runner (case " NR ") not tout: " $0 }
+    NR == 3 && (" " $0 " ") !~ / 12-chantier / { print "static: a changed check does not play itself" }
+    NR == 4 && ((" " $0 " ") !~ / 01-pareto / || (" " $0 " ") !~ / 07-gtk3 /) { print "static gtk4.css: " $0 }
+    NR == 4 && (" " $0 " ") ~ / 02-hyprland-config / { print "static gtk4.css replays the Hyprland config" }
+    NR == 5 && (" " $0 " ") !~ / 03-icones / { print ".md without the icons check: " $0 }
+    END { if (NR != 5) print "static: " NR " lines for 5 cases" }'
+}
+cas() {
+  cas_rust "$T"; cas_vm "$T"; cas_statique "$T"
+  # Zero test counted = RED: assay does it (`count-word`, SETTINGS.md), provided the rust step declares it.
+  awk '/^step rust/ {r = 1; next} /^step / {r = 0} r && /^count-word passed;/ {t = 1} END {exit !t}' "$racine/assay.conf" \
+    || echo "assay.conf: the rust step without « count-word passed; » (a selection that runs no test would be green)"
+}
+c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 22 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
+# Sabotages: the SAME cases asked of a tree whose rules file is rewritten (throwaway index: the real one is shared
+# with the mirror, never touched). A rule that moves no case leaves the guard blind.
+arbre_avec() {  # <file> <sed>: the judged tree with <file> rewritten by <sed>; nothing if <sed> changed nothing
+  i=$(mktemp -u); a=$(git -C "$racine" rev-parse "$T:$1")
+  h=$(git -C "$racine" show "$T:$1" | sed "$2" | git -C "$racine" hash-object -w --stdin)
+  [ "$h" != "$a" ] && GIT_INDEX_FILE=$i git -C "$racine" read-tree "$T" \
+    && GIT_INDEX_FILE=$i git -C "$racine" update-index --cacheinfo "100644,$h,$1" && GIT_INDEX_FILE=$i git -C "$racine" write-tree
+  rm -f "$i"
+}
+s=$(arbre_avec tests/banc/assay/regles-rust.txt '/^path coquille\/src\/{unit}\/\* unit$/d')
+[ -n "$s" ] || ko "sabotage « piece rule removed » not placed (regles-rust.txt changed shape)"
+[ -n "$s" ] && [ -n "$(cas_rust "$s" 2>&1)" ] && ok "selector guard seen red on a sabotage (piece rule removed)" || ko "selector guard BLIND to a piece taken for the socle"
+s=$(arbre_avec tests/banc/assay/regles-vm.txt 's/^path vm_\*\.sh smoke$/path vm_*.sh all/')
+[ -n "$s" ] || ko "sabotage « infrastructure replays all » not placed (regles-vm.txt changed shape)"
+[ -n "$s" ] && [ -n "$(cas_vm "$s" 2>&1)" ] && ok "selector guard seen red on a sabotage (infrastructure replays all)" || ko "selector guard BLIND to infrastructure replaying all"
+exit $rouge

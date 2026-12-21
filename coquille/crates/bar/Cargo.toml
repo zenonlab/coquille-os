@@ -1,0 +1,20 @@
+# Piece "barre" of the coquille: ITS crate (files in src/bar/, unchanged). 🛑 Depends on the socle ONLY, never on another
+# piece. External dependencies = the ones its files name (measured on 29/11/2026).
+[package]
+name = "coquille-bar"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/bar/mod.rs"
+
+[dependencies]
+coquille-foundation.workspace = true
+coquille-bar-ui = { path = "../bar-ui" }
+slint.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+coquille-foundation = { workspace = true, features = ["essais"] }

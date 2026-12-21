@@ -1,0 +1,281 @@
+-- The desktop: modern, clean, Japanese spirit, a discreet cyberpunk touch (decided on 28/11/2026).
+-- 🛑 PARETO'S LAW: no blur, no shadow, no transparency. Every effect costs graphics memory,
+-- and the machine is made for local AI. NEVER turn blur/shadow back on without a measurement and the operator's consent.
+
+-- Scale 1: the main screen (Samsung 32" 2560×1440) needs no enlargement; « auto » doubled everything in the VM.
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+
+local terminal = "foot"            -- terminal drawn by the processor: almost nothing in graphics memory
+-- 🛑 The COQUILLE (bar, dock, launcher, notifications, gauge, settings: skill /arch-coquille) opens through ITS
+-- D-Bus service, never through a script: `Ouvrir(piece, argument)`. Pieces and arguments = each piece's contract.
+local function coquille(piece, argument)
+  return "busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Ouvrir ss " .. piece .. " '" .. argument .. "'"
+end
+-- ⚠️ Argument between single quotes: an EMPTY argument (`tableau ""`) must stay an argument for busctl.
+
+-- Tokyo Night palette: indigo, blue, a thin cyan neon accent (the cyberpunk touch).
+local fond     = "rgb(1a1b26)"
+local neon     = "rgb(7dcfff)"
+local inactif  = "rgb(2a2e42)"
+
+hl.env("XCURSOR_SIZE", "24")
+-- Language: NEVER set here. The session takes the system's (/etc/locale.conf, written by outils/installer.sh from the
+-- PC's language; LANG reaches the user services through the environment import below). Guard 102.
+-- ⚠️ NEVER hl.env("GTK_THEME", ...): GTK 4 looks for this theme, does not find it and falls back to LIGHT (white pavucontrol,
+-- capture of 28/11). Dark comes from gtk-3.0/gtk-4.0 settings.ini + gsettings color-scheme (placed by vm_theme.sh).
+hl.env("XCURSOR_THEME", "capitaine-cursors")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")      -- Qt apps (OBS, VLC...) in dark, set by qt6ct.conf
+-- 🛑 GTK 4 apps (Loupe, Papers...) drawn by the PROCESSOR: zero graphics memory, and less RAM
+-- (measured on 28/11: Nautilus 147 ⇒ 56 MB, Papers 100 ⇒ 42 MB). NEVER remove without a measurement and the operator's consent.
+hl.env("GSK_RENDERER", "cairo")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto") -- Discord, VS Code... in native Wayland: sharp, never blurry
+
+hl.on("hyprland.start", function ()
+  hl.exec_cmd("sh ~/.config/hypr/fond.sh") -- still (swaybg) or animated (awww, GIF/WEBP) wallpaper: SINGLE SOURCE
+  -- Home-made coquille (bar, dock, launcher, notifications, gauge, settings): user service restarted by systemd
+  -- if it crashes; it is also the ONLY listener of the events (game mode, tumblerd). Replaces waybar,
+  -- nwg-dock-hyprland, wofi, mako, swayosd, nm-applet, pavucontrol, blueman, nm-connection-editor, mode-jeu.sh and
+  -- udiskie (USB sticks mounted by themselves: « disques » piece, through UDisks2; -43 MB at rest)
+  -- (28/11/2026). Environment passed to systemd first: Wayland AND each hl.env above, because the apps
+  -- started by the dock and the launcher inherit the coquille's environment (Thunar in English and GTK 4 on the
+  -- card without GSK_RENDERER, seen on 28/11). 🛑 An added hl.env MUST enter this list (verifier.sh ROUGE).
+  -- AQ_DRM_DEVICES: set by Settings > Graphics cards (« Desktop ») as an hl.env of the kept file loaded at the END of
+  -- this config (block `bureau-carte`, PCI address resolved to /dev/dri/cardN at each start; wiki 0.57: hl.env is set
+  -- « before the display server initializes » ⇒ next session only). The dashboard deduces from it the SCREENS' card to
+  -- encode a video; never chosen (automatic) = missing = ignored by systemctl (warning only, code 0).
+  -- Proxy (http_proxy… NO_PROXY): set by Settings > Private network (hl.env kept in ~/.config/coquille/hyprland.lua,
+  -- loaded below); never set = missing, ignored the same way.
+  -- 🛑 `reset-failed` MANDATORY before `restart`: the user's systemd manager OUTLIVES the session; at
+  -- closing, the coquille restarted without a compositor fails in bursts (start-limit-hit), and systemd then REFUSES
+  -- the restart of the next session: desktop without bar or dock (seen on 28/11 after a session restart).
+  -- 🛑 Startup apps (~/.config/autostart): NEVER `systemctl --user start xdg-desktop-autostart.target` here
+  -- (RefuseManualStart=yes, silently refused: nothing started, seen on 01/12). Pulled by Wants= of
+  -- hyprland-session.target (coquille/session-autostart.conf, the way of systemd.special(7)).
+  -- ONE systemctl per verb, both units together (16/12/2026, route 54: Hyprland took 460 ms before starting the coquille,
+  -- five systemctl processes in a row; three now). The coquille is named FIRST: its job is queued before hypridle's.
+  hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XCURSOR_SIZE LANG XCURSOR_THEME QT_QPA_PLATFORMTHEME GSK_RENDERER ELECTRON_OZONE_PLATFORM_HINT AQ_DRM_DEVICES http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY && systemctl --user reset-failed coquille.service hypridle.service; systemctl --user restart coquille.service hypridle.service")
+  -- 🛑 hypridle: `restart`, NEVER `start` (30/11, route 39): session restarted, the old hypridle still runs
+  -- when the new session arrives (`start` = nothing), then dies with the old compositor ⇒ session WITHOUT locking.
+  -- hypridle (locking, screens, sleep) = ITS systemd service, started above AFTER import-environment:
+  -- Settings > Power rewrites its config then restarts it (`systemctl --user restart`), it never rereads it by itself.
+  hl.exec_cmd("wl-paste --watch cliphist store")        -- clipboard history
+  hl.exec_cmd("hyprsunset")                             -- warmer colours in the evening
+  hl.exec_cmd("xdg-user-dirs-update")                   -- Documents, Pictures, Downloads... folders
+  -- « Start at login » apps (Discord, Steam...: ~/.config/autostart and /etc/xdg/autostart, managed in
+  -- Dashboard › Startup). 🛑 Hyprland does NOT start them by itself: systemd makes units of them (systemd-xdg-autostart-
+  -- generator), and this target must be started by the desktop (systemd.special(7)). NEVER remove it. It is
+  -- AFTER import-environment, in the same command as the coquille (otherwise apps started without WAYLAND_DISPLAY).
+end)
+
+hl.config({
+  general = {
+    gaps_in = 6,
+    gaps_out = 14,
+    border_size = 1,
+    col = { active_border = neon, inactive_border = inactif },
+    layout = "dwindle",
+  },
+  decoration = {
+    rounding = 8,
+    active_opacity = 1.0,
+    inactive_opacity = 1.0,
+    shadow = { enabled = false },
+    blur = { enabled = false },
+  },
+  animations = { enabled = true },
+  misc = {
+    force_default_wallpaper = 0,
+    disable_hyprland_logo = true,
+    disable_splash_rendering = true,
+    background_color = 0x1a1b26,
+  },
+  dwindle = { preserve_split = true },
+  input = { kb_layout = "fr", follow_mouse = 1 },
+})
+
+-- Short, sober animations (~150 ms): the pleasure without slowing down.
+hl.curve("doux", { type = "bezier", points = { {0.23, 1}, {0.32, 1} } })
+hl.animation({ leaf = "global",     enabled = true, speed = 3, bezier = "doux" })
+hl.animation({ leaf = "windowsIn",  enabled = true, speed = 2, bezier = "doux", style = "popin 92%" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2, bezier = "doux", style = "fade" })
+hl.animation({ leaf = "border",     enabled = false })
+
+-- Windows that MUST float: the coquille's Settings, launcher and dashboard (size set by the window
+-- itself, 960×640, 720×528 and 1040×600: centred under the bar, it does not touch the dock), notification centre (full height on the right, under the 32 px bar: size and place
+-- given HERE, monitor_w/monitor_h expressions of the « Window Rules » wiki, read on 28/11/2026), « open /
+-- save » dialogs, picture-in-picture video. 🛑 The coquille's panels = NORMAL windows rounded by Hyprland (no
+-- transparency): the classes are those of coquille/src (Rust tests regle_hyprland_du_lanceur, regle_hyprland_du_tableau, surfaces_opaques_et_valides).
+hl.window_rule({ name = "reglages-coquille", match = { class = "^coquille-reglages$" }, float = true, center = true })
+hl.window_rule({ name = "lanceur-coquille", match = { class = "^coquille-lanceur$" }, float = true, center = true })
+hl.window_rule({ name = "apercu-coquille", match = { class = "^coquille-apercu$" }, float = true, center = true })
+hl.window_rule({ name = "tableau-coquille", match = { class = "^coquille-tableau$" }, float = true, center = true })
+-- System password (the coquille's polkit agent, replaces hyprpolkitagent on 29/11/2026): centred, floating.
+hl.window_rule({ name = "motdepasse-coquille", match = { class = "^coquille-motdepasse$" }, float = true, center = true })
+hl.window_rule({ name = "notifications-coquille", match = { class = "^coquille-historique$" }, float = true, size = { 400, "monitor_h - 52" }, move = { "monitor_w - 410", 42 } })
+hl.window_rule({ name = "portail-flottant", match = { class = "^xdg-desktop-portal-gtk$" }, float = true, center = true, size = "900 600" })
+hl.window_rule({ name = "dialogues-flottants", match = { title = "^(Ouvrir|Enregistrer|Open|Save|Choisir).*" }, float = true, center = true })
+hl.window_rule({ name = "video-incrustee", match = { title = "^(Picture-in-Picture|Incrustation vidéo)$" }, float = true, pin = true, size = "640 360", move = "100%-660 100%-380" })
+
+-- Drop-down terminal (Super+T): a special workspace that opens with a terminal already ready.
+-- ⚠️ NEVER `on_created_empty` (deprecated in 0.57, warning banner seen on 28/11): the Lua event replaces it.
+hl.on("workspace.created", function (ws)
+  if ws.name == "special:terminal" and ws.is_empty then hl.exec_cmd("foot") end
+end)
+
+-- 🛑 SHORTCUTS: each hl.bind line ENDS with « -- aide: <sentence> » (ENGLISH: translated through the coquille's catalogue,
+-- outils/traductions.sh). The launcher (help mode, Super+F1) draws the help window from it: SINGLE SOURCE. A shortcut without « aide: » turns tests/verifier.sh ROUGE.
+-- Layout wanted by the operator (28/11): WINDOWS' gestures. Declared gap: Super+digit = workspace N (under
+-- Windows, the Nth app of the dock; tiling needs it more).
+local mod = "SUPER"
+
+-- 🛑 EDITABLE SHORTCUTS (Settings > Keyboard, OS gap 6/21, measured in the VM on 04/12): BEFORE any hl.bind.
+-- Switch `raccourcis` on (file ~/.config/coquille/raccourcis.conf, line « actif = oui », format of the
+-- door coquille/src/switches.rs, drift test `raccourcis_lus_par_hyprland`) ⇒ the table
+-- ~/.config/coquille/raccourcis.lua (default ⇒ new, written by the coquille ALONE, coquille/src/bus/hypr_shortcuts.rs)
+-- redirects each hl.bind. Each action is kept under its DEFAULT key for the live change (`remapper`).
+-- `coquille_raccourcis.bind` = the ORIGINAL hl.bind (kept if the Lua state survives a reload: never a wrapper
+-- wrapped). Off ⇒ original shortcuts, choices kept.
+coquille_raccourcis = { touches = {}, actions = {}, bind = rawget(_G, "coquille_raccourcis") and coquille_raccourcis.bind or hl.bind }
+do
+  local dossier = os.getenv("HOME") .. "/.config/coquille/"
+  local c = io.open(dossier .. "raccourcis.conf")
+  local actif = c and c:read("a"):find("actif = oui", 1, true)
+  if c then c:close() end
+  local f = actif and io.open(dossier .. "raccourcis.lua")
+  if f then f:close(); coquille_raccourcis.touches = dofile(dossier .. "raccourcis.lua") or {} end
+  local bind = coquille_raccourcis.bind
+  hl.bind = function(k, d, o)
+    coquille_raccourcis.actions[k] = { d = d, o = o }
+    return bind(coquille_raccourcis.touches[k] or k, d, o)
+  end
+  -- Typing a combination (Settings > Keyboard): submap WITHOUT a shortcut, the keys go to the window. An
+  -- empty submap is not registered (measured): Ctrl+Alt+Esc leaves it if the coquille did not.
+  hl.define_submap("coquille-saisie", function() bind("CTRL + ALT + Escape", hl.dsp.submap("reset")) end)
+end
+
+-- Show the desktop (Super+D, Super+M): toggle WITHOUT polling. The windows of the current workspace go into the special
+-- workspace « bureau-cache »; at the 2nd press (cache not empty), they come back to the current workspace.
+local function montrer_bureau()
+  local ici = hl.get_active_workspace()
+  local cache = hl.get_workspace("special:bureau-cache")
+  if cache and not cache.is_empty then
+    for _, w in ipairs(hl.get_windows({ workspace = cache })) do
+      hl.dispatch(hl.dsp.window.move({ window = w, workspace = ici.name, follow = false }))
+    end
+  else
+    for _, w in ipairs(hl.get_windows({ workspace = ici })) do
+      hl.dispatch(hl.dsp.window.move({ window = w, workspace = "special:bureau-cache", follow = false }))
+    end
+  end
+end
+-- 🛑 Exposed to the coquille (bottom-right hot corner: `hyprctl eval 'coquille_gestes.montrer_bureau()'`, coquille/src/corners):
+-- the SAME function as Super+D, never a copy. Renaming = changing coins::LUA_BUREAU (Rust test bureau_par_la_fonction_de_super_d).
+coquille_gestes = { montrer_bureau = montrer_bureau }
+
+-- Close the workspace (Super+Ctrl+F4): its windows go to the previous workspace, then we go there (the empty workspace disappears).
+local function fermer_bureau()
+  local ici = hl.get_active_workspace()
+  for _, w in ipairs(hl.get_windows({ workspace = ici })) do
+    hl.dispatch(hl.dsp.window.move({ window = w, workspace = "e-1", follow = false }))
+  end
+  hl.dispatch(hl.dsp.focus({ workspace = "e-1" }))
+end
+
+-- Super+↓: maximised window ⇒ restored; otherwise floated, like « restore » under Windows.
+local function restaurer()
+  local w = hl.get_active_window()
+  if not w then return end
+  if w.fullscreen ~= 0 then
+    -- ⚠️ `mode` MANDATORY: « unset » alone leaves the window maximised (measured in the VM on 28/11).
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = w.fullscreen == 1 and "maximized" or "fullscreen", action = "unset" }))
+  else
+    hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
+  end
+end
+
+hl.bind("Super_L", hl.dsp.exec_cmd(coquille("lanceur", "applications")), { release = true }) -- aide: Launch an application (key alone)
+hl.bind(mod .. " + space",  hl.dsp.exec_cmd(coquille("lanceur", "applications"))) -- aide: Launch an application
+hl.bind(mod .. " + S",      hl.dsp.exec_cmd(coquille("lanceur", "applications"))) -- aide: Search for an application
+hl.bind(mod .. " + Tab",    hl.dsp.exec_cmd(coquille("lanceur", "fenetres")))     -- aide: See all open windows
+hl.bind(mod .. " + R",      hl.dsp.exec_cmd(coquille("lanceur", "applications"))) -- aide: Run an application
+hl.bind(mod .. " + Return", hl.dsp.exec_cmd(terminal))                          -- aide: Open a terminal
+-- Accessibility, Windows 11 gestures (Win+Plus / Win+Minus = magnifier, Win+Ctrl+Enter = Narrator): applied by
+-- Settings WITHOUT opening the window (acces.rs).
+hl.bind(mod .. " + equal", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe+")))  -- aide: Magnifier: zoom in
+hl.bind(mod .. " + minus", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe-")))  -- aide: Magnifier: zoom out
+hl.bind(mod .. " + CTRL + Return", hl.dsp.exec_cmd(coquille("reglages", "acces:lecteur"))) -- aide: Screen reader (turn on or off)
+-- Win+Ctrl+O = on-screen keyboard (squeekboard, started only while open); Win+Ctrl+L = live captions (dictation piece).
+hl.bind(mod .. " + CTRL + O", hl.dsp.exec_cmd(coquille("reglages", "acces:clavier"))) -- aide: On-screen keyboard (open or close)
+hl.bind(mod .. " + CTRL + L", hl.dsp.exec_cmd(coquille("dictee", "sous-titres")))    -- aide: Live captions (turn on or off)
+hl.bind(mod .. " + E",      hl.dsp.exec_cmd("thunar"))                           -- aide: Open files
+hl.bind(mod .. " + F1",     hl.dsp.exec_cmd(coquille("lanceur", "aide")))      -- aide: Show this help
+hl.bind(mod .. " + Q",      hl.dsp.window.close())                              -- aide: Close the window
+hl.bind("ALT + F4",         hl.dsp.window.close())                              -- aide: Close the window
+hl.bind(mod .. " + SHIFT + space", hl.dsp.window.float({ action = "toggle" }))  -- aide: Float or tile the window
+hl.bind(mod .. " + F",      hl.dsp.window.fullscreen())                         -- aide: Full screen
+hl.bind(mod .. " + up",     hl.dsp.window.fullscreen({ mode = "maximized", action = "set" })) -- aide: Maximise the window (the bar stays)
+hl.bind(mod .. " + down",   restaurer)                                          -- aide: Restore or float the window
+hl.bind(mod .. " + left",   hl.dsp.window.move({ direction = "left" }))         -- aide: Snap the window to the left
+hl.bind(mod .. " + right",  hl.dsp.window.move({ direction = "right" }))        -- aide: Snap the window to the right
+hl.bind(mod .. " + SHIFT + up",    hl.dsp.window.move({ direction = "up" }))    -- aide: Snap the window to the top
+hl.bind(mod .. " + SHIFT + down",  hl.dsp.window.move({ direction = "down" }))  -- aide: Snap the window to the bottom
+hl.bind(mod .. " + SHIFT + left",  hl.dsp.window.move({ monitor = "-1" }))      -- aide: Send the window to the left screen
+hl.bind(mod .. " + SHIFT + right", hl.dsp.window.move({ monitor = "+1" }))      -- aide: Send the window to the right screen
+hl.bind(mod .. " + ALT + left",    hl.dsp.focus({ direction = "left" }))        -- aide: Go to the window on the left
+hl.bind(mod .. " + ALT + right",   hl.dsp.focus({ direction = "right" }))       -- aide: Go to the window on the right
+hl.bind(mod .. " + ALT + up",      hl.dsp.focus({ direction = "up" }))          -- aide: Go to the window above
+hl.bind(mod .. " + ALT + down",    hl.dsp.focus({ direction = "down" }))        -- aide: Go to the window below
+hl.bind(mod .. " + D",             montrer_bureau)                              -- aide: Show the desktop (and come back)
+hl.bind(mod .. " + M",             montrer_bureau)                              -- aide: Show the desktop (and come back)
+hl.bind(mod .. " + CTRL + left",   hl.dsp.focus({ workspace = "e-1" }))         -- aide: Previous desktop
+hl.bind(mod .. " + CTRL + right",  hl.dsp.focus({ workspace = "e+1" }))         -- aide: Next desktop
+hl.bind(mod .. " + CTRL + D",      hl.dsp.focus({ workspace = "empty" }))       -- aide: New empty desktop
+hl.bind(mod .. " + CTRL + F4",     fermer_bureau)                               -- aide: Close the desktop (windows to the previous one)
+for i = 1, 10 do
+  local key = i % 10
+  hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))        -- aide: Go to desktop 1 to 10 (Super + digit)
+  hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))  -- aide: Send the window to desktop 1 to 10 (Super + Shift + digit)
+end
+hl.bind(mod .. " + X",             hl.dsp.exec_cmd(coquille("lanceur", "alimentation")))         -- aide: Lock, log out, restart, shut down
+hl.bind(mod .. " + Escape",        hl.dsp.exec_cmd(coquille("lanceur", "alimentation")))         -- aide: Lock, log out, restart, shut down
+hl.bind(mod .. " + V",             hl.dsp.exec_cmd(coquille("lanceur", "presse-papiers")))       -- aide: Clipboard history
+hl.bind(mod .. " + period",        hl.dsp.exec_cmd(coquille("lanceur", "emojis")))               -- aide: Insert an emoji
+hl.bind(mod .. " + N",             hl.dsp.exec_cmd(coquille("notifications", "historique")))     -- aide: Notification centre
+hl.bind(mod .. " + SHIFT + N",     hl.dsp.exec_cmd(coquille("notifications", "ne-pas-deranger"))) -- aide: Do not disturb
+hl.bind(mod .. " + A",             hl.dsp.exec_cmd(coquille("tableau", "")))                     -- aide: Quick settings
+hl.bind(mod .. " + G",             hl.dsp.exec_cmd(coquille("tableau", "")))                     -- aide: Dashboard
+hl.bind(mod .. " + ALT + R",       hl.dsp.exec_cmd(coquille("tableau", "enregistrer")))          -- aide: Start or stop screen recording
+hl.bind("CTRL + SHIFT + Escape",   hl.dsp.exec_cmd(coquille("tableau", "processus")))            -- aide: Task manager
+hl.bind(mod .. " + I",             hl.dsp.exec_cmd(coquille("reglages", "son")))                 -- aide: Open settings
+hl.bind(mod .. " + P",             hl.dsp.exec_cmd(coquille("reglages", "ecrans")))              -- aide: Display settings
+hl.bind(mod .. " + K",             hl.dsp.exec_cmd(coquille("reglages", "ecrans")))              -- aide: Display settings
+hl.bind(mod .. " + T",             hl.dsp.workspace.toggle_special("terminal")) -- aide: Drop-down terminal
+hl.bind("ALT + Tab",               hl.dsp.window.cycle_next())                  -- aide: Switch to the next window
+hl.bind(mod .. " + L",             hl.dsp.exec_cmd("hyprlock"))                 -- aide: Lock the screen
+-- Capture (the coquille's capture piece, Windows' gestures): area on a frozen screen, whole screen, active window.
+hl.bind(mod .. " + SHIFT + S",     hl.dsp.exec_cmd(coquille("capture", "zone")))                 -- aide: Capture an area, a window or the screen
+hl.bind(mod .. " + SHIFT + T",     hl.dsp.exec_cmd(coquille("capture", "texte")))                -- aide: Copy the text of a screen area
+hl.bind("Print",                   hl.dsp.exec_cmd(coquille("capture", "ecran")))                -- aide: Capture the whole screen
+hl.bind(mod .. " + ALT + Print",   hl.dsp.exec_cmd(coquille("capture", "fenetre-active")))       -- aide: Capture the active window
+hl.bind(mod .. " + H",             hl.dsp.exec_cmd(coquille("dictee", "")))                      -- aide: Dictate text (Esc stops)
+-- Volume and music: the coquille's gauge (osd piece) changes the sound AND shows it; playerctl drives the player.
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(coquille("osd", "volume:+5")), { locked = true, repeating = true }) -- aide: Volume up
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(coquille("osd", "volume:-5")), { locked = true, repeating = true }) -- aide: Volume down
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(coquille("osd", "volume:muet")), { locked = true })                 -- aide: Mute
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(coquille("osd", "luminosite:+5")), { locked = true, repeating = true }) -- aide: Brightness up
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(coquille("osd", "luminosite:-5")), { locked = true, repeating = true }) -- aide: Brightness down
+hl.bind("XF86AudioPlay",        hl.dsp.exec_cmd("playerctl play-pause"),                      { locked = true }) -- aide: Play or pause
+hl.bind("XF86AudioNext",        hl.dsp.exec_cmd("playerctl next"),                            { locked = true }) -- aide: Next track
+hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),                        { locked = true }) -- aide: Previous track
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })       -- aide: Move with the mouse (Super + left click)
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })       -- aide: Resize with the mouse (Super + right click)
+
+-- 🛑 USER SETTINGS (mouse, keyboard, screens...): written by the COQUILLE alone (Settings, the socle's door
+-- `reglages_hypr`) in ~/.config/coquille/hyprland.lua, loaded LAST to win over the defaults
+-- above. NEVER write these settings here by hand: the coquille would not see them.
+-- `io.open` BEFORE `require`: a missing file would make the whole config fail (measured on 29/11, --verify-config).
+do
+  local f = os.getenv("HOME") .. "/.config/coquille/hyprland.lua"
+  local o = io.open(f)
+  if o then o:close(); require(f) end
+end

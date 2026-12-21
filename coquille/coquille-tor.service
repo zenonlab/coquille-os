@@ -1,0 +1,13 @@
+# Tor of the coquille (goal 2026-12-05, doc coquille-tor.md): C tor client, SOCKS 127.0.0.1:9050.
+# Installed by the PKGBUILD in /usr/lib/systemd/user/.
+# 🛑 NO [Install]: never enabled by the package. Started and stopped by Settings (switch), restarted when the coquille
+# starts IF the switch is on. Off = stopped = 0 process.
+[Unit]
+Description=Tor network of the coquille (SOCKS 127.0.0.1:9050)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# %S = the user's state directory (systemd specifier): tor creates coquille-tor there, mode 0700.
+ExecStart=/usr/bin/tor -f /usr/share/coquille/torrc --DataDirectory %S/coquille-tor
+Restart=on-failure

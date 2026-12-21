@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/maj-demarrage-ok.sh` (coquille.service ExecStartPost: the session is
+     reached, the next-boot trial of the automatic update is disarmed). 🛑 Default = NO for everybody (never a password
+     window at login); 50-coquille-maj-auto.rules opens it to wheel. The script takes NO argument. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.maj-demarrage-ok">
+    <description>Confirm the startup after an update</description>
+    <description xml:lang="fr">Confirmer le démarrage après une mise à jour</description>
+    <message>Confirm that the session started after the update.</message>
+    <message xml:lang="fr">Confirmer que la session a démarré après la mise à jour.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/maj-demarrage-ok.sh</annotate>
+  </action>
+</policyconfig>

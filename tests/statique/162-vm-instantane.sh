@@ -1,0 +1,131 @@
+# FROZEN VM (vm_instantane.sh, 15/12/2026, operator: « make this whole class of slowness impossible »): every route
+# plays on a THROW-AWAY copy of the prepared VM, never on the VM itself, and the frozen state is valid only while
+# nothing wrote the disk it was taken on. Four rules hold that, each seen red on its sabotage:
+#  1. ONE QEMU command for the bench VM and its copies (vm_qemu, lieux.sh): a copy with another machine is refused by
+#     QEMU when it loads the state; no bench script writes qemu-system-x86_64 itself.
+#  2. lancer.sh plays a route (`jouer`) ONLY inside `essai`, after `cloner` and after VM_SSH_CONF points to that copy.
+#  3. vm_demarrer.sh drops the frozen state BEFORE a cold start (the cold VM writes the disk).
+#  4. vm_instantane.sh maitre consumes the state (mv) BEFORE the VM it resumes can run.
+#  5. every stop of a copy stops its QEMU scope (`<unit>-hote.scope`) in the same synchronous call: the scope dies
+#     after its unit, and a copy cloned again under that number would find the name taken (seen 15/12).
+#  6. the vm step of assay.conf says `lanes N` and NEVER `foreground all`, and lancer.sh takes its number of copies
+#     from ASSAY_LANES alone: the pass plans in wall time (a second copy count in lieux.sh could drift from the plan).
+#     Foreground BOUNDED (operator 16/12: « only the concerned ones, the others later »): the reds first (rank 1),
+#     then the shortest while the budget holds, the rest in the background queue (`foreground all` made a core
+#     change play 100 routes in 626 s before the 3 reds had their verdict).
+# couvre: coquille/outils/lieux.sh vm_demarrer.sh vm_instantane.sh tests/vm/lancer.sh tests/banc assay.conf vm_coquille.sh vm_emballage.sh
+# sabotage: VM beside an orphan copy ; cont assumed taken (no info status after it) ; a route played outside essai, jouer before cloner, oublier after the cold start, maitre without its mv, a copy stopped without its scope, the vm step without `lanes N`, the vm step with `foreground all`, lancer.sh counting copies elsewhere ; copies over the physical cores ; a frozen state of another machine resumed
+. "$(dirname "$0")/commun.sh"
+qemu_ailleurs() { grep -ln 'qemu-system-x86_64' "$@" 2>/dev/null; }
+# jouer_hors_copie <lancer.sh>: lines where a route is played outside essai, or essai's order broken
+jouer_hors_copie() {
+  awk '
+    /^essai\(\) *\{/ { dans = 1; next }
+    dans && /^}/ { dans = 0; next }
+    /^[[:space:]]*#/ { next }
+    dans && /vm_instantane|"\$gel" cloner/ && !cl { cl = NR }
+    dans && /VM_SSH_CONF=\$\(/ && !cf { cf = NR }
+    /jouer "/ && !/^jouer\(\)/ {
+      if (!dans) print FILENAME ":" NR ": route played outside essai"
+      else if (!cl || !cf) print FILENAME ":" NR ": route played before its copy is started and addressed"
+    }' "$1"
+}
+# avant_texte <file> <first pattern> <second pattern>: the first pattern comes BEFORE the second (non-comment lines)
+avant_texte() { awk -v a="$2" -v b="$3" '/^[[:space:]]*#/ { next } index($0, a) && !x { x = NR } index($0, b) && !y { y = NR } END { exit !(x && y && x < y) }' "$1"; }
+q=$(qemu_ailleurs "$racine/vm_demarrer.sh" "$racine/vm_instantane.sh" "$racine"/tests/vm/*.sh "$racine"/tests/banc/*.sh "$racine"/tests/banc/assay/*.sh)
+[ -z "$q" ] && ok "one QEMU command for the bench VM and its copies (vm_qemu)" || ko "qemu-system-x86_64 written outside vm_qemu (a copy would not load the frozen state): $q"
+j=$(jouer_hors_copie "$racine/tests/vm/lancer.sh")
+[ -z "$j" ] && ok "every route plays on a fresh copy (essai: cloner, its ssh config, then jouer)" || ko "$j"
+avant_texte "$racine/vm_demarrer.sh" 'vm_instantane.sh" oublier' 'vm_qemu arch-apercu' && ok "a cold start drops the frozen state first" || ko "vm_demarrer.sh starts the VM cold without dropping the frozen state first (copies on a disk that changed)"
+sed -n '/^maitre)/,/;;$/p' "$racine/vm_instantane.sh" > "${TMPDIR:-/tmp}/162-maitre.$$"
+avant_texte "${TMPDIR:-/tmp}/162-maitre.$$" 'mv "$VM_ETAT" "$VM_ETAT.maitre"' 'vm_qemu arch-apercu' && ok "the VM resumed consumes the frozen state before it runs" || ko "vm_instantane.sh maitre runs the VM before consuming its frozen state"
+# portee_oubliee <file>: lines stopping a copy's unit without its -hote.scope in the same call
+portee_oubliee() { awk '/^[[:space:]]*#/ { next } /systemctl stop "\$c_u"/ && !/"\$c_u-hote\.scope"/ { print FILENAME ":" FNR }' "$1"; }
+s=$(portee_oubliee "$racine/vm_instantane.sh")
+[ -z "$s" ] && grep -q 'systemctl stop "$c_u" "$c_u-hote.scope"' "$racine/vm_instantane.sh" && ok "a copy is always stopped with its QEMU scope" || ko "copy stopped without its QEMU scope (name still taken for the next clone): ${s:-no stop of a copy found}"
+# voies <assay.conf> <lancer.sh>: what breaks rule 6 (empty = held)
+voies() {
+  awk '/^step /{ s = $2 } s == "vm" && /^lanes [1-9]/ { l = 1 } s == "vm" && /^foreground all$/ { f = 1 }
+    END { if (!l) print "no `lanes N` on the vm step"; if (f) print "`foreground all` on the vm step: the reds wait behind every selected route" }' "$1"
+  appelle "$2" 'assay lane count "[$][{]ASSAY_LANES:-1[}]"' || echo "lancer.sh does not take its copy count from ASSAY_LANES (through assay lane count)"
+  grep -v '^[[:space:]]*#' "$2" | grep -q 'VM_CLONES' && echo "lancer.sh reads another copy count (VM_CLONES)"
+}
+v=$(voies "$racine/assay.conf" "$racine/tests/vm/lancer.sh")
+[ -z "$v" ] && ok "the pass plays the reds first on its copies, bounded, planned in wall time (lanes, ASSAY_LANES)" || ko "$v"
+# 7. (Reads the MACHINE, not only files: no universal memo for this check, memo_cle declared absent on purpose.)
+#    Copies at once x vCPUs per copy stay within this machine's PHYSICAL cores minus 2 for the host (15/12: 3 copies of 4
+#    vCPUs on 6 cores ran every route 2.4-3.4 times slower, false reds over their ceilings).
+coeurs() { _l=$(awk '/^step /{ s = $2 } s == "vm" && /^lanes [0-9]/ { print $2 }' "$1"); _c=$(sed -n 's/^VM_COEURS=\([0-9]*\).*/\1/p' "$2")
+  _p=$(lscpu -p=core,socket 2>/dev/null | grep -v '^#' | sort -u | wc -l)
+  if [ "$_p" -lt 1 ]; then echo "physical cores unreadable (lscpu)"; elif [ $((_l * _c)) -gt $((_p - 2)) ]; then echo "lanes $_l x VM_COEURS $_c = $((_l * _c)) vCPUs over $_p physical cores minus 2 for the host"; fi; }
+v=$(coeurs "$racine/assay.conf" "$racine/coquille/outils/lieux.sh")
+[ -z "$v" ] && ok "copies at once x vCPUs fit the physical cores, host kept" || ko "$v"
+lc=$(mktemp); sed "s/^lanes [0-9]*/lanes 9/" "$racine/assay.conf" > "$lc"
+[ -n "$(coeurs "$lc" "$racine/coquille/outils/lieux.sh")" ] && ok "seen red: copies over the physical cores" || ko "guard BLIND: copies over the physical cores"; rm -f "$lc"
+# 8. A frozen state is resumed only by the machine that saved it (16/12: 4-vCPU state loaded by a 2-vCPU QEMU, bench
+#    UNKNOWN): figer writes the signature beside it, valide compares it and forgets a foreign state.
+signe() { appelle "$1" 'VM_ETAT[.]neuf.*machine > "[$]VM_ETAT[.]machine"' || echo "figer does not sign its state"
+  appelle "$1" 'cat "[$]VM_ETAT[.]machine".*= "[$][(]machine[)]"' || echo "valide does not compare the machine signature"; }
+v=$(signe "$racine/vm_instantane.sh")
+[ -z "$v" ] && ok "a frozen state is resumed only by the machine that saved it" || ko "$v"
+ms=$(mktemp); grep -v '= "\$(machine)" \] && exit 0$' "$racine/vm_instantane.sh" > "$ms"
+[ -n "$(signe "$ms")" ] && ok "seen red: a frozen state of another machine resumed" || ko "guard BLIND: a frozen state of another machine resumed"; rm -f "$ms"
+# Sabotages, each seen red.
+t=$(mktemp -d)
+printf '%s\n' 'essai() {' '  _o=$(sh "$gel" cloner "$1")' '  VM_SSH_CONF=$(echo "$_o" | tail -n 1)' '  jouer "$2" "$3"' '}' 'jouer "$p" 10' > "$t/hors.sh"
+printf '%s\n' 'essai() {' '  jouer "$2" "$3"' '  _o=$(sh "$gel" cloner "$1")' '  VM_SSH_CONF=$(echo "$_o" | tail -n 1)' '}' > "$t/ordre.sh"
+printf '%s\n' 'essai() {' '  _o=$(sh "$gel" cloner "$1")' '  VM_SSH_CONF=$(echo "$_o" | tail -n 1)' '  jouer "$2" "$3"' '}' > "$t/bon.sh"
+printf '%s\n' 'vm_qemu arch-apercu x' 'sh "$d/vm_instantane.sh" oublier' > "$t/froid.sh"
+printf '%s\n' 'qemu-system-x86_64 -m 2G' > "$t/qemu.sh"
+grep -v '^lanes ' "$racine/assay.conf" > "$t/conf"; sed 's/^lanes \([0-9]*\)$/lanes \1\nforeground all/' "$racine/assay.conf" > "$t/conf2"
+sed 's/"\${ASSAY_LANES:-1}"/"${VM_CLONES:-3}"/' "$racine/tests/vm/lancer.sh" > "$t/lancer.sh"
+[ -n "$(jouer_hors_copie "$t/hors.sh")" ] && [ -n "$(jouer_hors_copie "$t/ordre.sh")" ] && [ -z "$(jouer_hors_copie "$t/bon.sh")" ] \
+  && ! avant_texte "$t/froid.sh" 'vm_instantane.sh" oublier' 'vm_qemu arch-apercu' && [ -n "$(qemu_ailleurs "$t/qemu.sh")" ] \
+  && [ -n "$(sed 's/ "\$c_u-hote\.scope"//' "$racine/vm_instantane.sh" > "$t/portee.sh"; portee_oubliee "$t/portee.sh")" ] \
+  && [ -n "$(voies "$t/conf" "$racine/tests/vm/lancer.sh")" ] && [ -n "$(voies "$t/conf2" "$racine/tests/vm/lancer.sh")" ] && [ -n "$(voies "$racine/assay.conf" "$t/lancer.sh")" ] \
+  && ok "frozen-VM guard seen red on its 8 sabotages, quiet on the right order" || ko "frozen-VM guard BLIND on a sabotage"
+rm -rf "$t" "${TMPDIR:-/tmp}/162-maitre.$$"
+# 🛑 Rule 9 (16/12/2026): every placement into the bench VM (program, packaging, desktop) DROPS the frozen state, or
+# the copies play what was there before (bench UNKNOWN « the VM's program differs »). Sabotage: the line removed.
+oubli() { for f in "$@"; do grep -Eq '(^|\|\| )sh "?(\$ici/)?vm_instantane\.sh"? oublier$' "$f" || echo "$f"; done; }
+m=$(oubli "$racine/vm_coquille.sh" "$racine/vm_emballage.sh" "$racine/tests/banc/assay/bureau.sh")
+[ -z "$m" ] && ok "frozen VM: each placement (program, packaging, desktop) drops the frozen state" || ko "frozen VM: a placement keeps a frozen state that no longer matches: $m"
+appelle "$racine/vm_coquille.sh" '-n "[$][{]COQUILLE_PROGRAMME.*[|][|].*banc/programme-vm' \
+  && ok "frozen VM: a profile's placement never rewrites the bench program's fingerprint" || ko "frozen VM: a profile's placement rewrites .git/banc/programme-vm (bench UNKNOWN at the next pass)"
+s9=$(mktemp); grep -v 'vm_instantane.sh" oublier' "$racine/vm_emballage.sh" > "$s9"
+[ "$(oubli "$s9")" = "$s9" ] && ok "frozen VM rule 9 seen red on its sabotage" || ko "frozen VM rule 9 BLIND"
+rm -f "$s9"
+# 🛑 Rule 10 (17/12/2026): vm_arreter.sh throws EVERY live copy away BEFORE it looks at the VM (a frozen VM is off,
+# its copies are not: 983 MB held at the memory door, fake PC install blocked), and jeter-toutes ASKS systemd for the
+# copies (units AND lone -hote scopes), then stops each through `jeter` (unit + scope in one call, rule 5).
+copies() { avant_texte "$1" 'vm_instantane.sh" jeter-toutes' 'kill -0 "$p"' || echo "vm_arreter.sh does not throw the copies away before its VM check"
+  sed -n '/^jeter-toutes)/,/;;$/p' "$2" | grep -q "systemctl list-units --all .*'arch-copie-\*'" || echo "jeter-toutes does not ask systemd for every copy"
+  sed -n '/^jeter-toutes)/,/;;$/p' "$2" | grep -q '(-hote\\)\\{0,1\\}' || echo "jeter-toutes misses a copy whose scope alone survived"
+  sed -n '/^jeter-toutes)/,/;;$/p' "$2" | grep -q 'sh "\$0" jeter "\$n"' || echo "jeter-toutes stops a copy outside jeter"; }
+v=$(copies "$racine/vm_arreter.sh" "$racine/vm_instantane.sh")
+[ -z "$v" ] && ok "vm_arreter.sh throws every live copy away (systemd asked, lone scopes too)" || ko "$v"
+s10=$(mktemp); grep -v 'jeter-toutes$' "$racine/vm_arreter.sh" > "$s10"; s10b=$(mktemp); sed 's/\\(-hote\\)\\{0,1\\}//' "$racine/vm_instantane.sh" > "$s10b"
+[ -n "$(copies "$s10" "$racine/vm_instantane.sh")" ] && [ -n "$(copies "$racine/vm_arreter.sh" "$s10b")" ] \
+  && ok "rule 10 seen red: copies left alive, a lone scope missed" || ko "rule 10 BLIND"
+rm -f "$s10" "$s10b"
+# 🛑 Rule 12 (20/12/2026): the VM opens its disk for writing (resume, cold start) only after every live copy is thrown
+# away: under $VERROU_VM a copy still alive is an orphan (pass 1797776891: a yielding background queue left one, cont
+# refused « write lock », 10 profiles red).
+orphelines() { sed -n '/^maitre)/,/;;$/p' "$1" > "$1.m"; avant_texte "$1.m" 'jeter-toutes' 'vm_qemu arch-apercu' || echo "maitre resumes the VM beside a live copy"
+  avant_texte "$2" 'vm_instantane.sh" jeter-toutes' 'vm_qemu arch-apercu' || echo "vm_demarrer.sh starts the VM beside a live copy"; rm -f "$1.m"; }
+t12=$(mktemp -d); cp "$racine/vm_instantane.sh" "$racine/vm_demarrer.sh" "$t12/"
+v=$(orphelines "$t12/vm_instantane.sh" "$t12/vm_demarrer.sh")
+[ -z "$v" ] && ok "the VM opens its disk only after every orphan copy is thrown away" || ko "$v"
+grep -v '^  sh "$0" jeter-toutes$' "$racine/vm_instantane.sh" > "$t12/vm_instantane.sh"
+grep -v 'vm_instantane.sh" jeter-toutes$' "$racine/vm_demarrer.sh" > "$t12/vm_demarrer.sh"
+[ "$(orphelines "$t12/vm_instantane.sh" "$t12/vm_demarrer.sh" | wc -l)" -eq 2 ] && ok "rule 12 seen red: VM resumed and started beside a copy" || ko "rule 12 BLIND"
+rm -rf "$t12"
+# Rule 11 (18/12/2026): a resumed state is RUNNING by QEMU's word, `cont` sent again while it is not, the red names
+# the status (pass 1797554556: « paused » after cont, 20 SSH tries into a paused guest, no cause said).
+repris() { awk '/^reprendre\(\) \{/ { r = 1 } r && /^}/ { r = 0 } r' "$1" > "$1.r"
+  grep -q "info status" "$1.r" && grep -q 'status: running' "$1.r" && grep -q 'QEMU: ' "$1.r" \
+    || echo "a resumed state is assumed running after cont (paused guest, SSH tried for nothing)"; rm -f "$1.r"; }
+[ -z "$(repris "$racine/vm_instantane.sh")" ] && ok "rule 11: a resumed state is running by QEMU's word" || ko "$(repris "$racine/vm_instantane.sh")"
+s11=$(mktemp); grep -v "info status" "$racine/vm_instantane.sh" > "$s11"
+[ -n "$(repris "$s11")" ] && ok "rule 11 seen red: cont assumed taken" || ko "rule 11 BLIND"; rm -f "$s11"
+exit $rouge

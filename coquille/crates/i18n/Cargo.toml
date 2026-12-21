@@ -1,0 +1,17 @@
+# Translation door of the coquille (src/i18n.rs): language of the session, the crates' French catalogues,
+# `tr!`/`trf!`/`trn!`. Leaf crate without dependency: every piece and brick reads it.
+[package]
+name = "coquille-i18n"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/i18n.rs"
+
+[features]
+# Test tools (the pseudo-language session of render tests, `pseudo_session`): through coquille-foundation/essais.
+essais = []
+
+[dependencies]

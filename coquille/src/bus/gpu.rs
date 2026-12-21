@@ -1,0 +1,219 @@
+//! GRAPHICS CARDS per application (29/11/2026, operator's request: hardware acceleration that can be enabled globally AND
+//! per service, with the choice of the card, « without raising RAM consumption »).
+//!
+//! SINGLE SOURCE (core): Settings WRITES the choice, the kernel READS it when starting each application (`launch_app`).
+//! - Cards = `/sys/class/drm/card*/device` (PCI address + ids + name from `pci.ids`). 🛑 NO role written in code
+//!   (« the AI card » is Nekora's choice, not the system's): we show what the machine has.
+//! - Choice = `~/.config/coquille/gpu.conf`: `global = auto|aucune|<PCI address>` then `<app>.desktop = ...`.
+//!   Application without a line = the global choice. `auto` = nothing is imposed (Mesa chooses).
+//! - Environment (Mesa doc `envvars.html`, read on 29/11): card ⇒ `DRI_PRIME=pci-0000_03_00_0` (OpenGL AND Vulkan:
+//!   the card goes first); none ⇒ `LIBGL_ALWAYS_SOFTWARE=true` (software OpenGL rendering; software Vulkan: known,
+//!   not done). Cost at rest: ZERO (file read when an application starts, nothing kept).
+//! - Cards driving a screen (`cards_with_screen`, connectors `cardN-*/status`): kept after the DESKTOP's card (Settings).
+//! PURE functions (tested): `read`, `write`, `choice_for`, `environnement`, `connector_card`; card names: brick `materiel` (only reader of pci.ids).
+
+use crate::trf;
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Choice {
+    Auto,
+    None,
+    /// Full PCI address (`0000:03:00.0`).
+    Card(String),
+}
+
+impl Choice {
+    pub fn text(&self) -> String {
+        match self {
+            Choice::Auto => "auto".into(),
+            Choice::None => "aucune".into(),
+            Choice::Card(a) => a.clone(),
+        }
+    }
+
+    pub fn from(t: &str) -> Option<Choice> {
+        match t.trim() {
+            "auto" => Some(Choice::Auto),
+            "aucune" => Some(Choice::None),
+            a if address_valid(a) => Some(Choice::Card(a.to_string())),
+            _ => None,
+        }
+    }
+}
+
+/// `0000:03:00.0`: only accepted form (it ends in an environment variable).
+pub fn address_valid(a: &str) -> bool {
+    let o = a.as_bytes();
+    o.len() == 12 && o[4] == b':' && o[7] == b':' && o[10] == b'.' && o.iter().enumerate().all(|(i, c)| matches!(i, 4 | 7 | 10) || c.is_ascii_hexdigit())
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Settings {
+    pub global: Option<Choice>,
+    /// (`.desktop` id, choice), file order.
+    pub apps: Vec<(String, Choice)>,
+}
+
+/// Invalid lines IGNORED (a damaged file never breaks a start).
+pub fn read(text: &str) -> Settings {
+    let mut r = Settings::default();
+    for l in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let Some((key, value)) = l.split_once('=') else { continue };
+        let Some(c) = Choice::from(value) else { continue };
+        match key.trim() {
+            "global" => r.global = Some(c),
+            id if id.ends_with(".desktop") && !id.contains(char::is_whitespace) => {
+                r.apps.retain(|(i, _)| i != id);
+                r.apps.push((id.to_string(), c));
+            }
+            _ => {}
+        }
+    }
+    r
+}
+
+pub fn write(r: &Settings) -> String {
+    let mut t = String::from("# Graphics card per app (Settings > Graphics cards). auto | aucune | PCI address.\n");
+    if let Some(g) = &r.global {
+        t.push_str(&format!("global = {}\n", g.text()));
+    }
+    for (id, c) in &r.apps {
+        t.push_str(&format!("{id} = {}\n", c.text()));
+    }
+    t
+}
+
+/// Effective choice of an application: its own, otherwise the global one, otherwise auto.
+pub fn choice_for(r: &Settings, id: &str) -> Choice {
+    // Default = SOFTWARE (operator's decision, 29/11): a card is CHOSEN, it is never taken by default.
+    r.apps.iter().find(|(i, _)| i == id).map(|(_, c)| c.clone()).or_else(|| r.global.clone()).unwrap_or(Choice::None)
+}
+
+/// Environment variables to set at start.
+pub fn environment(c: &Choice) -> Vec<(String, String)> {
+    match c {
+        Choice::Auto => Vec::new(),
+        Choice::None => vec![("LIBGL_ALWAYS_SOFTWARE".into(), "true".into())],
+        // GTK 4 is forced to processor drawing for the whole desktop (`hl.env("GSK_RENDERER", "cairo")`): an application
+        // sent to a card takes GTK's OpenGL rendering (`ngl`) back, otherwise the choice would be useless for it.
+        Choice::Card(a) => vec![("DRI_PRIME".into(), format!("pci-{}", a.replace([':', '.'], "_"))), ("GSK_RENDERER".into(), "ngl".into())],
+    }
+}
+
+pub fn path() -> Option<PathBuf> {
+    Some(crate::xdg::config()?.join("coquille").join("gpu.conf"))
+}
+
+/// Saved settings (file absent ⇒ everything on auto).
+pub fn load() -> Settings {
+    path().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| read(&t)).unwrap_or_default()
+}
+
+/// ATOMIC write (temporary file then rename): a start never reads a half-written file.
+pub fn save(r: &Settings) -> Result<(), String> {
+    let p = path().ok_or("HOME missing")?;
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
+    }
+    let t = p.with_extension("conf.part");
+    std::fs::write(&t, write(r)).and_then(|_| std::fs::rename(&t, &p)).map_err(|e| format!("{} : {e}", p.display()))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Card {
+    pub address: String,
+    pub name: String,
+}
+
+/// The machine's cards (one per PCI address, in `cardN` order).
+pub fn cards() -> Vec<Card> {
+    let (ids, _) = crate::hardware::bases(std::path::Path::new("/"));
+    let mut v: Vec<(u32, Card)> = Vec::new();
+    let Ok(d) = std::fs::read_dir("/sys/class/drm") else { return Vec::new() };
+    for e in d.flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        let Some(num) = n.strip_prefix("card").and_then(|x| x.parse::<u32>().ok()) else { continue };
+        let dev = e.path().join("device");
+        let Some(address) = address_of(&dev) else { continue };
+        let read_id = |f: &str| std::fs::read_to_string(dev.join(f)).ok().map(|s| s.trim().trim_start_matches("0x").to_string()).unwrap_or_default();
+        let (ve, ap) = (read_id("vendor"), read_id("device"));
+        let name = crate::hardware::input(&ids, &ve, &ap).map(|e| crate::hardware::name_full(&e)).unwrap_or_else(|| trf!("Card {}:{}", ve, ap));
+        if !v.iter().any(|(_, c)| c.address == address) {
+            v.push((num, Card { address, name }));
+        }
+    }
+    v.sort_by_key(|(n, _)| *n);
+    v.into_iter().map(|(_, c)| c).collect()
+}
+
+/// PCI address of a card's `device` link (`/sys/class/drm/cardN/device`), followed to the end; None if not a PCI address.
+fn address_of(dev: &std::path::Path) -> Option<String> {
+    std::fs::canonicalize(dev).ok().and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned())).filter(|a| address_valid(a))
+}
+
+/// `card1-DP-2` (connector of card 1) ⇒ `card1`; `card1`, `renderD128`, `version` ⇒ None. Pure.
+pub fn connector_card(entry: &str) -> Option<&str> {
+    let (card, connector) = entry.split_once('-')?;
+    (card.len() > 4 && card.starts_with("card") && card[4..].bytes().all(|b| b.is_ascii_digit()) && !connector.is_empty()).then_some(card)
+}
+
+/// PCI addresses of the cards that drive a CONNECTED screen NOW (`/sys/class/drm/cardN-<connector>/status` = `connected`),
+/// read when Settings > Graphics cards opens, never at rest. Desktop's card (08/12/2026): each of them stays in
+/// `AQ_DRM_DEVICES` after the chosen card, otherwise its screens stay black (Hyprland wiki « Multi-GPU », read on 08/12/2026).
+pub fn cards_with_screen() -> Vec<String> {
+    let Ok(d) = std::fs::read_dir("/sys/class/drm") else { return Vec::new() };
+    let mut v: Vec<String> = Vec::new();
+    for e in d.flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        let Some(card) = connector_card(&n) else { continue };
+        if !matches!(std::fs::read_to_string(e.path().join("status")), Ok(s) if s.trim() == "connected") {
+            continue;
+        }
+        if let Some(a) = address_of(&std::path::Path::new("/sys/class/drm").join(card).join("device")) {
+            if !v.contains(&a) {
+                v.push(a);
+            }
+        }
+    }
+    v
+}
+
+/// `.desktop` id of an application command? The kernel does not know it: the caller gives it (`launch_app`).
+pub fn env_for(id: &str) -> Vec<(String, String)> {
+    environment(&choice_for(&load(), id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn choice_per_app_and_mesa_environment() {
+        let r = read("# x\nglobal = aucune\nfirefox.desktop = 0000:03:00.0\nmpv.desktop = auto\nmauvais = 1\nfoot.desktop = 0000:zz:00.0\nfirefox.desktop = 0000:0c:00.0\n");
+        assert_eq!(r.global, Some(Choice::None));
+        assert_eq!(choice_for(&r, "firefox.desktop"), Choice::Card("0000:0c:00.0".into()), "the last line wins");
+        assert_eq!(choice_for(&r, "mpv.desktop"), Choice::Auto);
+        assert_eq!(choice_for(&r, "thunar.desktop"), Choice::None, "without a line: the global one");
+        assert_eq!(choice_for(&read(""), "x.desktop"), Choice::None, "default = SOFTWARE (operator, 29/11)");
+        assert_eq!(
+            environment(&Choice::Card("0000:0c:00.0".into())),
+            vec![("DRI_PRIME".into(), "pci-0000_0c_00_0".into()), ("GSK_RENDERER".into(), "ngl".into())]
+        );
+        assert_eq!(environment(&Choice::None), vec![("LIBGL_ALWAYS_SOFTWARE".into(), "true".into())]);
+        assert!(environment(&Choice::Auto).is_empty());
+        assert_eq!(read(&write(&r)), r, "aller-retour");
+        assert!(!address_valid("0000:03:00.0; rm") && address_valid("0000:03:00.0"));
+    }
+
+    #[test]
+    fn connector_names_its_card() {
+        assert_eq!(connector_card("card1-DP-2"), Some("card1"));
+        assert_eq!(connector_card("card12-HDMI-A-1"), Some("card12"));
+        assert_eq!(connector_card("card1"), None, "the card itself is no connector");
+        assert_eq!(connector_card("renderD128"), None);
+        assert_eq!(connector_card("card-x"), None);
+        assert_eq!(connector_card("cardx-DP-1"), None);
+        assert_eq!(connector_card("card1-"), None);
+    }
+}

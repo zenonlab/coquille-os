@@ -1,0 +1,5 @@
+# MEMORY CEILINGS, in KiB of PSS: SINGLE SOURCE (goal of 29/11/2026: « RAM at rest never rising, at most »).
+# Read by tests/vm/lancer.sh (variable `$_memoire` of the routes); guarded by tests/statique/27-memoire.sh: a
+# ceiling HIGHER than at the last commit = RED. Too heavy ⇒ we lighten, NEVER raise.
+# name                   ceiling  measured and reason
+coquille-repos-kio          3400  # KiB WRITTEN (Private_Dirty) OUTSIDE the program file, fresh coquille (20-relance). Reference of 29/11 (eede3fd): 3,476; 29/11 evening, Settings created on opening and destroyed on closing: 3,364, 3,380, 3,384; 30/11 evening, launcher, dashboard, centre destroyed on closing: 3,376 (bench)

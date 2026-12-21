@@ -1,0 +1,34 @@
+# Selection of the vm step (assay.conf `select rules`, assay C34): read from the bench's tree, decided by assay.
+# Was the shell selector (choisir vm) (retired 21/12/2026, equality proven path by path on the whole repository). Guard 14.
+# A route is chosen by its `# couvre:` header (the step's covers-tag); `# couvre: tout` routes join every selection.
+# 🛑 Order matters: the FIRST matching rule decides (`*` crosses `/`, like the shell's `case`).
+units coquille_ :: coquille/src/pieces.rs coquille/src/main.rs
+not-unit socle
+unit-strip -ui
+# Socle Rust code: the routes that EXECUTE the changed lines (coverage map, tests/banc/carte.sh); failed = everything.
+coverage sh tests/banc/carte.sh impact {root} {tree}
+path *.md skip
+# A piece BEFORE the socle's patterns (`*` crosses `/`: coquille/src/launcher/mod.rs would fall into *.rs, 29/11).
+path coquille/src/{unit}/* covers
+path coquille/src/*.rs coverage
+path coquille/src/*/* all
+# Routes' library ⇒ the routes that call the changed functions (and their callers); shared components ⇒ the pieces
+# whose .slint names them. No base to diff, or a changed line outside every declaration ⇒ everything.
+path tests/vm/commun.sh callers sh tests
+path coquille/theme/components.slint callers slint units coquille/src/{unit} .slint
+# Infrastructure ⇒ SMOKE routes (`# couvre: tout`) + those one of whose `# couvre:` names it (limits lifted 30/11).
+path tests/vm/lancer.sh smoke
+path tests/vm/preparer.sh smoke
+path vm_*.sh smoke
+path coquille/outils/* smoke
+path coquille/theme/tokens.txt smoke
+path coquille/theme/theme.slint smoke
+path coquille/theme/generer.sh smoke
+path coquille/crates/{unit}/Cargo.toml covers-as coquille/src/{unit}
+path coquille/crates/*/Cargo.toml all
+# Socle outside .rs, dependencies: everything (exact).
+path coquille/src/* all
+path coquille/theme/* all
+path coquille/Cargo.* all
+path tests/vm/[0-9]*.sh test
+default covers

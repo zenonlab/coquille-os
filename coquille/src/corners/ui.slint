@@ -1,0 +1,19 @@
+// Hot corner: ONE pixel set in a corner of the screen. The pointer ENTERING it triggers the corner's gesture (mod.rs).
+// OPAQUE surface of the background colour (a dark one-pixel dot, invisible in use), no animation.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// 🛑 The gesture fires on ENTRY (has-hover turns true), never continuously: the pointer must leave to do it again.
+import { Theme } from "../../theme/theme.slint";
+
+export component Corner inherits Window {
+    callback reached();
+    width: Theme.dim-1;
+    height: Theme.dim-1;
+    background: Theme.background-deep;
+    zone := TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                root.reached();
+            }
+        }
+    }
+}

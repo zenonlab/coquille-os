@@ -1,0 +1,2 @@
+# The backlog the batch guard (safe-growth) reads: no heavy pass until every line is declared in .git/batch-ledger.txt
+tests/banc/a-faire.txt

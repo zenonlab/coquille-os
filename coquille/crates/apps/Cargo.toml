@@ -1,0 +1,16 @@
+# Brick "applis" of the coquille's socle: ITS crate (file src/apps.rs, unchanged). A change recompiles only
+# it and what uses it (operator 29/11/2026: never a big core in a single crate).
+[package]
+name = "coquille-apps"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/apps.rs"
+
+[dependencies]
+coquille-xdg.workspace = true
+
+

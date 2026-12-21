@@ -1,0 +1,144 @@
+// Quick look (macOS Quick Look, PowerToys Peek): ONE opaque NORMAL window (class coquille-apercu),
+// floating and centred by hyprland.lua, rounded and neon-bordered by Hyprland (no cost). Title, details, then
+// the image (tumbler's xx-large thumbnail, fitted without distortion), the file's text, or a big icon.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 880 × 620; margin 20; title 28; details 20; footer 22.
+import { Theme } from "../../theme/theme.slint";
+import { Fit, Glyph, Label } from "../../theme/components.slint";
+
+// Keys the preview answers, typed: Rust receives the key, never a string to compare.
+export enum PreviewKey { space, escape, enter }
+
+export component Preview inherits Window {
+    in property <string> heading;
+    in property <string> infos;
+    // 0 = icon (no preview), 1 = image, 2 = text.
+    in property <int> genre;
+    in property <image> image;
+    in property <string> text;
+    in property <string> glyph;
+    in property <string> wait;
+    callback key(PreviewKey);
+
+    public function take-focus() {
+        keyboard.focus();
+    }
+
+    property <length> margin: Theme.dim-20;
+    property <length> top-content: Theme.dim-92;
+    property <length> bottom-content: root.height - root.margin - Theme.dim-30;
+
+    background: Theme.background;
+    forward-focus: keyboard;
+
+    keyboard := FocusScope {
+        key-pressed(ev) => {
+            if (ev.text == " ") { root.key(PreviewKey.space); return accept; }
+            if (ev.text == Key.Escape) { root.key(PreviewKey.escape); return accept; }
+            if (ev.text == Key.Return) { root.key(PreviewKey.enter); return accept; }
+            return reject;
+        }
+    }
+
+    Label {
+        fit: Fit.elide;
+        x: root.margin;
+        y: Theme.dim-20;
+        width: root.width - 2 * root.margin;
+        height: Theme.dim-28;
+        text: root.heading;
+        color: Theme.text;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-title;
+        font-weight: 600;
+    }
+    Label {
+        fit: Fit.elide;
+        x: root.margin;
+        y: Theme.dim-50;
+        width: root.width - 2 * root.margin;
+        height: Theme.dim-20;
+        text: root.infos;
+        color: Theme.text-soft;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-body;
+    }
+    // Thin neon line under the header (the desktop's single accent).
+    Rectangle {
+        x: root.margin;
+        y: Theme.dim-78;
+        width: Theme.dim-48;
+        height: Theme.dim-2;
+        border-radius: Theme.radius-hair;
+        background: Theme.neon;
+    }
+
+    // Content: deep background, rounded corners painted on the opaque background.
+    Rectangle {
+        x: root.margin;
+        y: root.top-content;
+        width: root.width - 2 * root.margin;
+        height: root.bottom-content - root.top-content;
+        border-radius: Theme.radius-medium;
+        background: Theme.background-deep;
+        clip: true;
+
+        if root.genre == 1 : Image {
+            x: Theme.dim-12;
+            y: Theme.dim-12;
+            width: parent.width - Theme.dim-24;
+            height: parent.height - Theme.dim-24;
+            source: root.image;
+            image-fit: contain;
+        }
+        if root.genre == 2 : Flickable {
+            x: Theme.dim-16;
+            y: Theme.dim-12;
+            width: parent.width - Theme.dim-32;
+            height: parent.height - Theme.dim-24;
+            content-height: max(self.height, content.preferred-height);
+            content := Label {
+                fit: Fit.wrap;
+                width: parent.width;
+                text: root.text;
+                color: Theme.text;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-text-body;
+            }
+        }
+        if root.genre == 0 : Glyph {
+            width: parent.width;
+            height: parent.height - Theme.dim-40;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.glyph;
+            color: Theme.text-soft;
+            font-family: Theme.font-mono;
+            font-size: Theme.size-text-hero;
+        }
+        if root.genre == 0 : Label {
+            fit: Fit.line;
+            y: parent.height - Theme.dim-64;
+            width: parent.width;
+            height: Theme.dim-24;
+            horizontal-alignment: center;
+            text: root.wait;
+            color: Theme.gray;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-body;
+        }
+    }
+
+    Label {
+        fit: Fit.line;
+        x: root.margin + Theme.dim-4;
+        y: root.height - root.margin - Theme.dim-22;
+        width: root.width - 2 * root.margin;
+        height: Theme.dim-22;
+        vertical-alignment: center;
+        text: @tr("Space or Esc: close   ·   Enter: open");
+        color: Theme.gray;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+    }
+}

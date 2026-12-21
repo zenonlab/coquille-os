@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec pacman` (Settings > Updates, coquille/src/settings/updates.rs).
+     Why an action of its own: polkit has NO French translation of its pkexec message (measured on 29/11/2026);
+     this one says what is asked, in English and in French (xml:lang). Administrator password EVERY TIME (auth_admin,
+     never _keep): changing the system's software is never silent. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.paquets">
+    <description>Change the system's software</description>
+    <description xml:lang="fr">Modifier les logiciels du système</description>
+    <message>Install, remove or update the system's software. A snapshot is taken first: you can go back.</message>
+    <message xml:lang="fr">Installer, désinstaller ou mettre à jour les logiciels du système. Un instantané est pris avant : on peut revenir en arrière.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/pacman</annotate>
+  </action>
+</policyconfig>

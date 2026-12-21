@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Dock launcher icon: 3×3 round dots, cyan in the centre (the desktop's single accent). Never a grid of squares
+       (looked like the Windows logo, refused by the operator on 28/11). -->
+  <g fill="#7aa2f7">
+    <circle cx="12" cy="12" r="4.5"/><circle cx="24" cy="12" r="4.5"/><circle cx="36" cy="12" r="4.5"/>
+    <circle cx="12" cy="24" r="4.5"/><circle cx="36" cy="24" r="4.5"/>
+    <circle cx="12" cy="36" r="4.5"/><circle cx="24" cy="36" r="4.5"/><circle cx="36" cy="36" r="4.5"/>
+  </g>
+  <circle cx="24" cy="24" r="4.5" fill="#7dcfff"/>
+</svg>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/camera.sh` (Settings > Privacy, coquille/src/settings/privacy.rs).
+     English message + French translation (xml:lang, chosen by the locale our agent announces). auth_admin (no « keep »):
+     an app of the session can NEVER turn the camera back on silently. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.camera">
+    <description>Turn the camera off or back on</description>
+    <description xml:lang="fr">Couper ou rendre la caméra</description>
+    <message>Turn the camera off or back on for every app.</message>
+    <message xml:lang="fr">Couper ou rendre la caméra pour toutes les applis.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/camera.sh</annotate>
+  </action>
+</policyconfig>

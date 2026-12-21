@@ -1,0 +1,103 @@
+# LOCAL package of the coquille (no AUR): pacman knows it, an update is done (`pacman -U`) and undone
+# (`pacman -U` of the previous version kept in /mnt/r/paquets, or `pacman -R coquille`) like any package.
+# Built FROM THE REPOSITORY by `coquille/outils/paquet.sh` (makepkg, non-root user, outputs in RAM).
+# 🛑 The sources are the repository's (`$COQUILLE_DEPOT`, set by paquet.sh; otherwise `$startdir`), never downloaded:
+#   `source=()` is intended.
+# 🛑 NO pkgver() function: makepkg WOULD REWRITE this git-tracked file at every build (seen on 28/11).
+#   paquet.sh builds from a COPY whose pkgver = version of Cargo.toml + « .r » + number of commits
+#   (a more recent version of the repository = a bigger number). The value below only serves a direct makepkg.
+pkgname=coquille
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Hyprland desktop shell: bar, dock, launcher, notifications, gauge, settings (Slint, software rendering)'
+arch=('x86_64')
+url='https://localhost/arch-config'
+license=('LicenseRef-prive')
+# System libraries called directly (ldd of the binary, 28/11) + the files read at run time.
+depends=('glibc' 'gcc-libs' 'dbus' 'libxkbcommon' 'libpipewire' 'fontconfig' 'freetype2' 'papirus-icon-theme' 'inter-font' 'hyprland'
+         'polkit' 'pacman-contrib' 'fakeroot' 'snapper' 'snap-pac' 'nftables' 'efibootmgr'
+         'greetd-tuigreet')   # text login when the card cannot open the graphical welcome (accueil.sh)
+# System snapshots (snapper) configured at install and at every update of the package: instantanes.sh.
+install=coquille.install
+makedepends=('cargo')
+options=('!lto' '!debug')
+source=()
+
+build() {
+  cd "${COQUILLE_DEPOT:-$startdir}"
+  # Profile: `release` (the real package) or `apercu` (bench VM only, Cargo.toml), chosen by outils/paquet.sh.
+  # 🛑 Paths of the build machine REMOVED from the binary (measured on 02/12: 425 « /home/<user>/... » strings,
+  #    the maintainer's first name and tree in a package meant for a repository). Guard: tests/statique/73-paquet-anonyme.sh.
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=${COQUILLE_DEPOT:-$startdir}=/coquille"
+  cargo build --profile "${COQUILLE_PROFIL:-release}" --locked --target-dir "${CARGO_TARGET_DIR:-$srcdir/target}"
+}
+
+package() {
+  cd "${COQUILLE_DEPOT:-$startdir}"
+  install -Dm755 "${CARGO_TARGET_DIR:-$srcdir/target}/${COQUILLE_PROFIL:-release}/coquille" "$pkgdir/usr/bin/coquille"
+  install -Dm644 coquille.service "$pkgdir/usr/lib/systemd/user/coquille.service"
+  install -Dm644 coquille-sante.service "$pkgdir/usr/lib/systemd/user/coquille-sante.service"
+  install -Dm644 coquille-nettoyage.service "$pkgdir/usr/lib/systemd/user/coquille-nettoyage.service"
+  install -Dm644 coquille-nettoyage.timer "$pkgdir/usr/lib/systemd/user/coquille-nettoyage.timer"
+  install -Dm644 coquille-diaporama.service "$pkgdir/usr/lib/systemd/user/coquille-diaporama.service"
+  install -Dm644 coquille-diaporama.timer "$pkgdir/usr/lib/systemd/user/coquille-diaporama.timer"
+  # Automatic update (Settings > Updates, gap 17/21): user timer NEVER enabled here, fixed root script, its polkit
+  # action, and the rule that lets wheel start it without a password (no one is there at the timer's hour).
+  install -Dm644 coquille-maj-auto.service "$pkgdir/usr/lib/systemd/user/coquille-maj-auto.service"
+  install -Dm644 coquille-maj-auto.timer "$pkgdir/usr/lib/systemd/user/coquille-maj-auto.timer"
+  install -Dm644 fr.coquille.maj-auto.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-auto.policy"
+  install -Dm644 50-coquille-maj-auto.rules "$pkgdir/usr/share/polkit-1/rules.d/50-coquille-maj-auto.rules"
+  install -Dm755 maj-auto.sh "$pkgdir/usr/lib/coquille/maj-auto.sh"
+  # Safe by construction (doc coquille-maj-auto.md): return after a failed health check, guarded Hyprland update,
+  # next-boot trial (initramfs hook + its systemd initrd unit + mkinitcpio drop-in) and its disarming at login.
+  install -Dm644 fr.coquille.maj-auto-retour.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-auto-retour.policy"
+  install -Dm755 maj-auto-retour.sh "$pkgdir/usr/lib/coquille/maj-auto-retour.sh"
+  install -Dm644 fr.coquille.maj-hyprland.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-hyprland.policy"
+  install -Dm755 maj-hyprland.sh "$pkgdir/usr/lib/coquille/maj-hyprland.sh"
+  install -Dm644 fr.coquille.maj-demarrage-ok.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-demarrage-ok.policy"
+  install -Dm755 maj-demarrage-ok.sh "$pkgdir/usr/lib/coquille/maj-demarrage-ok.sh"
+  install -Dm755 essai-demarrage.sh "$pkgdir/usr/lib/coquille/essai-demarrage.sh"
+  install -Dm644 initcpio-install-coquille-essai "$pkgdir/usr/lib/initcpio/install/coquille-essai"
+  install -Dm644 initcpio-hook-coquille-essai "$pkgdir/usr/lib/initcpio/hooks/coquille-essai"
+  install -Dm644 coquille-essai-initrd.service "$pkgdir/usr/lib/systemd/system/coquille-essai-initrd.service"
+  install -Dm644 mkinitcpio-coquille-essai.conf "$pkgdir/etc/mkinitcpio.conf.d/coquille-essai.conf"
+  install -Dm644 coquille-bureau-distance.service "$pkgdir/usr/lib/systemd/user/coquille-bureau-distance.service"
+  install -Dm644 coquille-reglages.desktop "$pkgdir/usr/share/applications/coquille-reglages.desktop"
+  install -Dm644 50-coquille-heure.rules "$pkgdir/usr/share/polkit-1/rules.d/50-coquille-heure.rules"
+  install -Dm644 fr.coquille.paquets.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.paquets.policy"
+  install -Dm755 instantanes.sh "$pkgdir/usr/lib/coquille/instantanes.sh"
+  # Back to a snapshot (Settings > Updates, gap 5/21): SAME script as the installer's `sudo revenir`
+  # (single source outils/revenir.sh; coquille.install makes /usr/local/bin/revenir a link to this copy).
+  install -Dm644 fr.coquille.revenir.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.revenir.policy"
+  install -Dm755 ../outils/revenir.sh "$pkgdir/usr/lib/coquille/revenir.sh"
+  # GPG signer of GRUB (12/12/2026: its fix reached the real disk only by a reinstall): SAME script as the installer's
+  # /usr/local/bin/grub-signer (single source outils/grub-signer.sh; coquille.install makes it a link to this copy).
+  install -Dm755 ../outils/grub-signer.sh "$pkgdir/usr/lib/coquille/grub-signer.sh"
+  install -Dm644 fr.coquille.sauvegarde.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.sauvegarde.policy"
+  install -Dm755 sauvegarde.sh "$pkgdir/usr/lib/coquille/sauvegarde.sh"
+  install -Dm644 fr.coquille.parefeu.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.parefeu.policy"
+  install -Dm755 parefeu.sh "$pkgdir/usr/lib/coquille/parefeu.sh"
+  install -Dm644 fr.coquille.demarrage.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.demarrage.policy"
+  install -Dm755 demarrage.sh "$pkgdir/usr/lib/coquille/demarrage.sh"
+  install -Dm644 coquille-parefeu.service "$pkgdir/usr/lib/systemd/system/coquille-parefeu.service"
+  install -Dm755 depot-local.sh "$pkgdir/usr/lib/coquille/depot-local.sh"
+  install -Dm644 coquille-depot.service "$pkgdir/usr/lib/systemd/system/coquille-depot.service"
+  install -Dm644 fr.coquille.camera.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.camera.policy"
+  install -Dm755 camera.sh "$pkgdir/usr/lib/coquille/camera.sh"
+  install -Dm644 fr.coquille.motdepasse.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.motdepasse.policy"
+  install -Dm755 motdepasse.sh "$pkgdir/usr/lib/coquille/motdepasse.sh"
+  install -Dm644 fr.coquille.comptes.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.comptes.policy"
+  install -Dm755 comptes.sh "$pkgdir/usr/lib/coquille/comptes.sh"
+  # Login screen (function 15): greetd started with OUR configuration (systemd drop-in), never its own overwritten.
+  install -Dm644 greetd.toml "$pkgdir/etc/coquille/greetd.toml"
+  install -Dm644 accueil.lua "$pkgdir/etc/coquille/accueil.lua"
+  install -Dm755 accueil.sh "$pkgdir/usr/lib/coquille/accueil.sh"
+  install -Dm644 greetd-coquille.conf "$pkgdir/usr/lib/systemd/system/greetd.service.d/coquille.conf"
+  install -Dm644 session-autostart.conf "$pkgdir/usr/lib/systemd/user/hyprland-session.target.d/coquille-autostart.conf"
+  # Tor (OFF by default): user service started by Settings only, client config (doc coquille-tor.md).
+  install -Dm644 coquille-tor.service "$pkgdir/usr/lib/systemd/user/coquille-tor.service"
+  install -Dm644 torrc "$pkgdir/usr/share/coquille/torrc"
+  # IKEv2 VPN: charon-nm without bypass-lan (shutdown deadlock, strongSwan #3150; reasons in the file).
+  install -Dm644 strongswan-nm.conf "$pkgdir/etc/strongswan.d/charon-nm/zz-coquille.conf"
+  install -Dm644 kdeconnect-autostart.conf "$pkgdir/usr/lib/systemd/user/app-org.kde.kdeconnect.daemon@autostart.service.d/coquille.conf"
+}

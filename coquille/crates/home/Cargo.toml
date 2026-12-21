@@ -1,0 +1,19 @@
+# Piece "accueil" of the coquille (login screen, greetd, 30/11/2026): ITS crate (files in src/home/).
+# 🛑 Depends on the socle ONLY, never on another piece. No new library: slint and the socle.
+[package]
+name = "coquille-home"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/home/mod.rs"
+
+[dependencies]
+coquille-foundation.workspace = true
+coquille-home-ui = { path = "../home-ui" }
+slint.workspace = true
+
+[dev-dependencies]
+coquille-foundation = { workspace = true, features = ["essais"] }

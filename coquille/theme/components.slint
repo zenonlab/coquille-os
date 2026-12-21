@@ -1,0 +1,453 @@
+// 🛑 SINGLE LIBRARY of the screen elements shared by the pieces (29/11/2026, operator's request: « never
+// written several times »). A piece IMPORTS them: `import { Card, Switch } from "../../theme/components.slint";`
+// If you redefine one of these names in a piece, verifier.sh turns red (§11quater: a component name = ONE definition).
+// Need for a variant ⇒ a property HERE, never a copy. Colours: Theme tokens only.
+import { Theme } from "theme.slint";
+
+// 🛑 THE text of the coquille (18/12/2026, operator: « the pros make cutting impossible in the architecture »).
+// What a text does when it does not fit is a REQUIRED choice, never an accident (guard 174: a bare `Text` in a piece,
+// a Label without `fit:`, a `wrap:`/`overflow:` written over the fit, a fixed width on a whole line = RED):
+// - `Fit.line`: the whole line, never shortened. Its minimum width IS its width (Slint, clip + no-wrap), so a layout
+//   makes room for it (Apple's « required » compression resistance); a fixed width would defeat that ⇒ refused.
+// - `Fit.elide`: data of unknown length (title, file, command, table column): « … » at the end. The `text` property
+//   stays WHOLE: it is what Slint's accessible label and our `Target` names read, never the drawn glyphs.
+// - `Fit.wrap`: prose: next line at a word, « … » on the last line a fixed height would cut.
+// Icons (one glyph of the icon font) are `Glyph`. What architecture cannot forbid (free placement, a fixed window
+// too small) stays judged by the render: `preview_memory::judge_window`.
+export enum Fit { line, elide, wrap }
+
+export component Label inherits Text {
+    in property <Fit> fit;
+    wrap: root.fit == Fit.wrap ? TextWrap.word-wrap : TextWrap.no-wrap;
+    overflow: root.fit == Fit.line ? TextOverflow.clip : TextOverflow.elide;
+}
+
+// Material Design icon (Nerd mono font) centred. Default size and colour: those of the panels; the bar and the
+// notification cards set their own at the call.
+export component Glyph inherits Text {
+    font-family: Theme.font-mono;
+    font-size: Theme.size-text-title;
+    color: Theme.text-soft;
+    vertical-alignment: center;
+    horizontal-alignment: center;
+}
+
+// Panel card; `put-en-before` = neon border.
+export component Card inherits Rectangle {
+    in property <bool> put-en-before;
+    background: Theme.card;
+    border-radius: Theme.radius-large;
+    border-width: Theme.size-stroke;
+    border-color: root.put-en-before ? Theme.neon : Theme.border;
+}
+
+// Petit titre de carte en capitales.
+export component TitleCard inherits Label {
+    fit: Fit.line;
+    font-family: Theme.font-interface;
+    font-size: Theme.size-text-small;
+    font-weight: 600;
+    letter-spacing: Theme.size-tracking-normal;
+    color: Theme.gray;
+}
+
+// Switch: neon when on (the desktop's SINGLE accent). Callback `toggle()`.
+// Curseur 0..1 (volume) : clic, glisser, molette ±5 %. `off` = muet (barre grise).
+export component Cursor inherits Rectangle {
+    in property <float> value;
+    in property <bool> off;
+    callback change(float);
+    height: Theme.dim-20;
+    Rectangle {
+        y: (parent.height - Theme.dim-4) / 2;
+        height: Theme.dim-4;
+        border-radius: Theme.radius-hair;
+        background: Theme.border;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - Theme.dim-4) / 2;
+        height: Theme.dim-4;
+        width: parent.width * clamp(root.value, 0, 1);
+        border-radius: Theme.radius-hair;
+        background: root.off ? Theme.gray : Theme.neon;
+    }
+    Rectangle {
+        width: Theme.dim-16;
+        height: Theme.dim-16;
+        y: Theme.dim-2;
+        x: (parent.width - Theme.dim-16) * clamp(root.value, 0, 1);
+        border-radius: Theme.radius-soft;
+        background: slide.pressed || slide.has-hover ? Theme.white : Theme.text;
+    }
+    // DRAWN zone (exception `slider` of guard 130): a click at its centre would set 50 %, never a value. By name, a
+    // caller puts arrows or a Choice beside it (LineVolume, brightness); the other sliders are NOT yet reachable by
+    // name (known, doc coquille-zones-nommees.md).
+    slide := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                root.change(clamp(self.mouse-x / root.width, 0, 1));
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.change(clamp(self.mouse-x / root.width, 0, 1));
+            }
+        }
+        scroll-event(ev) => {
+            root.change(clamp(root.value + (ev.delta-y > 0 ? 0.05 : -0.05), 0, 1));
+            accept
+        }
+    }
+}
+
+// 🛑 TARGETS (use of the computer by an AI AND by the tests, 29/11/2026): SINGLE SOURCE of the name and the
+// place of each clickable element. Read ON DEMAND only (the piece increments `request` on
+// `Event::CollectTargets`, the socle emptied the registry before): nothing at rest, never a stale entry (a destroyed
+// element no longer answers). Read through the socle's D-Bus `Target(ss)` / `Targets(s)` (src/targets.rs).
+export global Targets {
+    in-out property <int> request;
+    // (name, kind, active, x, y, width, height); kind = `Target.genre` (src/targets.rs `Genre::from`).
+    callback note(string, int, bool, length, length, length, length);
+}
+
+// INVISIBLE marker to set INSIDE a clickable element (direct child of a Rectangle, never of a layout): it
+// fills it and reports its name and place (relative to the window) to the reading. 🛑 Every clickable element MUST carry
+// one (Bouton already has it): otherwise neither the AI nor the tests find it (tests/statique/20-clics.sh).
+export component Target inherits Rectangle {
+    in property <string> name;
+    // 0 button (activated by a click), 1 text field, 2 masked field (password): a field is WRITTEN by name
+    // (AT-SPI EditableText, `coquille ordi taper`), the user's keyboard never touched. 🛑 A TextInput MUST
+    // carry a Cible of kind 1 or 2 set on it (a click in the centre gives it the focus).
+    in property <int> genre: 0;
+    // 🛑 false = the element ignores a click (Button `active: false`: its TouchArea is disabled). AT-SPI then shows it
+    // without ENABLED/SENSITIVE and REFUSES its DoAction (src/atspi.rs): before 08/12/2026 an activation of an inactive
+    // button was logged « activated » and lost in silence (found while reading route 42's flaky red, not proven its cause).
+    in property <bool> active: true;
+    property <int> reading: Targets.request;
+    changed reading => {
+        if root.name != "" {
+            Targets.note(root.name, root.genre, root.active, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
+        }
+    }
+}
+
+// Information text READ BY NAME (Target kind 3 = AT-SPI role label: screen readers, `coquille ordi liste`, the VM
+// routes), never actionable. A plain Text is invisible to all three (07/12/2026: Printers' scanner count unreadable).
+export component InfoText inherits Rectangle {
+    in property <string> text;
+    // Colour of the text: gray by default, `Theme.yellow` for a message that warns (refusal, failure, risk).
+    in property <brush> tone: Theme.gray;
+    height: t.preferred-height;
+    t := Label { fit: Fit.wrap; text: root.text; font-size: Theme.size-text-footnote; color: root.tone; vertical-alignment: top; }
+    Target { name: root.text; genre: 3; }
+}
+
+// 🛑 `nom` REQUIRED as soon as it is used: it is through it that an AI or a test actions it (AT-SPI, `coquille ordi`).
+export component Switch inherits Rectangle {
+    in property <bool> active;
+    in property <string> name;
+    callback toggle();
+    width: Theme.dim-42;
+    height: Theme.dim-24;
+    border-radius: Theme.radius-medium;
+    background: root.active ? Theme.neon : Theme.inactive;
+    Rectangle {
+        width: Theme.dim-18;
+        height: Theme.dim-18;
+        y: Theme.dim-4;
+        x: root.active ? Theme.dim-22 : Theme.dim-4;
+        border-radius: Theme.radius-medium;
+        background: root.active ? Theme.background-deep : Theme.text-soft;
+        animate x { duration: Theme.duration-animation; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggle(); }
+    }
+    Target { name: root.visible ? root.name : ""; }
+}
+
+// Pill button; `principal` = full neon. Callback `click()`.
+export component Button inherits Rectangle {
+    in property <string> text;
+    // AT-SPI name: the text by default; MUST differ when several buttons with the same text sit side by side (list).
+    in property <string> name: root.text;
+    in property <bool> main;
+    in property <bool> active: true;
+    callback click();
+    height: Theme.dim-32;
+    min-width: label.preferred-width + Theme.dim-32;
+    border-radius: self.height / 2;
+    background: !root.active ? Theme.highlight : root.main ? (zone.has-hover ? Theme.neon.brighter(0.12) : Theme.neon) : (zone.has-hover ? Theme.border : Theme.highlight);
+    HorizontalLayout {
+        padding-left: Theme.space-roomy;
+        padding-right: Theme.space-roomy;
+        label := Label {
+            fit: Fit.line;
+            text: root.text;
+            font-size: Theme.size-text-body;
+            font-weight: 600;
+            color: !root.active ? Theme.gray : root.main ? Theme.background-deep : Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    zone := TouchArea {
+        enabled: root.active;
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    // 🛑 `active` MUST follow the TouchArea's `enabled`: otherwise an AI or a route activates a dead button.
+    Target { name: root.visible ? root.name : ""; active: root.active; }
+}
+
+// Round glyph button (arrows, eye, mute...): `nom` REQUIRED (check 28, read by AT-SPI). Moved up from
+// Settings on 29/11/2026 (shared with the password window).
+export component ButtonRound inherits Rectangle {
+    in property <string> name;
+    in property <string> glyph;
+    in property <bool> on;
+    callback click();
+    width: Theme.dim-34;
+    height: Theme.dim-34;
+    border-radius: Theme.radius-pill;
+    background: zone.has-hover ? Theme.highlight : transparent;
+    Glyph {
+        text: root.glyph;
+        color: root.on ? Theme.neon : Theme.text-soft;
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.visible ? root.name : ""; }
+}
+
+// « ‹ value › » selector: ONE copy (30/11/2026: 7 copies in Settings, the value in cyan on Applications and
+// Backup, in plain text elsewhere, seen on a capture). 🛑 Any ‹ › arrow outside here = RED (tests/statique/49-choix.sh).
+// `box-width` = width of the value (0 = all the free space); `dimmed` = greyed value (non-standard choice);
+// `arrows` = false when there is only one choice. `name-previous`/`name-next` REQUIRED (AT-SPI, click by name).
+export component Choice inherits Rectangle {
+    in property <string> value;
+    in property <string> name-previous;
+    in property <string> name-next;
+    in property <length> box-width: 0px;
+    in property <bool> dimmed;
+    in property <bool> arrows: true;
+    // 🛑 REQUIRED: what is chosen (« HDR », « Layout »). The VALUE is exposed by name as a label (genre 3)
+    // « <label>: <value> », so an agent or a route READS « HDR: Disabled » (before 08/12 only the arrows were
+    // targets). Guard tests/statique/129-choix-etiquette.sh: a Choice without `label:` = RED.
+    in property <string> label;
+    callback neighbor(int);
+    horizontal-stretch: root.box-width > 0 ? 0 : 1;
+    HorizontalLayout {
+        spacing: Theme.space-medium;
+        if root.arrows: ButtonRound { glyph: "\u{F0141}"; name: root.name-previous; click => { root.neighbor(-1); } }
+        Rectangle {
+            min-width: root.box-width;
+            max-width: root.box-width > 0 ? root.box-width : Theme.dim-unbounded;
+            horizontal-stretch: 1;
+            Label {
+                fit: Fit.elide;
+                width: parent.width;
+                height: parent.height;
+                text: root.value;
+                font-size: Theme.size-text;
+                color: root.dimmed ? Theme.gray : Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+            Target { name: root.label == "" ? "" : root.label + ": " + root.value; genre: 3; }
+        }
+        if root.arrows: ButtonRound { glyph: "\u{F0142}"; name: root.name-next; click => { root.neighbor(1); } }
+    }
+}
+
+// FOLDED « Advanced » area of a Settings section (OS gap, Windows « Advanced display », macOS « Advanced… »):
+// folded by default, the caller shows its advanced lines with `if <header>.open: …`. 🛑 `name` REQUIRED and
+// unique per section (« Advanced for DP-1 »): an agent or a route unfolds it by name before reading what is inside
+// (a folded line is no target at all). Shared: Settings > Displays, Wallpaper (window look), 08/12/2026.
+export component AdvancedHeader inherits Rectangle {
+    in property <string> name;
+    in-out property <bool> open;
+    height: Theme.dim-32;
+    HorizontalLayout {
+        spacing: Theme.space-compact;
+        Label {
+            fit: Fit.line;
+            text: (root.open ? "\u{F0140}" : "\u{F0142}") + "  " + @tr("Advanced");
+            font-size: Theme.size-text-body;
+            color: zone.has-hover ? Theme.neon : Theme.text-soft;
+            vertical-alignment: center;
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    zone := TouchArea { clicked => { root.open = !root.open; } }
+    Target { name: root.visible ? root.name : ""; }
+}
+
+// One-line text field (search): Enter = `validate`. `nom` REQUIRED (AT-SPI: a click by name gives the
+// keyboard to the field). Shared: Settings > Applications (30/11/2026), then the file search.
+// 🛑 FILLED FIELD KEEPS ITS NAME (08/12/2026, seen on ikev2.png: « vpn.example.org » and « alice » with no name, the
+// grey prompt being the only one): once the field holds text, `label` (default = `name`, the AT-SPI name) floats as a
+// small line at the TOP of the box and the value slides down, like Windows 11 / macOS / Material « floating label ».
+// The box keeps its 40 px: NOTHING around it moves (no layout jump). NEVER show `prompt` as that label: a prompt is
+// often an example (« proxy.example.com », « 3128 »), not a name. Guard tests/statique/131-champ-etiquette.sh.
+export component FieldText inherits Rectangle {
+    in property <string> name;
+    in property <string> prompt;
+    // Small name shown above the value once filled; override it only when `name` reads badly as a caption.
+    in property <string> label: root.name;
+    in-out property <string> text;
+    // Password: MASKED input (Settings > Accounts, 30/11/2026).
+    in property <bool> secret;
+    callback validate();
+    height: Theme.dim-40;
+    border-radius: Theme.radius-medium;
+    background: Theme.background-deep;
+    border-width: Theme.size-stroke;
+    border-color: input.has-focus ? Theme.neon : Theme.border;
+    HorizontalLayout {
+        padding-left: Theme.space-large;
+        padding-right: Theme.space-large;
+        Rectangle {
+            caption := Label {
+                fit: Fit.line;
+                x: 0;
+                y: Theme.dim-4;
+                text: root.label;
+                color: input.has-focus ? Theme.neon : Theme.gray;
+                font-size: Theme.size-text-caption;
+                visible: root.text != "" && root.label != "";
+            }
+            input := TextInput {
+                // The value centres in the room UNDER the caption: their lines never share a pixel (judged, 21/12/2026).
+                y: root.text != "" && root.label != "" ? caption.y + caption.height : 0px;
+                height: parent.height - self.y;
+                animate y { duration: Theme.duration-animation; easing: ease-out; }
+                text <=> root.text;
+                input-type: root.secret ? InputType.password : InputType.text;
+                color: Theme.text;
+                font-size: Theme.size-text;
+                vertical-alignment: center;
+                single-line: true;
+                accepted => { root.validate(); }
+            }
+            Label {
+                fit: Fit.line;
+                x: 0;
+                text: root.prompt;
+                color: Theme.gray;
+                font-size: Theme.size-text;
+                vertical-alignment: center;
+                visible: root.text == "";
+            }
+            Target { name: root.visible ? root.name : ""; genre: root.secret ? 2 : 1; }
+        }
+    }
+}
+
+// Masked password field (eye to show it), error in red, Cancel and main button. Enter validates.
+// Shared: Settings' Wi-Fi and the system password window (29/11/2026).
+export component FieldPwd inherits VerticalLayout {
+    // Every text comes from the caller, already translated (@tr of ITS crate: Slint looks a text up in the domain of
+    // the crate that compiles it, so a text written here would need one French entry per crate that imports it).
+    in property <string> name;
+    // Small name floated at the top of the box once filled (same rule as FieldText, 08/12/2026).
+    in property <string> label: root.name;
+    // Grey text of the empty field, name of the eye button, labels of the main and cancel buttons.
+    in property <string> prompt;
+    in property <string> name-display;
+    in property <string> text-validate;
+    in property <string> text-cancel;
+    in-out property <string> pwd;
+    in-out property <bool> visible-pwd;
+    in property <string> error;
+    // « Cancel »: false ONLY on the login screen (nothing to cancel, neither Windows 11 nor macOS show one;
+    // seen on the capture of 30/11). Dialogs (system password, Wi-Fi): kept.
+    in property <bool> cancellable: true;
+    callback validate();
+    callback cancel();
+    spacing: Theme.space-medium;
+    Rectangle {
+        height: Theme.dim-40;
+        border-radius: Theme.radius-medium;
+        background: Theme.background-deep;
+        border-width: Theme.size-stroke;
+        border-color: field.has-focus ? Theme.neon : Theme.border;
+        HorizontalLayout {
+            padding-left: Theme.space-large;
+            padding-right: Theme.space-tiny;
+            spacing: Theme.space-small;
+            Rectangle {
+                horizontal-stretch: 1;
+                caption := Label {
+                    fit: Fit.line;
+                    x: 0;
+                    y: Theme.dim-4;
+                    text: root.label;
+                    color: field.has-focus ? Theme.neon : Theme.gray;
+                    font-size: Theme.size-text-caption;
+                    visible: root.pwd != "" && root.label != "";
+                }
+                field := TextInput {
+                    // The value centres in the room UNDER the caption: their lines never share a pixel (judged, 21/12/2026).
+                    y: root.pwd != "" && root.label != "" ? caption.y + caption.height : 0px;
+                    height: parent.height - self.y;
+                    animate y { duration: Theme.duration-animation; easing: ease-out; }
+                    text <=> root.pwd;
+                    input-type: root.visible-pwd ? InputType.text : InputType.password;
+                    color: Theme.text;
+                    font-size: Theme.size-text;
+                    vertical-alignment: center;
+                    single-line: true;
+                    accepted => { root.validate(); }
+                    init => { self.focus(); }
+                }
+                Label {
+                    fit: Fit.line;
+                    x: 0;
+                    text: root.prompt;
+                    color: Theme.gray;
+                    font-size: Theme.size-text;
+                    vertical-alignment: center;
+                    visible: root.pwd == "";
+                }
+                Target { name: root.visible ? root.name : ""; genre: root.visible-pwd ? 1 : 2; }
+            }
+            // 🛑 CENTRED in the 40 px box (18/12/2026): laid out bare, the 34 px eye sat at the TOP, its edge on the
+            // field's border (seen by preview_memory::layout_faults on the greeter and the password window).
+            VerticalLayout {
+                alignment: center;
+                ButtonRound {
+                    name: root.name-display;
+                    glyph: root.visible-pwd ? "\u{F0209}" : "\u{F0208}";
+                    on: root.visible-pwd;
+                    click => { root.visible-pwd = !root.visible-pwd; }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-medium;
+        Label {
+            fit: Fit.line;
+            text: root.error;
+            color: Theme.red;
+            font-size: Theme.size-text-footnote;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.cancellable: Button {
+            text: root.text-cancel;
+            click => { root.cancel(); }
+        }
+        Button {
+            text: root.text-validate;
+            main: true;
+            click => { root.validate(); }
+        }
+    }
+}

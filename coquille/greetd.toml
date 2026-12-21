@@ -1,0 +1,11 @@
+# The coquille's login screen (function 15): greetd(5) of the official package 0.10.3. Installed in
+# /etc/coquille/greetd.toml and given to greetd by the systemd drop-in `greetd-coquille.conf` (--config): the package's
+# file (/etc/greetd/config.toml) is NEVER overwritten.
+# Welcome = minimal Hyprland (/etc/coquille/accueil.lua) that only shows `coquille accueil`, under the greeter account.
+[terminal]
+vt = 1
+
+[default_session]
+# Wrapper: graphical welcome, text login (tuigreet) when the card cannot open it (accueil.sh, 14/12/2026).
+command = "/usr/lib/coquille/accueil.sh"
+user = "greeter"

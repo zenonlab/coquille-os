@@ -1,0 +1,25 @@
+FIRST LINUX STARTUP — step by step guide (no BIOS, nothing to set)
+
+You only use 3 things: the DOWN arrow, Enter, and the letters of the password.
+Each word to look for on the blue screens is written here.
+Windows has already prepared Linux's key: NO disk to choose.
+
+1. The PC restarts into Linux by itself. If Windows comes back: double-click the Desktop shortcut that restarts into Linux.
+   Otherwise, at startup, the BOOT MENU key (MSI: F11; ASUS: F8; Dell, Lenovo, Gigabyte: F12;
+   HP: Esc then F9), then the disk where Linux is installed (its name is in linux-mot-de-passe.txt).
+
+2. Blue screen « Press any key to perform MOK management »: press Enter RIGHT AWAY
+   (you have 10 seconds; missed = Windows comes back, start again at step 1, nothing is broken).
+3. Menu with « Continue boot » at the top: DOWN arrow once (« Enroll MOK »), then Enter.
+4. « View key 0 » and « Continue »: go down to « Continue », then Enter.
+5. « Enroll the key(s)? » with « No » and « Yes »: go down to « Yes », then Enter.
+6. « Password: »: type Linux's password (nothing shows, that is normal), then Enter.
+7. Menu with « Reboot » at the top: Enter. The PC restarts into Windows.
+   Do step 1 again. This time, no blue screen any more: Linux starts.
+
+8. User and password: those of the file linux-mot-de-passe.txt.
+9. At the first startup, Linux prepares the desktop and copies Claude's environment from Windows
+   (read only, nothing is written on Windows). Let it finish, then Claude Code opens by itself.
+
+These blue screens only appear ONCE, at the very first Linux startup.
+If something gets stuck: restart without touching anything, Windows starts as usual.

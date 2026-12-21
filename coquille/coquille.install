@@ -1,0 +1,40 @@
+# Install script of the coquille package (pacman, root). Gestures: system snapshots (instantanes.sh) and
+# « nothing at rest » imposed on the desktop packages.
+# 🛑 plocate ships `plocate-updatedb.timer` WANTED by timers.target (link in /usr/lib: « static », active MEASURED in
+#    the VM on 01/12): it would reindex the WHOLE disk every day, at rest. The coquille's search builds ITS
+#    index of the home folder on demand (lanceur/search.rs). Only `mask` stops a « static » timer
+#    (systemctl(1)); route 50 = guard (red if the timer is active).
+reglages_systeme() {
+  systemctl mask --now plocate-updatedb.timer >/dev/null 2>&1
+  # `sudo revenir` (set by outils/installer.sh, before any package) becomes a LINK to the package's copy: a single
+  # living version, updated with the coquille. Never created if it did not exist (system not installed by us).
+  if [ -e /usr/local/bin/revenir ] && [ ! -L /usr/local/bin/revenir ]; then ln -sf /usr/lib/coquille/revenir.sh /usr/local/bin/revenir; fi
+  # Same for GRUB's GPG signer (run by grub-signer.path at each change of /boot): its fixes now come with the package.
+  if [ -e /usr/local/bin/grub-signer ] && [ ! -L /usr/local/bin/grub-signer ]; then ln -sf /usr/lib/coquille/grub-signer.sh /usr/local/bin/grub-signer; fi
+}
+
+# 🛑 Firewall ACTIVE from the first install (worksite brief: « VPN installed BY DEFAULT + firewall »; seen off
+#    in the VM on 30/11). FIRST install ONLY: an update never turns back on a firewall that
+#    the user turned off in Settings. Guard: tests/statique/37-parefeu-defaut.sh.
+post_install() {
+  sh /usr/lib/coquille/instantanes.sh
+  reglages_systeme
+  sh /usr/lib/coquille/parefeu.sh activer
+  # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
+  # too (packages laid before it). Idempotent.
+  systemctl -q enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
+}
+
+# Update: rules of the NEW package reloaded ONLY if the firewall runs (never turned back on). 🛑 Never
+# `try-restart`: pacman reloads systemd AFTER the scripts (PostTransaction hook), the service would restart on its
+# OLD definition. `charger` only depends on the new package's script.
+# 🛑 Never inside a chroot (offline update of the real disk, 11/12/2026): `systemctl is-active` answers « ignoring »
+# there and nft then hung on the HOST netlink of WSL. `systemd-detect-virt --chroot` (systemd-detect-virt(1)) decides.
+post_upgrade() {
+  sh /usr/lib/coquille/instantanes.sh
+  reglages_systeme
+  if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
+  # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
+  # too (packages laid before it). Idempotent.
+  systemctl -q enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
+}

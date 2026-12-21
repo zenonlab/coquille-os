@@ -1,0 +1,13 @@
+// Coquille, Settings > Date and language (29/11/2026): changing the TIME ZONE and turning on AUTOMATIC time is not an
+// administrator act (like Windows: every user changes their time zone). Open to the ACTIVE LOCAL session only
+// (never remote, never a background session). Everything else of timedate1 (setting the time by hand,
+// hardware clock) and the system language (locale1) keep the administrator password.
+// Installed by the PKGBUILD in /usr/share/polkit-1/rules.d/ (package rules; /etc/polkit-1/rules.d/ is left to
+// the machine's administrator).
+polkit.addRule(function (action, subject) {
+    if ((action.id == "org.freedesktop.timedate1.set-timezone" ||
+         action.id == "org.freedesktop.timedate1.set-ntp") &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

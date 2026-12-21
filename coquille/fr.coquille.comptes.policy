@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/comptes.sh` (Settings > Accounts, coquille/src/settings/users.rs).
+     auth_admin WITHOUT keep: every addition, deletion or role change asks an administrator's password again.
+     English message + French translation (xml:lang, chosen by the locale our agent announces). -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.comptes">
+    <description>Manage accounts</description>
+    <description xml:lang="fr">Gérer les comptes</description>
+    <message>Add, delete or change an account of the computer.</message>
+    <message xml:lang="fr">Ajouter, supprimer ou modifier un compte de l'ordinateur.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/comptes.sh</annotate>
+  </action>
+</policyconfig>

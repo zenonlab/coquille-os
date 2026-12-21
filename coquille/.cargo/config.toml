@@ -1,0 +1,8 @@
+# Translations (src/i18n.rs): ONE catalogue per language, `translations/<code>.po`, beside the template
+# `translations/coquille.pot`. The binary's build script src/i18n_build.rs compiles every catalogue into languages.rs;
+# Slint's `@tr` texts reach it at run time through `pont::Traducteur` (src/slint_tr.rs).
+# 🛑 NEVER set SLINT_BUNDLE_TRANSLATIONS: Slint's bundled translations are NOT used (a library more, a copy per crate).
+[env]
+COQUILLE_TRANSLATIONS = { value = "translations", relative = true }
+[build]
+warnings = "deny"

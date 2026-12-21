@@ -1,0 +1,52 @@
+# The fake PC is installed THROUGH the memory door. Paid on 07/12/2026: its installation was launched by hand,
+# outside admit; its virtual disk lives on R: (RAM) and pacstrap filled WSL, nobody counted it, the PC froze
+# (Windows event 2004 at 12:12: vmmemWSL 10.7 GB, RamDyn 6.6 GB). Three locks, all required:
+#  1. installer-linux.ps1 REFUSES a virtual disk (BusType « File Backed Virtual ») without ADMIT_CEILING_MB, before writing;
+#  2. essai-faux-pc.ps1 -Installer launches it by `admit run … --beside` (memory held outside its processes);
+#  2b. that door is told the WSL scope the install runs in (--wsl-unit + FORGE_WSL_SCOPE through WSLENV): otherwise
+#      admit counts the whole ceiling while vmmemWSL holds the same pages (counted twice, 09/12/2026);
+#  3. installer-trouver.sh runs installer.sh ONLY under sous_plafond_porte (systemd scope MemoryMax = ADMIT_CEILING_MB
+#     inside WSL, where Windows' job never reaches; no ceiling = refused).
+# couvre: outils/installer-linux.ps1 outils/essai-faux-pc.ps1 outils/installer-trouver.sh coquille/outils/lieux.sh
+# sabotage: the scope not named to the door, the refusal removed, the door launched without --beside, the door asked before rendre-cache.sh, installer.sh started outside the ceiling, the ceiling cleanup without || true (live)
+. "$(dirname "$0")/commun.sh"
+juge() {
+  i=$(awk '/File Backed Virtual/ && /ADMIT_CEILING_MB/ && /Refus/ && !/^[[:space:]]*#/' "$1/outils/installer-linux.ps1")
+  e=$(awk '/\$admit run/ && /--beside/ && /installer-linux\.ps1/ && !/^[[:space:]]*#/' "$1/outils/essai-faux-pc.ps1")
+  [ -n "$i" ] || echo "installer-linux.ps1 no longer refuses a fake PC outside the door"
+  [ -n "$e" ] || echo "essai-faux-pc.ps1 -Installer no longer goes through admit --beside"
+  u=$(awk '/\$admit run/ && /--wsl-unit "\$distro\/faux-pc-\$PID\.scope"/ && !/^[[:space:]]*#/' "$1/outils/essai-faux-pc.ps1")
+  n=$(awk '/^[[:space:]]*\$env:FORGE_WSL_SCOPE = "faux-pc-\$PID"/' "$1/outils/essai-faux-pc.ps1")
+  [ -n "$u" ] && [ -n "$n" ] && grep -q '^[^#]*\$env:WSLENV = .*FORGE_WSL_SCOPE' "$1/outils/essai-faux-pc.ps1" || echo "essai-faux-pc.ps1 no longer names the install's WSL scope to the door: counted twice"
+  # WSL's freed memory handed back BEFORE the door counts (08/12/2026: refused at 8 942 MB, 14 128 once compacted).
+  # The -Installer door is the `$admit run` that launches installer-linux.ps1 (17/12/2026: -Chaine has its own door).
+  awk '!/^[[:space:]]*#/ && /rendre-cache\.sh/ { r = 1 } !/^[[:space:]]*#/ && /\$admit run/ && /installer-linux\.ps1/ { if (!r) print "x"; exit }' "$1/outils/essai-faux-pc.ps1" | grep -q x && echo "essai-faux-pc.ps1 -Installer asks the door before WSL's memory is handed back (rendre-cache.sh)"
+  w=$(awk '/installer\.sh"/ && !/^[[:space:]]*#/' "$1/outils/installer-trouver.sh")
+  case "$w" in 'sous_plafond_porte '*) ;; *) echo "installer-trouver.sh starts installer.sh outside the memory ceiling" ;; esac
+}
+r=$(juge "$racine")
+[ -z "$r" ] && ok "fake PC installed through the memory door only" || ko "$r"
+t=$(mktemp -d)
+for x in a b c d f; do mkdir -p "$t/$x/outils"; cp "$racine/outils/installer-linux.ps1" "$racine/outils/essai-faux-pc.ps1" "$racine/outils/installer-trouver.sh" "$t/$x/outils/"; done
+sed -i '/File Backed Virtual.*ADMIT_CEILING_MB/d' "$t/a/outils/installer-linux.ps1"
+sed -i 's/ --beside \$BesoinDisqueMo//' "$t/b/outils/essai-faux-pc.ps1"
+sed -i 's/^sous_plafond_porte env /env /' "$t/c/outils/installer-trouver.sh"
+sed -i "/rendre-cache.sh/d" "$t/d/outils/essai-faux-pc.ps1"
+sed -i 's/ --wsl-unit "\$distro\/faux-pc-\$PID\.scope"//' "$t/f/outils/essai-faux-pc.ps1"
+a=$(juge "$t/a"); b=$(juge "$t/b"); c=$(juge "$t/c"); e=$(juge "$t/d"); f=$(juge "$t/f")
+case "$f" in *"counted twice"*) ok "fake PC door guard seen red on the scope not named to the door" ;; *) ko "fake PC door guard BLIND to an unnamed WSL scope" ;; esac
+case "$e" in *"handed back"*) ;; *) ko "fake PC door guard BLIND to the door asked before WSL hands its memory back" ;; esac
+case "$a" in *refuses*) ;; *) ko "fake PC door guard BLIND to the refusal removed" ;; esac
+case "$b" in *admit*) ;; *) ko "fake PC door guard BLIND to a door without --beside" ;; esac
+case "$c" in *ceiling*) ok "fake PC door guard seen red on its four static sabotages" ;; *) ko "fake PC door guard BLIND to installer.sh outside the ceiling" ;; esac
+# 4. LIVE: a success under the ceiling must reach a `set -e` caller as 0, even when reset-failed finds no unit (the scope
+#    is often gone already: race measured on 08/12/2026). The absent unit is forced by a systemctl that fails reset-failed.
+vivant() { sh -ec '. "$1"; ADMIT_CEILING_MB=64; systemctl() { [ "$1" = reset-failed ] && return 1; command systemctl "$@"; }; sous_plafond_porte true; echo after' _ "$1" 2>/dev/null; }
+if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ] && [ "$(id -u)" = 0 ] && [ -d /run/systemd/system ]; then
+  [ "$(vivant "$racine/coquille/outils/lieux.sh")" = after ] && ok "sous_plafond_porte: a success returns 0 to a set -e caller (played live)" || ko "sous_plafond_porte kills a set -e caller after a success"
+  sed '/reset-failed "\$_spp_unite\.scope"/s/ || true$//' "$racine/coquille/outils/lieux.sh" > "$t/lieux-sab.sh"
+  # Applied = the copy differs (no cmp: diffutils is not in the checks' environment, the test was always « applied »).
+  [ "$(cat "$racine/coquille/outils/lieux.sh")" != "$(cat "$t/lieux-sab.sh")" ] && [ "$(vivant "$t/lieux-sab.sh")" != after ] && ok "live ceiling guard seen red on the cleanup without || true" || ko "live ceiling guard BLIND (or sabotage not applied)"
+fi
+rm -rf "$t"
+exit $rouge

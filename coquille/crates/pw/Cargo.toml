@@ -1,0 +1,16 @@
+# Brick "pw" of the coquille's socle: ITS crate (file src/pw/mod.rs, unchanged). A change recompiles only
+# it and what uses it (operator 29/11/2026: never a big core in a single crate).
+[package]
+name = "coquille-pw"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/pw/mod.rs"
+
+[dependencies]
+libc.workspace = true
+coquille-json.workspace = true
+coquille-i18n.workspace = true

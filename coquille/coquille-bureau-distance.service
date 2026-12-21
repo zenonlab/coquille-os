@@ -1,0 +1,14 @@
+# Remote desktop (OS gap 4/21, doc coquille-bureau-distance.md): wayvnc on the Tailscale address ONLY, the account's
+# password (PAM). Installed by the PKGBUILD in /usr/lib/systemd/user/.
+# 🛑 NO [Install]: NEVER enabled by the package nor WantedBy= the session target (it starts in parallel with the
+# import of WAYLAND_DISPLAY: wayvnc would start without a display, lesson of coquille.service). Started and stopped by
+# Settings (switch), and restarted when the coquille starts IF the switch is on.
+[Unit]
+Description=Coquille remote desktop (wayvnc over Tailscale)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/coquille bureau-distance
+# wayvnc dead (compositor restarted, address changed): restarted by systemd, capped by its start limit.
+Restart=on-failure

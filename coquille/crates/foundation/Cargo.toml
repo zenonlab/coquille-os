@@ -1,0 +1,43 @@
+# SOCLE of the coquille: contract of the pieces, loop, Wayland bridge, bus, PipeWire, shared bricks (src/foundation.rs).
+[package]
+name = "coquille-foundation"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/foundation.rs"
+
+[features]
+# Test tools of the pieces (apercu_memoire, pont::apercu): dev-dependencies only.
+essais = ["coquille-i18n/essais"]
+
+[dependencies]
+coquille-json.workspace = true
+coquille-png-written.workspace = true
+coquille-png-read.workspace = true
+coquille-apps.workspace = true
+coquille-icons.workspace = true
+coquille-files.workspace = true
+coquille-memory.workspace = true
+coquille-hardware.workspace = true
+coquille-sizes.workspace = true
+coquille-settings-hypr.workspace = true
+coquille-programs.workspace = true
+coquille-share.workspace = true
+coquille-pw.workspace = true
+coquille-xdg.workspace = true
+coquille-i18n.workspace = true
+slint.workspace = true
+smithay-client-toolkit.workspace = true
+chrono.workspace = true
+i-slint-core.workspace = true
+# Slint translator interface (OUR tr, src/slint_tr.rs), implemented by pont::Traducteur.
+tr.workspace = true
+libc.workspace = true
+i-slint-common.workspace = true
+
+[dev-dependencies]
+# The layout judge's probe window (test only, never shipped): its ancestor-clip rule seen red on a real Slint tree.
+coquille-probe-ui = { path = "../probe-ui" }

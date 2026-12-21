@@ -1,0 +1,13 @@
+# Health of the REAL hardware at every session start (13/12/2026, doc coquille-sante-demarrage.md): `coquille sante`
+# reads Hyprland, the screens, the cards, the sound output and the failed units, then SAYS (journal, report in
+# ~/.local/state/coquille/sante, notification when sick). Short process: 0 at rest.
+# 🛑 Started because coquille.service WANTS it, ordered AFTER it (Type=dbus: the shell holds its name, the session is
+# there, the environment imported by hyprland.lua is the one checked). Never enabled on its own, never a timer.
+[Unit]
+Description=Health check of the real hardware at session start
+After=coquille.service
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/coquille sante

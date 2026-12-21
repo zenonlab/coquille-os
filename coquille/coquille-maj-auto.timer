@@ -1,0 +1,15 @@
+# Timer of the automatic update (OS gap 17/21): NEVER enabled by the package; Settings > Updates turns it on or
+# off. Persistent=true: a missed tick (PC off) is caught up at the next boot (systemd.timer(5)).
+# HOURLY on purpose: a pass is due ONCE a day (`updates::due`, PASS_GAP_S); a tick finding nothing due ends at once
+# (state file read, nothing started, no network). An hour lets a pass POSTPONED by heavy work or a full-screen app
+# (`updates::postpone`) run soon after it ends, instead of a day later.
+[Unit]
+Description=Coquille automatic update (hourly tick, one pass a day)
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

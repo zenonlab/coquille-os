@@ -1,0 +1,14 @@
+# Timer of the wallpaper slideshow (OS gap 11/21, doc coquille-diaporama.md): NEVER enabled by the package; Settings >
+# Background turns it on or off. Original interval 30 min; the user's choice lives in the drop-in file
+# ~/.config/systemd/user/coquille-diaporama.timer.d/intervalle.conf (written by Settings, `fond::texte_intervalle`).
+# AccuracySec=1s: without it systemd groups the wake-ups to the minute (systemd.timer(5), default 1 min).
+[Unit]
+Description=Coquille wallpaper slideshow
+
+[Timer]
+OnActiveSec=30min
+OnUnitActiveSec=30min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

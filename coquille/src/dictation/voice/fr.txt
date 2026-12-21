@@ -1,0 +1,33 @@
+# Voice commands of the dictation in French (commands.rs reads it; a new language = one file + its line in FILES).
+# Windows 11 voice typing, list « Français (France) » of support.microsoft.com « Use voice typing to talk instead of
+# type on your PC » (read 28/11/2026), plus our spoken forms (« supprime ça », « à la ligne »...).
+# <stop|erase|line|paragraph>|<words>   sign|<sign>|<thin|none: narrow no-break space before>|<end|alone>|<words>
+# Words in spoken form (lower case, straight apostrophe, no punctuation). `alone` = only when the WHOLE sentence:
+# « il a marqué un point » stays text.
+stop|arrêter la dictée
+stop|arrête la dictée
+stop|arrêter l'écoute
+stop|arrête l'écoute
+stop|arrêter la saisie vocale
+stop|arrête la saisie vocale
+stop|fin de la dictée
+erase|supprimer ceci
+erase|effacer ceci
+erase|supprime ça
+erase|efface ça
+erase|annuler ceci
+erase|annule ça
+erase|supprime ceci
+erase|efface ceci
+line|à la ligne
+line|nouvelle ligne
+line|saut de ligne
+line|retour à la ligne
+line|va à la ligne
+paragraph|nouveau paragraphe
+sign|?|thin|end|point d'interrogation
+sign|!|thin|end|point d'exclamation
+sign|;|thin|end|point virgule
+sign|:|thin|end|deux points
+sign|,|none|end|virgule
+sign|.|none|alone|point

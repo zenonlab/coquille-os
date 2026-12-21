@@ -1,0 +1,23 @@
+# HARDWARE MATRIX of the bench VM (14/12/2026, a-faire line 13, doc coquille-matrice-materielle.md): the openQA way,
+# ONE virtual PC per bench (tests/banc/assay/profil.sh, step `profil`), the bench VM's disk booted on a -snapshot.
+# One line: name|screens (QEMU devices, empty = the bench's two)|network option added to -nic user (empty = none)|extra
+# QEMU devices|expected first line of `coquille sante --rapport`|command run in the VM before judging (empty = none)
+# A profile is green when the report says what is expected; its report (verdict + kernel ids) is kept in
+# .git/banc/profils/<name>. « Driver missing » PC = a card Linux has no driver for (ati-vga Rage 128): MEASURED 15/12/2026,
+# the kernel drives the firmware framebuffer (simpledrm, card0 on simple-framebuffer) and the desktop comes up on it,
+# as on a real PC: expected `healthy`. Expected `text-login` (tuigreet, coquille/accueil.sh, guard 152) = no DRM card
+# at all, which no real PC has (`-vga none` spun in the BIOS: refused by guard 153). Known, not covered here: BIOS against UEFI boot (the disk has no
+# ESP), a backlight, a 4K screen at scale 2 (the bench session forces scale 1).
+# `hyprland-casse` (16/12/2026, a-faire « SAFE FALLBACK »): a card whose driver makes Hyprland die at once, played on
+# the throwaway -snapshot disk: Hyprland bound to false, greetd restarted ⇒ coquille/accueil.sh MUST give tuigreet, never
+# a black screen (guard 152 holds the script, this profile proves it live).
+un-ecran|-device virtio-vga,xres=1280,yres=800|||healthy|
+deux-ecrans|-device virtio-vga,xres=1280,yres=800 -device virtio-gpu-pci,xres=1920,yres=1080|||healthy|
+sans-pilote|-device ati-vga,model=rage128p|||healthy|
+trois-ecrans|-device virtio-vga,xres=1280,yres=800 -device virtio-gpu-pci,xres=1920,yres=1080 -device virtio-gpu-pci,xres=1280,yres=1024|||healthy|
+ecran-4k|-device virtio-vga,xres=3840,yres=2160|||healthy|
+sans-3d|-device bochs-display,xres=1280,yres=800|||healthy|
+carte-son||| -device intel-hda -device hda-duplex|healthy|
+sans-reseau||,restrict=on||healthy|
+portable||||healthy|sudo -n modprobe test_power
+hyprland-casse||||text-login|sudo -n sh -c 'mount --bind /usr/bin/false /usr/bin/Hyprland && systemctl restart greetd'

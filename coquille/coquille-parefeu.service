@@ -1,0 +1,16 @@
+# Coquille firewall (rules written by /usr/lib/coquille/parefeu.sh, Settings > Private network and firewall).
+# A single nftables table (`inet coquille`) loaded BEFORE the network; stop = this table removed, never the others.
+[Unit]
+Description=Coquille firewall (nftables)
+Wants=network-pre.target
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/coquille/parefeu.sh charger
+ExecReload=/usr/lib/coquille/parefeu.sh charger
+ExecStop=/usr/bin/nft delete table inet coquille
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/maj-auto-retour.sh` (automatic update, health check failed,
+     coquille/src/settings/updates_auto.rs). Default = administrator password; the package rule
+     50-coquille-maj-auto.rules opens it to the members of wheel WITHOUT a password (a timer, nobody types). The script
+     takes NO argument: it returns to the snapshot the automatic update took itself, at the next startup. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.maj-auto-retour">
+    <description>Undo a failed automatic update</description>
+    <description xml:lang="fr">Annuler une mise à jour automatique ratée</description>
+    <message>Go back to the snapshot taken before the automatic update, at the next startup.</message>
+    <message xml:lang="fr">Revenir à l'instantané pris avant la mise à jour automatique, au prochain démarrage.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/maj-auto-retour.sh</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,25 @@
+# Voice commands of the dictation in English, the FALLBACK of a language without its file (format: fr.txt).
+# Windows 11 voice typing, list « English (United States) » of support.microsoft.com « Use voice typing to talk
+# instead of type on your PC » (read 07/12/2026). `period` and `colon` alone only: « a long period » stays text.
+stop|pause voice typing
+stop|pause dictation
+stop|stop voice typing
+stop|stop dictation
+stop|stop listening
+stop|stop dictating
+stop|stop voice mode
+stop|pause voice mode
+erase|delete that
+erase|erase that
+erase|scratch that
+line|new line
+line|next line
+paragraph|new paragraph
+sign|?|none|end|question mark
+sign|!|none|end|exclamation mark
+sign|!|none|end|exclamation point
+sign|;|none|end|semicolon
+sign|:|none|alone|colon
+sign|,|none|end|comma
+sign|.|none|end|full stop
+sign|.|none|alone|period

@@ -1,0 +1,13 @@
+# Brick "xdg" of the coquille's socle: ITS crate (file src/xdg.rs). Leaf without dependency: applis and icones
+# (leaves too) read it without going through the socle (30/11/2026: 12 copies gathered in this door).
+[package]
+name = "coquille-xdg"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/xdg.rs"
+
+[dependencies]

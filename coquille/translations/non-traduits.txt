@@ -1,0 +1,12 @@
+# French literals of the Rust code that are NOT texts of the interface (guard tests/statique/100-traductions.sh).
+# One line: <type>|<file>|<literal>. Closed types:
+#   contrat = a name another program defines (D-Bus member, PAM prompt, NetworkManager id): renaming it breaks the
+#             contract;
+#   dossier = an on-disk folder or file name another program fixes (the shell's own folders: xdg::user_dir + trc!("folder", …), 06/12);
+# A line that matches nothing is RED (dead exception).
+contrat|src/atspi.rs|Locale
+contrat|src/atspi.rs|Version
+contrat|src/password/polkit.rs|mot de passe
+contrat|src/core.rs|Ouvrir
+contrat|src/settings/mod.rs|Locale
+contrat|src/settings/share_connection.rs|Partage de connexion

@@ -1,0 +1,470 @@
+// Notifications: one OPAQUE SURFACE per group (application) at the top right, and the history panel.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// 🛑 Opaque surfaces (Pareto law): square corners, 1 px neon edge (red + 3 px band if urgent).
+// Icons: Material Design of the Nerd font (U+F0000 and above), written by escape (never the U+E000–F8FF range).
+// Each surface's height follows the text: `height-wanted` (Slint layout) is read back by mod.rs.
+import { Theme } from "../../theme/theme.slint";
+import { Target, Targets, Glyph, Fit, Label } from "../../theme/components.slint";
+// Targets: the centre (History) READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`), 30/11/2026.
+export { Targets }
+
+export struct Card {
+    id: int,
+    title: string,
+    body: string,
+    hour: string,
+    icon: image,
+    a-icon: bool,
+    initial: string,
+    urgent: bool,
+    // Countdown (timed card): fraction left at drawing time and time left in ms.
+    timed: bool,
+    rest: float,
+    remaining-ms: int,
+    actions: [string],
+    // « default » key present: clicking the card invokes it.
+    click-default: bool,
+}
+
+// History row: group header (kind 0) or entry (kind 1).
+export struct Line {
+    genre: int,
+    key: string,
+    app: string,
+    number: int,
+    collapsed: bool,
+    title: string,
+    body: string,
+    hour: string,
+    icon: image,
+    a-icon: bool,
+    initial: string,
+    urgent: bool,
+    missed: bool,
+}
+
+component ButtonIcon inherits Rectangle {
+    in property <string> glyph;
+    // Name read by the AI and the tests (empty = not exposed).
+    in property <string> name;
+    callback click();
+    width: Theme.dim-24;
+    height: Theme.dim-24;
+    border-radius: Theme.radius-small;
+    background: zone.has-hover ? Theme.highlight : transparent;
+    Glyph { text: root.glyph; font-size: Theme.size-text-large; color: zone.has-hover ? Theme.text : Theme.gray; }
+    zone := TouchArea { clicked => { root.click(); } }
+    Target { name: root.name; }
+}
+
+component Vignette inherits Rectangle {
+    in property <image> icon;
+    in property <bool> a-icon;
+    in property <string> initial;
+    width: Theme.dim-40;
+    height: Theme.dim-40;
+    border-radius: Theme.radius-medium;
+    background: root.a-icon ? transparent : Theme.highlight;
+    if root.a-icon : Image { width: parent.width; height: parent.height; source: root.icon; image-fit: contain; }
+    if !root.a-icon : Label {
+        fit: Fit.line;
+        text: root.initial;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-title;
+        font-weight: 600;
+        color: Theme.neon;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component BarReverse inherits Rectangle {
+    in property <float> rest;
+    in property <duration> remaining;
+    property <bool> part: false;
+    // Start AFTER the first frame: toggled in `init`, the width was already 0 before any painting and nothing
+    // animated (measured on 28/11, empty bar). One-shot Slint timer (stops by itself), never polling.
+    Timer { interval: 16ms; running: !root.part; triggered => { root.part = true; } }
+    height: Theme.dim-2;
+    background: Theme.border;
+    Rectangle {
+        x: 0px;
+        width: root.part ? 0px : root.width * root.rest;
+        background: Theme.neon;
+        animate width { duration: root.remaining; easing: linear; }
+    }
+}
+
+// ONE notification (no frame: the frame is the surface's).
+component CardView inherits Rectangle {
+    in property <Card> c;
+    in property <string> app;
+    in property <bool> show-app: true;
+    callback dismiss(int);
+    callback action(int, int);
+    callback clicked(int);
+    // Whole-card click: exposed by name only when the card has a « default » action (otherwise a click does nothing).
+    TouchArea { clicked => { root.clicked(root.c.id); } }
+    Target { name: root.c.click-default ? @tr("Notification: {}", root.c.title) : ""; }
+    VerticalLayout {
+        padding-left: Theme.space-large;
+        padding-right: Theme.space-medium;
+        padding-top: Theme.space-medium;
+        padding-bottom: root.c.timed ? Theme.space-none : Theme.space-medium;
+        spacing: Theme.space-compact;
+        HorizontalLayout {
+            spacing: Theme.space-medium;
+            alignment: stretch;
+            VerticalLayout {
+                alignment: start;
+                Vignette { icon: root.c.icon; a-icon: root.c.a-icon; initial: root.c.initial; }
+            }
+            VerticalLayout {
+                spacing: Theme.space-micro;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: Theme.space-small;
+                    if root.show-app : Label {
+                        fit: Fit.elide;
+                        text: root.app;
+                        font-family: Theme.font-interface;
+                        font-size: Theme.size-text-footnote;
+                        color: root.c.urgent ? Theme.red : Theme.neon;
+                        vertical-alignment: center;
+                    }
+                    Label {
+                        fit: Fit.line;
+                        text: root.c.hour;
+                        font-family: Theme.font-interface;
+                        font-size: Theme.size-text-footnote;
+                        color: Theme.gray;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    ButtonIcon { glyph: "\u{F0156}"; name: @tr("Close: {}", root.c.title); click => { root.dismiss(root.c.id); } }
+                }
+                Label {
+                    fit: Fit.wrap;
+                    text: root.c.title;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text;
+                    font-weight: 600;
+                    color: Theme.text;
+                    max-height: Theme.dim-40;
+                }
+                if root.c.body != "" : Label {
+                    fit: Fit.wrap;
+                    text: root.c.body;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-body;
+                    color: Theme.text-soft;
+                    max-height: Theme.dim-54;
+                }
+                if root.c.actions.length > 0 : HorizontalLayout {
+                    padding-top: Theme.space-small;
+                    spacing: Theme.space-small;
+                    alignment: start;
+                    for label[i] in root.c.actions : Rectangle {
+                        height: Theme.dim-26;
+                        border-radius: Theme.radius-small;
+                        border-width: Theme.size-stroke;
+                        border-color: bz.has-hover ? Theme.neon : Theme.border;
+                        background: bz.has-hover ? Theme.highlight : Theme.card;
+                        HorizontalLayout {
+                            padding-left: Theme.space-medium;
+                            padding-right: Theme.space-medium;
+                            Label {
+                                fit: Fit.line;
+                                text: label;
+                                font-family: Theme.font-interface;
+                                font-size: Theme.size-text-footnote;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                            }
+                        }
+                        bz := TouchArea { clicked => { root.action(root.c.id, i); } }
+                        Target { name: label; }
+                    }
+                }
+            }
+        }
+        if root.c.timed : BarReverse { rest: root.c.rest; remaining: root.c.remaining-ms * 1ms; }
+    }
+}
+
+// A group's surface: a lone card, or a foldable « App · N » header + the cards.
+export component GroupNotifs inherits Window {
+    in property <string> app;
+    in property <string> key;
+    in property <int> number;
+    in property <bool> open;
+    in property <int> masks;
+    in property <int> wait;
+    in property <bool> urgent;
+    in property <[Card]> cards;
+    // ⚠️ MEASURED on 28/11: `for`/`if` elements are only created at PAINTING; before, this height is 2 px
+    // (the frame alone). The piece therefore sets a provisional height, then moves the surface again when this value
+    // changes (`height-changed`, called by Slint after painting). DO NOT read it right after a fill.
+    out property <length> height-wanted: wrapper.preferred-height;
+    callback height-changed();
+    changed height-wanted => { root.height-changed(); }
+    callback dismiss(int);
+    callback close-group(string);
+    callback action(int, int);
+    callback clicked(int);
+    callback toggle(string);
+    callback open-history();
+    width: Theme.dim-380;
+    background: Theme.background-deep;
+    // Frame and urgency band OUTSIDE the layout (drawn below); `corps` is the laid-out child.
+    Rectangle {
+        border-width: Theme.size-stroke;
+        border-color: root.urgent ? Theme.red : Theme.neon;
+        background: Theme.background-deep;
+    }
+    if root.urgent : Rectangle { x: Theme.dim-1; y: Theme.dim-1; width: Theme.dim-4; height: root.height - Theme.dim-2; background: Theme.red; }
+    wrapper := VerticalLayout {
+        padding: Theme.space-hair;
+        alignment: start;
+        body := VerticalLayout {
+            alignment: start;
+            if root.number > 1 : Rectangle {
+                height: Theme.dim-34;
+                HorizontalLayout {
+                    padding-left: Theme.space-large;
+                    padding-right: Theme.space-medium;
+                    spacing: Theme.space-small;
+                    Label {
+                        fit: Fit.line;
+                        text: root.app;
+                        font-family: Theme.font-interface;
+                        font-size: Theme.size-text-body;
+                        font-weight: 600;
+                        color: Theme.neon;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: Theme.dim-18;
+                            width: count.preferred-width + Theme.dim-12;
+                            border-radius: Theme.radius-medium;
+                            background: Theme.highlight;
+                            count := Label {
+                                fit: Fit.line;
+                                text: root.number;
+                                font-family: Theme.font-interface;
+                                font-size: Theme.size-text-small;
+                                color: Theme.text-soft;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        ButtonIcon { glyph: root.open ? "\u{F0143}" : "\u{F0140}"; click => { root.toggle(root.key); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        ButtonIcon { glyph: "\u{F0156}"; name: @tr("Close group: {}", root.app); click => { root.close-group(root.key); } }
+                    }
+                }
+                TouchArea {
+                    width: parent.width - Theme.dim-70;
+                    x: 0px;
+                    clicked => { root.toggle(root.key); }
+                    Target { name: @tr("Group: {}", root.app); }
+                }
+            }
+            for c[i] in root.cards : VerticalLayout {
+                if i > 0 || root.number > 1 : Rectangle { height: Theme.dim-1; background: Theme.border; }
+                CardView {
+                    c: c;
+                    app: root.app;
+                    show-app: root.number <= 1;
+                    dismiss(id) => { root.dismiss(id); }
+                    action(id, n) => { root.action(id, n); }
+                    clicked(id) => { root.clicked(id); }
+                }
+            }
+            if root.masks > 0 || root.wait > 0 : Rectangle {
+                height: Theme.dim-26;
+                Rectangle { y: 0px; height: Theme.dim-1; background: Theme.border; }
+                Label {
+                    fit: Fit.line;
+                    text: (root.masks > 0 ? @tr("{n} other" | "{n} others" % root.masks) : "")
+                        + (root.masks > 0 && root.wait > 0 ? " · " : "")
+                        + (root.wait > 0 ? @tr("{} pending", root.wait) : "");
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-footnote;
+                    color: Theme.gray;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    clicked => { if root.masks > 0 { root.toggle(root.key); } else { root.open-history(); } }
+                    Target { name: root.masks > 0 ? @tr("Show the others: {}", root.app) : @tr("Notification history"); }
+                }
+            }
+        }
+    }
+}
+
+// History panel (Super+Shift+N): grouped by application, foldable; « do not disturb » toggle; clear all.
+export component History inherits Window {
+    in property <[Line]> lines;
+    in property <bool> do-not-disturb;
+    in property <bool> fullscreen-on;
+    in property <int> total;
+    callback dismiss();
+    callback erase();
+    callback toggle-dnd();
+    callback toggle(string);
+    forward-focus: keyboard;
+    background: Theme.background-deep;
+    keyboard := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.dismiss(); return accept; }
+            reject
+        }
+    }
+    // 🛑 NO border drawn here: the centre is a NORMAL WINDOW (class coquille-historique), Hyprland
+    // rounds it and sets the neon border. A Slint border would make a 2nd, square frame under the rounding.
+    Rectangle {
+        background: Theme.background-deep;
+        VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+            HorizontalLayout {
+                padding: Theme.space-large;
+                padding-bottom: Theme.space-medium;
+                spacing: Theme.space-small;
+                Label {
+                    fit: Fit.line;
+                    text: @tr("Notifications");
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-large;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                ButtonIcon { name: @tr("Clear all"); glyph: "\u{F05E9}"; click => { root.erase(); } }
+                ButtonIcon { name: @tr("Close"); glyph: "\u{F0156}"; click => { root.dismiss(); } }
+            }
+            // « Do not disturb » toggle: switch, full-screen state said plainly.
+            Rectangle {
+                height: Theme.dim-44;
+                HorizontalLayout {
+                    padding-left: Theme.space-large;
+                    padding-right: Theme.space-large;
+                    spacing: Theme.space-medium;
+                    Glyph { text: root.do-not-disturb ? "\u{F009B}" : "\u{F009A}"; font-size: Theme.size-text-large; color: root.do-not-disturb ? Theme.neon : Theme.text-soft; width: Theme.dim-20; }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Label { fit: Fit.line; text: @tr("Do not disturb"); font-family: Theme.font-interface; font-size: Theme.size-text-body; color: Theme.text; }
+                        if root.fullscreen-on : Label { fit: Fit.line; text: @tr("On while a window is full screen"); font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.gray; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: Theme.dim-36;
+                            height: Theme.dim-20;
+                            border-radius: Theme.radius-medium;
+                            background: root.do-not-disturb ? Theme.neon : Theme.inactive;
+                            Rectangle {
+                                x: root.do-not-disturb ? parent.width - Theme.dim-18 : Theme.dim-2;
+                                y: Theme.dim-2;
+                                width: Theme.dim-16;
+                                height: Theme.dim-16;
+                                border-radius: Theme.radius-soft;
+                                background: root.do-not-disturb ? Theme.background-deep : Theme.text-soft;
+                                animate x { duration: Theme.duration-animation; }
+                            }
+                        }
+                    }
+                }
+                TouchArea { clicked => { root.toggle-dnd(); } }
+                Target { name: @tr("Do not disturb"); }
+            }
+            Rectangle { height: Theme.dim-1; background: Theme.border; }
+            if root.total == 0 : Label {
+                fit: Fit.line;
+                vertical-stretch: 1;
+                text: @tr("No notifications");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.gray;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if root.total > 0 : Flickable {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding-bottom: Theme.space-medium;
+                    for l in root.lines : VerticalLayout {
+                        if l.genre == 0 : Rectangle {
+                            height: Theme.dim-36;
+                            HorizontalLayout {
+                                padding-left: Theme.space-large;
+                                padding-right: Theme.space-medium;
+                                padding-top: Theme.space-compact;
+                                spacing: Theme.space-small;
+                                Label { fit: Fit.line; text: l.app; font-family: Theme.font-interface; font-size: Theme.size-text-footnote; font-weight: 600; color: Theme.neon; vertical-alignment: center; }
+                                Label { fit: Fit.line; text: l.number; font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.gray; vertical-alignment: center; horizontal-stretch: 1; }
+                                Glyph { text: l.collapsed ? "\u{F0140}" : "\u{F0143}"; width: Theme.dim-24; font-size: Theme.size-text-large; color: Theme.gray; }
+                            }
+                            TouchArea { clicked => { root.toggle(l.key); } }
+                            Target { name: @tr("Group: {}", l.app); }
+                        }
+                        if l.genre == 1 : Rectangle {
+                            background: Theme.background-deep;
+                            // Read by name (no action: activating does nothing).
+                            Target { name: @tr("Notification: {}", l.title); }
+                            HorizontalLayout {
+                                padding-left: Theme.space-large;
+                                padding-right: Theme.space-large;
+                                padding-top: Theme.space-small;
+                                padding-bottom: Theme.space-small;
+                                spacing: Theme.space-medium;
+                                VerticalLayout {
+                                    alignment: start;
+                                    Vignette { icon: l.icon; a-icon: l.a-icon; initial: l.initial; width: Theme.dim-32; height: Theme.dim-32; }
+                                }
+                                VerticalLayout {
+                                    spacing: Theme.space-hair;
+                                    HorizontalLayout {
+                                        spacing: Theme.space-small;
+                                        Label {
+                                            fit: Fit.elide;
+                                            text: l.title;
+                                            font-family: Theme.font-interface;
+                                            font-size: Theme.size-text-body;
+                                            font-weight: 600;
+                                            color: l.urgent ? Theme.red : Theme.text;
+                                            horizontal-stretch: 1;
+                                        }
+                                        if l.missed : Label { fit: Fit.line; text: @tr("missed"); font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.violet; }
+                                        Label { fit: Fit.line; text: l.hour; font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.gray; }
+                                    }
+                                    if l.body != "" : Label {
+                                        fit: Fit.wrap;
+                                        text: l.body;
+                                        font-family: Theme.font-interface;
+                                        font-size: Theme.size-text-footnote;
+                                        color: Theme.text-soft;
+                                        max-height: Theme.dim-34;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

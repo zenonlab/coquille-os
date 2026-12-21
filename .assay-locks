@@ -1,0 +1,29 @@
+# Lock discipline of every script (assay C32, `assay locks`, guard 185): each shared resource, its lock file(s) as
+# the scripts write them, and the lines that touch it. A stretch whose caller holds the lock says so on its header
+# line: `# needs-lock: <resource> shared|exclusive`.
+# 🛑 A lock on a file not declared here is RED (R1): a new shared resource is declared in the same commit.
+
+# The bench VM: one player at a time (a route, a capture, a measurement, a stop).
+resource vm $VERROU_VM
+act vm exclusive kill "\$p"
+act vm exclusive vm_qemu arch-apercu
+
+# The build zone (tmpfs): shared by every build, emptied or restored under the exclusive lock only.
+resource zone $Z/.verrou $zone/.verrou
+act zone exclusive tar -x -C "\$Z"
+act zone exclusive find "\$Z" -mindepth 1 -maxdepth 1
+act zone shared cargo \$commande
+
+# The one compile folder every tree is mirrored into before a build (lieux.sh ARBRE_COMPILE).
+resource compile-folder $ARBRE_COMPILE.verrou
+act compile-folder exclusive miroir.sh.*\$ARBRE_COMPILE
+act compile-folder shared exec sh "\$ARBRE_COMPILE/
+
+# tests/vm/lancer.sh: the route list its lanes take from, and assay's judge between two routes.
+resource route-list $_d/i.lock
+act route-list exclusive k + 1)) > "\$_d/i"
+resource assay-judge $_d/assay.lock
+act assay-judge exclusive assay between vm "\$p"
+
+# assay's own foreground lock (read only, to name who holds the VM).
+resource assay-front $etat/assay/bench.lock

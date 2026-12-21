@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/revenir.sh <number>` (Settings > Updates, back to a snapshot,
+     coquille/src/settings/updates.rs). English message + French translation (xml:lang, chosen by the locale our agent announces).
+     🛑 auth_admin EVERY TIME, never _keep: replacing the whole system is never silent. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.revenir">
+    <description>Go back to a system snapshot</description>
+    <description xml:lang="fr">Revenir à un instantané du système</description>
+    <message>Replace the system with a snapshot at the next start. The current system is kept, your personal files are not touched.</message>
+    <message xml:lang="fr">Remplacer le système par un instantané au prochain démarrage. Le système actuel est gardé, vos fichiers personnels ne sont pas touchés.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/revenir.sh</annotate>
+  </action>
+</policyconfig>

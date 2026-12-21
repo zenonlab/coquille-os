@@ -1,0 +1,12 @@
+# Timer of the automatic cleanup (OS gap 3/21): NEVER enabled by the package; Settings > Storage turns it on or
+# off. Persistent=true: a missed day (PC off) is caught up at the next boot (systemd.timer(5)).
+[Unit]
+Description=Coquille daily automatic cleanup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

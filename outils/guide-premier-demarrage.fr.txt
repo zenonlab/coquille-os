@@ -1,0 +1,25 @@
+PREMIER DÉMARRAGE DE LINUX — guide pas à pas (aucun BIOS, rien à régler)
+
+Tu n'utilises que 3 touches : la flèche du BAS, Entrée, et les lettres du mot de passe.
+Les écrans bleus sont en anglais : chaque mot à repérer est écrit ici.
+La clé de Linux est déjà préparée par Windows : AUCUN disque à choisir.
+
+1. Le PC redémarre seul sur Linux. S'il revient sur Windows : double-clic sur « Redémarrer sur Linux » (Bureau).
+   Sinon, au démarrage, la touche du MENU DE DÉMARRAGE (MSI : F11 ; ASUS : F8 ; Dell, Lenovo, Gigabyte : F12 ;
+   HP : Échap puis F9), puis le disque où Linux est installé (son nom est dans linux-mot-de-passe.txt).
+
+2. Écran bleu « Press any key to perform MOK management » : appuie sur Entrée TOUT DE SUITE
+   (tu as 10 secondes ; raté = Windows revient, recommence à l'étape 1, rien n'est cassé).
+3. Menu avec « Continue boot » en haut : flèche du BAS 1 fois (« Enroll MOK »), puis Entrée.
+4. « View key 0 » et « Continue » : descends sur « Continue », puis Entrée.
+5. « Enroll the key(s)? » avec « No » et « Yes » : descends sur « Yes », puis Entrée.
+6. « Password: » : tape le mot de passe de Linux (rien ne s'affiche, c'est normal), puis Entrée.
+7. Menu avec « Reboot » en haut : Entrée. Le PC redémarre sur Windows.
+   Refais l'étape 1. Cette fois, plus aucun écran bleu : Linux démarre.
+
+8. Utilisateur et mot de passe : ceux du fichier linux-mot-de-passe.txt.
+9. Au premier démarrage, Linux prépare le bureau et copie l'environnement de Claude depuis Windows
+   (lecture seule, rien n'est écrit sur Windows). Laisse-le finir, puis Claude Code s'ouvre seul.
+
+Ces écrans bleus n'apparaissent qu'UNE fois, au tout premier démarrage de Linux.
+Si quelque chose bloque : redémarre sans rien toucher, Windows démarre comme d'habitude.

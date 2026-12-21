@@ -1,0 +1,7 @@
+# Every install and upgrade sets the machine up again (machine file keys, park, cargo wrapper, units, proofs):
+# outils/poser-forge.sh, the ONE setup script, shipped by the package. A refusal is printed with the command to replay;
+# pacman never fails a transaction on a scriptlet, so installer.sh runs it again itself and stops on its refusal.
+post_install() {
+  sh /usr/lib/zenonlab/outils/poser-forge.sh || echo "zenonlab-outils: setup REFUSED (above); replay: sudo sh /usr/lib/zenonlab/outils/poser-forge.sh"
+}
+post_upgrade() { post_install; }

@@ -1,0 +1,13 @@
+# Wallpaper slideshow (OS gap 11/21, doc coquille-diaporama.md): SHORT process started by coquille-diaporama.timer
+# only if Settings > Background turned it on. `coquille diaporama` rereads the switch, keeps the next image, sets it
+# through fond.sh, then ends: nothing stays in memory (the background's swaybg is already there, replaced by the new one).
+# 🛑 swaybg started by fond.sh MUST outlive the end of the service: KillMode=process (only the main process is
+# stopped at the end of a oneshot; otherwise systemd would kill the just-set background with the rest of the group).
+[Unit]
+Description=Wallpaper slideshow: next image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/coquille diaporama
+KillMode=process
+Nice=10

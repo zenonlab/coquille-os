@@ -1,0 +1,175 @@
+# SINGLE SOURCE of the desktop's packages (official Arch repositories, no AUR). Read by vm_theme.sh and by the real installation.
+# One line = one package; every program started by hyprland.lua or by the coquille (coquille/src/programs.rs) MUST be here
+# (checked by tests/verifier.sh). The coquille (local package, coquille/PKGBUILD) replaces waybar, nwg-dock-hyprland, wofi,
+# mako, swayosd, nm-applet, pavucontrol, blueman, nm-connection-editor, udiskie: they MUST NOT come back here (verifier.sh §11bis).
+hyprland
+hyprlock
+hypridle
+power-profiles-daemon
+upower
+# Updates (Settings): search without touching the real database (checkupdates requires fakeroot); btrfs snapshot
+# before/after each pacman transaction (snapper + snap-pac, config placed by coquille/instantanes.sh).
+pacman
+pacman-contrib
+polkit
+fakeroot
+snapper
+snap-pac
+hyprsunset
+xdg-desktop-portal-hyprland
+libnotify
+swaybg
+awww
+ffmpeg
+kdeconnect
+foot
+# Capture (the coquille's capture piece): grim freezes the screen, satty edits; recording (dashboard): wf-recorder
+grim
+satty
+wf-recorder
+wl-clipboard
+cliphist
+# USB sticks: UDisks2 (system service started by D-Bus), mounted by the coquille (« disques » piece, replaces udiskie)
+udisks2
+playerctl
+# Brightness: external screens by DDC/CI, laptop panel by the kernel backlight (Settings > Displays, brightness keys)
+ddcutil
+brightnessctl
+socat
+unicode-emoji
+# Settings > Wallpaper > Fonts: `fc-list` lists the installed families (fontconfig, already pulled by every toolkit)
+fontconfig
+inter-font
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-emoji
+adw-gtk-theme
+papirus-icon-theme
+capitaine-cursors
+imagemagick
+# Sound (PipeWire, started by systemd at login); setting: the coquille's Settings
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+# System sounds (.oga files only, played by pw-play on the event, off by default: Settings > Sound)
+sound-theme-freedesktop
+# Remote desktop (OS gap 4/21): Wayland VNC server started ONLY if Settings enables it; server RSA key through openssl, Tailscale address through ip.
+wayvnc
+openssl
+iproute2
+# Network (NetworkManager: service to enable at the real installation); Wi-Fi menu: the coquille's bar and Settings
+networkmanager
+# Wi-Fi country rules (regulatory.db): without it the kernel logs "regulatory.db failed -2" and stays on the world domain (real PC, 11/12)
+wireless-regdb
+# Processor microcode of EVERY maker, like linux-firmware for every device (14/12/2026): the kernel's early loader
+# applies only the blob of the processor it runs on, GRUB's grub-mkconfig includes both (Arch wiki « Microcode »).
+# Never chosen by a name in the installer (guard 150): a PC of the other maker silently had none until 14/12.
+amd-ucode
+intel-ucode
+# OpenVPN VPN (OS gap 10/21): the PLUGIN alone (167 KiB + openvpn), never networkmanager-openvpn (GTK 4 editor + libnma); .ovpn import through Settings > Private network
+networkmanager-vpn-plugin-openvpn
+# Post-quantum IKEv2 VPN: strongSwan 6.1 (ML-KEM, RFC 9370 hybrid key exchange) through its NetworkManager plugin (no GTK editor); charon-nm D-Bus activated on connect, quits 180 s after disconnect (libnm)
+strongswan
+networkmanager-strongswan
+# Tor (Settings > Private network, OFF by default): C client in a user service (coquille-tor.service), SOCKS 127.0.0.1:9050; 0 process when off
+tor
+# Firewall: nftables (rules in the kernel, no daemon); setting: Settings > Private network and firewall
+nftables
+# Printing and scanning: CUPS (socket-activated: cups.socket), driverless (IPP Everywhere, AirPrint); SANE +
+# airscan (network scanners); avahi (network discovery); setting: Settings > Printers and scanners
+cups
+# ghostscript: page rendering for any printer that expects an image (gstoraster, chosen by CUPS; without it « gstoraster
+# filter failed », measured on 01/12). 41 MB of disk, 0 at rest: started only during a print.
+ghostscript
+sane
+sane-airscan
+avahi
+# The launcher's file search: index of the NAMES of the home folder, built on demand (never the timer)
+plocate
+# Screen reader (Settings > Accessibility, Super+Ctrl+Enter): started ONLY if enabled, nothing at rest
+orca
+# On-screen keyboard (Settings > Accessibility, Super+Ctrl+O; official repo, Wayland): started ONLY when opened, ended when closed
+squeekboard
+# Login screen (greetd daemon 650 KiB; the welcome screen = coquille accueil in accueil.lua; quits at login)
+greetd
+# Fingerprint reader (Settings > Accounts): fprintd, started by D-Bus only when asked, quits on its own
+fprintd
+# Bluetooth (bluetooth service); setting: the coquille's Settings
+bluez
+bluez-utils
+# MODERN apps (GTK 4 / libadwaita, recoloured by gtk4.css), operator's decision of 28/11: graphics memory cost
+# accepted, on the screens' card only and only while the app is open.
+# Files: Thunar (GTK 3, 19 MB against 56 for Nautilus, measured on 28/11) + tumbler (thumbnails, stopped by the coquille, mode-jeu piece);
+# images, PDF, archives; video: mpv (91 MB against 118 for Showtime). Mission Center removed (polls the hardware continuously)
+thunar
+# Text of a capture (« Copy text » button of the notification): tesseract ON DEMAND, the session's language then
+# English: tesseract-data-<name> of EACH shipped catalogue (coquille/translations/<code>.po, <name> from TESSERACT in
+# coquille/src/capture/mod.rs, test each_shipped_language_reads_its_captures), plus eng
+tesseract
+tesseract-data-fra
+tesseract-data-eng
+# `gio open`: the launcher opens a recent file with the default app of its type (glib2, already pulled by GTK)
+glib2
+# Settings > Private network > Proxy: `dconf load /system/proxy/` writes all the proxy keys at once (already pulled by GTK)
+dconf
+tumbler
+gvfs
+ffmpegthumbnailer
+loupe
+papers
+mpv
+file-roller
+# Japanese, Chinese, Korean fonts (web pages, anime titles); emojis typed in the active window
+noto-fonts-cjk
+wtype
+# Dictation (Super+H, dictation piece): the system's ONNX Runtime (called by the coquille without a Rust library); curl,
+# sha256sum (coreutils) and tar download then check the ONLY chosen model, at first use
+onnxruntime-cpu
+curl
+tar
+# Qt apps in dark; « open / save » dialogs; Documents, Pictures... folders
+qt6ct
+xdg-desktop-portal-gtk
+xdg-user-dirs
+# REMOVED (prefix « - »): replaced by the coquille. vm_theme.sh UNINSTALLS them if present (mako installed =
+# the coquille does not take the notification server), tests/statique/09-paquets.sh refuses their return.
+-waybar
+-nwg-dock-hyprland
+-wofi
+-mako
+-swayosd
+-network-manager-applet
+-pavucontrol
+-blueman
+-udiskie
+# Removed on 28/11 without a replacement to install: slurp (area drawn by the coquille's capture), kitty (foot is the
+# terminal; kitty does not open in software rendering), Mission Center (polls the hardware continuously; dashboard = Ctrl+Shift+Esc)
+-slurp
+-kitty
+-mission-center
+# Ruled out at the bench of 28/11 (Loupe and Papers kept, lighter): left installed in the VM, they took the images
+# and PDFs instead of the chosen apps (mimeapps.list: default declared since 29/11)
+-imv
+-zathura
+-zathura-pdf-mupdf
+# Password agent = the coquille's « motdepasse » piece (29/11/2026: hyprpolkitagent cost 116 MB at rest).
+-hyprpolkitagent
+# Replicated development environment (outils/repliquer.sh): Claude Code's hooks and ctxroute run under Node.
+nodejs
+npm
+git
+rust
+# Linker of the coquille's development builds (coquille/outils/compiler.sh refuses without it, code 8): the OS
+# improves itself live through forge (outils/poser-forge.sh).
+mold
+# GNU time: compiler.sh measures the biggest rustc of a build (%M) and reports it to forge (one job's cost).
+time
+# Incremental copy of the replication (outils/copie-incrementale.sh): replaying only copies what changed.
+rsync
+# Replicated MCP standard: Python servers in .venv, 3 server MCPs through Tailscale, phone through adb.
+python
+tailscale
+android-tools
+# MCP browser (pw-mcp-proxy): Chrome only exists in the AUR; Playwright starts this Chromium there (outils/repliquer-navigateur.mjs).
+chromium

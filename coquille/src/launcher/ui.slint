@@ -1,0 +1,349 @@
+// Launcher: ONE opaque NORMAL window (class coquille-lanceur), floating and centred by hyprland.lua, rounded and
+// bordered in neon by Hyprland (zero cost, no transparency). Search field, mode tabs, 8 visible
+// rows (Rust pushes ONLY the visible window: the model stays tiny), footer.
+// Power: 4 large buttons, the countdown shows ON the button.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// 🛑 No transparent corner: the corners are Hyprland's (decoration.rounding); the roundings INSIDE (field,
+// rows, buttons) are painted on the opaque background.
+// Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 720 × 528; margin 18; field 46; tabs 28; 8 × 46; footer 22.
+import { Theme } from "../../theme/theme.slint";
+
+// Keys the launcher answers, typed: Rust receives the key, never a string to compare.
+export enum LauncherKey { up, down, page-up, page-down, enter, escape, tab }
+// Targets: each tab and each row READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`), 30/11/2026.
+import { Target, Targets, Fit, Glyph, Label } from "../../theme/components.slint";
+export { Targets }
+
+export struct Line {
+    title: string,
+    detail: string,
+    glyph: string,
+    icon: image,
+    a-icon: bool,
+    pinned: bool,
+    // Text in neon (countdown in progress).
+    bright: bool,
+}
+
+export component Launcher inherits Window {
+    in property <string> prompt;
+    in-out property <string> request;
+    in property <[string]> modes;
+    in property <int> mode-active;
+    in property <[Line]> lines;
+    in property <int> chosen;
+    // 0 list, 1 help (keys | description), 2 power (buttons), 3 emojis (large glyph).
+    in property <int> genre;
+    in property <string> count;
+    in property <string> foot;
+    // AI mode (kind 4): the local AI's answer, written as it comes under the 2 action rows.
+    in property <string> reply;
+    // Power without a query: the digits 1 to 4 choose instead of being typed.
+    in property <bool> digits;
+    callback edited(string);
+    // Key name: haut, bas, page-haut, page-bas, entree, echap, tab, 1..9.
+    callback key(LauncherKey);
+    // A digit key (1 to 4) of the power mode.
+    callback digit(int);
+    callback click(int);
+    callback tab(int);
+    public function take-focus() {
+        field.focus();
+    }
+
+    property <length> margin: Theme.dim-18;
+    property <length> top-list: Theme.dim-112;
+    property <length> top-line: Theme.dim-46;
+
+    background: Theme.background;
+    forward-focus: field;
+
+    // 🛑 NO frame drawn here: the window is NORMAL, Hyprland rounds it and sets the neon border (like
+    // Settings). A Slint frame would make a 2nd, square border under the rounding.
+
+    // Search field: neon edge (the single accent), card background.
+    Rectangle {
+        x: root.margin;
+        y: root.margin;
+        width: root.width - 2 * root.margin;
+        height: Theme.dim-46;
+        background: Theme.card;
+        border-radius: Theme.radius-medium;
+        border-width: Theme.size-stroke;
+        border-color: Theme.neon;
+        // Prompt shifted by 3 px: the cursor (at 16) no longer bites its first letter (seen on the preview).
+        Label {
+            fit: Fit.line;
+            x: Theme.dim-20;
+            width: parent.width - Theme.dim-36;
+            height: parent.height;
+            vertical-alignment: center;
+            text: root.prompt;
+            visible: root.request == "";
+            color: Theme.gray;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-large;
+        }
+        FocusScope {
+            x: Theme.dim-16;
+            width: parent.width - Theme.dim-32;
+            height: parent.height;
+            capture-key-pressed(ev) => {
+                if (ev.text == Key.UpArrow) { root.key(LauncherKey.up); return accept; }
+                if (ev.text == Key.DownArrow) { root.key(LauncherKey.down); return accept; }
+                if (ev.text == Key.PageUp) { root.key(LauncherKey.page-up); return accept; }
+                if (ev.text == Key.PageDown) { root.key(LauncherKey.page-down); return accept; }
+                if (ev.text == Key.Return) { root.key(LauncherKey.enter); return accept; }
+                if (ev.text == Key.Escape) { root.key(LauncherKey.escape); return accept; }
+                if (ev.text == Key.Tab || ev.text == Key.Backtab) { root.key(LauncherKey.tab); return accept; }
+                if (root.digits && (ev.text == "1" || ev.text == "2" || ev.text == "3" || ev.text == "4")) {
+                    root.digit(ev.text.to-float());
+                    return accept;
+                }
+                return reject;
+            }
+            field := TextInput {
+                width: parent.width;
+                height: parent.height;
+                vertical-alignment: center;
+                single-line: true;
+                text <=> root.request;
+                color: Theme.text;
+                selection-background-color: Theme.inactive;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-large;
+                edited => { root.edited(self.text); }
+            }
+            Target { name: @tr("Search"); genre: 1; }
+        }
+    }
+
+    // Mode tabs (click = change mode; with the keyboard: « / » prefix).
+    HorizontalLayout {
+        x: root.margin + Theme.dim-4;
+        y: Theme.dim-74;
+        height: Theme.dim-28;
+        spacing: Theme.space-wide;
+        alignment: start;
+        for name[i] in root.modes : Rectangle {
+            width: t.preferred-width;
+            t := Label {
+                fit: Fit.line;
+                y: 0px;
+                height: Theme.dim-24;
+                vertical-alignment: center;
+                text: name;
+                color: i == root.mode-active ? Theme.neon : Theme.text-soft;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                font-weight: i == root.mode-active ? 600 : 400;
+            }
+            Rectangle {
+                y: Theme.dim-26;
+                height: Theme.dim-2;
+                border-radius: Theme.radius-hair;
+                background: i == root.mode-active ? Theme.neon : transparent;
+            }
+            TouchArea { clicked => { root.tab(i); } }
+            Target { name: @tr("Mode: {}", name); }
+        }
+    }
+
+    // Rows (lists, help, emojis).
+    if root.genre != 2 : Rectangle {
+        x: root.margin;
+        y: root.top-list;
+        width: root.width - 2 * root.margin;
+        height: 8 * root.top-line;
+        for l[i] in root.lines : Rectangle {
+            y: i * root.top-line;
+            height: root.top-line - Theme.dim-2;
+            border-radius: Theme.radius-medium;
+            background: i == root.chosen ? Theme.highlight : transparent;
+            // Neon glow of the chosen row.
+            Rectangle {
+                x: 0px;
+                y: Theme.dim-12;
+                width: Theme.dim-4;
+                height: parent.height - Theme.dim-24;
+                border-radius: Theme.radius-hair;
+                background: i == root.chosen ? Theme.neon : transparent;
+            }
+            if l.a-icon : Image {
+                x: Theme.dim-14;
+                y: (parent.height - Theme.dim-28) / 2;
+                width: Theme.dim-28;
+                height: Theme.dim-28;
+                source: l.icon;
+            }
+            if !l.a-icon && l.glyph != "" : Glyph {
+                x: Theme.dim-10;
+                width: Theme.dim-36;
+                height: parent.height;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: l.glyph;
+                font-size: root.genre == 3 ? Theme.size-text-title-large : Theme.size-text-title;
+                font-family: root.genre == 3 ? Theme.font-emoji : Theme.font-mono;
+                color: l.pinned ? Theme.neon : Theme.text;
+            }
+            // Help: keys in neon on the left, description on the right (like aide.sh).
+            if root.genre == 1 : Label {
+                fit: Fit.elide;
+                x: Theme.dim-16;
+                width: Theme.dim-220;
+                height: parent.height;
+                vertical-alignment: center;
+                text: l.title;
+                color: Theme.neon;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text;
+            }
+            if root.genre == 1 : Label {
+                fit: Fit.elide;
+                x: Theme.dim-250;
+                width: parent.width - Theme.dim-270;
+                height: parent.height;
+                vertical-alignment: center;
+                text: l.detail;
+                color: Theme.text;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text;
+            }
+            if root.genre != 1 : HorizontalLayout {
+                x: (l.a-icon || l.glyph != "") ? Theme.dim-58 : Theme.dim-16;
+                width: parent.width - self.x - Theme.dim-14;
+                height: parent.height;
+                spacing: Theme.space-snug;
+                Label {
+                    fit: Fit.elide;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                    text: l.title;
+                    color: Theme.text;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-glyph;
+                }
+                Label {
+                    fit: Fit.elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    text: l.detail;
+                    color: Theme.gray;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-body;
+                }
+            }
+            TouchArea { clicked => { root.click(i); } }
+            Target { name: l.title; }
+        }
+    }
+
+    // Power: 4 buttons, digit at the top left, countdown ON the button.
+    if root.genre == 2 : Rectangle {
+        x: root.margin;
+        // Centred between the tabs and the footer (never stuck at the top with a large gap below).
+        y: root.top-list + (root.height - root.margin - Theme.dim-22 - root.top-list - self.height) / 2;
+        width: root.width - 2 * root.margin;
+        height: Theme.dim-220;
+        for l[i] in root.lines : Rectangle {
+            property <length> step: (parent.width - 3 * Theme.dim-14) / 4;
+            x: i * (self.step + Theme.dim-14);
+            width: self.step;
+            height: parent.height;
+            border-radius: Theme.radius-large;
+            background: i == root.chosen ? Theme.highlight : Theme.card;
+            border-width: Theme.size-stroke;
+            border-color: i == root.chosen ? Theme.neon : Theme.border;
+            Rectangle {
+                x: Theme.dim-12;
+                y: Theme.dim-12;
+                width: Theme.dim-24;
+                height: Theme.dim-24;
+                border-radius: Theme.radius-medium;
+                background: Theme.background;
+                Label {
+                    fit: Fit.line;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: l.detail;
+                    color: Theme.text-soft;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-footnote;
+                }
+            }
+            Glyph {
+                y: Theme.dim-52;
+                width: parent.width;
+                height: Theme.dim-70;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: l.glyph;
+                color: i == root.chosen ? Theme.neon : Theme.text;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-text-number;
+            }
+            Label {
+                fit: Fit.wrap;
+                y: Theme.dim-140;
+                x: Theme.dim-8;
+                width: parent.width - Theme.dim-16;
+                height: Theme.dim-40;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: l.title;
+                color: l.bright ? Theme.neon : Theme.text;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-glyph;
+                font-weight: 500;
+            }
+            TouchArea { clicked => { root.click(i); } }
+            Target { name: l.title; }
+        }
+    }
+
+    // The AI's answer: scrolls, and follows the END as long as the user does not scroll by themselves.
+    if root.genre == 4 : Flickable {
+        x: root.margin + Theme.dim-14;
+        y: root.top-list + 2 * root.top-line + Theme.dim-6;
+        width: root.width - 2 * root.margin - Theme.dim-28;
+        height: 6 * root.top-line - Theme.dim-6;
+        content-height: max(self.height, rep.preferred-height);
+        content-y: min(0px, self.height - rep.preferred-height);
+        rep := Label {
+            fit: Fit.wrap;
+            width: parent.width;
+            text: root.reply;
+            color: Theme.text;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-glyph;
+        }
+    }
+
+    // Footer: keyboard help on the left, count on the right.
+    Label {
+        fit: Fit.elide;
+        x: root.margin + Theme.dim-4;
+        y: root.height - root.margin - Theme.dim-22;
+        width: root.width - 2 * root.margin - Theme.dim-160;
+        height: Theme.dim-22;
+        vertical-alignment: center;
+        text: root.foot;
+        color: Theme.gray;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+    }
+    Label {
+        fit: Fit.elide;
+        x: root.width - root.margin - Theme.dim-154;
+        y: root.height - root.margin - Theme.dim-22;
+        width: Theme.dim-150;
+        height: Theme.dim-22;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        text: root.count;
+        color: Theme.gray;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+    }
+}

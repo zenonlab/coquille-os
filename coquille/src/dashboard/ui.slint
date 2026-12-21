@@ -1,0 +1,1192 @@
+// Dashboard (Super+G): NORMAL WINDOW (class coquille-tableau) that Hyprland rounds and borders in neon:
+// this file draws NO frame (otherwise a double border). Rounded cards INSIDE, on the opaque background. Two
+// sections: Home (sound, music, capture and recording, system, toggles, clipboard) and Processes.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// 🛑 A single neon glow: the underline of the active section. The rest is calm (soft blue, text, grey); red
+// only serves the recording in progress and « End ».
+// Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 1040 × 600; margin 20; columns 480 + 14 + 506.
+// 🛑 The Sound card takes the height of its CONTENT (output, microphone, applications): never a hole under a single device;
+// Music takes the rest, content centred.
+import { Theme } from "../../theme/theme.slint";
+import { Button, Card, Target, Targets, Cursor, Glyph, Switch, TitleCard, Fit, Label } from "../../theme/components.slint";
+export { Targets }
+
+export struct Track {
+    id: int,
+    title: string,
+    detail: string,
+    volume: float,
+    mute: bool,
+}
+
+export struct DeviceUi {
+    title: string,
+    summary: string,
+    curve: [float],
+    chosen: bool,
+}
+
+export struct StartupUi {
+    name: string,
+    command: string,
+    origin: string,
+    active: bool,
+}
+
+export struct ServiceUi {
+    name: string,
+    unit: string,
+    state: string,
+    failure: bool,
+    in-progress: bool,
+    startup: string,
+    place: string,
+    chosen: bool,
+}
+
+
+export struct Stat {
+    name: string,
+    value: string,
+}
+
+// Activity curve in solid BARS (one per second, 60): safe software rendering, no transparency.
+component Curve inherits Rectangle {
+    in property <[float]> points;
+    in property <color> trait: Theme.neon;
+    background: Theme.background-deep;
+    border-radius: Theme.radius-small;
+    clip: true;
+    for v[i] in root.points : Rectangle {
+        x: root.width * i / 60;
+        width: root.width / 60 + Theme.dim-1;
+        y: root.height - self.height;
+        height: root.height * clamp(v, 0, 1);
+        background: root.trait;
+    }
+}
+
+export struct Proc {
+    pid: int,
+    name: string,
+    cpu: string,
+    memory: string,
+    disk: string,
+    card: string,
+    chosen: bool,
+}
+
+// Round glyph button (mute, music).
+component Round inherits Rectangle {
+    in property <string> glyph;
+    // AT-SPI name (reachable by name, guard 130): given by each caller.
+    in property <string> name;
+    in property <bool> bright;
+    callback click();
+    width: Theme.dim-32;
+    height: Theme.dim-32;
+    border-radius: Theme.radius-large;
+    background: zone.has-hover ? Theme.highlight : transparent;
+    Glyph {
+        text: root.glyph;
+        font-size: Theme.size-text-large;
+        color: root.bright ? Theme.text : Theme.text-soft;
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.name; }
+}
+
+// Volume row: glyph, title, detail, slider, mute.
+component LineTrack inherits Rectangle {
+    in property <string> glyph;
+    in property <Track> track;
+    callback volume(float);
+    callback mute();
+    height: Theme.dim-52;
+    Glyph {
+        x: 0;
+        y: Theme.dim-4;
+        width: Theme.dim-24;
+        height: Theme.dim-24;
+        text: root.glyph;
+    }
+    Label {
+        fit: Fit.elide;
+        x: Theme.dim-34;
+        y: Theme.dim-2;
+        width: parent.width - Theme.dim-34 - Theme.dim-140;
+        height: Theme.dim-18;
+        text: root.track.title;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-body;
+        color: Theme.text;
+    }
+    Label {
+        fit: Fit.elide;
+        x: parent.width - Theme.dim-132;
+        y: Theme.dim-2;
+        width: Theme.dim-92;
+        height: Theme.dim-18;
+        horizontal-alignment: right;
+        text: root.track.mute ? @tr("Muted") : round(root.track.volume * 100) + " %";
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+        color: Theme.gray;
+    }
+    Cursor {
+        x: Theme.dim-34;
+        y: Theme.dim-24;
+        width: parent.width - Theme.dim-34 - Theme.dim-44;
+        value: root.track.volume;
+        off: root.track.mute;
+        change(v) => { root.volume(v); }
+    }
+    Round {
+        x: parent.width - Theme.dim-32;
+        y: Theme.dim-18;
+        glyph: root.track.mute ? "\u{F0581}" : "\u{F057E}";
+        name: root.track.mute ? @tr("Unmute {}", root.track.title) : @tr("Mute {}", root.track.title);
+        click => { root.mute(); }
+    }
+}
+
+// Large button of the Capture card.
+component Action inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <bool> alert;
+    callback click();
+    height: Theme.dim-72;
+    border-radius: Theme.radius-medium;
+    background: zone.has-hover ? Theme.highlight : Theme.background;
+    border-width: Theme.size-stroke;
+    border-color: root.alert ? Theme.red : Theme.border;
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-small;
+        Glyph {
+            text: root.glyph;
+            font-size: Theme.size-text-title-large;
+            color: root.alert ? Theme.red : Theme.text;
+        }
+        Label {
+            fit: Fit.line;
+            horizontal-alignment: center;
+            text: root.text;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: root.alert ? Theme.red : Theme.text-soft;
+        }
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.text; }
+}
+
+component GaugeSystem inherits Rectangle {
+    in property <string> glyph;
+    in property <string> name;
+    in property <string> value;
+    in property <float> part;
+    height: Theme.dim-36;
+    // 🛑 24 px box, centred on the 20 px row (18/12/2026): a 16 px icon needs a 22 px line, a 20 px box cut it
+    // (preview_memory::judge_window, TextCut).
+    Glyph {
+        x: 0;
+        y: -Theme.dim-2;
+        width: Theme.dim-24;
+        height: Theme.dim-24;
+        text: root.glyph;
+        font-size: Theme.size-text-large;
+    }
+    Label {
+        fit: Fit.line;
+        x: Theme.dim-32;
+        y: 0;
+        height: Theme.dim-20;
+        vertical-alignment: center;
+        text: root.name;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-body;
+        color: Theme.text;
+    }
+    Label {
+        fit: Fit.elide;
+        x: parent.width - Theme.dim-200;
+        width: Theme.dim-200;
+        y: 0;
+        height: Theme.dim-20;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        text: root.value;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+        color: Theme.text-soft;
+    }
+    Rectangle {
+        x: Theme.dim-32;
+        y: Theme.dim-26;
+        width: parent.width - Theme.dim-32;
+        height: Theme.dim-4;
+        border-radius: Theme.radius-hair;
+        background: Theme.border;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(root.part, 0, 1);
+            border-radius: Theme.radius-hair;
+            background: root.part > 0.9 ? Theme.yellow : Theme.text-soft;
+        }
+    }
+}
+
+component Link inherits Label {
+    fit: Fit.line;
+    // AT-SPI name: the text without its « › » arrow, given by the caller.
+    in property <string> name;
+    callback click();
+    font-family: Theme.font-interface;
+    font-size: Theme.size-text-footnote;
+    color: zone.has-hover ? Theme.text : Theme.gray;
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.name; }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback click();
+    width: t.preferred-width + Theme.dim-8;
+    height: Theme.dim-32;
+    t := Label {
+        fit: Fit.line;
+        x: Theme.dim-4;
+        y: Theme.dim-4;
+        text: root.text;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? Theme.text : Theme.text-soft;
+    }
+    Rectangle {
+        x: Theme.dim-4;
+        y: Theme.dim-28;
+        width: t.preferred-width;
+        height: Theme.dim-2;
+        border-radius: Theme.radius-hair;
+        background: root.active ? Theme.neon : transparent;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.text; }
+}
+
+component EnHeadColumn inherits Label {
+    fit: Fit.line;
+    in property <bool> active;
+    // AT-SPI name of a SORTABLE column (« Sort by CPU »); empty = not sortable, not exposed (its click does nothing).
+    in property <string> name;
+    callback click();
+    font-family: Theme.font-interface;
+    font-size: Theme.size-text-small;
+    font-weight: 600;
+    letter-spacing: Theme.size-tracking-tight;
+    color: root.active ? Theme.text : Theme.gray;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.name; }
+}
+
+export component Dashboard inherits Window {
+    title: @tr("Dashboard");
+    // 0 Accueil, 1 Processus.
+    in property <int> section;
+    in property <bool> a-output;
+    in property <Track> output;
+    in property <bool> a-input;
+    in property <Track> input;
+    in property <[Track]> apps;
+    in property <string> sound-message;
+    in property <bool> a-music;
+    in property <string> music-title;
+    in property <string> music-artist;
+    in property <bool> music-reading;
+    in property <bool> saved;
+    in property <string> chrono;
+    in property <float> cpu;
+    in property <string> cpu-text;
+    in property <float> ram;
+    in property <string> ram-text;
+    in property <bool> do-not-disturb;
+    in property <bool> mode-game;
+    in property <[string]> recent;
+    in property <[Proc]> process;
+    // 0 memory, 1 processor.
+    in property <int> sort;
+    in property <string> summary;
+    in property <string> confirmation;
+    in property <bool> a-chosen;
+    // kind: 0 output, 1 input, 2 application.
+    callback volume(int, int, float);
+    callback mute(int, int);
+    callback section-chosen(int);
+    callback escape();
+    callback music(int);
+    callback capture(int);
+    callback save();
+    callback toggle-ndd();
+    callback toggle-game();
+    callback clip-board();
+    callback sort_by(int);
+    callback device-chosen(int);
+    callback startup-toggle(int);
+    callback service-chosen(int);
+    callback search-service(string);
+    callback action-service(int);
+    in property <[ServiceUi]> services;
+    in property <string> services-summary;
+    in property <bool> service-a-chosen;
+    in property <bool> service-in-progress;
+    in property <bool> service-toggleable;
+    in property <bool> service-auto;
+    in property <[StartupUi]> startup;
+    in property <string> startup-summary;
+    in property <[DeviceUi]> devices;
+    in property <string> detail-title;
+    in property <string> detail-summary;
+    in property <bool> detail-measure;
+    in property <[float]> detail-curve;
+    in property <[Stat]> stats;
+    callback choose(int);
+    callback finish();
+    callback confirm(bool);
+    public function take-focus() {
+        keyboard.focus();
+    }
+
+    property <length> margin: Theme.dim-20;
+    property <length> top-edge: Theme.dim-64;
+    property <length> left-width: Theme.dim-480;
+    property <length> gap: Theme.dim-14;
+    // Sound card: positions drawn from the content (output? microphone? number of applications?).
+    property <length> sound-y-input: Theme.dim-40 + (root.a-output ? Theme.dim-56 : 0px);
+    property <length> sound-y-trait: root.sound-y-input + (root.a-input ? Theme.dim-56 : 0px) + Theme.dim-8;
+    property <length> sound-height: root.sound-y-trait + Theme.dim-32 + max(root.apps.length * Theme.dim-50, Theme.dim-30) + Theme.dim-12;
+    property <length> right-width: root.width - 2 * root.margin - root.left-width - root.gap;
+    // Columns of the Processes section (in the full-width card).
+    // Columns like Windows: program | processor | memory | disk | graphics card (multi-card: 250 px).
+    property <length> col-cpu: root.width - 2 * root.margin - Theme.dim-700;
+    property <length> col-mem: root.width - 2 * root.margin - Theme.dim-590;
+    property <length> col-disk: root.width - 2 * root.margin - Theme.dim-470;
+    property <length> col-card: root.width - 2 * root.margin - Theme.dim-350;
+
+    background: Theme.background;
+    forward-focus: keyboard;
+
+    keyboard := FocusScope {
+        key-pressed(ev) => {
+            if (ev.text == Key.Escape) { root.escape(); return accept; }
+            if (ev.text == Key.Tab) { root.section-chosen(mod(root.section + 1, 5)); return accept; }
+            return reject;
+        }
+    }
+
+    Label {
+        fit: Fit.line;
+        x: root.margin;
+        y: Theme.dim-22;
+        text: @tr("Dashboard");
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-title;
+        font-weight: 600;
+        color: Theme.text;
+    }
+
+    HorizontalLayout {
+        x: root.width - root.margin - self.width;
+        y: Theme.dim-18;
+        width: self.preferred-width;
+        height: Theme.dim-32;
+        spacing: Theme.space-roomy;
+        Tab { text: @tr("Home"); active: root.section == 0; click => { root.section-chosen(0); } }
+        Tab { text: @tr("Processes"); active: root.section == 1; click => { root.section-chosen(1); } }
+        Tab { text: @tr("Performance"); active: root.section == 2; click => { root.section-chosen(2); } }
+        Tab { text: @tr("Startup"); active: root.section == 3; click => { root.section-chosen(3); } }
+        Tab { text: @tr("Services"); active: root.section == 4; click => { root.section-chosen(4); } }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Services
+    if root.section == 4 : Card {
+        x: root.margin;
+        y: root.top-edge;
+        width: root.width - 2 * root.margin;
+        height: root.height - root.top-edge - root.margin;
+        clip: true;
+        // Search (name or description).
+        Rectangle {
+            x: Theme.dim-20;
+            y: Theme.dim-12;
+            width: Theme.dim-280;
+            height: Theme.dim-30;
+            border-radius: Theme.radius-small;
+            background: Theme.background;
+            border-width: Theme.size-stroke;
+            border-color: field.has-focus ? Theme.neon : Theme.border;
+            field := TextInput {
+                x: Theme.dim-10;
+                width: parent.width - Theme.dim-20;
+                height: parent.height;
+                vertical-alignment: center;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text;
+                edited => { root.search-service(self.text); }
+            }
+            if field.text == "" : Label {
+                fit: Fit.line;
+                x: Theme.dim-10;
+                height: parent.height;
+                vertical-alignment: center;
+                text: @tr("Search for a service");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.gray;
+            }
+            Target { name: @tr("Search for a service"); genre: 1; }
+        }
+        EnHeadColumn { x: Theme.dim-20; y: Theme.dim-54; text: @tr("SERVICE"); }
+        EnHeadColumn { x: parent.width - Theme.dim-420; y: Theme.dim-54; text: @tr("STATUS"); }
+        EnHeadColumn { x: parent.width - Theme.dim-290; y: Theme.dim-54; text: @tr("AT STARTUP"); }
+        EnHeadColumn { x: parent.width - Theme.dim-140; y: Theme.dim-54; text: @tr("SCOPE"); }
+        Flickable {
+            x: Theme.dim-10;
+            y: Theme.dim-74;
+            width: parent.width - Theme.dim-20;
+            height: parent.height - Theme.dim-74 - Theme.dim-56;
+            content-height: root.services.length * Theme.dim-40;
+            for s[i] in root.services : Rectangle {
+                y: i * Theme.dim-40;
+                width: parent.width;
+                height: Theme.dim-38;
+                border-radius: Theme.radius-small;
+                background: s.chosen ? Theme.highlight : zs.has-hover ? Theme.background : transparent;
+                zs := TouchArea { clicked => { root.service-chosen(i); } }
+                Target { name: s.name; }
+                Label {
+                    fit: Fit.elide;
+                    x: Theme.dim-10;
+                    y: Theme.dim-4;
+                    width: parent.width - Theme.dim-440;
+                    text: s.name;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-body;
+                    color: s.chosen ? Theme.text : Theme.text-soft;
+                }
+                Label {
+                    fit: Fit.elide;
+                    x: Theme.dim-10;
+                    y: Theme.dim-20;
+                    width: parent.width - Theme.dim-440;
+                    text: s.unit;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.size-text-small;
+                    color: Theme.gray;
+                }
+                Label {
+                    fit: Fit.elide;
+                    x: parent.width - Theme.dim-410;
+                    width: Theme.dim-120;
+                    vertical-alignment: center;
+                    text: s.state;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-footnote;
+                    color: s.failure ? Theme.red : s.in-progress ? Theme.green : Theme.text-soft;
+                }
+                Label {
+                    fit: Fit.elide;
+                    x: parent.width - Theme.dim-280;
+                    width: Theme.dim-140;
+                    vertical-alignment: center;
+                    text: s.startup;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-footnote;
+                    color: Theme.text-soft;
+                }
+                Label {
+                    fit: Fit.elide;
+                    x: parent.width - Theme.dim-130;
+                    width: Theme.dim-110;
+                    vertical-alignment: center;
+                    text: s.place;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-footnote;
+                    color: Theme.text-soft;
+                }
+            }
+        }
+        Rectangle {
+            x: Theme.dim-10;
+            y: parent.height - Theme.dim-56;
+            width: parent.width - Theme.dim-20;
+            height: Theme.dim-1;
+            background: Theme.border;
+        }
+        Label {
+            fit: Fit.elide;
+            x: Theme.dim-20;
+            y: parent.height - Theme.dim-44;
+            height: Theme.dim-30;
+            width: parent.width - Theme.dim-520;
+            vertical-alignment: center;
+            text: root.services-summary;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: Theme.text-soft;
+        }
+        HorizontalLayout {
+            x: parent.width - Theme.dim-20 - self.width;
+            y: parent.height - Theme.dim-44;
+            width: self.preferred-width;
+            height: Theme.dim-30;
+            spacing: Theme.space-compact;
+            Button { text: @tr("Start"); active: root.service-a-chosen && !root.service-in-progress; click => { root.action-service(0); } }
+            Button { text: @tr("Stop"); active: root.service-a-chosen && root.service-in-progress; click => { root.action-service(1); } }
+            Button { text: @tr("Restart"); active: root.service-a-chosen && root.service-in-progress; click => { root.action-service(2); } }
+            Rectangle { width: Theme.dim-8; }
+            Label {
+                fit: Fit.line;
+                vertical-alignment: center;
+                text: @tr("At startup");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-footnote;
+                color: root.service-toggleable ? Theme.text-soft : Theme.gray;
+            }
+            VerticalLayout {
+                alignment: center;
+                Switch {
+                    name: @tr("Start the service at boot");
+                    active: root.service-auto;
+                    toggle => { if (root.service-toggleable) { root.action-service(root.service-auto ? 4 : 3); } }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Startup
+    // Applications started when the session opens (standard XDG format): one switch per application.
+    if root.section == 3 : Card {
+        x: root.margin;
+        y: root.top-edge;
+        width: root.width - 2 * root.margin;
+        height: root.height - root.top-edge - root.margin;
+        clip: true;
+        EnHeadColumn { x: Theme.dim-20; y: Theme.dim-16; text: @tr("APPLICATION"); }
+        EnHeadColumn { x: parent.width - Theme.dim-260; y: Theme.dim-16; width: Theme.dim-100; text: @tr("ADDED BY"); }
+        EnHeadColumn { x: parent.width - Theme.dim-140; y: Theme.dim-16; width: Theme.dim-110; horizontal-alignment: right; text: @tr("AT STARTUP"); }
+        Flickable {
+            x: 0;
+            y: Theme.dim-36;
+            width: parent.width;
+            height: parent.height - Theme.dim-36 - Theme.dim-52;
+            content-height: root.startup.length * Theme.dim-48 + Theme.dim-8;
+        for d[i] in root.startup : Rectangle {
+            x: Theme.dim-10;
+            y: Theme.dim-4 + i * Theme.dim-48;
+            width: parent.width - Theme.dim-20;
+            height: Theme.dim-44;
+            border-radius: Theme.radius-small;
+            background: zd.has-hover ? Theme.background : transparent;
+            zd := TouchArea {}
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-10;
+                y: Theme.dim-6;
+                width: parent.width - Theme.dim-300;
+                text: d.name;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: d.active ? Theme.text : Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-10;
+                y: Theme.dim-24;
+                width: parent.width - Theme.dim-300;
+                text: d.command;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-text-small;
+                color: Theme.gray;
+            }
+            Label {
+                fit: Fit.elide;
+                x: parent.width - Theme.dim-250;
+                width: Theme.dim-100;
+                vertical-alignment: center;
+                text: d.origin;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-footnote;
+                color: Theme.text-soft;
+            }
+            Switch {
+                x: parent.width - Theme.dim-60;
+                y: (parent.height - self.height) / 2;
+                name: @tr("Start at login: {}", d.name);
+                active: d.active;
+                toggle => { root.startup-toggle(i); }
+            }
+        }
+        }
+        Rectangle {
+            x: Theme.dim-10;
+            y: parent.height - Theme.dim-48;
+            width: parent.width - Theme.dim-20;
+            height: Theme.dim-1;
+            background: Theme.border;
+        }
+        Label {
+            fit: Fit.line;
+            x: Theme.dim-20;
+            y: parent.height - Theme.dim-36;
+            height: Theme.dim-24;
+            vertical-alignment: center;
+            text: root.startup-summary;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: Theme.text-soft;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Performances
+    // Like Windows: list of devices on the left (small curve), detail of the chosen device on the right.
+    if root.section == 2 : Card {
+        x: root.margin;
+        y: root.top-edge;
+        width: Theme.dim-300;
+        height: root.height - root.top-edge - root.margin;
+        clip: true;
+        // One row PER device (each disk, card, interface): the list scrolls, it is never cut.
+        Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: root.devices.length * Theme.dim-56 + Theme.dim-16;
+        for a[i] in root.devices : Rectangle {
+            x: Theme.dim-8;
+            y: Theme.dim-8 + i * Theme.dim-56;
+            width: parent.width - Theme.dim-16;
+            height: Theme.dim-52;
+            border-radius: Theme.radius-small;
+            background: a.chosen ? Theme.highlight : zapp.has-hover ? Theme.background : transparent;
+            Curve { x: Theme.dim-10; y: Theme.dim-8; width: Theme.dim-64; height: Theme.dim-36; points: a.curve; }
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-86;
+                y: Theme.dim-8;
+                width: parent.width - Theme.dim-96;
+                text: a.title;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: a.chosen ? Theme.text : Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-86;
+                y: Theme.dim-28;
+                width: parent.width - Theme.dim-96;
+                text: a.summary;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-footnote;
+                color: Theme.gray;
+            }
+            zapp := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.device-chosen(i); }
+            }
+            Target { name: a.title; }
+        }
+        }
+    }
+    if root.section == 2 : Card {
+        x: root.margin + Theme.dim-300 + root.gap;
+        y: root.top-edge;
+        width: root.width - 2 * root.margin - Theme.dim-300 - root.gap;
+        height: root.height - root.top-edge - root.margin;
+        Label {
+            fit: Fit.line;
+            x: Theme.dim-24;
+            y: Theme.dim-18;
+            text: root.detail-title;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-title;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Label {
+            fit: Fit.line;
+            x: Theme.dim-24;
+            y: Theme.dim-46;
+            text: root.detail-summary;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-body;
+            color: Theme.text-soft;
+        }
+        Curve { x: Theme.dim-24; y: Theme.dim-76; width: parent.width - Theme.dim-48; height: Theme.dim-220; points: root.detail-curve; }
+        if !root.detail-measure : Label {
+            fit: Fit.line;
+            x: Theme.dim-24;
+            y: Theme.dim-76;
+            width: parent.width - Theme.dim-48;
+            height: Theme.dim-220;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: @tr("No load reading for this device");
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: Theme.gray;
+        }
+        for s[i] in root.stats : Rectangle {
+            x: Theme.dim-24 + mod(i, 2) * (parent.width - Theme.dim-48) / 2;
+            y: Theme.dim-320 + floor(i / 2) * Theme.dim-44;
+            width: (parent.width - Theme.dim-48) / 2 - Theme.dim-12;
+            height: Theme.dim-40;
+            Label {
+                fit: Fit.line;
+                x: 0;
+                y: 0;
+                text: s.name;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-small;
+                color: Theme.gray;
+            }
+            Label {
+                fit: Fit.elide;
+                x: 0;
+                y: Theme.dim-16;
+                width: parent.width;
+                text: s.value;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text;
+                color: Theme.text;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Accueil
+    if root.section == 0 : Rectangle {
+        // --- Son
+        Card {
+            x: root.margin;
+            y: root.top-edge;
+            width: root.left-width;
+            height: root.sound-height;
+            TitleCard { x: Theme.dim-20; y: Theme.dim-16; text: @tr("SOUND"); }
+            if root.a-output : LineTrack {
+                x: Theme.dim-20;
+                y: Theme.dim-40;
+                width: parent.width - Theme.dim-40;
+                glyph: "\u{F04C3}";
+                track: root.output;
+                volume(v) => { root.volume(0, root.output.id, v); }
+                mute => { root.mute(0, root.output.id); }
+            }
+            if root.a-input : LineTrack {
+                x: Theme.dim-20;
+                y: root.sound-y-input;
+                width: parent.width - Theme.dim-40;
+                glyph: root.input.mute ? "\u{F036D}" : "\u{F036C}";
+                track: root.input;
+                volume(v) => { root.volume(1, root.input.id, v); }
+                mute => { root.mute(1, root.input.id); }
+            }
+            Rectangle {
+                x: Theme.dim-20;
+                y: root.sound-y-trait;
+                width: parent.width - Theme.dim-40;
+                height: Theme.dim-1;
+                background: Theme.border;
+            }
+            TitleCard { x: Theme.dim-20; y: root.sound-y-trait + Theme.dim-14; text: @tr("APPLICATIONS"); }
+            if root.apps.length == 0 : Label {
+                fit: Fit.line;
+                x: Theme.dim-20;
+                y: root.sound-y-trait + Theme.dim-40;
+                text: root.sound-message != "" ? root.sound-message : @tr("No application is playing sound.");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.gray;
+            }
+            for a[i] in root.apps : LineTrack {
+                x: Theme.dim-20;
+                y: root.sound-y-trait + Theme.dim-32 + i * Theme.dim-50;
+                width: parent.width - Theme.dim-40;
+                glyph: "\u{F075A}";
+                track: a;
+                volume(v) => { root.volume(2, a.id, v); }
+                mute => { root.mute(2, a.id); }
+            }
+        }
+
+        // --- Musique
+        Card {
+            x: root.margin;
+            y: root.top-edge + root.sound-height + root.gap;
+            width: root.left-width;
+            height: root.height - self.y - root.margin;
+            TitleCard { x: Theme.dim-20; y: Theme.dim-16; text: @tr("MUSIC"); }
+            // Nothing playing: a calm note in the centre (air, not a hole).
+            if !root.a-music : Glyph {
+                x: (parent.width - self.width) / 2;
+                // 🛑 36 px: a 26 px icon needs a 35 px line (32 cut it, 18/12/2026); same centre as before.
+                y: parent.height / 2 - Theme.dim-24;
+                width: Theme.dim-32;
+                height: Theme.dim-36;
+                font-size: Theme.size-text-display-small;
+                color: Theme.inactive;
+                text: "\u{F075A}";
+            }
+            if !root.a-music : Label {
+                fit: Fit.line;
+                x: 0px;
+                y: parent.height / 2 + Theme.dim-16;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: @tr("Nothing playing.");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.gray;
+            }
+            if root.a-music : Label {
+                fit: Fit.elide;
+                x: Theme.dim-20;
+                y: parent.height / 2 - Theme.dim-12;
+                width: parent.width - Theme.dim-180;
+                text: root.music-title;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-glyph;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            if root.a-music : Label {
+                fit: Fit.elide;
+                x: Theme.dim-20;
+                y: parent.height / 2 + Theme.dim-12;
+                width: parent.width - Theme.dim-180;
+                text: root.music-artist;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text-soft;
+            }
+            if root.a-music : HorizontalLayout {
+                x: parent.width - Theme.dim-20 - self.width;
+                y: parent.height / 2 - Theme.dim-8;
+                width: self.preferred-width;
+                height: Theme.dim-40;
+                spacing: Theme.space-small;
+                Round { glyph: "\u{F04AE}"; name: @tr("Previous track"); click => { root.music(0); } }
+                Round {
+                    width: Theme.dim-40;
+                    height: Theme.dim-40;
+                    border-radius: Theme.radius-pill;
+                    bright: true;
+                    glyph: root.music-reading ? "\u{F03E4}" : "\u{F040A}";
+                    name: root.music-reading ? @tr("Pause") : @tr("Play");
+                    click => { root.music(1); }
+                }
+                Round { glyph: "\u{F04AD}"; name: @tr("Next track"); click => { root.music(2); } }
+            }
+        }
+
+        // --- Capture and recording
+        Card {
+            x: root.margin + root.left-width + root.gap;
+            y: root.top-edge;
+            width: root.right-width;
+            height: Theme.dim-126;
+            TitleCard { x: Theme.dim-20; y: Theme.dim-16; text: @tr("CAPTURE AND RECORDING"); }
+            HorizontalLayout {
+                x: Theme.dim-20;
+                y: Theme.dim-42;
+                width: parent.width - Theme.dim-40;
+                height: Theme.dim-72;
+                spacing: Theme.space-medium;
+                Action { glyph: "\u{F019E}"; text: @tr("Area"); click => { root.capture(0); } }
+                Action { glyph: "\u{F0379}"; text: @tr("Full screen"); click => { root.capture(1); } }
+                Action {
+                    glyph: root.saved ? "\u{F04DB}" : "\u{F044A}";
+                    text: root.saved ? @tr("Stop  {}", root.chrono) : @tr("Record");
+                    alert: root.saved;
+                    click => { root.save(); }
+                }
+            }
+        }
+
+        // --- System
+        Card {
+            x: root.margin + root.left-width + root.gap;
+            y: root.top-edge + Theme.dim-126 + root.gap;
+            width: root.right-width;
+            height: Theme.dim-116;
+            TitleCard { x: Theme.dim-20; y: Theme.dim-16; text: @tr("SYSTEM"); }
+            Link {
+                x: parent.width - Theme.dim-20 - self.width;
+                y: Theme.dim-14;
+                text: @tr("Processes  ›");
+                name: @tr("Processes");
+                click => { root.section-chosen(1); }
+            }
+            GaugeSystem { x: Theme.dim-20; y: Theme.dim-40; width: parent.width - Theme.dim-40; glyph: "\u{F061A}"; name: @tr("Processor"); value: root.cpu-text; part: root.cpu; }
+            GaugeSystem { x: Theme.dim-20; y: Theme.dim-76; width: parent.width - Theme.dim-40; glyph: "\u{F035B}"; name: @tr("Memory"); value: root.ram-text; part: root.ram; }
+        }
+
+        // --- Bascules
+        Card {
+            x: root.margin + root.left-width + root.gap;
+            y: root.top-edge + Theme.dim-126 + Theme.dim-116 + 2 * root.gap;
+            width: root.right-width;
+            height: Theme.dim-92;
+            Glyph { x: Theme.dim-20; y: Theme.dim-16; width: Theme.dim-24; height: Theme.dim-24; text: "\u{F009B}"; }
+            Label {
+                fit: Fit.line;
+                x: Theme.dim-52;
+                y: Theme.dim-16;
+                height: Theme.dim-24;
+                vertical-alignment: center;
+                text: @tr("Do not disturb");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text;
+            }
+            Switch { x: parent.width - Theme.dim-60; y: Theme.dim-18; name: @tr("Do not disturb"); active: root.do-not-disturb; toggle => { root.toggle-ndd(); } }
+            Glyph { x: Theme.dim-20; y: Theme.dim-52; width: Theme.dim-24; height: Theme.dim-24; text: "\u{F0297}"; }
+            Label {
+                fit: Fit.line;
+                x: Theme.dim-52;
+                y: Theme.dim-52;
+                height: Theme.dim-24;
+                vertical-alignment: center;
+                text: @tr("Game mode");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text;
+            }
+            Switch { x: parent.width - Theme.dim-60; y: Theme.dim-54; name: @tr("Game mode"); active: root.mode-game; toggle => { root.toggle-game(); } }
+        }
+
+        // --- Presse-papiers
+        Card {
+            x: root.margin + root.left-width + root.gap;
+            y: root.top-edge + Theme.dim-126 + Theme.dim-116 + Theme.dim-92 + 3 * root.gap;
+            width: root.right-width;
+            height: root.height - self.y - root.margin;
+            TitleCard { x: Theme.dim-20; y: Theme.dim-16; text: @tr("CLIPBOARD"); }
+            Link {
+                x: parent.width - Theme.dim-20 - self.width;
+                y: Theme.dim-14;
+                text: @tr("See all  ›");
+                name: @tr("Clipboard history");
+                click => { root.clip-board(); }
+            }
+            if root.recent.length == 0 : Label {
+                fit: Fit.line;
+                x: Theme.dim-20;
+                y: Theme.dim-44;
+                text: @tr("Nothing copied recently.");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.gray;
+            }
+            for r[i] in root.recent : Rectangle {
+                x: Theme.dim-12;
+                y: Theme.dim-38 + i * Theme.dim-30;
+                width: parent.width - Theme.dim-24;
+                height: Theme.dim-28;
+                border-radius: Theme.radius-small;
+                background: zr.has-hover ? Theme.highlight : transparent;
+                Label {
+                    fit: Fit.elide;
+                    x: Theme.dim-8;
+                    width: parent.width - Theme.dim-16;
+                    vertical-alignment: center;
+                    text: r;
+                    font-family: Theme.font-interface;
+                    font-size: Theme.size-text-body;
+                    color: Theme.text-soft;
+                }
+                zr := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.clip-board(); }
+                }
+                Target { name: r; }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Processus
+    if root.section == 1 : Card {
+        x: root.margin;
+        y: root.top-edge;
+        width: root.width - 2 * root.margin;
+        height: root.height - root.top-edge - root.margin;
+        EnHeadColumn { x: Theme.dim-20; y: Theme.dim-16; text: @tr("PROGRAM"); }
+        EnHeadColumn { x: root.col-cpu; y: Theme.dim-16; width: Theme.dim-100; horizontal-alignment: right; text: @tr("CPU") + (root.sort == 1 ? "  ▾" : ""); name: @tr("Sort by CPU"); active: root.sort == 1; click => { root.sort_by(1); } }
+        EnHeadColumn { x: root.col-mem; y: Theme.dim-16; width: Theme.dim-100; horizontal-alignment: right; text: @tr("MEMORY") + (root.sort == 0 ? "  ▾" : ""); name: @tr("Sort by memory"); active: root.sort == 0; click => { root.sort_by(0); } }
+        EnHeadColumn { x: root.col-disk; y: Theme.dim-16; width: Theme.dim-110; horizontal-alignment: right; text: @tr("DISK") + (root.sort == 2 ? "  ▾" : ""); name: @tr("Sort by disk"); active: root.sort == 2; click => { root.sort_by(2); } }
+        EnHeadColumn { x: root.col-card; y: Theme.dim-16; width: Theme.dim-330; horizontal-alignment: right; text: @tr("GPU") + (root.sort == 3 ? "  ▾" : ""); name: @tr("Sort by GPU"); active: root.sort == 3; click => { root.sort_by(3); } }
+        for p[i] in root.process : Rectangle {
+            x: Theme.dim-10;
+            y: Theme.dim-40 + i * Theme.dim-32;
+            width: parent.width - Theme.dim-20;
+            height: Theme.dim-30;
+            border-radius: Theme.radius-small;
+            background: p.chosen ? Theme.highlight : zp.has-hover ? Theme.background : transparent;
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-10;
+                width: root.col-cpu - Theme.dim-40;
+                vertical-alignment: center;
+                text: p.name;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: p.chosen ? Theme.text : Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: root.col-cpu - Theme.dim-10;
+                width: Theme.dim-100;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                text: p.cpu;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: root.col-mem - Theme.dim-10;
+                width: Theme.dim-100;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                text: p.memory;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: root.col-disk - Theme.dim-10;
+                width: Theme.dim-110;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                text: p.disk;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: root.col-card - Theme.dim-10;
+                width: Theme.dim-330;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                text: p.card;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text-soft;
+            }
+            zp := TouchArea {
+                clicked => { root.choose(p.pid); }
+            }
+            Target { name: p.name; }
+        }
+        // Footer: summary + End, or the confirmation in its place.
+        Rectangle {
+            x: Theme.dim-10;
+            y: parent.height - Theme.dim-56;
+            width: parent.width - Theme.dim-20;
+            height: Theme.dim-1;
+            background: Theme.border;
+        }
+        if root.confirmation == "" : Label {
+            fit: Fit.line;
+            x: Theme.dim-20;
+            y: parent.height - Theme.dim-42;
+            height: Theme.dim-30;
+            vertical-alignment: center;
+            text: root.summary;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: Theme.gray;
+        }
+        if root.confirmation == "" : Rectangle {
+            x: parent.width - Theme.dim-20 - Theme.dim-120;
+            y: parent.height - Theme.dim-44;
+            width: Theme.dim-120;
+            height: Theme.dim-32;
+            border-radius: Theme.radius-medium;
+            border-width: Theme.size-stroke;
+            border-color: root.a-chosen ? Theme.border : Theme.card;
+            background: root.a-chosen && zt.has-hover ? Theme.highlight : Theme.background;
+            Label {
+                fit: Fit.line;
+                text: @tr("End task…");
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: root.a-chosen ? Theme.text : Theme.inactive;
+            }
+            zt := TouchArea {
+                enabled: root.a-chosen;
+                clicked => { root.finish(); }
+            }
+            Target { name: @tr("End task…"); active: root.a-chosen; }
+        }
+        if root.confirmation != "" : Label {
+            fit: Fit.elide;
+            x: Theme.dim-20;
+            y: parent.height - Theme.dim-42;
+            width: parent.width - Theme.dim-300;
+            height: Theme.dim-30;
+            vertical-alignment: center;
+            text: root.confirmation;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-body;
+            color: Theme.text;
+        }
+        if root.confirmation != "" : HorizontalLayout {
+            x: parent.width - Theme.dim-20 - self.width;
+            y: parent.height - Theme.dim-44;
+            width: self.preferred-width;
+            height: Theme.dim-32;
+            spacing: Theme.space-medium;
+            Rectangle {
+                width: Theme.dim-110;
+                border-radius: Theme.radius-medium;
+                border-width: Theme.size-stroke;
+                border-color: Theme.border;
+                background: za.has-hover ? Theme.highlight : Theme.background;
+                Label { fit: Fit.line; text: @tr("Cancel"); font-family: Theme.font-interface; font-size: Theme.size-text-body; color: Theme.text-soft; }
+                za := TouchArea { clicked => { root.confirm(false); } }
+                Target { name: @tr("Cancel"); }
+            }
+            Rectangle {
+                width: Theme.dim-110;
+                border-radius: Theme.radius-medium;
+                border-width: Theme.size-stroke;
+                border-color: Theme.red;
+                background: zo.has-hover ? Theme.highlight : Theme.background;
+                Label { fit: Fit.line; text: @tr("End task"); font-family: Theme.font-interface; font-size: Theme.size-text-body; font-weight: 600; color: Theme.red; }
+                zo := TouchArea { clicked => { root.confirm(true); } }
+                Target { name: @tr("End task"); }
+            }
+        }
+    }
+}

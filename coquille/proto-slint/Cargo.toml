@@ -1,0 +1,27 @@
+[package]
+name = "coquille-slint"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Prototype A of the « coquille » bench: Slint with SOFTWARE rendering + home-made Wayland bridge (SCTK, wl_shm).
+# ⚠️ NEVER enable the default features of slint: they pull winit + femtovg (OpenGL),
+# hence graphics memory. Only software rendering (`renderer-software`) is allowed.
+# Dependencies imposed by the bench's mandate (candidate A); no other.
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-systemfonts"] }
+smithay-client-toolkit = { version = "=0.21.1", default-features = false, features = ["calloop"] }
+# Already in the tree (i-slint-core enables chrono/clock): reused for the local time, no extra package.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# ⚠️ INTERNAL crate of Slint, named here ONLY to turn on its `svg` feature (resvg):
+# the public `slint` 1.19 API exposes no SVG switch, and the icons of the Papirus-Dark theme
+# are SVG read at run time (parity with GTK which reads them through librsvg). Version pinned
+# identical to slint (=1.19.1): the i-slint-* crates have no semver guarantee.
+i-slint-core = { version = "=1.19.1", default-features = false, features = ["svg"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,22 @@
+# Every idle build folder is PARKED on the SSD before the machine stops (20/12/2026, operator: « each time it empties,
+# it goes to the SSD »): /dev/shm (tmpfs) is emptied by a shutdown WITHOUT any eviction, so forge would keep nothing.
+# Started at boot (does nothing), STOPPED at shutdown: its ExecStop asks forge --evict-idle all, which parks each idle
+# folder (park of /etc/forge-machine.conf, only what changed written) then deletes it. The rule lives in forge
+# ALONE, the same on Windows (the disque-ram service does it before removing R:). Shipped by zenonlab-outils, enabled by outils/poser-forge.sh (guard 64).
+[Unit]
+Description=forge: every idle build folder parked before the machine stops
+# Stopped BEFORE the park's disk and the tmpfs are unmounted (units stop in reverse order of start).
+After=local-fs.target dev-shm.mount
+RequiresMountsFor=/var/cache
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/bin/forge --evict-idle all
+Environment=FORGE_MACHINE_CONF=/etc/forge-machine.conf
+# A park never holds the shutdown longer (indecidable: a frozen disk).
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

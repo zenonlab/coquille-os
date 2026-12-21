@@ -1,0 +1,17 @@
+# Next-boot trial of the automatic update, in a SYSTEMD initramfs (hook coquille-essai, doc coquille-maj-auto.md).
+# Runs once the root device exists and BEFORE the root is mounted (/sysroot): it may swap @ back to the snapshot
+# taken before the update (coquille/essai-demarrage.sh, revenir.sh --device), then the boot goes on into it.
+# 🛑 ConditionPathExists=/etc/initrd-release: inert outside the initramfs (the file is also in the installed system).
+# 🛑 Never fails the boot: the script always exits 0; TimeoutSec bounds a stuck mount (`undecidable`: nothing local
+#    says a btrfs mount will end).
+[Unit]
+Description=Coquille: next-boot trial of the automatic update
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+After=initrd-root-device.target
+Before=sysroot.mount
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/lib/coquille/essai-demarrage.sh
+TimeoutSec=60

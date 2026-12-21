@@ -1,0 +1,12 @@
+# Local copy of the coquille's signed repository, refreshed from D: at every boot (/usr/lib/coquille/depot-local.sh).
+# 🛑 The two paths MUST equal $MONTAGE_PAQUETS/$DEPOT_NOM and $DEPOT_LOCAL of coquille/outils/lieux.sh (guard 74).
+[Unit]
+Description=Local copy of the coquille repository (from D:)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/coquille/depot-local.sh /mnt/disque-paquets/coquille-depot /var/lib/coquille/depot
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,124 @@
+# 🛑 WORKSPACE (29/11/2026, operator's request: « as many crates as possible to compile fast »): the socle and
+# EACH piece are their own crate (crates/*/Cargo.toml, files kept in src/). Changing a piece only
+# recompiles it + this binary. If you add a piece, it MUST have its crate (guard of verifier.sh).
+[workspace]
+members = [".", "crates/*"]
+default-members = [".", "crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[package]
+name = "coquille"
+version.workspace = true
+edition.workspace = true
+publish = false
+# Hands every shipped language to src/i18n.rs (languages.rs, src/i18n_build.rs).
+build = "src/i18n_build.rs"
+description = "Hyprland desktop shell: bar, dock, launcher, notifications, gauge, settings, in ONE program."
+
+# `cfg(coverage)` = counters of the development program (outils/rustc-couverture.sh, src/main.rs).
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)", "cfg(feature, values(\"essais\"))"] }
+
+# 🛑 Dependencies = those of the bench's winning prototype (proto-slint), NO other (rule « a feature adds
+# no library »): D-Bus and keyboard (xkbcommon) go through the SYSTEM's C libraries (libdbus-1,
+# libxkbcommon, present on any Arch with Hyprland), declared by hand in src/bus/dbus.rs and src/bridge/keyboard.rs.
+# ⚠️ NEVER enable the default features of slint nor of smithay-client-toolkit: slint would pull winit +
+# femtovg (OpenGL, hence graphics memory); SCTK would pull the xkbcommon crate (one more library).
+[workspace.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-systemfonts"] }
+smithay-client-toolkit = { version = "=0.21.1", default-features = false, features = ["calloop"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+i-slint-core = { version = "=1.19.1", default-features = false, features = ["svg", "tr"] }
+libc = "0.2"
+# INTERNAL crate of Slint, already in the tree, named ONLY for `fontconfig-dlopen` (29/11/2026, measured with
+# `cargo build -v`): without it, the build script of yeslogic-fontconfig-sys watches `/usr/lib`, whose date changes
+# constantly in WSL ⇒ fontique, parley and ALL of slint recompiled at EACH call (1 min 18 s for a change).
+# With it, libfontconfig is opened at start (present on any Arch). DO NOT remove.
+i-slint-common = { version = "=1.19.1", default-features = false, features = ["fontconfig-dlopen"] }
+coquille-foundation ={ path = "crates/foundation" }
+coquille-json = { path = "crates/json" }
+coquille-png-written = { path = "crates/png-written" }
+coquille-png-read = { path = "crates/png-read" }
+coquille-apps = { path = "crates/apps" }
+coquille-icons = { path = "crates/icons" }
+coquille-files = { path = "crates/files" }
+coquille-memory = { path = "crates/memory" }
+coquille-hardware = { path = "crates/hardware" }
+coquille-sizes = { path = "crates/sizes" }
+tr = { path = "crates/tr" }
+coquille-settings-hypr = { path = "crates/settings-hypr" }
+coquille-programs = { path = "crates/programs" }
+coquille-share = { path = "crates/share" }
+coquille-pw = { path = "crates/pw" }
+coquille-xdg = { path = "crates/xdg" }
+coquille-i18n = { path = "crates/i18n" }
+
+[dependencies]
+coquille-foundation.workspace = true
+coquille-bar = { path = "crates/bar" }
+coquille-dock = { path = "crates/dock" }
+coquille-launcher = { path = "crates/launcher" }
+coquille-notifications = { path = "crates/notifications" }
+coquille-osd = { path = "crates/osd" }
+coquille-settings = { path = "crates/settings" }
+coquille-gamemode = { path = "crates/gamemode" }
+coquille-disks = { path = "crates/disks" }
+coquille-capture = { path = "crates/capture" }
+coquille-dashboard = { path = "crates/dashboard" }
+coquille-dictation = { path = "crates/dictation" }
+coquille-corners = { path = "crates/corners" }
+coquille-preview = { path = "crates/preview" }
+coquille-password = { path = "crates/password" }
+coquille-home = { path = "crates/home" }
+
+# 🛑 LIGHT WORKSHOP (29/11/2026, measured): with one crate per piece, EACH piece has its test program that embeds
+# the whole of slint. With full debug info, the 1st build filled R: (10.7 GB out of 12) and 4 linkers
+# stayed stuck 1 h 30. Debug info reduced to line numbers for OUR code (readable panic traces), NONE for
+# the libraries. DO NOT put back `debug = true`: R: overflows.
+[profile.dev]
+debug = "line-tables-only"
+# Measured on 01/12/2026 (workshop in tmpfs, real change of the socle): 4.1 s WITH incremental against 12.2 s WITHOUT, BUT
+# +1.3 GB of cache: with the Rust tests the zone (3.5 GB, ceiling that does not rise) OVERFLOWED (linking
+# failed). TURNED BACK ON on 02/12/2026: the zone lives on a disk file of R: (outils/lieux.sh ZONE_IMAGE, ceiling 6144
+# MiB), outside WSL's capped memory; on the OS, native tmpfs. DO NOT turn it off: the change time triples.
+incremental = true
+
+# 🛑 EVERY third-party library OPTIMISED in development, our crates stay fast to build (18/12/2026, the per-package
+# profile of Cargo; Bevy's documented setup). Unoptimised, Slint's software renderer and the text layout made the
+# render tests (preview_memory::judge_window) of Settings overrun 9 s: the CLASS « a heavy library slows the tests in
+# silence » is closed for every library at once, never by a list of names. Paid once: libraries are cached and rarely
+# change. DO NOT lower without a contrary measure of the render tests.
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+# 🛑 Compiled for SIZE (measured in the VM on 29/11/2026, 3 alternating runs): PSS at rest 15,448 KiB against
+# 17,151 at opt-level 3, 1st image 897 against 889 ms (within noise). DO NOT put back 3 without a contrary measure
+# (guard tests/statique/18-profil-paquet.sh).
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# 🛑 PROFILE OF THE PREVIEW VM (bench --vm, 29/11/2026): same optimisation as the package, WITHOUT global link-time
+# optimisation (« fat » LTO + a single codegen unit = 3 min 09 s at EACH deployment, measured on 29/11). The routes
+# prove the BEHAVIOUR; RAM is ALWAYS measured on the `release` package (the real one, the one we install).
+# DO NOT install an `apercu` package on the real machine (version suffixed `.apercu`: `pacman -Q coquille` shows it).
+[profile.apercu]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+# 🛑 Slint's `@tr` texts are translated by OUR catalogue (src/i18n.rs) through i-slint-core's `tr` feature, whose ONLY
+# need is the `Translator` interface: written by us (src/slint_tr.rs, crate crates/tr), never crates.io's `tr` (a library
+# more) nor Slint's bundled translations (~10 host crates, a catalogue copy per interface crate). 05/12/2026: without a
+# translator, every screen stayed English under a French session. Test: accueil `tout_tient_dans_la_fenetre`.
+[patch.crates-io]
+tr = { path = "crates/tr" }

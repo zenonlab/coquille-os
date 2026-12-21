@@ -1,0 +1,19 @@
+[Desktop Entry]
+# Coquille Settings (normal window, class coquille-reglages): installed by the PKGBUILD in
+# /usr/share/applications. Gives the dock the Papirus-Dark icon (preferences-system, same style as the others)
+# instead of the generic icon, and makes « Settings » searchable in the launcher. DO NOT rename: the file
+# name MUST be the window's class (Index::cle of the dock).
+Type=Application
+Name=Settings
+Name[fr]=Réglages
+GenericName=Desktop settings
+GenericName[fr]=Paramètres du bureau
+Comment=Sound, Bluetooth, Wi-Fi, displays and wallpaper
+Comment[fr]=Son, Bluetooth, Wi-Fi, écrans et fond d'écran
+Keywords=sound;volume;bluetooth;wifi;network;display;wallpaper;
+Keywords[fr]=son;volume;bluetooth;wifi;réseau;écran;fond;paramètres;
+Icon=preferences-system
+Exec=busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Ouvrir ss reglages son
+StartupWMClass=coquille-reglages
+Categories=Settings;
+Terminal=false

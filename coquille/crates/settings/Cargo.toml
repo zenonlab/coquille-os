@@ -1,0 +1,28 @@
+# Piece "reglages" of the coquille: ITS crate (files in src/settings/, unchanged). 🛑 Depends on the socle ONLY, never on another
+# piece. External dependencies = the ones its files name (measured on 29/11/2026).
+[package]
+name = "coquille-settings"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/settings/mod.rs"
+
+[dependencies]
+coquille-foundation.workspace = true
+coquille-settings-audio-ui = { path = "../settings-audio-ui" }
+coquille-settings-display-ui = { path = "../settings-display-ui" }
+coquille-settings-input-ui = { path = "../settings-input-ui" }
+coquille-settings-people-ui = { path = "../settings-people-ui" }
+coquille-settings-storage-ui = { path = "../settings-storage-ui" }
+coquille-settings-system-ui = { path = "../settings-system-ui" }
+coquille-settings-vpn-ui = { path = "../settings-vpn-ui" }
+coquille-settings-wifi-ui = { path = "../settings-wifi-ui" }
+slint.workspace = true
+i-slint-core.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+coquille-foundation = { workspace = true, features = ["essais"] }

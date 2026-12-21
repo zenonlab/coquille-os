@@ -1,0 +1,42 @@
+#!/bin/bash
+# mkinitcpio INSTALL hook `coquille-essai` (installed in /usr/lib/initcpio/install/coquille-essai by the PKGBUILD,
+# enabled by /etc/mkinitcpio.conf.d/coquille-essai.conf: `HOOKS+=(coquille-essai)`; drop-ins are read by mkinitcpio(8)).
+# Puts the next-boot trial of the automatic update in the image (coquille/essai-demarrage.sh, doc coquille-maj-auto.md).
+# BOTH init flavours: a systemd initramfs (Arch's default `systemd` hook) ignores busybox runtime hooks, so the unit
+# coquille-essai-initrd.service (Before=sysroot.mount) carries it there; a busybox one runs the runtime hook.
+# 🛑 revenir.sh is the SAME file as `sudo revenir` (single source outils/revenir.sh): never a copy of the swap here.
+
+build() {
+    add_binary btrfs
+    add_binary mount
+    add_binary umount
+    add_binary mktemp
+    add_binary date
+    add_binary sync
+    # 🛑 EVERY external command of essai-demarrage.sh and revenir.sh --device is carried here, never left to the
+    #    busybox applet set (17/12/2026, fake PC: `id: command not found`, the return to the snapshot refused).
+    #    Guard 169 reads both scripts and refuses a command missing from this list.
+    add_binary id
+    add_binary mv
+    add_binary rmdir
+    add_binary rm
+    add_binary cat
+    add_binary mkdir
+    add_binary ls
+    add_binary tr
+    add_file /usr/lib/coquille/revenir.sh /usr/lib/coquille/revenir.sh 755
+    add_file /usr/lib/coquille/essai-demarrage.sh /usr/lib/coquille/essai-demarrage.sh 755
+    add_runscript
+    if declare -F add_systemd_unit >/dev/null; then
+        add_systemd_unit coquille-essai-initrd.service
+        add_symlink /usr/lib/systemd/system/initrd-root-fs.target.wants/coquille-essai-initrd.service \
+            /usr/lib/systemd/system/coquille-essai-initrd.service
+    fi
+}
+
+help() {
+    cat <<HELPEOF
+Next-boot trial of the coquille's automatic update: two boots in a row that do not reach the session put the system
+back to the snapshot taken before the update (revenir.sh), before the root is mounted.
+HELPEOF
+}

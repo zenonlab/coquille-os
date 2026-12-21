@@ -1,0 +1,167 @@
+// Dock: rounded opaque box, 1 px border; ONLY the corners outside the rounding are transparent
+// (exception granted by the operator: `ExceptionCorners::DockGrantedOn28_11`). Folded = solid edge (opaque).
+// Geometry (MUST stay equal to the constants of mod.rs, `box-width()`): padding 12 on each side (border inside),
+// case 48, trait 10, spacing 4 ; hauteur 1 + 6 + 48 + 6 + 1 = 62.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// 🛑 Launcher icon = 3×3 ROUND DOTS (drawing of icone-lanceur.svg), NEVER a grid of squares (Windows logo).
+import { Theme } from "../../theme/theme.slint";
+import { Target, Targets, Fit, Label } from "../../theme/components.slint";
+// Targets: every cell READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`, guard 130), 08/12/2026.
+export { Targets }
+
+// Keys the dock answers, typed: Rust receives the key, never a string to compare.
+export enum DockKey { left, right, home, end, activate, escape, pin }
+
+export struct CaseDock {
+    icon: image,
+    windows: int,
+    active: bool,
+    separator: bool,
+    launcher: bool,
+    // AT-SPI name of the cell (application's name, « Applications » for the launcher, empty for a separator).
+    name: string,
+}
+
+// Drawing of icone-lanceur.svg, PROPORTIONAL to its box (a drawing scales, never snaps to the grid, guard 188):
+// centres at 1/4, 2/4, 3/4 of the side, dot = 17/90 of the side (6.8 of 36); the centre in neon.
+component IconLauncher inherits Rectangle {
+    for i in 9 : Rectangle {
+        x: root.width * (1 + mod(i, 3)) / 4 - self.width / 2;
+        y: root.height * (1 + floor(i / 3)) / 4 - self.height / 2;
+        width: root.width * 17 / 90;
+        height: root.height * 17 / 90;
+        border-radius: Theme.radius-pill;
+        background: i == 4 ? Theme.neon : Theme.blue;
+    }
+}
+
+export component Dock inherits Window {
+    in property <[CaseDock]> cases;
+    in property <bool> collapsed;
+    // Cell selected with the keyboard (-1 = none).
+    in property <int> selection: -1;
+    callback click(int);
+    callback click-right(int);
+    callback click-middle(int);
+    // Pointer on the surface (unfolded or edge): smart hiding.
+    callback hover(bool);
+    // gauche, droite, debut, fin, valider, echap, epingler.
+    callback key(DockKey);
+    public function take-focus() {
+        keyboard.focus();
+    }
+    background: transparent;
+
+    keyboard := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { root.key(DockKey.left); return accept; }
+            if (e.text == Key.RightArrow) { root.key(DockKey.right); return accept; }
+            if (e.text == Key.Home) { root.key(DockKey.home); return accept; }
+            if (e.text == Key.End) { root.key(DockKey.end); return accept; }
+            if (e.text == Key.Return || e.text == " ") { root.key(DockKey.activate); return accept; }
+            if (e.text == Key.Escape) { root.key(DockKey.escape); return accept; }
+            if (e.text == "p") { root.key(DockKey.pin); return accept; }
+            reject
+        }
+
+        // TouchArea PARENT of all the content: its `has-hover` holds for the whole surface, cells included
+        // (checked by the `apercu` test).
+        background := TouchArea {
+            changed has-hover => {
+                root.hover(self.has-hover);
+            }
+
+            Rectangle {
+                visible: root.collapsed;
+                background: Theme.border;
+            }
+
+            Rectangle {
+                visible: !root.collapsed;
+                background: Theme.background-deep;
+                border-radius: Theme.radius-large;
+                border-width: Theme.size-stroke;
+                border-color: Theme.border;
+                HorizontalLayout {
+                    padding-left: Theme.space-snug;
+                    padding-right: Theme.space-snug;
+                    padding-top: Theme.space-small;
+                    padding-bottom: Theme.space-small;
+                    spacing: Theme.space-tiny;
+                    for c[i] in root.cases : Rectangle {
+                        width: c.separator ? Theme.dim-10 : Theme.dim-48;
+                        height: Theme.dim-48;
+                        Rectangle {
+                            visible: c.separator;
+                            x: Theme.dim-4;
+                            y: Theme.dim-10;
+                            width: Theme.dim-1;
+                            height: Theme.dim-28;
+                            background: Theme.border;
+                        }
+                        Rectangle {
+                            visible: !c.separator;
+                            border-radius: Theme.radius-medium;
+                            background: zone.has-hover ? Theme.highlight : transparent;
+                            animate background { duration: Theme.duration-animation; }
+                            border-width: root.selection == i ? Theme.size-stroke : Theme.size-stroke-none;
+                            border-color: Theme.neon;
+                        }
+                        Image {
+                            visible: !c.separator && !c.launcher;
+                            x: Theme.dim-6;
+                            y: Theme.dim-6;
+                            width: Theme.size-icon;
+                            height: Theme.size-icon;
+                            source: c.icon;
+                        }
+                        IconLauncher {
+                            visible: c.launcher;
+                            x: Theme.dim-6;
+                            y: Theme.dim-6;
+                            width: Theme.size-icon;
+                            height: Theme.size-icon;
+                        }
+                        // Cyan dot under an open application; wider for the active one.
+                        Rectangle {
+                            visible: c.windows > 0;
+                            y: Theme.dim-44;
+                            height: Theme.dim-4;
+                            width: c.active ? Theme.dim-12 : Theme.dim-4;
+                            x: (Theme.dim-48 - self.width) / 2;
+                            border-radius: Theme.radius-hair;
+                            background: Theme.neon;
+                        }
+                        // Number of windows when there are several: UNDER the icon (6..42), right of the active bar, never on it.
+                        Label {
+                            fit: Fit.line;
+                            visible: c.windows > 1;
+                            x: Theme.dim-32;
+                            y: Theme.dim-42;
+                            text: c.windows;
+                            font-size: Theme.size-text-caption;
+                            font-family: Theme.font-interface;
+                            font-weight: 600;
+                            color: Theme.neon;
+                        }
+                        zone := TouchArea {
+                            enabled: !c.separator;
+                            clicked => {
+                                root.click(i);
+                            }
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
+                                    root.click-right(i);
+                                }
+                                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
+                                    root.click-middle(i);
+                                }
+                            }
+                        }
+                        Target { name: c.name; active: !c.separator; }
+                    }
+                }
+            }
+        }
+    }
+}

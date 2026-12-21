@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/motdepasse.sh` (Settings > Accounts, coquille/src/settings/users.rs).
+     auth_self WITHOUT keep: polkit requires the user's CURRENT password at every change. English message + French
+     translation (xml:lang, chosen by the locale our agent announces). -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.motdepasse">
+    <description>Change your password</description>
+    <description xml:lang="fr">Changer votre mot de passe</description>
+    <message>Type your current password to change it.</message>
+    <message xml:lang="fr">Tapez votre mot de passe actuel pour le changer.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/motdepasse.sh</annotate>
+  </action>
+</policyconfig>

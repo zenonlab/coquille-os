@@ -1,0 +1,16 @@
+# Brick "tailles" of the coquille's socle: ITS crate (file src/sizes.rs). A leaf, so that materiel (below the
+# socle) and every piece say a size, a rate or a percentage through the SAME templates (05/12/2026: materiel and the
+# dashboard each had a French copy).
+[package]
+name = "coquille-sizes"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/sizes.rs"
+
+[dependencies]
+coquille-i18n.workspace = true
+libc.workspace = true

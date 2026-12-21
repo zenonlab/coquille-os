@@ -1,0 +1,21 @@
+# PRODUCTION SPEED: reference to judge the bench (operator, 30/11/2026: « the goal is to speed up production;
+# after several hours with the new bench, we review »). Measure again: sh tests/banc/vitesse.sh <from> <to>
+# (commits, active hours, lines of coquille code and of tests per hour, taken from git log).
+#
+# MEASUREMENTS (30/11/2026)
+# Before the quota (29/11 01:25 -> 30/11 01:25): 21 active h, 45 commits (2.1/h), 486 lines of code/h, 204 of tests/h
+# After the quota (30/11 01:25 -> 30/11 ~16:30): 9 active h, 37 commits (4.1/h), 884 lines of code/h, 194 of tests/h
+# => code x1.8 per hour, tests at the same level. Limit: 9 h only, lines = additions + deletions.
+#
+# BENCH GAINS PLACED ON 30/11 (each measured)
+# - Static step: 5.2 s -> 2.5-3.6 s (in-memory mirror, tests/banc/miroir.sh); 12 threads instead of 8: no gain.
+# - Rust: retouch of the welcome screen = 1 piece (7 s) instead of everything (18 s) (selector, pieces of main.rs).
+# - Rank 0 capped at 4 budgets (on 30/11: 21 routes, 220 s in front); surplus at the head of the background queue.
+# - Waits at 1 s after a route's 1st red (51 red: ~25 s of useless waits).
+# - Repair: reds alone replayed without waiting for the quota, changed code required; pause once all green.
+# - attendre no longer replays a successful action: each click went twice (51 red for 2 days, intermittent reds).
+# - Preventive restart of the VM AFTER the routes (the next bench runs on a warm VM: 32 at 8.7 s instead of 14.2).
+#
+# TO REVIEW AFTER SEVERAL HOURS: commits/h and lines of code/h against the « after » line; number of benches refused
+# by the quota; number of repairs per red (target: 1); share of background reds that were false reds.
+# OPEN: cold VM (~40 s per bench, cause not measured); compilation of all the -ui crates on a theme retouch.

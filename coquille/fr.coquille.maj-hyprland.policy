@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/maj-hyprland.sh` (guarded Hyprland update, updates_auto.rs). Default =
+     administrator password; 50-coquille-maj-auto.rules opens it to wheel WITHOUT a password. The script takes NO
+     argument: the new Hyprland checks the user's config first, nothing is installed if it refuses. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.maj-hyprland">
+    <description>Update Hyprland after checking the configuration</description>
+    <description xml:lang="fr">Mettre à jour Hyprland après vérification de la configuration</description>
+    <message>Update Hyprland. The new version checks your configuration first; a snapshot is taken before.</message>
+    <message xml:lang="fr">Mettre à jour Hyprland. La nouvelle version vérifie d'abord votre configuration ; un instantané est pris avant.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/maj-hyprland.sh</annotate>
+  </action>
+</policyconfig>

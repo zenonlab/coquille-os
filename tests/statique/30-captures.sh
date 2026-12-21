@@ -1,0 +1,32 @@
+# VM captures: ONE door, vm_capture.sh, which crops to the window and erases the full screen (the operator's
+# wallpaper, confidential). Any other capture (screendump at the QEMU monitor) is refused.
+# couvre: tout
+# sabotage: a script that asks for a screendump outside the door ; a door that no longer erases the full screen; a crop without scale ; a preparation outside the lock; a capture of Réglages > Fond
+. "$(dirname "$0")/commun.sh"
+porte="$racine/vm_capture.sh"
+hors() {   # hors <root>: files (outside the door) that ask for a screendump, comments excluded
+  grep -rlE '^[^#]*screendump' "$1" --include=*.sh --include=*.py --include=*.ps1 2>/dev/null | grep -v '/vm_capture\.sh$' | grep -v '/tests/statique/30-captures\.sh$'
+}
+efface() { grep -q '^[^#]*trap .rm -f "\$ecran"' "$1" && grep -q '^[^#]*-crop' "$1"; }
+h=$(hors "$racine")
+[ -z "$h" ] && ok "captures: one single door (vm_capture.sh)" || ko "captures outside vm_capture.sh: $h"
+efface "$porte" && ok "captures: full screen cropped then erased" || ko "vm_capture.sh no longer erases the full screen"
+t=$(mktemp -d); mkdir -p "$t/tests"; printf 'printf "screendump /tmp/x.png\\n" | nc -U m\n' > "$t/tests/bis.sh"
+sed '/^ecran=/s/trap .*//' "$porte" > "$t/vm_capture.sh"
+[ -n "$(hors "$t")" ] && ! efface "$t/vm_capture.sh" && ok "captures guard seen red on two sabotages" || ko "captures guard BLIND"
+rm -rf "$t"
+# Crop × the screen's scale (01/12: at 1.25, a band of the confidential wallpaper entered the capture).
+echelle() { grep -q '^[^#]*scale:' "$1" && grep -q '^[^#]*\$1 \* s' "$1"; }
+echelle "$porte" && ok "captures: crop at the screen's scale" || ko "vm_capture.sh crops without the screen's scale (confidential wallpaper in the capture)"
+t=$(mktemp); sed 's/\$1 \* s/$1/' "$porte" > "$t"; echelle "$t" && ko "scale guard BLIND" || ok "scale guard seen red on its sabotage"; rm -f "$t"
+# Preparation UNDER THE LOCK (05/12): prepared by vm_run.sh then captured apart, the background queue took the VM between
+# the two and closed the window. `--preparer` MUST play after taking the lock and before the screendump.
+sous_verrou() { awk '/^[^#]*flock -w 60 9/ { v = NR } /^[^#]*vm_ssh.sh" "\$\(cat "\$preparer"\)"/ { p = NR } /^[^#]*screendump/ { s = NR }
+  END { exit !(v && p && s && v < p && p < s) }' "$1"; }
+sous_verrou "$porte" && ok "captures: preparation played under the capture's lock" || ko "vm_capture.sh: --preparer outside the lock or missing"
+t=$(mktemp); grep -v 'flock -w 60 9' "$porte" > "$t"; sous_verrou "$t" && ko "preparation guard BLIND" || ok "preparation guard seen red on its sabotage"; rm -f "$t"
+# Réglages > Fond (thumbnails of the confidential wallpapers) refused BEFORE any VM (05/12: thumbnail seen in a proof).
+fond() { grep -q '^[^#]*"${3:-}" = reglages \] && \[ "${4:-}" = fond \] && {.*exit 2' "$1"; }
+fond "$porte" && ok "captures: Réglages > Fond refused (confidential thumbnails)" || ko "vm_capture.sh captures Réglages > Fond (thumbnails of the operator's wallpapers)"
+t=$(mktemp); grep -v '= fond \]' "$porte" > "$t"; fond "$t" && ko "wallpaper guard BLIND" || ok "wallpaper guard seen red on its sabotage"; rm -f "$t"
+exit $rouge

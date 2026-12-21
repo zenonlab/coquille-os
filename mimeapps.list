@@ -1,0 +1,26 @@
+# 🛑 SINGLE SOURCE of the desktop's default apps (freedesktop « MIME Applications Associations » specification),
+# installed by vm_theme.sh in ~/.config/mimeapps.list. Read by GIO: the launcher's `gio open` (recent files),
+# Thunar, the apps' links. An app cited here MUST be in paquets.txt (tests/statique/09-paquets.sh).
+# Choices measured on 28/11 (doc hyprland-applis-dock.md): Loupe (images), Papers (PDF), mpv (video, sound), Thunar.
+[Default Applications]
+inode/directory=thunar.desktop
+image/png=org.gnome.Loupe.desktop
+image/jpeg=org.gnome.Loupe.desktop
+image/gif=org.gnome.Loupe.desktop
+image/webp=org.gnome.Loupe.desktop
+image/avif=org.gnome.Loupe.desktop
+image/heic=org.gnome.Loupe.desktop
+image/bmp=org.gnome.Loupe.desktop
+image/tiff=org.gnome.Loupe.desktop
+image/svg+xml=org.gnome.Loupe.desktop
+application/pdf=org.gnome.Papers.desktop
+video/mp4=mpv.desktop
+video/webm=mpv.desktop
+video/x-matroska=mpv.desktop
+video/quicktime=mpv.desktop
+video/x-msvideo=mpv.desktop
+audio/mpeg=mpv.desktop
+audio/flac=mpv.desktop
+audio/ogg=mpv.desktop
+audio/x-wav=mpv.desktop
+audio/mp4=mpv.desktop

@@ -1,0 +1,17 @@
+# Graphics drivers that the KERNEL'S OWN ANSWER calls for (read by outils/pilotes-graphiques.sh, 14/12/2026).
+# One line: <module the kernel binds to the card TODAY> <module that MUST bind once installed> <packages...>
+# Data, never code (guard 150): the script never names a maker; it asks the target's kernel (modprobe -R on the card's
+# modalias) which module takes the card, before and after. A card of the line's family that the new module does NOT
+# take (too old for it) gets the packages REMOVED again: nvidia-utils blacklists the in-kernel module, so keeping them
+# would leave the card with no driver at all (black screen).
+# Source: Arch wiki « NVIDIA » § Installation (read 14/12/2026: Turing and newer = nvidia-open for linux, nvidia-open-lts
+# for linux-lts; older = AUR only, refused here, the in-kernel driver stays) and § Wayland configuration (modeset and
+# fbdev enabled by nvidia-utils itself: nothing to set). Hyprland wiki « NVIDIA » (read 14/12/2026) defers to it.
+# Cards whose in-kernel module is already the right one (every other family on 14/12/2026): no line, nothing installed.
+nouveau nvidia nvidia-open nvidia-open-lts nvidia-utils
+# A FILE laid in the target once the line's module is KEPT (never for a card it refused):
+# fichier <module kept> <path in the target> <source file beside this table>
+# Vendor application profile for the compositor process (Arch wiki « NVIDIA » § nvidia-application-profiles-rc.d and
+# niri's « Nvidia » page, read 14/12/2026: the driver keeps freed buffers, up to ~2.5 GiB of idle VRAM; value 0 = the
+# fix the driver itself ships for other compositors). The process name lives in the JSON (data), never in the script.
+fichier nvidia etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json profil-compositeur-tas-video.json

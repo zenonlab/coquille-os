@@ -1,0 +1,192 @@
+// Capture: FROZEN full-screen image (Overlay layer, opaque, exclusive keyboard). The image is set twice:
+// `sombre` (dimmed, COMPUTED in Rust: no surface transparency) over the whole screen, `clair` (the original)
+// only in the selection. Discreet toolbar at the top, a single neon accent: the selection's frame.
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+// 🛑 1 image pixel = 1 surface pixel (scale = 1, declared): coordinates come back as integers.
+import { Theme } from "../../theme/theme.slint";
+import { Target, Targets, Fit, Glyph, Label } from "../../theme/components.slint";
+// Targets: the toolbar READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`, guard 130), 08/12/2026. The selection
+// itself is a DRAWN zone (typed exception of guard 130): by name, an agent picks « Full screen » or « Window ».
+export { Targets }
+
+component Tool inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <bool> active;
+    callback click();
+    height: Theme.dim-36;
+    width: line.preferred-width + Theme.dim-24;
+    border-radius: Theme.radius-medium;
+    background: root.active ? Theme.highlight : zone.has-hover ? Theme.background : transparent;
+    line := HorizontalLayout {
+        x: Theme.dim-12;
+        spacing: Theme.space-compact;
+        alignment: center;
+        Glyph {
+            horizontal-alignment: left;
+            vertical-alignment: center;
+            text: root.glyph;
+            font-family: Theme.font-mono;
+            font-size: Theme.size-text-large;
+            color: root.active ? Theme.text : Theme.text-soft;
+        }
+        Label {
+            fit: Fit.line;
+            vertical-alignment: center;
+            text: root.text;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-body;
+            font-weight: root.active ? 600 : 400;
+            color: root.active ? Theme.text : Theme.text-soft;
+        }
+    }
+    zone := TouchArea {
+        clicked => { root.click(); }
+    }
+    Target { name: root.text; }
+}
+
+export component Capture inherits Window {
+    in property <image> dark;
+    in property <image> light;
+    // 0 area, 1 window, 2 whole screen (order of `Mode::ALL`).
+    in property <int> mode;
+    in property <bool> a-salt;
+    in property <int> sx;
+    in property <int> sy;
+    in property <int> sl;
+    in property <int> sh;
+    callback mode-chosen(int);
+    callback cancel();
+    callback input();
+    callback press(int, int);
+    callback moved(int, int);
+    callback released(int, int);
+    public function take-focus() {
+        keyboard.focus();
+    }
+
+    background: Theme.background-deep;
+    forward-focus: keyboard;
+
+    Image {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        source: root.dark;
+        image-fit: fill;
+    }
+
+    if root.a-salt && root.sl > 0 && root.sh > 0 : Image {
+        x: root.sx * 1px;
+        y: root.sy * 1px;
+        width: root.sl * 1px;
+        height: root.sh * 1px;
+        source: root.light;
+        source-clip-x: root.sx;
+        source-clip-y: root.sy;
+        source-clip-width: root.sl;
+        source-clip-height: root.sh;
+        image-fit: fill;
+    }
+
+    // Neon frame (the single accent): 1 px, set OUTSIDE the area (the capture contains none of its pixels).
+    if root.a-salt && root.sl > 0 && root.sh > 0 : Rectangle {
+        x: root.sx * 1px - Theme.dim-1;
+        y: root.sy * 1px - Theme.dim-1;
+        width: root.sl * 1px + Theme.dim-2;
+        height: root.sh * 1px + Theme.dim-2;
+        border-width: Theme.size-stroke;
+        border-color: Theme.neon;
+    }
+
+    // Dimensions, discreet, OUTSIDE the area (never over what is captured): under it, else above it when it touches the
+    // bottom; inside only when the area takes the whole height.
+    if root.a-salt && root.sl > 0 && root.sh > 0 : Rectangle {
+        property <length> bottom: root.sy * 1px + root.sh * 1px + Theme.dim-8;
+        x: root.sx * 1px;
+        y: self.bottom + Theme.dim-26 <= root.height ? self.bottom
+            : root.sy * 1px >= Theme.dim-32 ? root.sy * 1px - Theme.dim-32
+            : root.sy * 1px + root.sh * 1px - Theme.dim-32;
+        width: size.preferred-width + Theme.dim-16;
+        height: Theme.dim-24;
+        border-radius: Theme.radius-small;
+        background: Theme.card;
+        size := Label {
+            fit: Fit.line;
+            text: root.sl + " × " + root.sh;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: Theme.text-soft;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+
+    keyboard := FocusScope {
+        key-pressed(ev) => {
+            if (ev.text == Key.Escape) { root.cancel(); return accept; }
+            if (ev.text == Key.Return) { root.input(); return accept; }
+            if (ev.text == "1") { root.mode-chosen(0); return accept; }
+            if (ev.text == "2") { root.mode-chosen(1); return accept; }
+            if (ev.text == "3") { root.mode-chosen(2); return accept; }
+            return reject;
+        }
+        // DRAWN zone (typed exception `drawn` of guard 130): the area is the pointer's path, no name can say it.
+        selection := TouchArea {
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    root.press(self.mouse-x / 1px, self.mouse-y / 1px);
+                }
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                    root.released(self.mouse-x / 1px, self.mouse-y / 1px);
+                }
+                if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.down) {
+                    root.cancel();
+                }
+            }
+            moved => {
+                root.moved(self.mouse-x / 1px, self.mouse-y / 1px);
+            }
+        }
+    }
+
+    // Toolbar: top centre, opaque card rounded INSIDE (the surface stays square and opaque).
+    bar := Rectangle {
+        y: Theme.dim-24;
+        x: (root.width - self.width) / 2;
+        width: tools.preferred-width + Theme.dim-12;
+        height: Theme.dim-48;
+        border-radius: Theme.radius-large;
+        background: Theme.card;
+        border-width: Theme.size-stroke;
+        border-color: Theme.border;
+        // Absorbs clicks: a click on the bar never starts an area.
+        TouchArea { }
+        tools := HorizontalLayout {
+            x: Theme.dim-6;
+            y: Theme.dim-6;
+            height: Theme.dim-36;
+            spacing: Theme.space-micro;
+            Tool { glyph: "\u{F019E}"; text: @tr("Area"); active: root.mode == 0; click => { root.mode-chosen(0); } }
+            Tool { glyph: "\u{F05AF}"; text: @tr("Window"); active: root.mode == 1; click => { root.mode-chosen(1); } }
+            Tool { glyph: "\u{F0379}"; text: @tr("Full screen"); active: root.mode == 2; click => { root.mode-chosen(2); } }
+            Rectangle {
+                width: Theme.dim-14;
+                Rectangle { x: Theme.dim-6; y: Theme.dim-8; width: Theme.dim-1; height: Theme.dim-20; background: Theme.border; }
+            }
+            Tool { glyph: "\u{F0156}"; text: @tr("Cancel"); click => { root.cancel(); } }
+        }
+    }
+
+    Label {
+        fit: Fit.line;
+        y: bar.y + bar.height + Theme.dim-10;
+        x: (root.width - self.width) / 2;
+        text: root.mode == 1 ? @tr("Click a window  ·  Esc to cancel") : @tr("Drag to select an area  ·  Enter to capture  ·  Esc to cancel");
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+        color: Theme.text-soft;
+    }
+}

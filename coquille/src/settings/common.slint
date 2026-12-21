@@ -1,0 +1,406 @@
+// SETTINGS: what every page group window shares (types, helpers, sidebar, keys). Each group crate
+// (src/settings/<group>/ui.slint) compiles it into ITS window: Slint cannot embed a compiled component
+// into another (i-slint-compiler 1.19.1 generator/rust.rs: `embed_component` returns false), so the
+// Settings window shows ONE group window at a time (bridge views, piece settings).
+import { Theme } from "../../theme/theme.slint";
+import { Button, ButtonRound, Card, FieldPwd, FieldText, Choice, Target, Targets, Cursor, Glyph, InfoText, Switch, TitleCard, Fit, Label } from "../../theme/components.slint";
+export { Targets }
+export { Theme }
+
+// Buttons of a printer line and of an account line, typed: Rust receives the action, never a string to compare.
+export enum PrinterAction { set-default, test-page, remove, add, scan }
+export enum AccountAction { delete, toggle-admin }
+
+export struct LineSound { id: int, title: string, sub-title: string, volume: float, mute: bool, default: bool }
+export struct LineBt { path: string, name: string, state: string, glyph: string, connected: bool, paired: bool, action: string }
+export struct LineWifi { path: string, ssid: string, bars: int, secured: bool, connected: bool, in-progress: bool, known: bool }
+// `brightness` (brightness::State::brightness_level): percent, -1 = no control, -2 = reading; `brightness-text` = « 40% ».
+export struct LineScreen { name: string, description: string, mode: string, scale: string, position: string, modified: bool, rotation: string, usage: string, variable: string, colors: string, hdr: string, number: int, main: bool, brightness: int, brightness-text: string }
+// Box of the layout preview (pixels of the preview, computed by ecrans::apercu): dragged with the mouse.
+export struct CaseScreen { name: string, number: string, x: float, y: float, l: float, h: float }
+export struct Thumbnail { path: string, image: image, active: bool }
+// Graphics card of an application: `own` = its own choice (otherwise it follows the global one, shown in grey).
+export struct LineGpu { id: string, name: string, choice: string, own: bool }
+// Linked phone: `action` = associer | accepter | annuler | dissocier (closed list on the Rust side).
+export struct LinePhone { id: string, name: string, state: string, button: string, action: string, send: bool }
+// Time zone found by the search (date.rs): `code` = name in the database (« Europe/Paris »), `nom` = « Paris (Europe) ».
+export struct LineProfile { code: string, name: string, current: bool }
+// Updates: package (name, « before → after ») or snapshot (what took it, date); texts made in Rust (majs.rs).
+export struct LineUpdate { title: string, detail: string }
+// Modifiable shortcut (raccourcis_piece.rs): action, readable effective keys, `change` = different from the default.
+export struct LineShortcut { title: string, keys: string, change: bool }
+// Applications (logiciels.rs): package found or installed application (`nom` = package); default of a category.
+export struct LineSoftware { title: string, detail: string, name: string, installed: bool }
+export struct LineDefault { category: string, app: string }
+// Storage (espace.rs): mounted disk (`part` = used fraction); space to free (`vide` = nothing to clean).
+export struct LineDisk { name: string, detail: string, part: float }
+export struct LinePlace { title: string, help: string, size: string, empty: bool }
+// Backup (sauvegarde.rs): snapper config (`config` = technical name, sent at the toggle).
+export struct LineSave { name: string, config: string, detail: string, active: bool }
+// Application that listens to the microphone (`ecoute`, can be cut) or films (camera, screen) RIGHT NOW: PipeWire stream.
+export struct LineUsage { id: int, app: string, what: string, mute: bool, listening: bool }
+// Permission kept by the portals' store (removed by its index).
+export struct LineAuthorization { app: string, what: string, state: string }
+// VPN known to NetworkManager, or WireGuard file to import (`fichier`, after the VPNs in the list).
+export struct LineVpn { name: string, state: string, connected: bool, always: bool, file: bool }
+// Installed printer (kind 0), found to add (1), or scanner (2); the index is the one of the whole list.
+export struct LinePrinter { name: string, detail: string, default: bool, genre: int }
+// Human account of the computer (`moi` = the session's: neither removable nor demotable).
+export struct LineCount { login: string, name: string, admin: bool, me: bool }
+// Application that notified and its rule (announcement `AppsNotifications` of the notifications piece).
+export struct LineNotif { key: string, name: string, allowed: bool, banners: bool, priority: bool }
+export struct LineTimezone { code: string, name: string, current: bool }
+// Battery usage per application (OS gap 2/21): program and its share, already as text (batterie_applis.rs).
+export struct LineBattery { name: string, part: string }
+// Device manager: category title (`header`) or device; `alert` = without driver (Rust, peripherals.rs).
+export struct LinePeripheral { header: bool, title: string, detail: string, alert: bool }
+// Dictation model offered by the dictation piece (`Announcement::ChoiceDictation`): code, label, chosen.
+// `label` = 1st line (language), `detail` = 2nd line (model, state): split by `settings::cut_label`.
+export struct LineDictation { code: string, label: string, detail: string, chosen: bool }
+
+export component EnHead inherits VerticalLayout {
+    in property <string> title;
+    in property <string> help;
+    spacing: Theme.space-small;
+    Label {
+        fit: Fit.line;
+        text: root.title;
+        font-size: Theme.size-text-title-large;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    // 🛑 `wrap` MANDATORY: without it, a long help imposes ITS width on the page, which overflows the window;
+    // the buttons on the right fall outside the window, unfindable for the click (paid on 30/11, Updates).
+    Label {
+        fit: Fit.wrap;
+        text: root.help;
+        font-size: Theme.size-text-body;
+        color: Theme.text-soft;
+    }
+}
+
+export component Empty inherits Label {
+    fit: Fit.wrap;
+    font-size: Theme.size-text-body;
+    color: Theme.gray;
+}
+
+export component LineVolume inherits Rectangle {
+    in property <LineSound> l;
+    in property <bool> choice-default;
+    callback volume(float);
+    callback mute();
+    callback default();
+    // 64 px: title row + the slider row framed by its two 34 px step buttons.
+    height: Theme.dim-64;
+    HorizontalLayout {
+        spacing: Theme.space-large;
+        if root.choice-default: Rectangle {
+            width: Theme.dim-20;
+            Rectangle {
+                width: Theme.dim-18;
+                height: Theme.dim-18;
+                border-radius: Theme.radius-medium;
+                border-width: Theme.size-stroke-thick;
+                border-color: root.l.default ? Theme.neon : Theme.inactive;
+                Rectangle {
+                    width: Theme.dim-8;
+                    height: Theme.dim-8;
+                    border-radius: Theme.radius-small;
+                    background: Theme.neon;
+                    visible: root.l.default;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.default(); }
+                Target { name: @tr("Default device: {}", root.l.title); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: Theme.space-compact;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: Theme.space-compact;
+                Label {
+                    fit: Fit.elide;
+                    text: root.l.title;
+                    font-size: Theme.size-text;
+                    color: root.l.default || !root.choice-default ? Theme.text : Theme.text-soft;
+                    horizontal-stretch: 0;
+                }
+                Label {
+                    fit: Fit.elide;
+                    text: root.l.sub-title;
+                    font-size: Theme.size-text-footnote;
+                    color: Theme.gray;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Label {
+                    fit: Fit.line;
+                    text: root.l.mute ? @tr("Muted") : round(root.l.volume * 100) + "\u{202F}%";
+                    font-size: Theme.size-text-footnote;
+                    color: root.l.mute ? Theme.gray : Theme.text-soft;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    // 🛑 Never narrower than its text (18/12/2026, pseudo-language: « Muted » 40 % longer cut to
+                    // 44 px): the two elided titles beside it give way, never the value.
+                    min-width: max(Theme.dim-44, self.preferred-width);
+                }
+            }
+            // 🛑 STEPS BY NAME (08/12/2026, OS gap « microphone volume »): the slider is a drawn zone that AT-SPI cannot
+            // set, so an agent, a screen reader or a VM route (82) changes the volume through these two buttons. They
+            // snap to the next multiple of 5 % (same step as the wheel and the OSD `volume:+5`) on the SLIDER scale,
+            // the one `wpctl get-volume` prints (cubic). NEVER remove them: the volume would be mouse-only again.
+            HorizontalLayout {
+                spacing: Theme.space-small;
+                ButtonRound {
+                    glyph: "\u{F0374}";
+                    name: @tr("Lower the volume of {}", root.l.title);
+                    on: false;
+                    click => { root.volume(clamp((round(root.l.volume * 20) - 1) / 20.0, 0, 1)); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Cursor {
+                        value: root.l.volume;
+                        off: root.l.mute;
+                        change(v) => { root.volume(v); }
+                    }
+                }
+                ButtonRound {
+                    glyph: "\u{F0415}";
+                    name: @tr("Raise the volume of {}", root.l.title);
+                    on: false;
+                    click => { root.volume(clamp((round(root.l.volume * 20) + 1) / 20.0, 0, 1)); }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            ButtonRound {
+                glyph: root.l.mute ? "\u{F0581}" : "\u{F057E}";
+                name: root.l.mute ? @tr("Unmute {}", root.l.title) : @tr("Mute {}", root.l.title);
+                on: false;
+                click => { root.mute(); }
+            }
+        }
+    }
+    // Value read by name (genre 3, never activated): Text is not AT-SPI.
+    Target { name: @tr("Volume of {}: {}", root.l.title, round(root.l.volume * 100) + "\u{202F}%"); genre: 3; }
+}
+
+// One line of the « Dictation language » list: same choice dot as the sound's default output; language on the
+// 1st line, model and state in grey below (a line cut clean, never a truncated text).
+export component LineChoiceDictation inherits Rectangle {
+    in property <LineDictation> l;
+    callback choose();
+    min-height: root.l.detail == "" ? Theme.dim-40 : Theme.dim-48;
+    HorizontalLayout {
+        spacing: Theme.space-large;
+        padding-top: Theme.space-tiny;
+        padding-bottom: Theme.space-tiny;
+        Rectangle {
+            width: Theme.dim-20;
+            Rectangle {
+                width: Theme.dim-18;
+                height: Theme.dim-18;
+                border-radius: Theme.radius-medium;
+                border-width: Theme.size-stroke-thick;
+                border-color: root.l.chosen ? Theme.neon : Theme.inactive;
+                Rectangle {
+                    width: Theme.dim-8;
+                    height: Theme.dim-8;
+                    border-radius: Theme.radius-small;
+                    background: Theme.neon;
+                    visible: root.l.chosen;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: Theme.space-tiny;
+            horizontal-stretch: 1;
+            Label {
+                fit: Fit.wrap;
+                text: root.l.label;
+                font-size: Theme.size-text;
+                color: root.l.chosen ? Theme.text : Theme.text-soft;
+            }
+            if root.l.detail != "": Label {
+                fit: Fit.elide;
+                text: root.l.detail;
+                font-size: Theme.size-text-footnote;
+                color: Theme.gray;
+            }
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.choose(); }
+    }
+    Target { name: root.l.label; }
+}
+
+export component Bars inherits Rectangle {
+    in property <int> n;
+    width: Theme.dim-22;
+    height: Theme.dim-16;
+    for i in 4: Rectangle {
+        x: i * Theme.dim-6;
+        width: Theme.dim-4;
+        height: Theme.dim-4 + i * Theme.dim-4;
+        y: parent.height - self.height;
+        border-radius: Theme.radius-hair;
+        background: i < root.n ? Theme.text : Theme.inactive;
+    }
+}
+
+// Shell keys of every group window: shortcut capture first, Escape = dismiss (one copy, here).
+export component KeyScope inherits FocusScope {
+    in property <int> keys-input;
+    callback keys-key(string, bool, bool, bool, bool);
+    callback dismiss();
+        key-pressed(ev) => {
+            // Capture of a shortcut: EVERY key (Escape included: cancels the capture, never the panel) goes to the shell.
+            if (root.keys-input >= 0) {
+                root.keys-key(ev.text, ev.modifiers.control, ev.modifiers.alt, ev.modifiers.shift, ev.modifiers.meta);
+                return accept;
+            }
+            if (ev.text == Key.Escape) {
+                root.dismiss();
+                return accept;
+            }
+            reject
+        }
+}
+
+// Sidebar + scrolling content of every group window (pages go into the content through @children).
+export component SettingsFrame inherits HorizontalLayout {
+    in-out property <int> section;
+    in property <string> status;
+    callback section-chosen(int);
+
+    // Chosen entry brought back to the middle of the side list (46 px per entry: 42 + 4 of gap).
+    // Chosen entry brought into view ONLY if it leaves it (like Windows and macOS): centring it again hid « Sound »
+    // when opening Power (seen on capture on 30/11). Step of one entry = 46 px (42 + 4 of gap).
+    changed section => {
+        list-flick.content-y = max(list-flick.height - list-flick.content-height,
+            min(0px, max(-root.section * Theme.dim-46, min(list-flick.content-y, list-flick.height - root.section * Theme.dim-46 - Theme.dim-42))));
+    }
+
+        Rectangle {
+            width: Theme.dim-240;
+            background: Theme.background-deep;
+            VerticalLayout {
+                padding: Theme.space-wide;
+                padding-top: Theme.space-vast;
+                padding-bottom: Theme.space-edge;
+                spacing: Theme.space-tiny;
+                Label {
+                    fit: Fit.line;
+                    text: @tr("Settings");
+                    font-size: Theme.size-text-heading;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                Rectangle { height: Theme.dim-22; }
+                // 🛑 SCROLLING list: 12 sections exceed the 640 px window (30/11/2026). The chosen entry is
+                // brought into view if it leaves it (`changed section`), including when the section is opened through D-Bus.
+                list-flick := Flickable {
+                    vertical-stretch: 1;
+                    content-height: list.preferred-height;
+                    list := VerticalLayout {
+                        width: list-flick.width;
+                        spacing: Theme.space-tiny;
+                for e[i] in [
+                    { g: "\u{F057E}", n: @tr("Sound") },
+                    { g: "\u{F00AF}", n: @tr("Bluetooth") },
+                    { g: "\u{F05A9}", n: @tr("Wi-Fi") },
+                    { g: "\u{F0379}", n: @tr("Displays") },
+                    { g: "\u{F02E9}", n: @tr("Wallpaper") },
+                    { g: "\u{F08AE}", n: @tr("Graphics cards") },
+                    { g: "\u{F011C}", n: @tr("Phone") },
+                    { g: "\u{F061A}", n: @tr("Devices") },
+                    { g: "\u{F037D}", n: @tr("Mouse and keyboard") },
+                    { g: "\u{F0954}", n: @tr("Date and language") },
+                    { g: "\u{F0425}", n: @tr("Power") },
+                    { g: "\u{F06B0}", n: @tr("Updates") },
+                    { g: "\u{F003B}", n: @tr("Apps") },
+                    { g: "\u{F02CA}", n: @tr("Storage") },
+                    { g: "\u{F006F}", n: @tr("Backup") },
+                    { g: "\u{F033E}", n: @tr("Privacy") },
+                    { g: "\u{F0582}", n: @tr("Private network") },
+                    { g: "\u{F042A}", n: @tr("Printers") },
+                    { g: "\u{F0004}", n: @tr("Accounts") },
+                    { g: "\u{F02E6}", n: @tr("Accessibility") },
+                    { g: "\u{F009A}", n: @tr("Notifications") },
+                ]: Rectangle {
+                    height: Theme.dim-42;
+                    border-radius: Theme.radius-medium;
+                    background: root.section == i ? Theme.highlight : zone-section.has-hover ? Theme.card : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.space-large;
+                        spacing: Theme.space-large;
+                        Glyph {
+                            width: Theme.dim-22;
+                            text: e.g;
+                            color: root.section == i ? Theme.neon : Theme.gray;
+                        }
+                        // 🛑 Elided, never cut (18/12/2026, Windows 11 and macOS sidebars): a longer language cut
+                        // « Mouse and keyboard » at the panel's edge; the whole name stays its AT-SPI name.
+                        Label {
+                            fit: Fit.elide;
+                            text: e.n;
+                            font-size: Theme.size-text;
+                            color: root.section == i ? Theme.text : Theme.text-soft;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    Rectangle {
+                        x: 0;
+                        y: Theme.dim-12;
+                        width: Theme.dim-4;
+                        height: Theme.dim-18;
+                        border-radius: Theme.radius-hair;
+                        background: Theme.neon;
+                        visible: root.section == i;
+                    }
+                    zone-section := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.section = i;
+                            root.section-chosen(i);
+                        }
+                    }
+                    // A section is reached by its name (AT-SPI: screen reader, agent, route 72), like every button.
+                    Target { name: e.n; }
+                }
+                    }
+                }
+            }
+            // Status line (`say`: colour filter, saves, refusals of every section): InfoText, read by AT-SPI and the VM routes.
+            InfoText {
+                x: Theme.dim-20;
+                y: parent.height - Theme.dim-40;
+                width: parent.width - Theme.dim-40;
+                text: root.status;
+            }
+        }
+        // ---------------- Contenu ----------------
+        Flickable {
+            content-height: max(self.height, content.preferred-height);
+            content := VerticalLayout {
+                padding: Theme.space-giant;
+                padding-top: Theme.space-grand;
+                spacing: Theme.space-huge;
+                alignment: start;
+
+                @children
+            }
+        }
+}

@@ -1,0 +1,12 @@
+# OUR `tr` (src/slint_tr.rs): the translator interface Slint asks for, in place of crates.io's `tr` ([patch.crates-io]
+# of the root Cargo.toml). Name and version are the ones i-slint-core 1.19.1 asks for (`tr = "0.1"`).
+[package]
+name = "tr"
+version = "0.1.11"
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+test = false
+path = "../../src/slint_tr.rs"

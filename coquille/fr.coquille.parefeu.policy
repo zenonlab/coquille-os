@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/parefeu.sh` (Settings > Private network and firewall,
+     coquille/src/settings/network_private.rs). English message + French translation (xml:lang, chosen by the locale our
+     agent announces). auth_admin (no « keep »): turning the firewall off always asks for the password again. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.parefeu">
+    <description>Set the firewall</description>
+    <description xml:lang="fr">Régler le pare-feu</description>
+    <message>Turn the computer's firewall on or off.</message>
+    <message xml:lang="fr">Activer ou désactiver le pare-feu de l'ordinateur.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/parefeu.sh</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,22 @@
+// The layout judge's PROBE (test only, never shipped): a text whose own box is wide enough but whose 60 px panel
+// CLIPS it, and an element it hides entirely. `elided` declares the cut. The text comes from the test (no literal shown to a user here).
+import { Theme } from "../../theme/theme.slint";
+export component ClipProbe inherits Window {
+    width: Theme.dim-100;
+    height: Theme.dim-40;
+    in property <bool> elided;
+    in property <string> label;
+    Rectangle {
+        x: 0;
+        width: Theme.dim-60;
+        clip: true;
+        Text {
+            x: 0;
+            width: Theme.dim-200;
+            text: root.label;
+            overflow: root.elided ? TextOverflow.elide : TextOverflow.clip;
+        }
+        // An element the panel hides ENTIRELY (an entry scrolled out of its list): a target on it is not on screen.
+        Rectangle { x: Theme.dim-80; width: Theme.dim-10; }
+    }
+}

@@ -1,0 +1,103 @@
+// Dictation PILL (Super+H): microphone + voice level, cyan neon, OPAQUE, bottom centre.
+// 🛑 Colours, fonts, radii: ONLY `Theme` (jetons.txt). No looping animation: the bars move
+// when the piece sets `level` (at the microphone's pace, only during dictation).
+// Geometry shared with mod.rs (LARGEUR, HAUTEUR): SAME values on both sides.
+import { Theme } from "../../theme/theme.slint";
+import { Target, Targets, Fit, Glyph, Label } from "../../theme/components.slint";
+export { Targets }
+
+// LIVE CAPTIONS bar (Super+Ctrl+L, Settings > Accessibility): the last words heard from the sound OUTPUT, two lines at
+// most (`caption_text` of mod.rs keeps the tail), opaque, bottom centre. Readable BY NAME (AT-SPI label, genre 3):
+// an agent, a screen reader or route 87 reads what is captioned. Geometry shared with mod.rs (CAPTION_*).
+export component Captions inherits Window {
+    in property <string> text;
+    // True while the model is ready and listening; false while it loads (grey border).
+    in property <bool> listening;
+    width: Theme.dim-720;
+    height: Theme.dim-72;
+    background: Theme.background-deep;
+
+    Rectangle {
+        border-width: Theme.size-stroke;
+        border-color: root.listening ? Theme.neon : Theme.border;
+        background: Theme.background-deep;
+
+        Label {
+            fit: Fit.wrap;
+            x: Theme.space-large;
+            width: parent.width - 2 * Theme.space-large;
+            height: parent.height;
+            text: root.text;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-title;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+        Target { name: root.text; genre: 3; }
+    }
+}
+
+export component Badge inherits Window {
+    in property <string> micro;
+    // 0..1: voice level (shown on 5 bars).
+    in property <float> level;
+    // False while loading or downloading: grey microphone, status text.
+    in property <bool> listening;
+    in property <string> state;
+    // Width set by mod.rs (bounded by LARGEUR..LARGEUR_MAX) from `width-wanted`: a long message
+    // (download, error) widens the pill instead of being cut.
+    in property <length> box-width: Theme.dim-240;
+    out property <length> width-wanted: row.preferred-width;
+    width: root.box-width;
+    height: Theme.dim-44;
+    background: Theme.background-deep;
+
+    Rectangle {
+        border-width: Theme.size-stroke;
+        border-color: root.listening ? Theme.neon : Theme.border;
+        background: Theme.background-deep;
+
+        row := HorizontalLayout {
+            padding-left: Theme.space-large;
+            padding-right: Theme.space-large;
+            spacing: Theme.space-medium;
+            alignment: start;
+
+            Glyph {
+                horizontal-alignment: left;
+                text: root.micro;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-text-heading;
+                color: root.listening ? Theme.neon : Theme.gray;
+                vertical-alignment: center;
+            }
+
+            // Five bars, the middle one highest; height = level × weight (no timer).
+            HorizontalLayout {
+                spacing: Theme.space-tiny;
+                alignment: center;
+                for weight in [0.45, 0.75, 1.0, 0.75, 0.45]: Rectangle {
+                    width: Theme.dim-4;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: Theme.dim-4;
+                        height: max(Theme.dim-4, Theme.dim-26 * weight * root.level);
+                        border-radius: Theme.radius-hair;
+                        background: root.listening ? Theme.neon : Theme.inactive;
+                    }
+                }
+            }
+
+            Label {
+                fit: Fit.elide;
+                text: root.state;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: Theme.text-soft;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}

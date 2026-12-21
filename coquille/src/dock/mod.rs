@@ -1,0 +1,548 @@
+//! PIECE « dock »: bottom dock (replaces nwg-dock-hyprland). nwg-dock parity + ideas kept from 28/11
+//! (doc hyprland-coquille-ux.md) :
+//! - PINNED applications (the user's file, migrates `~/.cache/nwg-dock-pinned`, bounded writing: files.rs);
+//! - OPEN applications: `j/clients` at startup, then events `openwindow`/`closewindow`/`activewindowv2`/
+//!   `movewindowv2` (never polling); cyan dot below, number of windows if there are several;
+//! - ADAPTIVE CLICK (start / show / go from one window to the next: state.rs), middle click = new window,
+//!   right click = pin/unpin;
+//! - ≤ 3 RECENT separated by a line, then the LAUNCHER (round-dot icon drawn by ui.slint);
+//! - SMART HIDING (masquage.rs): unfolded on an empty desktop, folded into a strip when a window takes its place,
+//!   unfolded again after 250 ms at the edge. The surface is never destroyed: it changes size (`Context::adjust`);
+//! - KEYBOARD: `Ouvrir(dock)` (the core's D-Bus) ⇒ exclusive keyboard, ←/→/Home/End, Enter/Space, P = pin, Esc;
+//! - Papirus-Dark icons from the `.desktop` files (applis.rs). Special workspace `special:terminal` ignored.
+//!
+//! CONTRACT: `Piece` (see piece.rs). The only desktop surface with transparent corners (`ExceptionCorners`).
+//! Scope: this folder ALONE. The decisions are PURE and tested (etat, masquage, applis, fichiers, json); this
+//! file only links them to the core.
+//! 🛑 The area is NO LONGER reserved (`Zone::None`): it is the condition of smart hiding (windows
+//! go down to the bottom, the dock folds when one of them takes its place).
+
+// Core seen under `crate::` (one crate per piece since 29/11/2026: the paths stay those of before).
+// Global import: a `use coquille_foundation::files;` of the piece masks it without conflict.
+#[allow(unused_imports)]
+use coquille_foundation::*;
+
+// Interface = crate `coquille-dock-ui` (src/dock/ui.rs): never `slint!` here (tests/statique/11-crates-ui.sh).
+pub use coquille_dock_ui::{CaseDock, Dock, DockKey, Targets};
+// Traits that `slint!` brought into scope by itself (show, window, get::<Global>, map...): MUST stay here.
+#[allow(unused_imports)]
+use slint::{ComponentHandle as _, Global as _, ModelExt as _};
+
+mod apps;
+#[cfg(test)]
+mod preview;
+mod state;
+mod files;
+mod hiding;
+
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use slint::Model;
+
+use crate::piece::prelude::*;
+use crate::bridge::spec::{Anchor, Keyboard, Corners, SurfaceLayer, ExceptionCorners, SpecSurface, Zone};
+use apps::Index;
+use state::{Action, Case, Target, State, Window, Key};
+use hiding::{Hiding, Timer};
+
+/// Geometry: 🛑 MUST stay equal to ui.slint (border 1 + padding 10, cell 48, line 9, spacing 4).
+pub const CASE: u32 = 48;
+pub const TRAIT: u32 = 10;
+pub const SPACE: u32 = 4;
+pub const EDGES: u32 = 2 * 12;
+pub use crate::share::dock::{HEIGHT, MARGIN_BOTTOM};
+/// Strip of the folded dock, stuck to the edge: area where the pointer brings it back.
+pub const HEIGHT_COLLAPSED: u32 = 3;
+/// Rediscoveries of `.desktop` files caused by unknown classes, per session (bound: an application without `.desktop`
+/// does not read the disk again at each window).
+const CAP_REDISCOVERED: usize = 64;
+
+/// Width of the surface for these cells (PURE, tested).
+pub fn width(cases: &[Case]) -> u32 {
+    let n = cases.len() as u32;
+    EDGES + cases.iter().map(|c| if c.target == Target::Trait { TRAIT } else { CASE }).sum::<u32>() + SPACE * n.saturating_sub(1)
+}
+
+/// Declaration of the surface (unfolded, default pinned: the width then follows the cells).
+pub fn spec() -> SpecSurface {
+    let default = State::new(files::PINS_DEFAULT.map(String::from).to_vec(), vec![]);
+    let mut s = SpecSurface::new("coquille-dock", SurfaceLayer::Top, Anchor::BOTTOM, width(&default.cases()), HEIGHT);
+    s.margins = [0, 0, MARGIN_BOTTOM as i32, 0];
+    s.zone = Zone::None;
+    s.corners = Corners::Rounded(ExceptionCorners::DockGrantedOn28_11);
+    s
+}
+
+/// Messages of the Slint callbacks to the piece.
+enum Msg {
+    Click(usize),
+    ClickRight(usize),
+    ClickMiddle(usize),
+    Hover(bool),
+    Key(DockKey),
+    Timer(Timer),
+}
+
+/// An application's icon (cache per key: an SVG is read only once; bounded by the number of applications met).
+fn icon(index: &Index, key: &str, cache: &mut HashMap<String, slint::Image>) -> slint::Image {
+    if let Some(i) = cache.get(key) {
+        return i.clone();
+    }
+    let name_icon = index.find(key).map(|a| a.icon.clone()).unwrap_or_default();
+    let low = key.to_lowercase();
+    let image = crate::icons::find(&[name_icon.as_str(), key, &low, "application-default-icon"], &crate::icons::APPS, None)
+        .and_then(|p| std::fs::read(&p).ok())
+        // `load_from_svg_data` (feature `svg`): `load_from_path` would require the whole `image` library.
+        .and_then(|o| slint::Image::load_from_svg_data(&o).ok())
+        .unwrap_or_else(|| {
+            eprintln!("coquille: dock: icon not found for « {key} »");
+            slint::Image::default()
+        });
+    cache.insert(key.to_string(), image.clone());
+    image
+}
+
+/// The state's cells ⇒ rows of the Slint model (also used by the preview test: same rendering as the real dock).
+fn to_slint(cases: &[Case], index: &Index, cache: &mut HashMap<String, slint::Image>) -> Vec<CaseDock> {
+    cases
+        .iter()
+        .map(|c| CaseDock {
+            icon: match &c.target {
+                Target::App(a) => icon(index, a, cache),
+                _ => slint::Image::default(),
+            },
+            windows: c.windows.min(99) as i32,
+            active: c.active,
+            separator: c.target == Target::Trait,
+            launcher: c.target == Target::Launcher,
+            // AT-SPI name (guard 130): the application's name, else its key; the launcher cell; nothing for a line.
+            name: match &c.target {
+                Target::App(a) => index.find(a).map_or_else(|| a.clone(), |x| x.name.clone()).into(),
+                Target::Launcher => coquille_foundation::tr!("Applications").into(),
+                Target::Trait => slint::SharedString::default(),
+            },
+        })
+        .collect()
+}
+
+#[derive(Default)]
+pub struct PieceDock {
+    ui: Option<Win<Dock>>,
+    id: Option<IdSurface>,
+    model: Rc<slint::VecModel<CaseDock>>,
+    state: State,
+    index: Index,
+    icons: HashMap<String, slint::Image>,
+    unknown: HashSet<String>,
+    cases: Vec<Case>,
+    mask: Hiding,
+    /// (width, unfolded, keyboard) set on the surface: adjust only what changes.
+    set: Option<(u32, bool, bool)>,
+    timer: slint::Timer,
+    /// Screen where the dock was set (the focus's at the moment of `montrer`).
+    screen: Option<String>,
+    selection: Option<usize>,
+}
+
+impl PieceDock {
+    /// Application key of a window class; unknown class ⇒ reads the `.desktop` files again once (application installed since).
+    fn key(&mut self, class: &str) -> String {
+        if self.index.find(class).is_none() && self.unknown.len() < CAP_REDISCOVERED && self.unknown.insert(class.to_string()) {
+            self.index = Index::load();
+            self.icons.remove(class);
+        }
+        self.index.key(class)
+    }
+
+    fn open_window(&mut self, address: &str, class: &str, desktop: &str) {
+        if class.is_empty() {
+            return;
+        }
+        let app = self.key(class);
+        if state::transient(class, self.index.find(class).is_some()) {
+            return;
+        }
+        self.state.open(Window { address: state::address(address), app, desktop: desktop.to_string() });
+    }
+
+    /// Initial state of the windows: ONE `j/clients` request (+ `j/activewindow`), then everything arrives by events.
+    fn read_clients(&mut self, ctx: &Context) {
+        let Some(clients) = ctx.windows_hypr() else {
+            eprintln!("coquille: dock: j/clients unreadable (Hyprland missing?)");
+            return;
+        };
+        for c in &clients {
+            self.open_window(&c.address, &c.class, &c.desktop);
+        }
+        // Recency: activated from the oldest to the most recent (`clients` returns the most recent first).
+        for c in clients.iter().rev() {
+            self.state.activate(Some(c.address.as_str()));
+        }
+        let active = ctx.window_active_hypr().map(|c| c.address);
+        self.state.activate(active.as_deref());
+    }
+
+    fn refresh(&mut self, ctx: &mut Context) {
+        self.cases = self.state.cases();
+        let lines = to_slint(&self.cases, &self.index, &mut self.icons);
+        // IN-PLACE update (partial rendering: only the changed cells are repainted).
+        for (i, l) in lines.iter().enumerate() {
+            if i < self.model.row_count() {
+                self.model.set_row_data(i, l.clone());
+            } else {
+                self.model.push(l.clone());
+            }
+        }
+        while self.model.row_count() > lines.len() {
+            self.model.remove(self.model.row_count() - 1);
+        }
+        if let Some(s) = self.selection {
+            // The cells changed under the selection: keep it if it still falls on a cell, otherwise the first.
+            let s = s.min(self.cases.len().saturating_sub(1));
+            let ok = self.cases.get(s).is_some_and(|c| c.target != Target::Trait);
+            self.selection = if ok { Some(s) } else { state::navigate(&self.cases, s, Key::Start) };
+        }
+        if let Some(ui) = &self.ui {
+            ui.set_selection(self.selection.map_or(-1, |s| s as i32));
+        }
+        self.set(ctx);
+    }
+
+    /// Sets on the surface the current width, unfolded/folded state and keyboard (only what changes).
+    fn set(&mut self, ctx: &mut Context) {
+        let (Some(id), Some(ui)) = (self.id, &self.ui) else { return };
+        let wanted = (width(&self.cases), self.mask.expanded(), self.mask.keyboard);
+        if self.set == Some(wanted) {
+            return;
+        }
+        let (l, expanded, keyboard) = wanted;
+        ui.set_collapsed(!expanded);
+        let r = ctx.adjust(id, |s| {
+            s.width = l;
+            s.height = if expanded { HEIGHT } else { HEIGHT_COLLAPSED };
+            s.margins = [0, 0, if expanded { MARGIN_BOTTOM as i32 } else { 0 }, 0];
+            s.keyboard = if keyboard { Keyboard::Exclusive } else { Keyboard::None };
+        });
+        match r {
+            Ok(()) => self.set = Some(wanted),
+            Err(e) => eprintln!("coquille: dock: {e}"),
+        }
+        if keyboard && let Some(ui) = &self.ui {
+            ui.invoke_take_focus();
+        }
+    }
+
+    /// Does a window take the dock's place? ONE-OFF requests, called on events only.
+    fn recompute(&mut self, ctx: &mut Context) {
+        let (Ok(m), Some(c)) = (ctx.screens_hypr(crate::piece::Which::Lit), ctx.windows_hypr()) else { return };
+        let Some(e) = hiding::screen(&m, self.screen.as_deref()) else { return };
+        let r = hiding::rect_dock(&e, width(&self.cases), HEIGHT, MARGIN_BOTTOM);
+        self.mask.occupy(hiding::busy(&c, &e.desktops, &r));
+        self.set(ctx);
+    }
+
+    fn arm(&mut self, m: Timer, ctx: &Context) {
+        let duration = match m {
+            Timer::None => {
+                self.timer.stop();
+                return;
+            }
+            Timer::Reveal => hiding::REVEAL,
+            Timer::Collapse => hiding::COLLAPSE,
+        };
+        let sender = ctx.sender();
+        // ⚠️ LEGITIMATE timer (one-shot, asked by the piece): delay wanted by the user, not polling.
+        self.timer.start(slint::TimerMode::SingleShot, duration, move || sender.send(Msg::Timer(m)));
+    }
+
+    fn launch_app(&self, key: &str, ctx: &mut Context) {
+        // The CORE's command (terminal ⇒ `foot -e`), the same as the launcher's.
+        let argv: Vec<String> = match self.index.find(key) {
+            Some(a) => coquille_foundation::apps::command(a),
+            None => vec![key.to_string()],
+        };
+        let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
+        if let Err(e) = ctx.launch_app(&refs, key) {
+            eprintln!("coquille: dock: {e}");
+        }
+    }
+
+    fn act(&mut self, i: usize, ctx: &mut Context) {
+        let r = match self.cases.get(i).map(|c| c.target.clone()) {
+            Some(Target::App(a)) => match self.state.click(&a) {
+                Action::Launch(a) => {
+                    self.launch_app(&a, ctx);
+                    Ok(())
+                }
+                Action::Show(adr) => match crate::bus::hypr::lua_focus(&adr) {
+                    Some(lua) => ctx.gesture_hypr(&lua),
+                    None => Err(format!("window address refused: {adr:?}")),
+                },
+                Action::Nothing => Ok(()),
+            },
+            // Launcher: the « lanceur » piece (applications mode), never an external program (wofi removed on 28/11).
+            Some(Target::Launcher) => {
+                ctx.open(NamePiece::Launcher, "applications");
+                Ok(())
+            }
+            _ => Ok(()),
+        };
+        if let Err(e) = r {
+            eprintln!("coquille: dock: {e}");
+        }
+    }
+
+    fn pin(&mut self, i: usize, ctx: &mut Context) {
+        let Some(Target::App(a)) = self.cases.get(i).map(|c| c.target.clone()) else { return };
+        match self.state.toggle_pinned(&a) {
+            Ok(_) => {
+                if let Some(c) = files::path_pins()
+                    && let Err(e) = files::write(&c, &self.state.pins, files::CAP_PINS)
+                {
+                    eprintln!("coquille: dock: pins not written: {e}");
+                }
+                self.write_recent();
+                self.refresh(ctx);
+            }
+            Err(e) => eprintln!("coquille: dock: {e}"),
+        }
+    }
+
+    fn write_recent(&self) {
+        if let Some(c) = files::path_recent()
+            && let Err(e) = files::write(&c, &self.state.recent.iter().cloned().collect::<Vec<_>>(), files::CAP_RECENT)
+        {
+            eprintln!("coquille: dock: recents not written: {e}");
+        }
+    }
+
+    fn quit_keyboard(&mut self, ctx: &mut Context) {
+        self.mask.keyboard = false;
+        self.selection = None;
+        if let Some(ui) = &self.ui {
+            ui.set_selection(-1);
+        }
+        self.set(ctx);
+    }
+
+    fn key_pressed(&mut self, t: DockKey, ctx: &mut Context) {
+        let salt = self.selection.unwrap_or(0);
+        let nav = match t {
+            DockKey::Left => Key::Left,
+            DockKey::Right => Key::Right,
+            DockKey::Home => Key::Start,
+            DockKey::End => Key::End,
+            DockKey::Activate => {
+                self.quit_keyboard(ctx);
+                return self.act(salt, ctx);
+            }
+            DockKey::Pin => return self.pin(salt, ctx),
+            DockKey::Escape => return self.quit_keyboard(ctx),
+        };
+        self.selection = state::navigate(&self.cases, salt, nav);
+        if let Some(ui) = &self.ui {
+            ui.set_selection(self.selection.map_or(-1, |s| s as i32));
+        }
+    }
+}
+
+impl Piece for PieceDock {
+    fn name(&self) -> NamePiece {
+        NamePiece::Dock
+    }
+
+    fn start_when(&self) -> StartWhen {
+        StartWhen::AtLogin
+    }
+
+    fn subscriptions(&self) -> Subscriptions {
+        Subscriptions::HYPR
+    }
+
+    fn start(&mut self, ctx: &mut Context) -> Result<(), String> {
+        self.index = Index::load();
+        let mut pins: Vec<String> = Vec::new();
+        for e in files::load_pins() {
+            let c = self.index.key(&e);
+            if !pins.contains(&c) {
+                pins.push(c);
+            }
+        }
+        let recent = files::load_recent().iter().map(|r| self.index.key(r)).collect();
+        self.state = State::new(pins, recent);
+        // The user's choice « Dock always shown »: read at start, then again on `REREAD_DOCK_HIDING` (never polled).
+        self.mask.always = crate::switches::Switch::DockAlwaysShown.active();
+
+        let ui = ctx.create_surface(spec(), Dock::new)?;
+        let id = ui.id();
+        ui.set_cases(slint::ModelRc::from(self.model.clone()));
+        // Every cell BY NAME (AT-SPI, `coquille ordi`, guard 130): collected on request, nothing at rest.
+        ui.global::<Targets>().on_note(coquille_foundation::targets::callback("coquille-dock", id));
+        let e = ctx.sender();
+        ui.on_click(move |i| e.send(Msg::Click(i.max(0) as usize)));
+        let e = ctx.sender();
+        ui.on_click_right(move |i| e.send(Msg::ClickRight(i.max(0) as usize)));
+        let e = ctx.sender();
+        ui.on_click_middle(move |i| e.send(Msg::ClickMiddle(i.max(0) as usize)));
+        let e = ctx.sender();
+        ui.on_hover(move |s| e.send(Msg::Hover(s)));
+        let e = ctx.sender();
+        ui.on_key(move |t| e.send(Msg::Key(t)));
+        self.id = Some(id);
+        self.ui = Some(ui);
+        self.refresh(ctx);
+        ctx.show(id)
+    }
+
+    /// Hyprland asked once the first image is out (`Piece::after_first_image`): open windows, then the screen.
+    fn after_first_image(&mut self, ctx: &mut Context) {
+        self.read_clients(ctx);
+        self.screen = ctx.screens_hypr(crate::piece::Which::Lit).ok().and_then(|m| hiding::screen(&m, None)).map(|e| e.name);
+        self.refresh(ctx);
+        self.recompute(ctx);
+    }
+
+    fn event(&mut self, ev: &Event, ctx: &mut Context) {
+        match ev {
+            Event::Hypr(h) => match h {
+                EventHypr::WindowOpen { address, desktop, class, .. } => {
+                    self.open_window(address, class, desktop);
+                    self.refresh(ctx);
+                    self.recompute(ctx);
+                }
+                EventHypr::WindowClosed { address } => {
+                    if self.state.closed(&state::address(address)) {
+                        self.write_recent();
+                    }
+                    self.refresh(ctx);
+                    self.recompute(ctx);
+                }
+                EventHypr::Other { name, data } if name == "activewindowv2" => {
+                    self.state.activate(Some(state::address(data).as_str()));
+                    self.refresh(ctx);
+                }
+                EventHypr::Other { name, data } if name == "movewindowv2" => {
+                    // `movewindowv2>>ADDRESS,IDBUREAU,NOMBUREAU`.
+                    let mut p = data.splitn(3, ',');
+                    if let (Some(a), Some(_), Some(b)) = (p.next(), p.next(), p.next()) {
+                        self.state.moved(&state::address(a), b);
+                    }
+                    self.refresh(ctx);
+                    self.recompute(ctx);
+                }
+                EventHypr::Other { name, .. } if matches!(name.as_str(), "changefloatingmode" | "activespecial" | "activespecialv2") => {
+                    self.recompute(ctx)
+                }
+                EventHypr::Desktop { .. } | EventHypr::FullScreen(_) | EventHypr::ScreenRemoved(_) => self.recompute(ctx),
+                EventHypr::ScreenAdded(_) => {
+                    // Surface closed by the compositor (screen removed): set it again, on the focus's screen.
+                    if let Some(id) = self.id
+                        && !ctx.visible(id)
+                    {
+                        self.screen = None;
+                        self.set = None;
+                        if let Err(e) = ctx.show(id) {
+                            eprintln!("coquille: dock: {e}");
+                        }
+                        self.screen = ctx.screens_hypr(crate::piece::Which::Lit).ok().and_then(|m| hiding::screen(&m, None)).map(|e| e.name);
+                    }
+                    self.recompute(ctx);
+                }
+                _ => {}
+            },
+            Event::Open { argument } if argument == crate::bus::REREAD_DOCK_HIDING => {
+                self.mask.always = crate::switches::Switch::DockAlwaysShown.active();
+                eprintln!("coquille: dock: always shown {}", self.mask.always);
+                self.set(ctx);
+            }
+            Event::Open { .. } => {
+                self.mask.keyboard = true;
+                self.selection = state::navigate(&self.cases, 0, Key::Start);
+                if let Some(ui) = &self.ui {
+                    ui.set_selection(self.selection.map_or(-1, |s| s as i32));
+                }
+                self.set(ctx);
+            }
+            Event::Internal(m) => {
+                let Some(m) = m.downcast_ref::<Msg>() else { return };
+                match m {
+                    Msg::Click(i) => {
+                        if self.mask.keyboard {
+                            self.quit_keyboard(ctx);
+                        }
+                        self.act(*i, ctx);
+                    }
+                    Msg::ClickRight(i) => self.pin(*i, ctx),
+                    Msg::ClickMiddle(i) => {
+                        if let Some(Target::App(a)) = self.cases.get(*i).map(|c| c.target.clone()) {
+                            self.launch_app(&a, ctx);
+                        }
+                    }
+                    Msg::Hover(s) => {
+                        let m = self.mask.hover(*s);
+                        self.arm(m, ctx);
+                        self.set(ctx);
+                    }
+                    Msg::Timer(m) => {
+                        self.mask.expire(*m);
+                        self.set(ctx);
+                    }
+                    Msg::Key(t) => self.key_pressed(*t, ctx),
+                }
+            }
+            Event::CollectTargets => {
+                if let (Some(id), Some(ui)) = (self.id, &self.ui) {
+                    coquille_foundation::collect_targets!(ctx, id, ui);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn width_follows_cells_and_spec_valid() {
+        let e = State::new(vec!["a".into(), "b".into()], vec!["c".into()]);
+        // a b | c | lanceur : 4 cases de 48, 2 traits de 9, 5 espacements de 4.
+        assert_eq!(width(&e.cases()), EDGES + 4 * CASE + 2 * TRAIT + 5 * SPACE);
+        assert_eq!(spec().validate(), Ok(()));
+        assert_eq!(spec().zone, Zone::None, "smart hiding: no reserved area");
+    }
+
+    /// EXACT leak judge of every window this piece creates (16/12/2026, src/preview_memory.rs): opened and closed
+    /// again and again, each one gives back every block, to the block. Guard `every_window_judged_without_leak`.
+    #[test]
+    fn every_window_of_the_piece_leaks_nothing() {
+        crate::preview_memory::window_without_leak("Dock", crate::Dock::new, |_| ());
+    }
+
+    /// 🛑 Every window of the piece rendered SQUARE (18/12/2026, operator: « every screen square, nothing cut »): real
+    /// and pseudo-language texts (+40 %), 1x and 2x, judged by the ONE layout judge. Guard `every_window_judged_square`.
+    #[test]
+    fn every_window_of_the_piece_is_square() {
+        crate::preview_memory::window_judged_square("Dock", crate::Dock::new, |d| {
+            let case = |name: &str, windows: i32, active: bool| crate::CaseDock {
+                icon: slint::Image::default(), windows, active, separator: false, launcher: false, name: name.into(),
+            };
+            d.set_cases(slint::ModelRc::new(slint::VecModel::from(vec![
+                crate::CaseDock { launcher: true, ..case("Applications", 0, false) },
+                case("Firefox", 1, true),
+                case("Files", 3, false),
+                case("Terminal", 0, false),
+                crate::CaseDock { separator: true, ..case("", 0, false) },
+                case("Discord", 2, false),
+            ])));
+            d.set_selection(2);
+        }, {
+            // The REAL size: `width` of the same cells (launcher, 4 apps, a separator, an app), never the preferred size.
+            let case = |target| state::Case { target, windows: 0, active: false, pinned: true, recent: false };
+            let app = || case(state::Target::App("a".into()));
+            [width(&[case(state::Target::Launcher), app(), app(), app(), case(state::Target::Trait), app()]), HEIGHT]
+        });
+    }
+}

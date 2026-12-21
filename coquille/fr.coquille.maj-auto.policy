@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/maj-auto.sh` (Settings > Updates, automatic update, OS gap 17/21,
+     coquille/src/settings/updates_auto.rs). Default = administrator password; the package rule
+     50-coquille-maj-auto.rules opens it to the members of wheel WITHOUT a password (the pass runs from a user timer,
+     nobody is there to type it). The script takes NO argument: snapshot before, full upgrade, snapshot after. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.maj-auto">
+    <description>Update the system automatically</description>
+    <description xml:lang="fr">Mettre à jour le système automatiquement</description>
+    <message>Update the system's software. A snapshot is taken first: you can go back.</message>
+    <message xml:lang="fr">Mettre à jour les logiciels du système. Un instantané est pris avant : on peut revenir en arrière.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/maj-auto.sh</annotate>
+  </action>
+</policyconfig>

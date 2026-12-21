@@ -1,0 +1,17 @@
+// Coquille, Settings > Updates > Automatic update (OS gap 17/21): the pass runs from the user timer
+// coquille-maj-auto.timer, outside any graphical session, nobody types a password. The members of wheel (the
+// administrators, who could run them by hand anyway) may start THESE fixed scripts without one; each takes no argument
+// and does one thing (doc coquille-maj-auto.md):
+//   maj-auto.sh          snapshot, upgrade from the official repositories (Hyprland held), snapshot, observations;
+//   maj-auto-retour.sh   return to the snapshot the automatic update took itself (health check failed), next startup;
+//   maj-hyprland.sh      guarded Hyprland update (our config checked by the new binary first);
+//   maj-demarrage-ok.sh  session reached: next-boot trial disarmed (coquille.service, at every login).
+// Everything else of pkexec keeps the password. The switch of Settings stays OFF by default: the timer never runs
+// otherwise. 🛑 maj-demarrage-ok is NO for everybody else (its .policy defaults): a login never shows a password window.
+// Installed by the PKGBUILD in /usr/share/polkit-1/rules.d/ (package rules; /etc/polkit-1/rules.d/ is the admin's).
+polkit.addRule(function (action, subject) {
+    var fixed = ["fr.coquille.maj-auto", "fr.coquille.maj-auto-retour", "fr.coquille.maj-hyprland", "fr.coquille.maj-demarrage-ok"];
+    if (fixed.indexOf(action.id) >= 0 && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

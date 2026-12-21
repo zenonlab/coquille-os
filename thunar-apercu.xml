@@ -1,0 +1,16 @@
+  <action>
+    <icon>document-preview</icon>
+    <patterns>*</patterns>
+    <name>Quick preview</name>
+    <name xml:lang="fr">Aperçu rapide</name>
+    <unique-id>coquille-apercu</unique-id>
+    <command>busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Ouvrir ss apercu %f</command>
+    <description>See the file without opening it (Ctrl+Space)</description>
+    <description xml:lang="fr">Voir le fichier sans l'ouvrir (Ctrl+Espace)</description>
+    <directories/>
+    <audio-files/>
+    <image-files/>
+    <other-files/>
+    <text-files/>
+    <video-files/>
+  </action>

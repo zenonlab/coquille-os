@@ -1,0 +1,15 @@
+# Brick "fichiers" of the coquille's socle: ITS crate (file src/files.rs, unchanged). A change recompiles only
+# it and what uses it (operator 29/11/2026: never a big core in a single crate).
+[package]
+name = "coquille-files"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/files.rs"
+
+[dependencies]
+chrono.workspace = true
+

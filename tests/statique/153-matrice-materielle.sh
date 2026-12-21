@@ -1,0 +1,132 @@
+#!/bin/sh
+# HARDWARE MATRIX (14/12/2026, doc coquille-matrice-materielle.md): tests/vm/profils.txt lists virtual PCs, the bench's
+# `profil` step plays ONE per bench (tests/banc/assay/profil.sh) by booting the bench VM's disk as that PC
+# (vm_demarrer.sh VM_PROFIL). This check refuses:
+# - a profile line without its 6 fields, or without an expected verdict (a profile nobody can call green or red);
+# - a rotation that does not play a never-green profile first, then the oldest green (one profile played forever);
+# - a profile boot WITHOUT -snapshot (the bench VM's disk written by a foreign PC's boot);
+# - a profile step that stops the VM while routes are still queued for it (background queue made INCONNU);
+# - a profile judged on the disk's PACKAGE instead of the bench program (15/12: old package, `sante` unknown, red),
+#   or a vm_coquille.sh that reopens the lock its caller hands down (it would wait for itself);
+# - a profile with NO display device (`-vga none`: no real PC has none; the boot loader spun in the BIOS, 15/12), a
+#   profile boot not bounded within the step's limit, or a step that can end without stopping its VM.
+# couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh
+# sabotage: clone although fresh ; zone program not handed ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+. "$(dirname "$0")/commun.sh"
+km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$0")
+if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
+forme() {   # forme <profils.txt>: faulty lines
+  grep -vE '^[[:space:]]*(#|$)' "$1" | awk -F'|' 'NF != 6 || $1 == "" || $5 == "" { print "line « " $0 " »" }
+    $2 ~ /-vga none/ { print "no display device in « " $1 " » (a card without driver = a device Linux cannot drive)" }'
+}
+f=$(forme "$racine/tests/vm/profils.txt")
+[ -z "$f" ] && ok "every profile has its 6 fields and an expected verdict" || ko "profils.txt: $f"
+d=$(mktemp -d); printf 'x|a|||healthy|\n' > "$d/p.txt"; printf 'y|a|||\n' >> "$d/p.txt"
+[ -n "$(forme "$d/p.txt")" ] && ok "seen red: field missing" || ko "guard BLIND: field missing"
+printf 'z|-vga none|||text-login|\n' > "$d/p2.txt"
+[ -n "$(forme "$d/p2.txt")" ] && ok "seen red: no display device" || ko "guard BLIND: no display device"
+# Rotation EXECUTED in a fake root (the real lieux.sh copied, guard 64): b never green ⇒ b; all green ⇒ the oldest.
+tourne() {   # tourne <profil.sh>: the profile chosen with a never green, then with all green
+  rm -rf "$d/r"; mkdir -p "$d/r/tests/vm" "$d/r/.git/banc/profils" "$d/r/coquille/outils"
+  cp "$racine/coquille/outils/lieux.sh" "$d/r/coquille/outils/"
+  printf 'a|||||\nb|||||\nc|||||\n' > "$d/r/tests/vm/profils.txt"
+  echo "300 green" > "$d/r/.git/banc/profils/a"; echo "100 green" > "$d/r/.git/banc/profils/c"
+  printf '%s ' "$(cd "$d/r" && sh "$1" choisir 2>/dev/null)"
+  echo "200 green" > "$d/r/.git/banc/profils/b"
+  printf '%s' "$(cd "$d/r" && sh "$1" choisir 2>/dev/null)"
+}
+v=$(tourne "$racine/tests/banc/assay/profil.sh")
+[ "$v" = "b c" ] && ok "rotation: never green first, then the oldest green" || ko "rotation gave « $v », expected « b c »"
+sed 's/| sort -n |/| sort |/; s/echo "${t:-0} $n"/echo "$n ${t:-0}"/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ "$(tourne "$d/sab.sh")" != "b c" ] && ok "seen red: rotation by name" || ko "guard BLIND: rotation by name"
+instantane() {   # instantane <vm_demarrer.sh>: empty when a profile boot carries -snapshot
+  grep -q '^    l=$(grep "^$VM_PROFIL|"' "$1" && grep -q 'extra="-snapshot ' "$1" && grep -q '^  vm_qemu arch-apercu .* \$extra ' "$1" \
+    || echo "profile boot without -snapshot"
+}
+[ -z "$(instantane "$racine/vm_demarrer.sh")" ] && ok "a profile boots the bench disk on a -snapshot only" || ko "vm_demarrer.sh: $(instantane "$racine/vm_demarrer.sh")"
+sed 's/extra="-snapshot /extra="/' "$racine/vm_demarrer.sh" > "$d/vm.sh"
+[ -n "$(instantane "$d/vm.sh")" ] && ok "seen red: snapshot removed" || ko "guard BLIND: snapshot removed"
+file() { grep -v '^[[:space:]]*#' "$1" | grep -q 'assay/queued.*exit 3' && echo "queue refused (every bench UNKNOWN)"
+  grep -q '^  f=$(sh "$r/vm_instantane.sh" figer 2>&1) ||' "$1" || echo "running VM stopped bare (the queued routes lose their placements)"; }
+[ -z "$(file "$racine/tests/banc/assay/profil.sh")" ] && ok "the profile keeps the queue's placements (running VM frozen) and never refuses on the queue" || ko "profil.sh: $(file "$racine/tests/banc/assay/profil.sh" | tr '\n' ';')"
+grep -v 'vm_instantane.sh" figer' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ -n "$(file "$d/sab.sh")" ] && ok "seen red: running VM stopped bare" || ko "guard BLIND: running VM stopped bare"
+sed 's|^p=$(cat "$VM_PID" 2>/dev/null)$|if [ -s "$etat/assay/queued" ]; then exit 3; fi\n&|' "$racine/tests/banc/assay/profil.sh" > "$d/sab2.sh"
+[ -n "$(file "$d/sab2.sh")" ] && ok "seen red: queue refused" || ko "guard BLIND: queue refused"
+# assay hands this batch step NO name (14/12: usage, exit 2, bench red): empty = the step chooses by the same rule.
+# Played in the fake root with a queue, so it stops at the queue guard naming the profile it chose (never the VM).
+# 18/12: its OWN running VM (a live pid in the fake root), never the real one: green only while the bench VM ran.
+vide() { tourne "$1" >/dev/null; sed -i "s|^VM_PID=.*|VM_PID=$d/pid|" "$d/r/coquille/outils/lieux.sh"; echo $$ > "$d/pid"; rm -f "$d/r/.git/banc/profils/b"; mkdir -p "$d/r/.git/assay"; echo x > "$d/r/.git/assay/queued"
+  (cd "$d/r" && sh "$1" 2>&1); }
+case "$(vide "$racine/tests/banc/assay/profil.sh")" in *"profile b UNKNOWN"*) ok "no name from assay ⇒ the profile is chosen, never refused" ;;
+  *) ko "profil.sh without a name: $(vide "$racine/tests/banc/assay/profil.sh" | tr '\n' ' ' | cut -c1-200)" ;; esac
+sed "s|^  '') set -- .*|  '') echo usage; exit 2 ;;|" "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+case "$(vide "$d/sab.sh")" in *"profile b UNKNOWN"*) ko "guard BLIND: empty name refused" ;; *) ok "seen red: empty name refused" ;; esac
+# The profile places the bench program AFTER its boot and BEFORE judging; vm_coquille.sh keeps a handed-down lock.
+pose() { awk '/^[^#]*VM_PROFIL=\$n timeout [0-9]+ sh "\$r\/vm_demarrer.sh"/ { b = NR } /^[^#]*sh "\$r\/vm_coquille.sh"/ && b && !p { p = NR }
+  /^[^#]*coquille sante --rapport/ && p { j = 1 } END { if (!j) print "bench program not placed between boot and judgement" }' "$1"
+  tient "$2"; }
+# tient <script>: its VM lock line, RUN with the lock already held on fd 9 by its caller, keeps it (a reopened
+# lock would wait for itself until ATTENTE_MAX_S: abandon, code 3). Behaviour judged, never the line's wording.
+tient() { l=$(grep -v '^[[:space:]]*#' "$1" | grep -m1 'flock .*[ "]9\( \|$\)')
+  [ -n "$l" ] || { echo "$(basename "$1"): no VM lock line"; return; }
+  # The test lock IS the VM lock (VERROU_VM, declared in .assay-locks) moved to a scratch file: lieux.sh keeps it (:=).
+  o=$(export VERROU_VM="$d/vm.lock"; : > "$VERROU_VM"
+    { flock -n 9 || exit 9; ATTENTE_MAX_S=1 sh -c ". \"$racine/coquille/outils/lieux.sh\"; $l && echo lock-kept-1d7"; } 9>"$VERROU_VM" 2>&1)
+  has "$o" lock-kept-1d7 || echo "$(basename "$1") reopens a handed-down lock ($o)"; }
+[ -z "$(pose "$racine/tests/banc/assay/profil.sh" "$racine/vm_coquille.sh")" ] && ok "a profile judges the bench program, placed under the lock it holds" \
+  || ko "$(pose "$racine/tests/banc/assay/profil.sh" "$racine/vm_coquille.sh" | tr '\n' ';')"
+grep -v 'vm_coquille.sh" >' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ -n "$(pose "$d/sab.sh" "$racine/vm_coquille.sh")" ] && ok "seen red: package judged" || ko "guard BLIND: package judged"
+sed 's/^\[ "$(readlink[^|]*|| //' "$racine/vm_coquille.sh" > "$d/sab2.sh"
+[ -n "$(pose "$racine/tests/banc/assay/profil.sh" "$d/sab2.sh")" ] && ok "seen red: lock reopened" || ko "guard BLIND: lock reopened"
+# The bench program is TAKEN BACK from the bench VM before the profile stops it, and vm_coquille.sh places the program
+# handed to it (16/12/2026: 10 min of routes, the idle build zone given back by forge, profile RED « not placed »).
+reprise() { awk '/^[^#]*scp .*arch-apercu:\/usr\/bin\/coquille "\$prog"/ && !f { s = 1 }
+  /^fin$/ && !f { f = 1; if (!s) print "bench program not taken back before the VM stops" }
+  /^[^#]*COQUILLE_PROGRAMME=\$pose sh "\$r\/vm_coquille.sh"/ { u = 1 } END { if (!u) print "program taken back not handed to vm_coquille.sh" }' "$1"
+  appelle "$2" 'bin=[$]COQUILLE_PROGRAMME' || echo "vm_coquille.sh ignores the program handed to it"; }
+[ -z "$(reprise "$racine/tests/banc/assay/profil.sh" "$racine/vm_coquille.sh")" ] && ok "a profile places the program the bench VM ran, even with the build zone gone" \
+  || ko "$(reprise "$racine/tests/banc/assay/profil.sh" "$racine/vm_coquille.sh" | tr '\n' ';')"
+grep -v 'arch-apercu:/usr/bin/coquille' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ -n "$(reprise "$d/sab.sh" "$racine/vm_coquille.sh")" ] && ok "seen red: program not taken back" || ko "guard BLIND: program not taken back"
+grep -v '|| bin=\$COQUILLE_PROGRAMME' "$racine/vm_coquille.sh" > "$d/sab2.sh"
+[ -n "$(reprise "$racine/tests/banc/assay/profil.sh" "$d/sab2.sh")" ] && ok "seen red: handed program ignored" || ko "guard BLIND: handed program ignored"
+# A FRESH zone program is the tree's program: handed as is, no throwaway copy of the frozen VM (18/12/2026, pass
+# 1797554758: take-back 3,257 ms of a 21,319 ms step), and never an empty COQUILLE_PROGRAMME (bench VM's placement).
+zone() { appelle "$1" 'vm_coquille[.]sh" --frais.*frais=1' || echo "zone freshness not asked"
+  grep -q '^if \[ -z "\$frais" \] && ! sh "\$r/vm_ssh.sh" true' "$1" || echo "frozen VM cloned although the zone program is fresh"
+  appelle "$1" '^pose=.*[$]frais.*pose=[$]ZONE/debug/coquille' || echo "fresh zone program not handed"; }
+[ -z "$(zone "$racine/tests/banc/assay/profil.sh")" ] && ok "a fresh zone program is handed as is, no clone" || ko "profil.sh: $(zone "$racine/tests/banc/assay/profil.sh" | tr '\n' ';')"
+sed 's/^if \[ -z "\$frais" \] && /if /' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
+[ -n "$(zone "$d/sab5.sh")" ] && ok "seen red: clone although fresh" || ko "guard BLIND: clone although fresh"
+grep -v '^pose=' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
+[ -n "$(zone "$d/sab5.sh")" ] && ok "seen red: zone program not handed" || ko "guard BLIND: zone program not handed"
+# A take-back refused is NAMED on the red (16/12, pass 1797379245: three silent conditions, cause lost with the VM).
+nomme() { grep -q '^[^#]*ROUGE: profile \$n: the bench program was not placed (take-back: \$reprise)' "$1" || echo "take-back refusal not named on the red"; }
+[ -z "$(nomme "$racine/tests/banc/assay/profil.sh")" ] && ok "a refused take-back is named on the red" || ko "$(nomme "$racine/tests/banc/assay/profil.sh")"
+sed 's/ (take-back: \$reprise)//' "$racine/tests/banc/assay/profil.sh" > "$d/sab3.sh"
+[ -n "$(nomme "$d/sab3.sh")" ] && ok "seen red: take-back refusal mute" || ko "guard BLIND: take-back refusal mute"
+# A FROZEN bench VM is read through a throwaway copy of its state, thrown away after (16/12, pass 1797385076).
+fige() { grep -q '^[^#]*vm_instantane.sh" cloner 9' "$1" && grep -q 'scp -F "\$conf" arch-apercu' "$1" \
+  && grep -q '^[^#]*vm_instantane.sh" jeter "\$copie"' "$1" || echo "frozen bench VM: program taken back from a VM that does not run"; }
+[ -z "$(fige "$racine/tests/banc/assay/profil.sh")" ] && ok "a frozen bench VM gives its program through a throwaway copy" || ko "$(fige "$racine/tests/banc/assay/profil.sh")"
+grep -v 'vm_instantane.sh" cloner 9' "$racine/tests/banc/assay/profil.sh" > "$d/sab4.sh"
+[ -n "$(fige "$d/sab4.sh")" ] && ok "seen red: frozen bench VM read as running" || ko "guard BLIND: frozen bench VM read as running"
+# The step ends in its limit (120 s) and always stops its VM: boot bounded, trap on the signals assay sends.
+borne() { grep -q '^VM_PROFIL=\$n timeout [0-9][0-9]* sh "\$r/vm_demarrer.sh"' "$1" || echo "profile boot unbounded"
+  grep -q "^trap 'fin; exit 1' HUP INT TERM\$" "$1" || echo "no stop when the step is cut"
+  # 18/12: the profile VM (-snapshot) ends at once, the BENCH VM never (its disk is written).
+  awk '/--jetable/ && !s { print "the bench VM ended without a clean stop" } /^part start$/ { s = 1 }' "$1"
+  grep -q 'vm_arreter.sh" --jetable' "$1" || echo "the profile VM waits for a clean poweroff of a disk it never wrote"; }
+[ -z "$(borne "$racine/tests/banc/assay/profil.sh")" ] && ok "a profile is judged within the step's limit and always stops its VM" \
+  || ko "profil.sh: $(borne "$racine/tests/banc/assay/profil.sh" | tr '\n' ';')"
+sed 's/timeout 60 sh/sh/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ -n "$(borne "$d/sab.sh")" ] && ok "seen red: unbounded boot" || ko "guard BLIND: unbounded boot"
+sed 's/vm_arreter.sh" --jetable/vm_arreter.sh"/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+case "$(borne "$d/sab.sh")" in *"never wrote"*) ok "seen red: the profile VM waits for a clean poweroff" ;; *) ko "guard BLIND: profile VM clean poweroff" ;; esac
+grep -v '^trap ' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ -n "$(borne "$d/sab.sh")" ] && ok "seen red: no stop on a cut" || ko "guard BLIND: no stop on a cut"
+rm -rf "$d"
+[ "$rouge" = 0 ] && memo_garder matrice-materielle "$km" vert
+exit $rouge

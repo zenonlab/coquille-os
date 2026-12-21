@@ -1,0 +1,38 @@
+# Selection of the rust step (assay.conf `select rules`, assay C34): read from the bench's tree, decided by assay.
+# Was the shell selector (choisir rust, its mutant adapter and the owner script) (retired 21/12/2026, equality proven
+# path by path on the whole repository before they left). Guard 14 (fixed cases), guard 173 (mutant owner), guard 78
+# (freshness of the VM's program).
+# 🛑 In doubt, EVERYTHING: only a piece (crate named in pieces.rs or main.rs) is tested alone; the rest of coquille/
+#    (socle, bricks, theme, manifests, build tools) redoes everything; a .md starts nothing.
+units coquille_ :: coquille/src/pieces.rs coquille/src/main.rs
+not-unit socle
+unit-strip -ui
+# Each piece its own `-p` (02/12: `-p` merged by a sort of the words, the 2nd became a test filter, 0 test, false green).
+unit-format -p coquille-{}
+always -p coquille
+# A MUTANT (assay C14) is judged by the package that OWNS its file (manifests, module tree), never « tout »
+# (18/12: every socle line refused « selects all »). Unknown owner ⇒ the rules below.
+owner-format -p {}
+# VM bench: the programme the VM needs MUST exist and be fresh, whatever changed (08/12: nothing selected, the build
+# zone given back after 10 idle min, the programme step found NO programme). vm_coquille.sh's own freshness lines.
+fresh-when vm
+fresh-check sh vm_coquille.sh --frais
+fresh-select -p coquille
+path *.md skip
+path coquille/src/{unit}/* unit
+path coquille/crates/{unit}/* unit
+path coquille/src/*/* all
+path coquille/crates/*/* all
+# Frozen prototypes of the Slint/GTK bench: outside the workspace.
+path coquille/proto-* skip
+path coquille/commun/* skip
+# Packaging: placed by vm_emballage.sh, no Rust in it.
+path coquille/coquille.service skip
+path coquille/PKGBUILD skip
+path coquille/*.desktop skip
+path coquille/*.rules skip
+path coquille/*.policy skip
+path coquille/*.install skip
+path coquille/instantanes.sh skip
+path coquille/* all
+default skip

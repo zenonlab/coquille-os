@@ -1,0 +1,5 @@
+#!/bin/sh
+# The fleet's stack (forge repository, `stack check`): personal-data gates and English where declared.
+stack hook pre-commit || { echo "pre-commit REFUSED by the stack (read above; no stack on PATH? cargo install --git https://github.com/zenonlab/forge stack)" >&2; exit 1; }
+# 🛑 No commit breaks a check covering a staged file, judged in the bench's own environment (07/12/2026; guard 115).
+sh tests/banc/avant-commit.sh || exit 1

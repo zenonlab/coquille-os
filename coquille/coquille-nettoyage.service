@@ -1,0 +1,10 @@
+# Automatic cleanup (OS gap 3/21, doc coquille-nettoyage.md): SHORT process, started by coquille-nettoyage.timer
+# only if the Settings > Storage switch turned it on (`systemctl --user enable --now` of the timer).
+[Unit]
+Description=Coquille automatic cleanup (trash and cache older than 30 days)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/coquille nettoyer
+Nice=19
+IOSchedulingClass=idle
