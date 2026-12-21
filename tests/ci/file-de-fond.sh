@@ -9,6 +9,9 @@
 #   image     the bench VM's disk from nothing (outils/image-banc.sh): the PC's disk carries the operator's
 #             replicated AI environment and NEVER leaves it.
 #   demarrer  the bench's demarrer step, then one SSH command in the VM: prints `assay: demarrer green|red <ms>`.
+#   coquille  the coquille package (apercu profile), signed into the same repository.
+#   poses     the programme build, then the bench's bureau, emballage and programme steps (same scripts as the PC).
+#   jouer     the bench line LIGNE (tests/ci/distant.sh), between the markers distant.sh reads back.
 # 🛑 The throw-away key: the checkout's outils/coquille-depot.asc is REMOVED first (this copy only, the runner is
 #    thrown away), `depot-paquets.sh cle` makes a new pair. No PC ever trusts it; the real key never leaves the PC.
 # 🛑 Never run on a developer machine: refused unless GITHUB_ACTIONS=true (it deletes the public key of the checkout).
@@ -42,5 +45,29 @@ demarrer)
   if sh tests/banc/assay/demarrer.sh && sh vm_ssh.sh true; then v=green; else v=red; fi
   echo "assay: demarrer $v $(( $(date +%s%3N) - t0 ))"
   [ $v = green ] ;;
-*) refus "step « ${1:-} » unknown (outils, image, demarrer)" ;;
+coquille)
+  # The coquille package (`apercu` profile: the bench VM's), signed into the same throw-away repository: the bureau
+  # step installs it from there, as on the PC (vm_theme.sh, SigLevel Required). Libraries of its build only.
+  pacman -S --noconfirm --needed dbus libxkbcommon libpipewire fontconfig freetype2 mold clang > /dev/null
+  sh coquille/outils/paquet.sh apercu
+  sh outils/depot-paquets.sh publier coquille ;;
+poses)
+  # The bench's placing steps, the SAME scripts assay runs on the PC (assay.conf: bureau, emballage, programme),
+  # after the programme build of the rust step (commun.sh's ONE build call and programme_vm).
+  ASSAY_STATE=$(git rev-parse --git-dir)/assay ASSAY_TREE=$(git rev-parse 'HEAD^{tree}'); export ASSAY_STATE ASSAY_TREE
+  mkdir -p "$ASSAY_STATE"
+  . tests/banc/assay/commun.sh
+  compiler_coquille "build $programme_vm"
+  sh tests/banc/assay/bureau.sh
+  sh tests/banc/assay/emballage.sh poser
+  sh tests/banc/assay/programme.sh ;;
+jouer)
+  # The bench line sent by tests/ci/distant.sh (workflow input, passed in the environment, never pasted into a
+  # shell by the workflow). Its output between the two markers and its code are what distant.sh hands to assay.
+  [ -n "${LIGNE:-}" ] || refus "no bench line (LIGNE)"
+  echo assay-remote-begin
+  c=0; sh -c "$LIGNE" || c=$?   # set -e: a red line must still reach its exit marker
+  echo "assay-remote-exit: $c"
+  exit $c ;;
+*) refus "step « ${1:-} » unknown (outils, coquille, image, demarrer, poses, jouer)" ;;
 esac

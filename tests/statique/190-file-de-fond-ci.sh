@@ -4,7 +4,8 @@
 # reads the frozen archive date in vm_theme.sh (one source, never a date of its own); the CI script refuses outside
 # GitHub (it removes the checkout's public key); the workflow never runs on a push (tens of minutes each) and calls
 # each step the CI script knows, and only those.
-# couvre: outils/image-banc.sh tests/ci/file-de-fond.sh .github/workflows/file-de-fond.yml vm_theme.sh
+# The remote template (tests/ci/distant.sh) never sends a tree that is not HEAD's: UNKNOWN (3), named.
+# couvre: outils/image-banc.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
 # sabotage: the archive date written in image-banc.sh
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
@@ -25,5 +26,8 @@ etapes=$(sed -n 's/^\([a-z]*\))$/\1/p' "$c" | sort | tr '\n' ' ')
 appelees=$(sed -n 's|.*tests/ci/file-de-fond[.]sh \([a-z]*\)$|\1|p' "$w" | sort | tr '\n' ' ')
 [ -n "$etapes" ] && [ "$etapes" = "$appelees" ] && ok "CI queue: the workflow calls every step ($etapes)" \
   || ko "CI queue: steps « $etapes » against workflow « $appelees »"
+sortie=$(ASSAY_TREE=0000000000000000000000000000000000000000 sh "$racine/tests/ci/distant.sh" 'true' 2>&1); code=$?
+[ "$code" = 3 ] && has "$sortie" "is not HEAD's" && ok "remote template: a tree other than HEAD's is UNKNOWN, never sent" \
+  || ko "remote template: a foreign tree was not refused as UNKNOWN (code $code: $sortie)"
 rm -rf "$t"
 exit $rouge

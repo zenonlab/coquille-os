@@ -1,0 +1,52 @@
+#!/bin/sh
+# THE BENCH'S REMOTE TEMPLATE FOR GITHUB (assay C36, 21/12/2026): `sh tests/ci/distant.sh <line>` plays <line> (a bench
+# step line, `{run}` of the remote template) on GitHub's Linux machine through .github/workflows/file-de-fond.yml,
+# then prints what the line printed there and exits with ITS code: assay writes the verdicts HERE, as for a local run.
+# The remote machine plays the PUBLIC copy (zenonlab/coquille-os) of THIS tree: the tree assay tests (ASSAY_TREE, or
+# the working tree) MUST be HEAD's, published first by outils/publier-public.sh (« nothing new » when it already is).
+# 🛑 A tree that is not committed cannot be sent (the public copy is built from HEAD only): UNKNOWN (3), never a
+#    verdict about another tree. Every failure before the line ran (token, publication, dispatch, machine) = UNKNOWN.
+# Token and author: the secrets file beside the repository key (cle_depot, lieux.sh), never written here, sent by
+# curl's header from a file descriptor (never an argument: `ps` would show it).
+# Waiting: GitHub tells this machine nothing when a run ends; the run is ASKED every 20 s, bounded (3 h).
+set -u
+cd "$(dirname "$0")/../.."
+. coquille/outils/lieux.sh
+inconnu() { echo "UNKNOWN: remote: $*"; exit 3; }
+ligne=${1:?"bench line to play remotely"}
+tete=$(git -c safe.directory='*' rev-parse 'HEAD^{tree}') || inconnu "HEAD unreadable"
+arbre=${ASSAY_TREE:-$(git -c safe.directory='*' write-tree 2> /dev/null)}
+[ "$arbre" = "$tete" ] || inconnu "tree $arbre is not HEAD's ($tete): commit it, only HEAD can be published"
+s=$(dirname "$(cle_depot)")/github-zenonlab-coquille-os.env
+[ -r "$s" ] || inconnu "secrets file missing ($s)"
+. "$s"
+[ -n "${COQUILLE_OS_ZENONLAB_PAT:-}" ] || inconnu "COQUILLE_OS_ZENONLAB_PAT missing in the secrets file"
+m=$(mktemp); trap 's=$?; set +e; rm -f "$m"; exit $s' EXIT
+printf 'Bench remote run\n' > "$m"
+sh outils/publier-public.sh "$m" > /dev/null || inconnu "publication refused (outils/publier-public.sh)"
+api=https://api.github.com/repos/zenonlab/coquille-os
+appel() { curl -fsSL -H @/dev/fd/3 -H 'Accept: application/vnd.github+json' "$@" 3<<EOF
+Authorization: Bearer $COQUILLE_OS_ZENONLAB_PAT
+EOF
+}
+id=$(cat /proc/sys/kernel/random/uuid)
+corps=$(jq -nc --arg l "$ligne" --arg i "$id" '{ref:"main",inputs:{run:$l,id:$i}}')
+appel -X POST "$api/actions/workflows/file-de-fond.yml/dispatches" -d "$corps" > /dev/null || inconnu "dispatch refused"
+t0=$(date +%s); run=
+until [ -n "$run" ]; do
+  [ $(( $(date +%s) - t0 )) -lt 300 ] || inconnu "run $id never appeared"
+  sleep 5   # DECLARED time: distant (GitHub sends this machine no event when a dispatched run is created)
+  run=$(appel "$api/actions/runs?event=workflow_dispatch&per_page=20" | jq -r --arg i "$id" '.workflow_runs[] | select(.display_title | endswith($i)) | .id' | head -1)
+done
+echo "remote: GitHub run $run"
+until [ "$(appel "$api/actions/runs/$run" | jq -r .status)" = completed ]; do
+  [ $(( $(date +%s) - t0 )) -lt 10800 ] || inconnu "run $run still running after 3 h"
+  sleep 20   # DECLARED time: distant (GitHub sends this machine no event when a run ends)
+done
+job=$(appel "$api/actions/runs/$run/jobs" | jq -r '.jobs[0].id')
+appel "$api/actions/jobs/$job/logs" | sed 's/^[0-9TZ:.-]* //' | tr -d '\r' > "$m" || inconnu "log of run $run unreadable"
+grep -q '^assay-remote-begin$' "$m" || inconnu "run $run ended before the line ran: $(grep -m1 '##\[error\]' "$m")"
+sed -n '/^assay-remote-begin$/,/^assay-remote-exit: /p' "$m" | sed '1d;$d'
+code=$(sed -n 's/^assay-remote-exit: \([0-9]*\)$/\1/p' "$m")
+[ -n "$code" ] || inconnu "run $run: no exit code of the line"
+exit "$code"

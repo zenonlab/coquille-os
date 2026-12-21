@@ -2,8 +2,19 @@
 # bench's remote template, never by a push: a run builds the tools and a VM disk from nothing (tens of minutes).
 # The steps live in tests/ci/file-de-fond.sh (one local command per step); this file only starts the container.
 name: background queue
+# The id ends the title: tests/ci/distant.sh finds ITS run by it (a dispatch returns no run number).
+run-name: background queue ${{ inputs.id }}
 on:
   workflow_dispatch:
+    inputs:
+      run:
+        description: bench line to play once the VM is up (empty = preparation only)
+        required: false
+        default: ''
+      id:
+        description: caller's id, read back by tests/ci/distant.sh
+        required: false
+        default: by-hand
 concurrency:
   group: background-queue
   cancel-in-progress: true
@@ -24,10 +35,22 @@ jobs:
           # systemd answers on its private socket once up: asked, never guessed (60 s bound, then its log says why).
           for i in $(seq 60); do docker exec arch test -S /run/systemd/private && break; sleep 1; done
           docker exec arch test -S /run/systemd/private || { docker ps -a; docker logs arch 2>&1 | tail -40; exit 1; }
-          docker exec arch systemctl is-system-running --wait || docker exec arch systemctl --failed --no-pager
+          # Run 50848170843 (2026-12-21): `--wait` alone never returned in the container (a boot job never ends there).
+          # Bounded, then the jobs still waiting and the failed units are SHOWN; the steps only need the bus above.
+          timeout 90 docker exec arch systemctl is-system-running --wait \
+            || { docker exec arch systemctl list-jobs --no-pager; docker exec arch systemctl --failed --no-pager; }
       - name: tools package, signed repository, memory door
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh outils
+      - name: coquille package into the signed repository
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh coquille
       - name: bench VM disk from nothing
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh image
       - name: bench VM starts and answers
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh demarrer
+      - name: bench placing steps (programme build, bureau, emballage, programme)
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh poses
+      - name: bench line
+        if: inputs.run != ''
+        env:
+          LIGNE: ${{ inputs.run }}
+        run: docker exec -e GITHUB_ACTIONS=true -e LIGNE arch sh /depot/tests/ci/file-de-fond.sh jouer
