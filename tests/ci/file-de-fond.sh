@@ -20,6 +20,10 @@ cd "$(dirname "$0")/../.."
 refus() { echo "REFUSED: $*" >&2; exit 2; }
 [ "${GITHUB_ACTIONS:-}" = true ] || refus "CI only (GITHUB_ACTIONS=true): this script removes the repository's public key"
 [ "$(id -u)" = 0 ] || refus "root only"
+# Packages are built by uid 1000 (makepkg refuses root): their cache (lieux.sh: PAQUETS under XDG_CACHE_HOME) MUST be
+# one uid 1000 owns, never root's (run 50850211444). Set for EVERY step: each one reads lieux.sh again.
+export XDG_CACHE_HOME=/var/cache/file-de-fond
+mkdir -p "$XDG_CACHE_HOME/coquille/paquets" && chown -R 1000 "$XDG_CACHE_HOME"
 case ${1:-} in
 outils)
   pacman -Syu --noconfirm --needed base-devel git rust arch-install-scripts qemu-base qemu-hw-display-virtio-vga \

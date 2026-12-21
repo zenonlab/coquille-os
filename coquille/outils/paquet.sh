@@ -60,6 +60,9 @@ i=$(sed -n 's/^install=//p' "$pk/PKGBUILD")
 # 🛑 Under the ceiling forge's memory door counted (sous_plafond_porte, lieux.sh): a release build with LTO holds GBs,
 #    outside it WSL took what Windows never counted (07/12/2026, heavy-door gate of assay). makepkg refuses root.
 if [ "$(id -u)" = 0 ]; then set -- runuser -u "$u" --; else set --; fi
+# The package lands in $PAQUETS written by $u: under root on a native system it is root's cache, which $u cannot enter
+# (CI run 50850211444: makepkg « Failed to create the directory $PKGDEST »). Named BEFORE the build, never mid-way.
+"$@" test -w "$PAQUETS" || { echo "ROUGE: $PAQUETS is not writable by $u, who builds the package"; exit 1; }
 sous_plafond_porte "$@" sh -c \
   "mkdir -p $M/build $M/tmp $M/cible && cd $M && COQUILLE_PROFIL=$profil COQUILLE_DEPOT='$ici' OUTILS_FORGE='${OUTILS_FORGE:-}' OUTILS_ASSAY='${OUTILS_ASSAY:-}' OUTILS_ADMIT='${OUTILS_ADMIT:-}' OUTILS_DEPOT='${OUTILS_DEPOT:-}' BUILDDIR=$M/build SRCDEST=$M/build PKGDEST=$PAQUETS TMPDIR=$M/tmp CARGO_TARGET_DIR=$M/cible makepkg -f -d --noconfirm"
 # Ceiling: the last 3 packages kept PER NAME (`<name>-<digit>`: coquille never matches zenonlab-outils).
