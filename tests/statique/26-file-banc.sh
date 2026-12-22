@@ -5,12 +5,13 @@
 #    script, proven on 20,000 cases by assay's oracles (crates/assay/src/old_bench.rs, C20, 20/12/2026);
 # 2. the bench (tests/banc/assay/parcours.sh) plays lancer.sh ONLY on the foreground chosen by assay ({tests}, C4): no full bench in the foreground;
 # 3. the VM fits in 2 GB and gives its free pages back to the PC (free-page-reporting balloon, vm_demarrer.sh).
-# couvre: assay.conf tests/banc/assay/copie-fond.sh tests/banc/assay/parcours.sh vm_demarrer.sh coquille/outils/lieux.sh vm_coquille.sh vm_run.sh tests/vm/lancer.sh
+# couvre: assay.conf tests/banc/assay/copie-fond.sh tests/banc/assay/parcours.sh tests/banc/assay/bureau.sh vm_demarrer.sh coquille/outils/lieux.sh vm_coquille.sh vm_run.sh tests/vm/lancer.sh
 # sabotage: an age reading without a ceiling, banc.sh that plays the whole selection ($sel), a 4 GB VM without balloon, a QEMU that inherits the lock,
+#   a download of the packages cut at 60 s, a ceiling of 0 (= none),
 #   a programme placed without the VM's lock (coquille restarted in the middle of a background route),
 #   an assay.conf without `background-copy` (the queue would play the live folder and stop at every edit)
 . "$(dirname "$0")/commun.sh"
-k=$(memo_cle "$racine/assay.conf" "$racine/tests/banc/assay/copie-fond.sh" "$racine/tests/banc/assay/parcours.sh" "$racine/tests/vm/lancer.sh" "$racine/vm_coquille.sh" "$racine/vm_demarrer.sh" "$racine/vm_run.sh" "$racine/coquille/outils/lieux.sh" "$racine/tests/vm/commun.sh")
+k=$(memo_cle "$racine/assay.conf" "$racine/tests/banc/assay/copie-fond.sh" "$racine/tests/banc/assay/parcours.sh" "$racine/tests/banc/assay/bureau.sh" "$racine/tests/vm/lancer.sh" "$racine/vm_coquille.sh" "$racine/vm_demarrer.sh" "$racine/vm_run.sh" "$racine/coquille/outils/lieux.sh" "$racine/tests/vm/commun.sh")
 if memo_lire 26-file-banc "$k" > /dev/null; then ok "file-banc: kept verdict (same queue and VM scripts)"; exit $rouge; fi
 t=$(mktemp -d)
 # 2 and 3: shape guards, each replayed on its sabotage
@@ -36,9 +37,30 @@ sed '/flock .*9/d' "$racine/vm_coquille.sh" > "$t/pose.sh"
 [ -z "$(sans_verrou "$racine/vm_run.sh")" ] && ok "vm_run.sh waits for the VM's lock (no measure during a route)" \
   || ko "vm_run.sh plays in the VM without the lock (measure during a background route, 01/12)"
 sed '/flock -w 60 9/d' "$racine/vm_run.sh" > "$t/mesure.sh"
-plafond() { grep -v '^[[:space:]]*#' "$1" | grep -q '^timeout [0-9]* sh "$d/vm_ssh.sh"' || echo x; }
-[ -z "$(plafond "$racine/vm_run.sh")" ] && ok "vm_run.sh caps its measure (lock never held without end)" || ko "vm_run.sh without a ceiling: a killed caller keeps the VM's lock (04/12, 228 s)"
-sed "s/^timeout 60 //" "$racine/vm_run.sh" > "$t/sansplafond.sh"
+# vm_run.sh and bureau.sh are EXECUTED in a false root (VM, git and `timeout` replaced): the ceiling really given is read.
+f=$t/racine; mkdir -p "$f/coquille/outils" "$f/tests/banc/assay" "$f/bin" "$f/etat"
+cp "$racine/coquille/outils/lieux.sh" "$f/coquille/outils/"; cp "$racine/assay.conf" "$f/"; : > "$f/mesure"
+echo 'echo played-7c2' > "$f/vm_ssh.sh"
+printf '#!/bin/sh\necho "ceiling-$1"; shift; exec "$@"\n' > "$f/bin/timeout"; chmod +x "$f/bin/timeout"
+recu() { cp "$1" "$f/vm_run.sh"; PATH="$f/bin:$PATH" VERROU_VM="$f/verrou" sh "$f/vm_run.sh" "$f/mesure" ${2-} 2>&1 | tr '\n' ' '; }
+plafond() { [ "$(recu "$1")" = "ceiling-60 played-7c2 " ] && [ "$(recu "$1" 600)" = "ceiling-600 played-7c2 " ] || echo "ceiling not given"
+  ! has "$(recu "$1" 0)" played-7c2 || echo "ceiling 0 accepted (none at all)"; }
+[ -z "$(plafond "$racine/vm_run.sh")" ] && ok "vm_run.sh caps its measure (lock never held without end)" || ko "vm_run.sh without a ceiling: a killed caller keeps the VM's lock (04/12, 228 s): $(plafond "$racine/vm_run.sh")"
+sed 's/^timeout "$plafond" //' "$racine/vm_run.sh" > "$t/sansplafond.sh"
+sed '/^case "$plafond"/d' "$racine/vm_run.sh" > "$t/zero.sh"
+[ -n "$(plafond "$t/zero.sh")" ] && ok "guard seen red on a ceiling of 0" || ko "guard BLIND (ceiling of 0)"
+# Packages to download ⇒ the bureau step's own limit; nothing to download ⇒ the ceiling of a plain measurement.
+echo 'g() { echo tree-1; }' > "$f/tests/banc/assay/commun.sh"; : > "$f/vm_copier_theme.sh"; : > "$f/vm_instantane.sh"
+donne() {   # donne <bureau.sh> <paquets.txt last placed>: its output, vm_run.sh saying the ceiling it received
+  sed 's|/tmp/banc-|'"$f"'/banc-|g' "$1" > "$f/bureau.sh"; echo "$2" > "$f/etat/paquets"
+  echo 'echo "poste paquets 1 given-${2:-none}"' > "$f/vm_run.sh"
+  (cd "$f" && ASSAY_TREE=x ASSAY_STATE="$f/etat" sh bureau.sh 2>&1); }
+limite=$(awk '$1=="step"{e=$2} e=="bureau" && $1=="limit"{print $2/1000}' "$racine/assay.conf")
+pose() { has "$(donne "$1" tree-0)" "given-$limite" && has "$(donne "$1" tree-1)" given-none || echo x; }
+[ -z "$(pose "$racine/tests/banc/assay/bureau.sh")" ] && ok "the packages' download gets the bureau step's limit ($limite s), and only it" \
+  || ko "bureau.sh: the packages' download does not get the bureau step's limit: $(donne "$racine/tests/banc/assay/bureau.sh" tree-0 | tail -2)"
+sed 's/ $plafond > / > /' "$racine/tests/banc/assay/bureau.sh" > "$t/court.sh"
+[ -n "$(pose "$t/court.sh")" ] && ok "guard seen red on a download cut at 60 s" || ko "guard BLIND (download cut at 60 s)"
 [ -n "$(plafond "$t/sansplafond.sh")" ] && ok "guard seen red on a measure without a ceiling" || ko "guard BLIND (measure without a ceiling)"
 [ -n "$(sans_verrou "$t/mesure.sh")" ] && ok "guard seen red on a measure without the lock" || ko "guard BLIND (measure without the lock)"
 # Age of the VM noted per route (cold against run-in), file capped at 2,000 lines.
