@@ -33,8 +33,15 @@ udevadm settle
 [ -b "${boucle}p1" ] || refus "partition ${boucle}p1 not created (udev of the host not reachable?)"
 mkfs.ext4 -q -L arch-banc "${boucle}p1"
 mkdir "$m"; mount "${boucle}p1" "$m"
-sed "s|^Include = /etc/pacman.d/mirrorlist|$serveur|" /etc/pacman.conf > "$t/pacman.conf"
+# 🛑 The disk's packages come from a configuration of its OWN, never the host's: Arch's container image carries
+# `NoExtract = etc/pacman.conf etc/pacman.d/mirrorlist usr/share/i18n/*…` (run 51029701874: a VM without pacman.conf,
+# and without the French locale), and the CI adds its throw-away repositories there.
+conf_base() { printf '[options]\nArchitecture = auto\nParallelDownloads = 5\nSigLevel = Required DatabaseOptional\n[core]\n%s\n[extra]\n%s\n' "$1" "$1"; }
+conf_base "$serveur" > "$t/pacman.conf"
 pacstrap -C "$t/pacman.conf" -K "$m" base linux grub openssh sudo > /dev/null
+# A file the packages own and the disk lacks is said HERE, not six minutes later by the first script that reads it.
+manquants=$(LC_ALL=C pacman --root "$m" --config "$t/pacman.conf" -Qkq 2>&1 | head -5)
+[ -z "$manquants" ] || refus "the disk lacks files its packages own: $manquants"
 echo "$serveur" > "$m/etc/pacman.d/mirrorlist"
 genfstab -L "$m" >> "$m/etc/fstab"
 printf '[Match]\nName=eth0\n[Network]\nDHCP=yes\n' > "$m/etc/systemd/network/20-eth0.network"

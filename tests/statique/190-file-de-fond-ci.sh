@@ -15,6 +15,7 @@
 # sabotage: a native machine lacking a workshop package (refused, the command said)
 # sabotage: the container left with docker's 64 MB of /dev/shm (the frozen VM does not fit)
 # sabotage: image-banc.sh unmounts with the keyring's gpg-agent alive (code 32, run 50952712491)
+# sabotage: the disk's packages installed with the host's pacman.conf (its NoExtract rules, run 51029701874)
 # sabotage: the container started with no machine id (systemd-firstboot waited on a console, run 50949391546)
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
@@ -90,6 +91,20 @@ grep -v 'gpgconf' "$s" > "$t/sans-gpg.sh"
 avant "$s" 'gpgconf --homedir .*--kill all' '^umount -R' && ! avant "$t/sans-gpg.sh" 'gpgconf --homedir .*--kill all' '^umount -R' \
   && ok "bench disk: the keyring's agents end before the root is unmounted" \
   || ko "bench disk: umount runs with the keyring's gpg-agent alive (target is busy), or this check is blind"
+# 22/12/2026 (run 51029701874): the container image's NoExtract rules left the VM without /etc/pacman.conf. The disk's
+# configuration is EXECUTED here: it names its archive for both repositories and inherits nothing from the host.
+conf_propre() {  # $1 image-banc.sh
+  _c=$(grep '^conf_base() ' "$1"); [ -n "$_c" ] || return 1
+  _c=$(eval "$_c"; conf_base 'Server = https://essai')
+  [ "$(printf '%s\n' "$_c" | grep -cx 'Server = https://essai')" = 2 ] && has "$_c" 'SigLevel = Required' \
+    && ! has "$_c" NoExtract && ! has "$_c" Include && ! grep -v '^ *#' "$1" | grep -qE '(^|[ "])/etc/pacman[.]conf'
+}
+sed 's|^conf_base "$serveur" >|sed s/a/a/ /etc/pacman.conf >|' "$s" > "$t/conf-hote.sh"
+conf_propre "$s" && ! conf_propre "$t/conf-hote.sh" \
+  && ok "bench disk: its packages are installed with its own pacman configuration" \
+  || ko "bench disk: its packages follow the host's pacman.conf (NoExtract drops files), or this check is blind"
+avant "$s" '^pacstrap ' 'pacman --root .* -Qkq' && ok "bench disk: every file its packages own is checked at once" \
+  || ko "bench disk: files missing from the disk are not looked for after pacstrap"
 # 22/12/2026 (run 50953783411): virtio-vga and virtio-gpu-pci need the module of a third package none of them names.
 a=$racine/outils/paquets-atelier.txt
 gpu_pose() { grep -qx 'qemu-hw-display-virtio-gpu' "$1"; }
