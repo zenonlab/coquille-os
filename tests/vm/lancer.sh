@@ -200,6 +200,7 @@ copie() {   # copie <n>: copy slot n plays routes until the list is empty; each 
     # The kernel journal is read on the copy BEFORE it is thrown away.
     { echo "-- $p"; essai "$1" "$p" "$plafond"; gele=""
       if fige "$c" "$ms" "$((plafond * 1000))"; then gele=1; fi
+      disque=$(du -m "/dev/shm/arch-copie-$1.qcow2" 2>/dev/null | cut -f1)
       _jeter "$1"
       if [ -n "$gele" ]; then
         echo "INCONNU  $p: the VM froze during the route (soft lockup in the kernel journal): replayed once on a fresh copy"
@@ -208,7 +209,7 @@ copie() {   # copie <n>: copy slot n plays routes until the list is empty; each 
         _jeter "$1"
       fi
       [ $c -eq 3 ] && { c=0; etat=INCONNU; }
-      echo "copy $1 for $p: clone $kms ms, judge $jms ms, throw $tms ms"
+      echo "copy $1 for $p: clone $kms ms, judge $jms ms, throw $tms ms, overlay ${disque:-?} MB"
     } > "$_d/$p.out" 2>&1
     echo "$c $ms $cb ${etat:--} $kms $jms $tms" > "$_d/$p.fin"
   done

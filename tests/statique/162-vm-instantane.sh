@@ -14,7 +14,7 @@
 #     then the shortest while the budget holds, the rest in the background queue (`foreground all` made a core
 #     change play 100 routes in 626 s before the 3 reds had their verdict).
 # couvre: coquille/outils/lieux.sh vm_demarrer.sh vm_instantane.sh tests/vm/lancer.sh tests/banc assay.conf vm_coquille.sh vm_emballage.sh
-# sabotage: VM beside an orphan copy ; cont assumed taken (no info status after it) ; a route played outside essai, jouer before cloner, oublier after the cold start, maitre without its mv, a copy stopped without its scope, the vm step without `lanes N`, the vm step with `foreground all`, lancer.sh counting copies elsewhere ; copies over the physical cores ; a frozen state of another machine resumed ; the WSL scope waited for on native Linux ; a dead copy waited for without end ; a gesture before the routes without its bound
+# sabotage: VM beside an orphan copy ; cont assumed taken (no info status after it) ; a route played outside essai, jouer before cloner, oublier after the cold start, maitre without its mv, a copy stopped without its scope, the vm step without `lanes N`, the vm step with `foreground all`, lancer.sh counting copies elsewhere ; copies over the physical cores ; a frozen state of another machine resumed ; the WSL scope waited for on native Linux ; a dead copy waited for without end ; a gesture before the routes without its bound ; the frozen state written by QEMU itself
 . "$(dirname "$0")/commun.sh"
 qemu_ailleurs() { grep -ln 'qemu-system-x86_64' "$@" 2>/dev/null; }
 # jouer_hors_copie <lancer.sh>: lines where a route is played outside essai, or essai's order broken
@@ -160,5 +160,14 @@ v=$(sans_borne "$racine/tests/vm/lancer.sh")
 [ -z "$v" ] && ok "rule 13: every gesture before the routes is bounded" || ko "rule 13: a gesture before the routes without a bound: $v"
 sed 's/borner [0-9]* "VM freeze" //' "$racine/tests/vm/lancer.sh" > "$t13/nu.sh"
 [ -n "$(sans_borne "$t13/nu.sh")" ] && ok "rule 13 seen red: the freeze without its bound" || ko "rule 13 BLIND: the freeze without its bound"
+# 🛑 Rule 14 (22/12/2026, replayed here: QEMU killed under its 2600 MB): the frozen state is never written by QEMU (its
+# pages would count in QEMU's own ceiling on native Linux), and the native ceiling counts the copy's overlay.
+ecrit_dehors() { sed -n '/^figer)/,/;;$/p' "$1" > "$t13/figer"
+  sed 's/^[[:space:]]*#.*//' "$t13/figer" | grep -q 'migrate -d file:' && echo "QEMU writes the frozen state itself (charged to its ceiling)"
+  appelle "$t13/figer" 'nc .*-l .*> "[$]VM_ETAT[.]neuf"' || echo "nobody receives the frozen state"; }
+v=$(ecrit_dehors "$racine/vm_instantane.sh")
+[ -z "$v" ] && ok "rule 14: the frozen state is written outside QEMU's ceiling" || ko "rule 14: $v"
+sed 's/"migrate -d unix:$_g"/"migrate -d file:$VM_ETAT.neuf"/' "$racine/vm_instantane.sh" > "$t13/file.sh"
+[ -n "$(ecrit_dehors "$t13/file.sh")" ] && ok "rule 14 seen red: the frozen state written by QEMU itself" || ko "rule 14 BLIND"
 rm -rf "$t13"
 exit $rouge

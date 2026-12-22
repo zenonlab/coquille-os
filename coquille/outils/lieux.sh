@@ -217,6 +217,9 @@ else
   # Native: no scope, admit starts QEMU itself: its monitor answers. Paid on 22/12/2026 (GitHub run 51091289309): the
   # WSL scope waited for on native Linux, a copy never started, the first route silent until the run was cancelled.
   porte_passee() { [ -n "$(moniteur "$2" 'info status')" ]; }
+  # Native: admit's ceiling is the KERNEL's on QEMU itself, and a copy writes its disk overlay to /dev/shm, charged to
+  # it: 1000 MB counted for it (declared; what a route really wrote is printed by lancer.sh, « overlay N MB »).
+  VM_PLACE_MB=$((VM_PLACE_MB + 1000))
   vers_linux() { :; }    # native: admit runs the release here directly
   arbre_travail() { arbre_linux "$1"; }
   programme_windows() { command -v "$1"; }   # native: no Windows; same name on both systems

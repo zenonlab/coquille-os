@@ -59,12 +59,23 @@ figer)
   moniteur "$VM_MONITEUR" stop >/dev/null
   # Default migration speed is capped (128 MiB/s): uncapped, 866 MiB in 0.6 s from RAM to RAM (15/12).
   moniteur "$VM_MONITEUR" 'migrate_set_parameter max-bandwidth 100G' >/dev/null
-  moniteur "$VM_MONITEUR" "migrate -d file:$VM_ETAT.neuf" | grep -a . && { moniteur "$VM_MONITEUR" cont >/dev/null; echo "ROUGE: VM not frozen (QEMU refused the save above)"; exit 1; }
+  # 🛑 The state is written by US (nc), never by QEMU (`migrate file:`): a page of /dev/shm is charged to the program
+  #    that writes it. On native Linux QEMU lives under the door's ceiling (admit: MemoryMax, no swap): the save took
+  #    774 MB more there and the kernel killed it (22/12/2026, GitHub runs 51091289309 and 51097652361, replayed here
+  #    under the same ceiling). Guard 162 rule 14.
+  _g=/run/arch-apercu.gel; rm -f "$_g"
+  nc -d -l -U "$_g" > "$VM_ETAT.neuf" & _r=$!
+  until [ -S "$_g" ] || ! kill -0 $_r 2>/dev/null; do sleep 0.01; done
+  moniteur "$VM_MONITEUR" "migrate -d unix:$_g" | grep -a . && { kill $_r; moniteur "$VM_MONITEUR" cont >/dev/null; echo "ROUGE: VM not frozen (QEMU refused the save above)"; exit 1; }
   until s=$(moniteur "$VM_MONITEUR" 'info migrate' | grep -a '^Status:'); case $s in *completed*|*failed*|*cancel*) true ;; *) false ;; esac; do
     vivante || break   # QEMU gone during its save: no status will ever come, the red below says so
     sleep 0.05
   done
-  case $s in *completed*) ;; *) moniteur "$VM_MONITEUR" cont >/dev/null; rm -f "$VM_ETAT.neuf"; echo "ROUGE: VM not frozen ($s)"; exit 1 ;; esac
+  case $s in *completed*) ;; *) kill $_r 2>/dev/null; moniteur "$VM_MONITEUR" cont >/dev/null; rm -f "$VM_ETAT.neuf" "$_g"
+    echo "ROUGE: VM not frozen (${s:-QEMU gone during its save: $(journalctl -u arch-apercu -u arch-apercu-hote.scope -n 4 --no-pager -o cat 2>/dev/null | tr '\n' ' ' | cut -c1-300)})"; exit 1 ;; esac
+  # Completed = QEMU closed its end: nc ends once the last byte is in the file.
+  wait $_r || { moniteur "$VM_MONITEUR" cont >/dev/null; rm -f "$VM_ETAT.neuf" "$_g"; echo "ROUGE: VM not frozen (its state not written whole)"; exit 1; }
+  rm -f "$_g"
   mv "$VM_ETAT.neuf" "$VM_ETAT"; machine > "$VM_ETAT.machine"
   # The VM stops: its memory goes to the copies; its state lives in the file (maitre brings it back).
   systemctl stop arch-apercu 2>/dev/null; rm -f "$VM_PID"
