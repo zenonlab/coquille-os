@@ -40,7 +40,11 @@ outils)
   pacman-key --init > /dev/null
   pacman-key --add outils/coquille-depot.asc > /dev/null
   pacman-key --lsign-key "$(gpg --show-keys --with-colons outils/coquille-depot.asc | awk -F: '$1=="fpr"{print $10; exit}')" > /dev/null
-  pacman -Sy --noconfirm zenonlab-outils > /dev/null
+  # Run 50851666004 (2026-12-21): silent for 2 h after the key was signed, this output thrown away. Never hidden
+  # again: each command says it starts, pacman and poser-forge.sh print everything, the workflow bounds each step.
+  echo "outils: pacman installs zenonlab-outils (its .install runs poser-forge.sh)"
+  pacman -Sy --noconfirm zenonlab-outils
+  echo "outils: poser-forge.sh"
   sh /usr/lib/zenonlab/outils/poser-forge.sh ;;
 image)
   . coquille/outils/lieux.sh

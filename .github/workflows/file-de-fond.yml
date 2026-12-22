@@ -48,16 +48,22 @@ jobs:
           timeout 90 docker exec arch systemctl is-system-running --wait \
             || { docker exec arch systemctl list-jobs --no-pager; docker exec arch systemctl --failed --no-pager; }
       - name: tools package, signed repository, memory door
+        timeout-minutes: 30
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh outils
       - name: coquille package into the signed repository
+        timeout-minutes: 45
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh coquille
       - name: bench VM disk from nothing
+        timeout-minutes: 20
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh image
       - name: bench VM starts and answers
+        timeout-minutes: 10
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh demarrer
       - name: bench placing steps (programme build, bureau, emballage, programme)
+        timeout-minutes: 45
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh poses
       - name: bench line
+        timeout-minutes: 30
         if: inputs.run != ''
         env:
           LIGNE: ${{ inputs.run }}
