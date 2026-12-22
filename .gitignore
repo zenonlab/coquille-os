@@ -4,3 +4,7 @@
 .claude/worktrees/
 # Coverage written by a test binary started by hand (02/12/2026)
 *.profraw
+# Markers of the in-memory copies (tests/banc/miroir.sh): never part of a tree. Counted in, a frozen copy measured
+# ANOTHER tree than its commit: the background queue never left for GitHub (22/12/2026). Guard 46.
+/.arbre-miroir
+/.fichiers-miroir

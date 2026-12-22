@@ -1,8 +1,8 @@
 # IN-MEMORY MIRROR of the static checks (tests/banc/miroir.sh, 30/11/2026): after a full copy then an
 # incremental copy, the mirror is the EXACT state of the tree (modified file, untracked addition, deleted); a
 # destination outside memory is refused; a file gone from CRLF to LF (unchanged tree) is copied again.
-# couvre: tests/banc/miroir.sh tests/banc/assay/statique.sh tests/verifier.sh
-# sabotage: a mirror that does not remove deleted files ; a damaged mirror trusted by its marker ; a worktree mirror whose .git is linked as is ; a mirror that keeps a fixed CRLF ; a step that drops the `statique: ` line
+# couvre: .gitignore tests/banc/miroir.sh tests/banc/assay/statique.sh tests/verifier.sh
+# sabotage: a mirror that does not remove deleted files ; a damaged mirror trusted by its marker ; a worktree mirror whose .git is linked as is ; a mirror that keeps a fixed CRLF ; a mirror whose markers count in its tree ; a step that drops the `statique: ` line
 . "$(dirname "$0")/commun.sh"
 t=$(mktemp -d); dep="$t/dep"; mkdir -p "$dep/a"
 gt() { git -C "$dep" -c safe.directory='*' -c user.name=t -c user.email=t@t "$@"; }
@@ -41,6 +41,18 @@ sed '/mirror damaged/d' "$f" > "$t/abime.sh"
 [ -n "$(cas_abime "$t/abime.sh")" ] && ok "mirror guard seen red on a sabotage (damaged mirror trusted)" || ko "mirror guard BLIND (damaged mirror)"
 grep -v 'grep -rlI --exclude-dir=.git' "$f" > "$t/crlf.sh"
 [ -n "$(cas_miroir "$t/crlf.sh")" ] && ok "mirror guard seen red on a fixed CRLF kept" || ko "mirror guard BLIND (CRLF)"
+# The mirror measures the SAME tree as what it copies (22/12/2026: its two markers counted, the frozen copy was « not
+# HEAD's », the 90 queued routes never left for GitHub).
+cas_arbre() {   # cas_arbre <.gitignore>: empty when git measures the copied tree in the mirror
+  m=/tmp/miroir-arbre-$$; rm -rf "$m"; cp "$1" "$dep/.gitignore"; voulu=$(arbre)
+  sh "$f" "$dep" "$voulu" "$m" 2>/dev/null
+  i=$(mktemp -u); GIT_INDEX_FILE=$i git -c safe.directory='*' -C "$m" add -A
+  lu=$(GIT_INDEX_FILE=$i git -c safe.directory='*' -C "$m" write-tree); rm -f "$i" "$dep/.gitignore"; rm -rf "$m"
+  [ -n "$lu" ] && [ "$lu" = "$voulu" ] || echo "the mirror measures another tree than the one it copies"
+}
+[ -z "$(cas_arbre "$racine/.gitignore")" ] && ok "mirror: git measures the copied tree in it" || ko "mirror: $(cas_arbre "$racine/.gitignore")"
+grep -v 'miroir$' "$racine/.gitignore" > "$t/ignore-sab"
+[ -n "$(cas_arbre "$t/ignore-sab")" ] && ok "mirror guard seen red on a sabotage (markers counted in the tree)" || ko "mirror guard BLIND (markers in the tree)"
 # A LINKED WORKTREE mirrors like the main folder (18/12/2026): git must read the mirror (HEAD of the worktree).
 cas_worktree() {   # cas_worktree <miroir.sh>: empty when git reads the mirror of a real linked worktree
   wt=$t/wt-$$; m=/tmp/miroir-wt-$$; rm -rf "$wt" "$m"
