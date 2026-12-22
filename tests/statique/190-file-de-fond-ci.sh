@@ -5,10 +5,11 @@
 # GitHub (it removes the checkout's public key); the workflow never runs on a push (tens of minutes each) and calls
 # each step the CI script knows, and only those.
 # The remote template (tests/ci/distant.sh) never sends a tree that is not HEAD's: UNKNOWN (3), named.
-# couvre: outils/image-banc.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
+# couvre: outils/image-banc.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
 # sabotage: the archive date written in image-banc.sh
 # sabotage: a concurrency group with cancel-in-progress in the workflow
 # sabotage: a plain run value holding ": " (invalid YAML)
+# sabotage: a command that never ends, run by borne (it must end with its process tree, code 124)
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
 t=$(mktemp -d); : > "$t/disque.qcow2"
@@ -62,5 +63,16 @@ for f in "$racine"/.github/workflows/*.yml; do
 done
 printf '      - name: x\n        run: echo "a: b"\n' > "$t/nu.yml"
 [ -n "$(yaml_nu "$t/nu.yml")" ] && ok "yaml guard seen red on a plain run holding ': '" || ko "yaml guard BLIND to a plain run holding ': '"
+# borne (tests/ci/borne.sh): a command that never ends leaves its evidence and code 124; an ending one keeps its code.
+# EXECUTED here; the outils step (silent 29 min in run 50943210358) calls it on pacman and poser-forge.sh.
+. "$racine/tests/ci/borne.sh"
+sortie=$(borne 1 tail -f /dev/null 2>&1); code=$?
+[ "$code" = 124 ] && has "$sortie" 'process tree' && ok "borne: a hung command ends with its process tree" \
+  || ko "borne: a hung command ended without its evidence (code $code)"
+borne 5 false > /dev/null 2>&1; code=$?
+[ "$code" = 1 ] && ok "borne: an ending command keeps its code" || ko "borne: an ending command lost its code ($code)"
+appelle "$racine/tests/ci/file-de-fond.sh" 'borne [0-9]+ pacman .*zenonlab-outils' \
+  && appelle "$racine/tests/ci/file-de-fond.sh" 'borne [0-9]+ sh .*poser-forge' \
+  && ok "CI queue: the tools install is bounded with its evidence" || ko "CI queue: the tools install runs unbounded (borne)"
 rm -rf "$t"
 exit $rouge

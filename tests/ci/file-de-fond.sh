@@ -18,6 +18,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 refus() { echo "REFUSED: $*" >&2; exit 2; }
+. tests/ci/borne.sh
 [ "${GITHUB_ACTIONS:-}" = true ] || refus "CI only (GITHUB_ACTIONS=true): this script removes the repository's public key"
 [ "$(id -u)" = 0 ] || refus "root only"
 # Packages are built by uid 1000 (makepkg refuses root): their cache (lieux.sh: PAQUETS under XDG_CACHE_HOME) MUST be
@@ -43,9 +44,9 @@ outils)
   # Run 50851666004 (2026-12-21): silent for 2 h after the key was signed, this output thrown away. Never hidden
   # again: each command says it starts, pacman and poser-forge.sh print everything, the workflow bounds each step.
   echo "outils: pacman installs zenonlab-outils (its .install runs poser-forge.sh)"
-  pacman -Sy --noconfirm zenonlab-outils
+  borne 600 pacman -Sy --noconfirm zenonlab-outils
   echo "outils: poser-forge.sh"
-  sh /usr/lib/zenonlab/outils/poser-forge.sh ;;
+  borne 300 sh /usr/lib/zenonlab/outils/poser-forge.sh ;;
 image)
   . coquille/outils/lieux.sh
   mkdir -p "$(dirname "$VM_DISQUE")"
