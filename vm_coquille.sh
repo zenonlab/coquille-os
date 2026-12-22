@@ -20,6 +20,8 @@ ici=$(cd "$(dirname "$0")" && pwd)
 # `COQUILLE_PROGRAMME`: a program handed by tests/banc/assay/profil.sh (the bench program taken back from the bench VM,
 # with its own input list), never the zone's: the zone may be gone after 10 idle minutes.
 bin=$ZONE/debug/coquille
+# The zone was given back since the build: the copy set aside by that build (garder_programme), judged by the same list.
+if [ ! -x "$bin" ] && [ -r "$PROGRAMME_GARDE/coquille.d" ]; then bin=$PROGRAMME_GARDE/coquille; fi
 [ -z "${COQUILLE_PROGRAMME:-}" ] || bin=$COQUILLE_PROGRAMME
 [ -x "$bin" ] || { echo "ERROR: $bin missing (compiler.ps1 'build --bin coquille')"; exit 2; }
 # 🛑 STALE = refused (01/12: `build --tests` does NOT rebuild the program; a program from 10:12 was placed silently

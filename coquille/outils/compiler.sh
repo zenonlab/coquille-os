@@ -68,6 +68,7 @@ occupe() { df -Pm "$zone" 2>/dev/null | awk 'NR == 2 { print $3 }'; }   # tmpfs 
 rapporter() {
   [ -n "${FORGE_REPORT:-}" ] || return 0
   printf 'process-peak-mb %s\nram-disk-mb %s\nram-disk-free-mb %s\n' "$1" "$2" "$(df -Pm "$zone" | awk 'NR == 2 { print $4 }')" > "$FORGE_REPORT"
+  [ -z "${3:-}" ] || printf 'rebuilt-units %s\n' "$3" >> "$FORGE_REPORT"
 }
 plafond_porte=${ADMIT_CEILING_MB:-}
 # 🛑 RESTORED, THEN HELD, THEN ASKED AGAIN (20/12/2026, pass 1797799739): `rendre` may empty the zone between `monter`
@@ -131,7 +132,12 @@ sh outils/chantier.sh graphe "$zone"
 #    built on ONE job (08/12/2026: 2 min 50 s). This script REPORTS what only it sees (FORGE_REPORT, forge's
 #    `parse_report`): the biggest rustc (GNU time %M = the largest waited descendant, KiB) and the zone's growth
 #    under this build (tmpfs pages charged to the build's own ceiling). Guard 12.
-pic=$(mktemp)
+# 🛑 `rebuilt-units` = the units cargo wrote under this build (a FILE of its `.fingerprint` folder newer than the mark
+#    laid just before cargo; forge's own rule, `forge_os::rebuilt_units`). 0 lets the next build with nothing to do ask
+#    what it takes, not a whole compilation: 22/12/2026, 0 units to rebuild asked 3.6 GB, this zone was written out and
+#    read back twice in one bench (53 s for a 20 s step). Only after a success. Guard 12.
+pic=$(mktemp); depart=$(mktemp)
+refaites() { find "$zone" -path '*/.fingerprint/*' -type f -newer "$depart" 2>/dev/null | awk '{ sub(/\/[^\/]*$/, "") } !vu[$0]++ { n++ } END { print n + 0 }'; }
 # shellcheck disable=SC2086 # the cargo command is split into words, on purpose (like $Commande.Split(' ') of compiler.ps1)
 sous_plafond_porte env "$@" /usr/bin/time -q -f %M -o "$pic" cargo $commande
 code=$?
@@ -139,13 +145,16 @@ apres=$(occupe)
 # A build killed at its ceiling may leave no peak (time killed with it): 0, never an arithmetic error.
 pic_kib=$(tail -n 1 "$pic" 2>/dev/null); case $pic_kib in ''|*[!0-9]*) pic_kib=0 ;; esac
 pic_mb=$(( (pic_kib + 1023) / 1024 ))
-rm -f "$pic"
+unites=; [ "$code" -ne 0 ] || unites=$(refaites)
+rm -f "$pic" "$depart"
+# Asked by the bench's rust step: the programme leaves the zone while the zone is still HELD (lieux.sh, garder_programme).
+if [ "$code" -eq 0 ] && [ -n "${COQUILLE_GARDER:-}" ]; then garder_programme "$zone"; fi
 sh outils/chantier.sh evincer
 # 🛑 `ram-disk-free-mb` = the room the zone has left AFTER eviction (tmpfs size minus pages held): the most the next
 #    build can write there. forge bounds the next admission's disk by it (forge_decide::bounded_by_disk): without it
 #    a `cargo test` right after a full build asked the 2 644 MB biggest growth again for a zone with 2 543 MB left
 #    (09/12/2026). `ram-disk-mb` counts the restore too: it lived under the same ceiling. Guard 12.
-if [ "$code" -eq 0 ] || [ "$code" -eq "$CODE_PLAFOND" ]; then rapporter "$pic_mb" "$(( apres > avant ? apres - avant : 0 ))"; fi
+if [ "$code" -eq 0 ] || [ "$code" -eq "$CODE_PLAFOND" ]; then rapporter "$pic_mb" "$(( apres > avant ? apres - avant : 0 ))" "$unites"; fi
 plafond=$(sed -n 's/.*"plafond_mio"[^0-9]*\([0-9]*\).*/\1/p' outils/chantier.json)
 taille=$(sh outils/chantier.sh taille)
 echo "build zone: $taille MiB (ceiling $plafond)"

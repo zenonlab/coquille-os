@@ -6,7 +6,7 @@
 #  2. lancer.sh plays a route (`jouer`) ONLY inside `essai`, after `cloner` and after VM_SSH_CONF points to that copy.
 #  3. vm_demarrer.sh drops the frozen state BEFORE a cold start (the cold VM writes the disk).
 #  4. vm_instantane.sh maitre consumes the state (mv) BEFORE the VM it resumes can run.
-#  5. every stop of a copy stops its QEMU scope (`<unit>-hote.scope`) in the same synchronous call: the scope dies
+#  5. every stop of a copy stops its QEMU scope (`<unit>-hote.scope`) too, through arreter_unites (guard 195): the scope dies
 #     after its unit, and a copy cloned again under that number would find the name taken (seen 15/12).
 #  6. the vm step of assay.conf says `lanes N` and NEVER `foreground all`, and lancer.sh takes its number of copies
 #     from ASSAY_LANES alone: the pass plans in wall time (a second copy count in lieux.sh could drift from the plan).
@@ -40,9 +40,9 @@ avant_texte "$racine/vm_demarrer.sh" 'vm_instantane.sh" oublier' 'vm_qemu arch-a
 sed -n '/^maitre)/,/;;$/p' "$racine/vm_instantane.sh" > "${TMPDIR:-/tmp}/162-maitre.$$"
 avant_texte "${TMPDIR:-/tmp}/162-maitre.$$" 'mv "$VM_ETAT" "$VM_ETAT.maitre"' 'vm_qemu arch-apercu' && ok "the VM resumed consumes the frozen state before it runs" || ko "vm_instantane.sh maitre runs the VM before consuming its frozen state"
 # portee_oubliee <file>: lines stopping a copy's unit without its -hote.scope in the same call
-portee_oubliee() { awk '/^[[:space:]]*#/ { next } /systemctl stop "\$c_u"/ && !/"\$c_u-hote\.scope"/ { print FILENAME ":" FNR }' "$1"; }
+portee_oubliee() { awk '/^[[:space:]]*#/ { next } /(systemctl stop|arreter_unites) "\$c_u"/ && !/arreter_unites "\$c_u" "\$c_u-hote\.scope"/ { print FILENAME ":" FNR }' "$1"; }
 s=$(portee_oubliee "$racine/vm_instantane.sh")
-[ -z "$s" ] && grep -q 'systemctl stop "$c_u" "$c_u-hote.scope"' "$racine/vm_instantane.sh" && ok "a copy is always stopped with its QEMU scope" || ko "copy stopped without its QEMU scope (name still taken for the next clone): ${s:-no stop of a copy found}"
+[ -z "$s" ] && appelle "$racine/vm_instantane.sh" 'arreter_unites "[$]c_u" "[$]c_u-hote[.]scope"' && ok "a copy is always stopped with its QEMU scope" || ko "copy stopped without its QEMU scope (name still taken for the next clone): ${s:-no stop of a copy found}"
 # voies <assay.conf> <lancer.sh>: what breaks rule 6 (empty = held)
 voies() {
   awk '/^step /{ s = $2 } s == "vm" && /^lanes [1-9]/ { l = 1 } s == "vm" && /^foreground all$/ { f = 1 }
@@ -152,7 +152,7 @@ appelle "$racine/tests/vm/lancer.sh" 'timeout .* sh "[$]gel" cloner' && ok "rule
 # Every gesture before the routes is bounded and leaves its evidence (executed: a command that never ends).
 { echo 'moniteur() { echo "VM status: g162"; }; VM_MONITEUR=x; ssh=/dev/null'; sed -n '/^borner() {/,/^}/p' "$racine/tests/vm/lancer.sh"; echo 'borner 1 "gesture g162" tail -f /dev/null'; } > "$t13/borne.sh"
 timeout 5 sh "$t13/borne.sh" > "$t13/borne.out" 2>&1; c13=$?
-[ $c13 -eq 124 ] && grep -q '^ROUGE (VM): gesture g162: no end after 1 s' "$t13/borne.out" && grep -q '^evidence, QEMU: VM status: g162' "$t13/borne.out" && grep -q 'tail -f\|borne[.]sh' "$t13/borne.out" \
+[ $c13 -eq 124 ] && grep -q '^ROUGE (VM): gesture g162: no end after 1 s' "$t13/borne.out" && grep -q '^evidence, QEMU: VM status: g162' "$t13/borne.out" && sed -n '/^evidence, launcher:/,/^evidence, host:/p' "$t13/borne.out" | grep -q 'borne[.]sh' \
   && ok "rule 13: a gesture that never ends is cut, named, with its evidence" || ko "rule 13: a gesture that never ends leaves nothing to read (code $c13)"
 sans_borne() { for g in 'preparation sh "[$]ssh"' '"state probe" sh "[$]ssh"' '"assay between" assay between vm -' '"VM freeze" sh "[$]gel" figer'; do
   appelle "$1" "borner [0-9]+ $g" || echo "$g"; done; }

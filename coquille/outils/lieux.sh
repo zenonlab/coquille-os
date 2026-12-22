@@ -74,6 +74,7 @@ VM_COUVERTURE=/dev/shm/banc-couverture
 : "${ATTENTE_MAX_S:=600}"
 abandon_verrou() { echo "UNKNOWN: $1 lock held $ATTENTE_MAX_S s by another holder: gave up (code 3)"; exit 3; }
 : "${VM_ARRETS:=/tmp/vm-arrets.log}"
+: "${PROGRAMME_GARDE:=/dev/shm/coquille-programme}"   # the bench's programme set aside (garder_programme), until it is placed
 : "${BANC_VM_DEMARRE:=/tmp/banc-vm-demarre}"
 # ARBRE_COMPILE = the ONE folder a frozen copy compiles from (compiler.sh, 19/12/2026: each copy had its own folder,
 # so the zone dropped our crates at every pass, 53 crates in 43 s, rust step red at 85 s for 60).
@@ -255,6 +256,29 @@ fi
 # names a file (`wait|done <id> <unix ms>`, FROZEN format, admit_decide::wait_line): closed waits added up, open ones
 # up to now. THE ONE copy (tout-verifier.sh's timed builds, vm_instantane.sh's copies; guard 179 executes it).
 porte_ms() { awk -v now="$(date +%s%3N)" '$1=="wait"{o[$2]=$3} $1=="done"&&($2 in o){t+=$3-o[$2]; delete o[$2]} END{for(i in o)t+=now-o[i]; print t+0}' "$1" 2>/dev/null || echo 0; }
+# garder_programme <zone>: the programme just built (and cargo's input list) copied OUT of the build zone, dates kept.
+# 🛑 Called by compiler.sh (COQUILLE_GARDER) while it HOLDS the zone. 23/12/2026 (pass 1797981653): the VM's start asked
+# for room, the door had the zone given back, and the programme built 15 s earlier was gone before its placement:
+# bench RED. The list is written LAST: it says the copy is whole. A failed copy is dropped and said, never a red (the
+# zone may still hold the programme). Dropped once placed (programme.sh) and at the end of the pass. Guard 196.
+garder_programme() {
+  rm -rf "$PROGRAMME_GARDE"; mkdir -p "$PROGRAMME_GARDE"
+  if cp -p "$1/debug/coquille" "$PROGRAMME_GARDE/" && cp -p "$1/debug/coquille.d" "$PROGRAMME_GARDE/"; then echo "programme set aside until its placement"
+  else rm -rf "$PROGRAMME_GARDE"; echo "programme not set aside (copy failed): only the build zone holds it"; fi
+}
+# arreter_unites <unit...>: THE ONE way a script stops several units (guard 195). 🛑 ONE `systemctl stop` per unit, never
+# one for all: a single name systemd does not know makes it refuse the WHOLE call (« Unit X not loaded », code 5) and
+# every other unit keeps running. Paid on 23/12/2026 (GitHub run 51194709014): on native Linux a copy has no
+# `-hote.scope`, so no copy was ever stopped, and 89 routes of 90 could not start (« unit was already loaded »).
+# Each call returns once its unit has ended; a unit unknown to systemd is already stopped. A unit still alive after
+# its stop is named, code 1.
+arreter_unites() {
+  _au_reste=
+  for _au in "$@"; do
+    systemctl stop "$_au" 2>/dev/null || ! systemctl is-active --quiet "$_au" || _au_reste="$_au_reste $_au"
+  done
+  [ -z "$_au_reste" ] || { echo "ROUGE: still running after its stop:$_au_reste"; return 1; }
+}
 lancer_par_porte() {
   _lpp_unite=$1 _lpp_nom=$2 _lpp_max=$3 _lpp_coeurs=$4 _lpp_rang=${PORTE_RANG:-0}; shift 4
   case $_lpp_coeurs in ''|*[!0-9]*|0) echo "ROUGE: $_lpp_nom: no core count for the door (« $_lpp_coeurs »): not started"; return 1;; esac

@@ -303,7 +303,8 @@ demi)   # drop a half-restored zone now (compiler.sh, its monter failed): never 
   ;;
 armer)
   u=; [ "$(id -u)" = 0 ] || u=--user
-  systemctl $u stop chantier-rendre.timer chantier-rendre.service 2> /dev/null || true   # the timer of before 18/12, if still armed
+  systemctl $u stop chantier-rendre.timer 2> /dev/null || true   # the timer of before 18/12, if still armed
+  systemctl $u stop chantier-rendre.service 2> /dev/null || true
   mountpoint -q "$Z" || { echo "build zone not mounted: no lease to declare"; exit 0; }
   mo=$(du -sm "$Z" | cut -f1)
   bail_porte chantier-bail "coquille build zone" "$mo" env "BIBLIOTHEQUES=$D" sh "$ici/outils/chantier.sh" rendre \

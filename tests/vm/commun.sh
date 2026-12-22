@@ -281,7 +281,7 @@ agent_appareil() { _ba_j="journalctl --user -u coquille --since @$_bt_depart --n
 # 🛑 The device's agent (bluetoothctl) dies AFTER bluetoothd, never before: bluez keeps its default agents in a queue, the
 #    device's going hands the role BACK to the coquille's while bluetoothd still runs, and hci1's next question opens
 #    Settings again (20/12/2026, pass 1797771226: AuthorizeService of hci1 asked to the coquille after the route closed it).
-bt_fin() { sudo -n systemctl stop bluetooth btvirt-essai 2>/dev/null; pkill -x bluetoothctl; sudo -n systemctl reset-failed btvirt-essai 2>/dev/null
+bt_fin() { sudo -n systemctl stop bluetooth 2>/dev/null; pkill -x bluetoothctl; sudo -n systemctl stop btvirt-essai 2>/dev/null; sudo -n systemctl reset-failed btvirt-essai 2>/dev/null
   attendre 'wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q node.name && wpctl inspect @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q node.name' \
     || ko "Bluetooth stopped: no default output or input came back ($(wpctl status 2>/dev/null | extrait '' 8))"; }
 # SIMULATED Wi-Fi (routes 18 and 21): kernel radio (mac80211_hwsim, 2 radios); wlan1 = WPA2 trial access point (hostapd +
@@ -349,7 +349,7 @@ nm_fin() { sudo -n systemctl stop NetworkManager; sudo -n rm -f "$1"; }
 wifi_reglages() { jalon "open Wi-Fi settings"; ouvrir reglages wifi; attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-reglages"'
   attendre 'nmcli -g SSID device wifi list ifname wlan0 | grep -qx Essai-Coquille' 100; }
 wifi_fin() { fermer_fenetre coquille-reglages
-  sudo -n systemctl stop NetworkManager wpa_supplicant; sudo -n pkill -x hostapd; sudo -n pkill -x dnsmasq
+  sudo -n systemctl stop NetworkManager; sudo -n systemctl stop wpa_supplicant; sudo -n pkill -x hostapd; sudo -n pkill -x dnsmasq
   sudo -n ip netns del essai-box 2>/dev/null; sudo -n modprobe -r mac80211_hwsim
   sudo -n sh -c "rm -f /etc/NetworkManager/system-connections/Partage*.nmconnection"; }   # sharing (65): delivered state = none
 # 🛑 RESET at the start of EACH route: no trial window of another route (or of a cut 1st trial,

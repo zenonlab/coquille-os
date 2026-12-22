@@ -51,6 +51,8 @@ borner() {
   case $_bc in 124|137)
     { echo "ROUGE (VM): $_bq: no end after $_bs s (evidence below)"
       echo "evidence, QEMU: $(moniteur "$VM_MONITEUR" 'info status' | tr '\n' ' ') save: $(moniteur "$VM_MONITEUR" 'info migrate' | head -4 | tr '\n' ' ')"
+      # 🛑 This launcher and its children FIRST, by number: the 25 youngest of a busy host hold none of them (23/12/2026).
+      echo "evidence, launcher:"; ps -o pid,ppid,etimes,stat,wchan:24,args -p $$ --ppid $$ | cut -c1-200
       echo "evidence, host:"; ps -eo pid,ppid,etimes,stat,wchan:24,args --sort=start_time | tail -25 | cut -c1-200
       echo "evidence, VM:"; timeout 15 sh "$ssh" 'ps -eo pid,ppid,etimes,stat,wchan:24,args --sort=start_time | tail -30 | cut -c1-200'
     } >&2 ;;
@@ -192,6 +194,7 @@ essai() {
 # ~146 s said nowhere): clone (state loaded, SSH back), judge (assay between, counters fetched), throw. Summed per route
 # in its .fin, printed as the 2nd « vm phases: » line after the routes (detacher.sh etat relays it). Guard 65.
 _jeter() { _k=$(date +%s%N); sh "$gel" jeter "$1"; tms=$(( tms + $(_ms "$_k") )); }
+attente_copies() { sed -n 's/.*ms, waited \([0-9][0-9]*\) ms).*/\1/p' "$1" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
 # A copy takes the next route of the list (the order asked: assay puts the shortest and the reds first).
 prendre() { ( flock -w "$ATTENTE_MAX_S" 8 || abandon_verrou "route list"; k=$(cat "$_d/i"); echo $((k + 1)) > "$_d/i"; sed -n "$((k + 1))p" "$_d/liste" ) 8>"$_d/i.lock"; }
 copie() {   # copie <n>: copy slot n plays routes until the list is empty; each route's output and result in $_d
@@ -263,7 +266,12 @@ for p in "$@"; do
   #    assay plans the foreground on it (C5); the route alone left ~2 s per route out of the plan (17/12, passes
   #    1797517488 and 1797519043: 15 s of routes + 15 s of copies = 40 s for 30, « the plan itself took longer »).
   #    The route's CEILING stays judged on the route alone ($ms above). Guard 65.
-  echo "assay: $p $(case "$etat" in vert) echo green ;; INCONNU) echo unknown ;; *) echo red ;; esac) $((ms + kms + jms + tms))"
+  # 🛑 MINUS what its copies waited at the memory door (`waited N ms`, admit's own report): that time belongs to the
+  #    machine, not to the route. 22/12/2026, pass 1797960774: the PC slept 5 h 35 while a copy waited, 68-diaporama was
+  #    kept at 20 131 231 ms for ~5 000: a false regression, and an estimate false for three passes. The wait stays SAID
+  #    on the « vm phases » line, and the foreground's own budget still counts it. Guard 65.
+  pms=$(attente_copies "$_d/$p.parts")
+  echo "assay: $p $(case "$etat" in vert) echo green ;; INCONNU) echo unknown ;; *) echo red ;; esac) $((ms + kms + jms + tms - pms))"
   { tail -n 1999 "$_ages" 2>/dev/null; echo "$(date +%F_%T) $p $ms $(( ${_u:-0} + $(date +%s) - _t0 ))"; } > "$_ages.n" && mv "$_ages.n" "$_ages"
 done
 wait

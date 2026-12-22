@@ -86,7 +86,7 @@ bail_verif() {
     sleep 0.2   # DECLARED time: the release's mark is written by admit's child, no event reaches this shell
   done
   garde=$("$p" status 2>/dev/null | tr -d '\r' | grep -c 'fake PC disk')
-  systemctl stop banc-bail-demande banc-bail-sonde 2>/dev/null
+  arreter_unites banc-bail-demande banc-bail-sonde
   if [ -e "$marque" ] && [ "$garde" -gt 0 ]; then echo "lease: probe released by the door in $(( $(date +%s%3N) - t0 )) ms for a waiting request, « fake PC disk » kept (needed by the chain)"
   elif [ -e "$marque" ]; then echo "lease: ROUGE « fake PC disk » gone while the chain needed it"
   else echo "lease: ROUGE the idle probe lease was not released in 180 s for a waiting request"; fi

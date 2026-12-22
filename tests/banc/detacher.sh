@@ -28,7 +28,8 @@ case ${1:-} in
     #    body with a fake bench (BANC_SH): no door job then.
     [ -n "${BANC_SH:-}" ] || ( PORTE_RANG=2 PORTE_BESOIN="bench VM" lancer_par_porte banc-usage "bench pass" 512 1 tail --pid=$$ -f /dev/null )
     PORTE_RANG=2 sh "${BANC_SH:-$racine/tests/banc.sh}" "$@" > "$j" 2>&1
-    c=$?; echo "FIN $c in $(( $(date +%s) - debut )) s" >> "$j" ;;
+    c=$?; rm -rf "$PROGRAMME_GARDE"   # set aside but never placed (step not needed, pass cut short)
+    echo "FIN $c in $(( $(date +%s) - debut )) s" >> "$j" ;;
   lancer)
     shift
     systemctl is-active --quiet banc-vm && { echo "bench already running (unit banc-vm): sh $0 etat $(cat "$JOURNAL.id" 2>/dev/null)"; exit 3; }

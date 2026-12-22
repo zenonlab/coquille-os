@@ -59,13 +59,25 @@ sed 's/sous_plafond_porte "\$@" sh -c/sh -c/' "$racine/coquille/outils/paquet.sh
 # compiler.sh REPORTS its biggest rustc and the zone's growth, both keys of forge's parse_report, the growth by df
 # (instant; du walks every file at every build).
 rapport() { s=$(grep -v '^[[:space:]]*#' "$1")
-  for k in process-peak-mb ram-disk-mb ram-disk-free-mb; do printf '%s\n' "$s" | grep -F 'FORGE_REPORT' | grep -qF "$k" || { echo "compiler.sh no longer reports $k to forge"; return; }; done
+  for k in process-peak-mb ram-disk-mb ram-disk-free-mb rebuilt-units; do printf '%s\n' "$s" | grep -F 'FORGE_REPORT' | grep -qF "$k" || { echo "compiler.sh no longer reports $k to forge"; return; }; done
   printf '%s\n' "$s" | grep -qE 'df -Pm "\$zone"' || echo "compiler.sh measures the zone's growth without df"; }
 [ -z "$(rapport "$c")" ] && ok "coquille: compiler.sh reports one job's cost and its RAM disk to forge" || ko "coquille: $(rapport "$c")"
 t=$(mktemp); sed 's/ram-disk-mb/disk/' "$c" > "$t"
 [ -n "$(rapport "$t")" ] && ok "forge report guard seen red on a key renamed" || ko "forge report guard BLIND"
 sed 's/df -Pm "\$zone"/du -sm "$zone"/' "$c" > "$t"
 [ -n "$(rapport "$t")" ] && ok "forge report guard seen red on du" || ko "forge report guard BLIND to du"; rm -f "$t"
+# 22/12/2026: 0 units to rebuild, and forge asked a whole compilation's 3.6 GB: compiler.sh COUNTS what cargo wrote,
+# `refaites` EXECUTED on a small zone: a unit whose FILE is newer than the mark counts once, an old one never.
+unites_dites() { l=$(grep '^refaites() {' "$1"); [ -n "$l" ] || { echo "refaites gone from compiler.sh"; return; }
+  z=$(mktemp -d); mkdir -p "$z/debug/.fingerprint/a-1" "$z/debug/.fingerprint/b-2" "$z/debug/deps"
+  touch -d '1 hour ago' "$z/debug/.fingerprint/a-1/x" "$z/debug/.fingerprint/b-2/x"; touch -d '1 minute ago' "$z/mark"
+  n0=$(zone=$z depart=$z/mark sh -c "$l"'; refaites'); touch "$z/debug/.fingerprint/a-1/x" "$z/debug/.fingerprint/a-1/y" "$z/debug/deps/lib"
+  n1=$(zone=$z depart=$z/mark sh -c "$l"'; refaites'); rm -rf "$z"
+  [ "$n0/$n1" = 0/1 ] || echo "compiler.sh counts $n0/$n1 rebuilt units, expected 0/1"
+  avant "$1" 'depart=[$][(]mktemp[)]' 'unites=[$][(]refaites[)]' || echo "compiler.sh counts its units without a mark laid before cargo"; }
+d=$(unites_dites "$c"); [ -z "$d" ] && ok "coquille: compiler.sh says how many units it rebuilt" || ko "coquille: $d"
+t=$(mktemp); sed 's/ -newer "\$depart"//' "$c" > "$t"
+unites_dites "$t" | grep -q 'expected 0/1' && ok "rebuilt units guard seen red on a count of every unit" || ko "rebuilt units guard BLIND"; rm -f "$t"
 # Zone on a disk file (Windows): direct access (otherwise double cache), no lazy initialisation (otherwise ext4
 # fills R: with zeros in the background), and the place comes from lieux.sh (OS: empty = tmpfs).
 zone_image() { s=$(grep -v '^[[:space:]]*#' "$1")

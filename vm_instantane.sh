@@ -91,9 +91,9 @@ valide)
 cloner)
   copie "${2:?copy number}"
   [ -s "$VM_ETAT" ] || { echo "ROUGE: no frozen VM to copy"; exit 1; }
-  # The QEMU scope (lancer_par_porte, `<unit>-hote.scope`) dies AFTER its unit: both stopped in ONE synchronous
-  # call, here and in jeter, or a copy cloned again under this number finds the scope name still taken.
-  systemctl stop "$c_u" "$c_u-hote.scope" 2>/dev/null; rm -f "$c_s" "$c_o" "$c_p.in" "$c_p.out"
+  # The QEMU scope (lancer_par_porte, `<unit>-hote.scope`, WSL only) dies AFTER its unit: both are stopped and waited
+  # for (arreter_unites), here and in jeter, or a copy cloned again under this number finds a name still taken.
+  arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_o" "$c_p.in" "$c_p.out"
   qemu-img create -q -f qcow2 -F qcow2 -b "$VM_DISQUE" "$c_o" || { echo "ROUGE: overlay of copy $2 not created"; exit 1; }
   mkfifo "$c_p.in" "$c_p.out"; vm_ssh_conf "$c_s" "$c_c"; _t0=$(date +%s%N)
   # 🛑 The door's OWN wait (its report), told apart from starting admit and wsl.exe (20/12/2026: « door 767 ms » judged
@@ -121,7 +121,7 @@ cloner)
   echo "$c_c" ;;
 jeter)
   copie "${2:?copy number}"
-  systemctl stop "$c_u" "$c_u-hote.scope" 2>/dev/null; rm -f "$c_s" "$c_c" "$c_o" "$c_p.in" "$c_p.out" "$c_p.porte" ;;
+  arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_c" "$c_o" "$c_p.in" "$c_p.out" "$c_p.porte" ;;
 jeter-toutes)
   # 🛑 Every copy STILL ALIVE, its unit or only its QEMU scope (vm_arreter.sh). Paid on 17/12: banc-fond stopped by
   # hand left arch-copie-1-hote.scope alive, 983 MB held at the memory door, the fake PC install waited for it. The

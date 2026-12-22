@@ -28,7 +28,7 @@ juge() {   # juge <commun.sh> <rust.sh> <programme.sh> <vm_coquille.sh>: defects
 # silence, `[ … ] && { … }` last in the loop; reading the text never saw it). Defects, empty = right.
 fraicheur() {
   _z=$(mktemp -d); mkdir -p "$_z/debug"
-  { echo 'set -eu'; echo "ZONE=$_z"; awk '/^bin=/,/^\[ -z "\$perime" \]/' "$1"; echo 'echo FRESH'; } > "$_z/f.sh"
+  { echo 'set -eu'; echo "ZONE=$_z; PROGRAMME_GARDE=$_z/aside"; awk '/^bin=/,/^\[ -z "\$perime" \]/' "$1"; echo 'echo FRESH'; } > "$_z/f.sh"
   echo x > "$_z/a.rs"; echo x > "$_z/b.rs"; touch -d '2026-01-01 00:00' "$_z/a.rs" "$_z/b.rs"
   printf '%s: %s %s\n' "$_z/debug/coquille" "$_z/a.rs" "$_z/b.rs" > "$_z/debug/coquille.d"; : > "$_z/debug/coquille"; chmod +x "$_z/debug/coquille"
   _o=$(sh "$_z/f.sh" 2>&1); _c=$?; [ "$_c" = 0 ] && [ "${_o##*FRESH}" = "" ] || echo "fresh programme stopped (code $_c, « $_o »)"

@@ -13,4 +13,5 @@
 sh vm_coquille.sh > /tmp/banc-pose.txt 2>&1; pose=$?
 [ "$pose" = 2 ] && { tail -3 /tmp/banc-pose.txt; echo "ROUGE: programme missing or stale at placement: the rust step must build it before the VM (never here, next to it)"; exit 1; }
 [ "$pose" = 0 ] || { tail -5 /tmp/banc-pose.txt; echo "programme not placed in the VM"; exit 1; }
+( . "$PWD/coquille/outils/lieux.sh"; rm -rf "$PROGRAMME_GARDE" )   # placed: its copy gives its memory back
 echo "programme placed"

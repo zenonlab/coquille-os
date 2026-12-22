@@ -34,7 +34,8 @@ attente() { cat "$@" 2>/dev/null | tr -d '\r' | awk '/restored from D: in [0-9]+
 case " $ASSAY_STEPS " in *" vm "*) vm=1 ;; *) vm= ;; esac
 # 🛑 The door's lines go out LIVE (20/12/2026: step killed at its limit with « no output », the build's file read only
 #    at its end: 1 job granted, cause invisible). Like a CI log: a kill shows the last of them as its cause.
-[ -n "$vm" ] && { { compiler_coquille "$(construction_vm "$@")" 2>&1; echo $? > /tmp/banc-rust-code; } \
+# 🛑 COQUILLE_GARDER: the programme is set aside, the VM's start may have the build zone given back (guard 196).
+[ -n "$vm" ] && { { ( . "$PWD/coquille/outils/lieux.sh"; COQUILLE_GARDER=1; valeur_vers_windows COQUILLE_GARDER; compiler_coquille "$(construction_vm "$@")" ) 2>&1; echo $? > /tmp/banc-rust-code; } \
     | tee /tmp/banc-rust-construction.txt | grep --line-buffered -aE '^forge: |waiting for room|GAVE WAY|REFUSED'
   c_rust=$(cat /tmp/banc-rust-code)
   [ "$c_rust" = 0 ] || {
