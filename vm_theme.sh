@@ -22,13 +22,29 @@ grep -q "archive.archlinux.org/repos/$ARCHIVE/" /etc/pacman.d/mirrorlist || {
 }
 # 🛑 INCONSISTENT ARCHIVE (measured on 04/12): the database of 29/11 describes aml-1.0.0-1 rebuilt in May 2026 (15,630 bytes),
 # but the archive serves under the SAME name the file from August 2025 (15,295) ⇒ « signature invalid », wayvnc never installed.
-# A refused file (pacman erases it, --noconfirm) is fetched ONCE again from the official mirror of the day, then pacman checks
-# its signature again against the frozen DATABASE: nothing gets in without a matching signature. Never a lowered `SigLevel`. Guard 57.
+# A refused file (pacman erases it, --noconfirm) is fetched again from the official mirrors of the day, then pacman checks
+# its signature again against the frozen DATABASE: nothing gets in without a matching signature. Never a lowered `SigLevel`.
+# 🛑 The fetch is RETRIED, on two mirrors, written aside then moved (never half a file), and three rounds are allowed: a new
+# disk always meets this package, and one silent failed fetch lost a whole GitHub run (51087187302, 22/12/2026: « invalid or
+# corrupted package », no package named). A refusal NAMES its files. Guard 57 EXECUTES this block.
+_pkg=/var/cache/pacman/pkg
 pacman_s() { echo arch | sudo -S pacman -S --noconfirm --needed $(grep -vE '^\s*(#|$|-)' $T/paquets.txt) >/tmp/vm-theme-pacman.txt 2>&1; }
-pacman_s || { for f in $(sed -n 's|^:: File /var/cache/pacman/pkg/\([^ /]*\) is corrupted.*|\1|p' /tmp/vm-theme-pacman.txt); do
-    for r in core extra; do echo arch | sudo -S curl -sfo "/var/cache/pacman/pkg/$f" "https://geo.mirror.pkgbuild.com/$r/os/x86_64/$f" && break; done
-  done; pacman_s; } \
-  || { echo "ERROR: pacman -S refused: $(grep -iE 'error|erreur' /tmp/vm-theme-pacman.txt | tail -2 | tr '\n' ' ')"; exit 1; }
+refuses() { sed -n "s|^:: File $_pkg/\([^ /]*\) is corrupted.*|\1|p" /tmp/vm-theme-pacman.txt | sort -u; }
+reprendre() {   # reprendre <package file>: placed in pacman's cache from an official mirror, or its failure said
+  for _m in https://geo.mirror.pkgbuild.com https://fastly.mirror.pkgbuild.com; do for _r in extra core; do
+    curl -sf --retry 3 --retry-all-errors --retry-delay 1 -o "/tmp/reprise-$1" "$_m/$_r/os/x86_64/$1" \
+      && echo arch | sudo -S mv "/tmp/reprise-$1" "$_pkg/$1" && return 0
+  done; done
+  echo "$1: not served by the official mirrors (replaced by a newer version? then move ARCHIVE forward)"
+}
+_essais=0
+until pacman_s; do
+  _essais=$((_essais + 1)); _f=$(refuses)
+  if [ -z "$_f" ] || [ "$_essais" -gt 3 ]; then
+    echo "ERROR: pacman -S refused (try $_essais): $(grep -iE 'error|erreur' /tmp/vm-theme-pacman.txt | tail -2 | tr '\n' ' ')$(sed -n 's/^:: File .*\/\([^ ]* is corrupted.*\)/\1/p' /tmp/vm-theme-pacman.txt | tr '\n' ' ')"; exit 1
+  fi
+  for f in $_f; do reprendre "$f"; done
+done
 poste paquets
 # Packages REPLACED by the coquille (« -package » lines of paquets.txt): uninstalled if present (mako installed = the
 # coquille leaves the notification server to mako; a 2nd bar, a 2nd dock).
