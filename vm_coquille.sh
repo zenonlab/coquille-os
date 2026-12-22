@@ -67,6 +67,8 @@ stat -c "%s %Y" /usr/bin/coquille') || { echo "$_e"; exit 3; }
 # 🛑 The fingerprint is the BENCH VM's program: a profile's placement (COQUILLE_PROGRAMME, a -snapshot PC) NEVER
 #    rewrites it (16/12/2026, pass 1797413466: the profile wrote its own date, the frozen bench state then disagreed,
 #    bench UNKNOWN « the VM's program differs »). Guard 162 rule 9.
+# A fresh clone has no .git/banc yet (the CI runner): its first writer makes it.
+mkdir -p "$(etat_git "$ici")/banc"
 [ -n "${COQUILLE_PROGRAMME:-}" ] || echo "$_e" | tail -1 > "$(etat_git "$ici")/banc/programme-vm"
 # 🛑 Placed in the bench VM ⇒ its FROZEN state no longer matches it: dropped here (16/12/2026: copies cloned from a
 #    state frozen before the placement played the OLD program, bench UNKNOWN « the VM's program differs »). Guard 162.

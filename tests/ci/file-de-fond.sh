@@ -62,7 +62,9 @@ demarrer)
 coquille)
   # The coquille package (`apercu` profile: the bench VM's), signed into the same throw-away repository: the bureau
   # step installs it from there, as on the PC (vm_theme.sh, SigLevel Required). Libraries of its build only.
-  pacman -S --noconfirm --needed dbus libxkbcommon libpipewire fontconfig freetype2 mold clang > /dev/null
+  # `mold` and `time` are what compiler.sh refuses to build without (run 51025730725: « GNU time missing » at poses);
+  # guard 190 reads its refusals and asks for each of their packages here.
+  pacman -S --noconfirm --needed dbus libxkbcommon libpipewire fontconfig freetype2 mold time clang > /dev/null
   sh coquille/outils/paquet.sh apercu
   sh outils/depot-paquets.sh publier coquille ;;
 poses)

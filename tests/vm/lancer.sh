@@ -126,7 +126,7 @@ rm -rf "$VM_COUVERTURE"; mkdir -p "$VM_COUVERTURE"
 # try REALLY red in 4 s (capture « 618x738 »). Time window FORBIDDEN: only the cursor.
 # 🛑 WHETHER a play may be a freeze is assay's (`assay lane frozen <code> <ms> <ceiling-ms> 20000`, C35: failed or over
 #    its ceiling, not already INCONNU, ≥ 20 s); the journal is read here, on the copy, by its cursor.
-fige() { assay lane frozen "$1" "$2" "$3" 20000 && sh "$ssh""c=\$(cat /tmp/banc-curseur 2>/dev/null); [ -n \"\$c\" ] && sudo -n journalctl -k --after-cursor=\"\$c\" --no-pager -o cat 2>/dev/null | grep -qE 'soft lockup|rcu.*stall'"; }
+fige() { assay lane frozen "$1" "$2" "$3" 20000 && sh "$ssh" "c=\$(cat /tmp/banc-curseur 2>/dev/null); [ -n \"\$c\" ] && sudo -n journalctl -k --after-cursor=\"\$c\" --no-pager -o cat 2>/dev/null | grep -qE 'soft lockup|rcu.*stall'"; }
 jouer() {   # jouer <route> <ceiling>: live output, code of the route (124 = cut)
   # 🛑 CUT at ceiling + 30 s (VM frozen on 29/11: the bench waited endlessly). Cut = ROUGE, never a wait.
   # Coverage counters (development program, bench map tests/banc/carte.sh): reset before, written

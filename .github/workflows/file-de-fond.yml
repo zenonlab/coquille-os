@@ -39,7 +39,8 @@ jobs:
       - name: Arch container, systemd as PID 1
         run: |
           test -c /dev/kvm
-          docker run -d --name arch --privileged --cgroupns=host -e container=docker \
+          # --shm-size: docker gives 64 MB, the frozen VM's state alone is ~900 MB in /dev/shm (vm_instantane.sh).
+          docker run -d --name arch --privileged --cgroupns=host --shm-size=6g -e container=docker \
             -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v /dev:/dev -v "$GITHUB_WORKSPACE:/depot" \
             archlinux:latest sh -c 'systemd-machine-id-setup && exec /usr/lib/systemd/systemd'
           # The image has no machine id: systemd took it for a FIRST boot, and systemd-firstboot waited on a console
