@@ -33,16 +33,53 @@ jobs:
         with:
           # The caller's commit, never main as it is now (spec/Remote.tla, RemoteFromMain); distant.sh reads it back.
           ref: ${{ inputs.sha }}
+          # Whole history: the kept build tree is compared with an EARLIER commit's (tests/banc/miroir.sh).
+          fetch-depth: 0
       - name: commit played
         # A block, never a plain value: a plain one holding ": " is invalid YAML (garde 190).
         run: |
           echo "assay-remote-commit: $(git rev-parse HEAD)"
+      # Kept from one run to the next (names decided by tests/ci/cles.sh; GitHub evicts what no run read for 7 days, and
+      # the oldest above 10 GB). A miss only costs time: every step builds what is not there.
+      - name: names of what is kept
+        id: cles
+        run: sh tests/ci/cles.sh | tee -a "$GITHUB_OUTPUT"
+      - name: kept tools package
+        id: outils
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/coquille/paquets/zenonlab-outils-*
+          key: ${{ steps.cles.outputs.outils }}
+      - name: kept coquille package
+        id: paquet
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/coquille/paquets/coquille-*
+          key: ${{ steps.cles.outputs.paquet }}
+      - name: kept VM disk
+        id: disque
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/disque
+          key: ${{ steps.cles.outputs.disque }}
+          restore-keys: |
+            ${{ steps.cles.outputs.base }}
+      - name: kept build zone
+        id: chantier
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/chantier
+          key: chantier-${{ github.run_id }}
+          restore-keys: |
+            chantier-
       - name: Arch container, systemd as PID 1
         run: |
           test -c /dev/kvm
+          mkdir -p ~/garde
           # --shm-size: docker gives 64 MB, the frozen VM's state alone is ~900 MB in /dev/shm (vm_instantane.sh).
           docker run -d --name arch --privileged --cgroupns=host --shm-size=6g -e container=docker \
             -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v /dev:/dev -v "$GITHUB_WORKSPACE:/depot" \
+            -v "$HOME/garde:/var/cache/file-de-fond" \
             archlinux:latest sh -c 'systemd-machine-id-setup && exec /usr/lib/systemd/systemd'
           # The image has no machine id: systemd took it for a FIRST boot, and systemd-firstboot waited on a console
           # nobody types in, holding sysinit.target and every start job behind it (run 50949391546, 2026-12-22).
@@ -59,13 +96,36 @@ jobs:
       - name: coquille package into the signed repository
         timeout-minutes: 45
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh coquille
-      - name: bench VM disk from nothing
+      - name: tools package kept
+        if: steps.outils.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/coquille/paquets/zenonlab-outils-*
+          key: ${{ steps.outils.outputs.cache-primary-key }}
+      - name: coquille package kept
+        if: steps.paquet.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/coquille/paquets/coquille-*
+          key: ${{ steps.paquet.outputs.cache-primary-key }}
+      - name: bench VM disk, kept or from nothing
         timeout-minutes: 20
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh image
       - name: bench VM starts and answers
         timeout-minutes: 10
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh demarrer
+      - name: VM filled once, its disk kept
+        timeout-minutes: 30
+        if: steps.disque.outputs.cache-hit != 'true'
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh disque
+      - name: VM disk kept
+        if: steps.disque.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/disque
+          key: ${{ steps.disque.outputs.cache-primary-key }}
       - name: bench placing steps (programme build, bureau, emballage, programme)
+        id: poses
         timeout-minutes: 45
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh poses
       - name: bench line
@@ -75,3 +135,15 @@ jobs:
         env:
           LIGNE: ${{ inputs.run }}
         run: docker exec -e GITHUB_ACTIONS=true -e LIGNE arch sh /depot/tests/ci/file-de-fond.sh jouer
+      # After a red line too: the zone holds what was built, whatever the routes said.
+      - name: build zone kept
+        id: zone
+        if: always() && steps.poses.outcome == 'success'
+        timeout-minutes: 5
+        run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh chantier
+      - name: build zone saved
+        if: always() && steps.zone.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 — pinned 2026-12-22
+        with:
+          path: ~/garde/chantier
+          key: ${{ steps.chantier.outputs.cache-primary-key }}

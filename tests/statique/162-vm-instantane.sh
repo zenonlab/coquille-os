@@ -169,5 +169,16 @@ v=$(ecrit_dehors "$racine/vm_instantane.sh")
 [ -z "$v" ] && ok "rule 14: the frozen state is written outside QEMU's ceiling" || ko "rule 14: $v"
 sed 's/"migrate -d unix:$_g"/"migrate -d file:$VM_ETAT.neuf"/' "$racine/vm_instantane.sh" > "$t13/file.sh"
 [ -n "$(ecrit_dehors "$t13/file.sh")" ] && ok "rule 14 seen red: the frozen state written by QEMU itself" || ko "rule 14 BLIND"
+# 🛑 Rule 15 (22/12/2026, run 51101968669): the frozen VM is seen dead before any copy is asked for: its line EXECUTED
+# beside a QEMU that outlives its unit (red, named), then beside one that died (goes on).
+gel_fini() {   # gel_fini <vm_instantane.sh> <pid>: what figer says after stopping the unit
+  { echo "_q=$2; GEL_FIN_S=1"; sed -n '/^figer)/,/;;$/p' "$1" | grep -- '--pid="[$]_q"'; echo 'echo froze-15'; } > "$t13/fini.sh"; sh "$t13/fini.sh" 2>&1; }
+tail -f /dev/null & vif=$!
+v=$(gel_fini "$racine/vm_instantane.sh" $vif)
+has "$v" 'ROUGE: VM frozen but still running' && ! has "$v" froze-15 && ok "rule 15: a VM that outlives its freeze is named, no copy waits for it" || ko "rule 15: a VM that outlives its freeze is not seen: $v"
+grep -v -- '--pid="[$]_q"' "$racine/vm_instantane.sh" > "$t13/aveugle.sh"
+[ "$(gel_fini "$t13/aveugle.sh" $vif)" = froze-15 ] && ok "rule 15 seen red: the VM's end not asked" || ko "rule 15 BLIND"
+kill $vif; wait $vif 2>/dev/null
+[ "$(gel_fini "$racine/vm_instantane.sh" $vif)" = froze-15 ] && ok "rule 15: a VM that ended lets the copies start" || ko "rule 15: a dead VM reported as running"
 rm -rf "$t13"
 exit $rouge

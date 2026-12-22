@@ -35,6 +35,7 @@
 # ligne: proof-only | PROOF ONLY
 # ligne: hidden-target | A TARGET SCROLLED OUT
 # ligne: coquille-split | SPLIT THE COQUILLE FILES
+# ligne: github-prep | GITHUB PREPARATION UNDER 5 MIN
 {
 r=$(cd "$(dirname "$0")/../.." && pwd); cd "$r" || exit 2
 # 🛑 The launch plays a FROZEN copy of the COMMITTED tree (the way a CI tests a commit; operator 18/12/2026: no valid
@@ -285,6 +286,7 @@ ligne hidden-target UNKNOWN "no VM route activates by name an entry scrolled out
 plafonds=$(grep -c '^file-size coquille/' .assay-gates || true)
 ligne coquille-split "$([ "$plafonds" = 0 ] && echo GREEN || echo RED)" "$plafonds coquille file(s) still above 800 lines (.assay-gates ceilings)"
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
+echo "LINE github-prep: SKIPPED measured on GitHub (durations of the steps of file-de-fond.yml), never here" >> "$verdicts"
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")
 echo "LINES: $g green, $rr red, $u unknown, $sk skipped"
 dones=$(grep -o '^LINE [a-z0-9-]*: GREEN' "$verdicts" | cut -d' ' -f2 | tr -d : | sort -u | paste -sd' ' -)

@@ -78,7 +78,10 @@ figer)
   rm -f "$_g"
   mv "$VM_ETAT.neuf" "$VM_ETAT"; machine > "$VM_ETAT.machine"
   # The VM stops: its memory goes to the copies; its state lives in the file (maitre brings it back).
-  systemctl stop arch-apercu 2>/dev/null; rm -f "$VM_PID"
+  # 🛑 And it is SEEN dead (22/12/2026, GitHub run 51101968669: QEMU outlived its unit, kept its place at the memory
+  #    door, the first copy waited 600 s for it). Guard 162 rule 15.
+  _q=$(cat "$VM_PID" 2>/dev/null); systemctl stop arch-apercu 2>/dev/null; rm -f "$VM_PID"
+  [ -z "$_q" ] || timeout "${GEL_FIN_S:-10}" tail -s 0.05 --pid="$_q" -f /dev/null || { echo "ROUGE: VM frozen but still running after its unit stopped (QEMU $_q: $(grep '^0::' "/proc/$_q/cgroup" 2>/dev/null)): it holds the memory the copies need"; exit 1; }
   echo "VM frozen: $(du -m "$VM_ETAT" | cut -f1) MB of state in RAM" ;;
 valide)
   [ -s "$VM_ETAT" ] && ! vivante || exit 1

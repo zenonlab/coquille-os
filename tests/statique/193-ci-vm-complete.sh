@@ -5,6 +5,7 @@
 # couvre: tests/ci/file-de-fond.sh outils/image-banc.sh outils/paquets-atelier.txt vm_session.sh tests/vm_materiel.sh tests/vm_bureau.sh tests/vm_dictee.sh
 # sabotage: each placing step removed in turn (login, hardware, desktop awaited, dictation model)
 # sabotage: the desktop awaited after the programme step
+# sabotage: a placing step left only in the `disque` step (played once, for the kept disk: it hides nothing here)
 # sabotage: the disk formatted in ext4
 # sabotage: a script cut in the VM whose failure is not named
 . "$(dirname "$0")/commun.sh"
@@ -19,13 +20,15 @@ ordre() {
     && avant "$1" 'dans_vm tests/vm_bureau[.]sh' 'assay/programme[.]sh' \
     && avant "$1" 'assay/programme[.]sh' 'dans_vm tests/vm_dictee[.]sh'
 }
-ordre "$c" && ok "CI VM: login, desktop, hardware, programme and dictation model placed in their order" \
+# The `poses` step ALONE is judged: `disque` plays the same scripts, on the runs that fill the kept disk only.
+awk '$0 == "poses)" { d = 1; next } d && /^[a-z*]+[)]/ { exit } d' "$c" > "$t/poses.sh"; p=$t/poses.sh
+ordre "$p" && ok "CI VM: login, desktop, hardware, programme and dictation model placed in their order" \
   || ko "CI VM: a placing step is missing or out of order (tests/ci/file-de-fond.sh poses)"
 aveugle=
 for e in vm_session vm_materiel vm_bureau vm_dictee; do
-  grep -v "^ *dans_vm .*$e[.]sh" "$c" > "$t/sans.sh"; ordre "$t/sans.sh" && aveugle="$aveugle $e"
+  grep -v "^ *dans_vm .*$e[.]sh" "$p" > "$t/sans.sh"; ordre "$t/sans.sh" && aveugle="$aveugle $e"
 done
-awk '/^ *dans_vm .*vm_bureau[.]sh/ { garde = $0; next } { print } /assay\/programme[.]sh/ { print garde }' "$c" > "$t/tard.sh"
+awk '/^ *dans_vm .*vm_bureau[.]sh/ { garde = $0; next } { print } /assay\/programme[.]sh/ { print garde }' "$p" > "$t/tard.sh"
 ordre "$t/tard.sh" && aveugle="$aveugle desktop-awaited-too-late"
 [ -z "$aveugle" ] && ok "CI VM guard seen red on each step removed or late" || ko "CI VM guard BLIND to:$aveugle"
 en_btrfs() { appelle "$1" 'mkfs[.]btrfs .*p1' && ! appelle "$1" 'mkfs[.]ext4' && appelle "$1" 'mount -o compress=zstd' && appelle "$1" 'pacstrap .* btrfs-progs'; }

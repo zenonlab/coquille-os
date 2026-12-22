@@ -13,7 +13,13 @@
 #   poses     the programme build, then all the PC's bench VM received over time, in this order: automatic login
 #             (vm_session.sh), bureau, simulated hardware (tests/vm_materiel.sh), emballage, the desktop awaited,
 #             programme, dictation model. Same scripts as the PC. Guard 193.
+#   disque    only when no kept disk has this exact filling (tests/ci/cles.sh): what the VM downloads and compiles is
+#             placed once, the VM is shut down cleanly and its disk kept for the next runs; then it starts again.
 #   jouer     the bench line LIGNE (tests/ci/distant.sh), between the markers distant.sh reads back.
+#   chantier  the build zone and the tree it was built from, kept for the next run (chantier.sh's own hot copy).
+# KEPT FROM ONE RUN TO THE NEXT ($XDG_CACHE_HOME, a folder of the runner that the workflow saves and restores; names in
+# tests/ci/cles.sh): each step looks at what IS there, never at what a cache claims. Nothing there = built, as before.
+# The kept disk is a BASE that nobody writes: the VM runs on an overlay of it.
 # 🛑 The throw-away key: the checkout's outils/coquille-depot.asc is REMOVED first (this copy only, the runner is
 #    thrown away), `depot-paquets.sh cle` makes a new pair. No PC ever trusts it; the real key never leaves the PC.
 # 🛑 Never run on a developer machine: refused unless GITHUB_ACTIONS=true (it deletes the public key of the checkout).
@@ -28,7 +34,12 @@ dans_vm() { sh vm_run.sh "$PWD/$1" ${2-} || { _c=$?; echo "ROUGE: $1 failed in t
 # Packages are built by uid 1000 (makepkg refuses root): their cache (lieux.sh: PAQUETS under XDG_CACHE_HOME) MUST be
 # one uid 1000 owns, never root's (run 50850211444). Set for EVERY step: each one reads lieux.sh again.
 export XDG_CACHE_HOME=/var/cache/file-de-fond
-mkdir -p "$XDG_CACHE_HOME/coquille/paquets" && chown -R 1000 "$XDG_CACHE_HOME"
+mkdir -p "$XDG_CACHE_HOME/coquille/paquets" "$XDG_CACHE_HOME/chantier" "$XDG_CACHE_HOME/disque" && chown -R 1000 "$XDG_CACHE_HOME"
+# The build zone's hot copy lives there too: compiler.sh restores it before cargo (chantier.sh monter).
+export BIBLIOTHEQUES=$XDG_CACHE_HOME/chantier
+garde=$XDG_CACHE_HOME/disque/base.qcow2
+# garde_paquet <name>: a package of this name was kept by an earlier run.
+garde_paquet() { ls "$XDG_CACHE_HOME/coquille/paquets/$1"-[0-9]*.pkg.tar.zst > /dev/null 2>&1; }
 case ${1:-} in
 outils)
   # The workshop's ONE list, the same a native Linux machine is asked for (demarrer.sh). Guard 190.
@@ -37,7 +48,7 @@ outils)
   git config --global --add safe.directory '*'
   rm -f outils/coquille-depot.asc
   sh outils/depot-paquets.sh cle
-  sh coquille/outils/paquet.sh outils
+  if garde_paquet zenonlab-outils; then echo "outils: package kept from an earlier run"; else sh coquille/outils/paquet.sh outils; fi
   sh outils/depot-paquets.sh publier zenonlab-outils
   sh outils/depot-paquets.sh conf >> /etc/pacman.conf
   # The image ships a keyring without its local master key (run 50850999898: « no secret key available to sign with »):
@@ -54,7 +65,10 @@ outils)
 image)
   . coquille/outils/lieux.sh
   mkdir -p "$(dirname "$VM_DISQUE")"
-  sh outils/image-banc.sh "$VM_DISQUE" ;;
+  if [ -f "$garde" ]; then
+    qemu-img create -q -f qcow2 -F qcow2 -b "$garde" "$VM_DISQUE"
+    echo "bench disk: kept from an earlier run ($(( $(stat -c %s "$garde") / 1048576 )) MB), the VM writes on an overlay"
+  else sh outils/image-banc.sh "$VM_DISQUE"; fi ;;
 demarrer)
   t0=$(date +%s%3N)
   # The bench's OWN demarrer step (it holds the VM lock, .assay-locks R3), never vm_demarrer.sh called bare.
@@ -64,7 +78,7 @@ demarrer)
 coquille)
   # The coquille package (`apercu` profile: the bench VM's), signed into the same throw-away repository: the bureau
   # step installs it from there, as on the PC (vm_theme.sh, SigLevel Required).
-  sh coquille/outils/paquet.sh apercu
+  if garde_paquet coquille; then echo "coquille: package kept from an earlier run"; else sh coquille/outils/paquet.sh apercu; fi
   sh outils/depot-paquets.sh publier coquille ;;
 poses)
   # The bench's placing steps, the SAME scripts assay runs on the PC (assay.conf: bureau, emballage, programme),
@@ -72,6 +86,11 @@ poses)
   ASSAY_STATE=$(git rev-parse --git-dir)/assay ASSAY_TREE=$(git rev-parse 'HEAD^{tree}'); export ASSAY_STATE ASSAY_TREE
   mkdir -p "$ASSAY_STATE"
   . tests/banc/assay/commun.sh
+  # The tree the kept zone was built from, dates included: compiler.sh's mirror then rewrites only what changed since.
+  ( . coquille/outils/lieux.sh
+    [ -f "$BIBLIOTHEQUES/arbre.tar" ] && [ ! -d "$ARBRE_COMPILE" ] || exit 0
+    exec 7> "$ARBRE_COMPILE.verrou"; flock -w "$ATTENTE_MAX_S" -x 7 || abandon_verrou "compile folder"
+    mkdir -p "$ARBRE_COMPILE"; tar -xf "$BIBLIOTHEQUES/arbre.tar" -C "$ARBRE_COMPILE" )
   compiler_coquille "build $programme_vm"
   dans_vm vm_session.sh
   sh tests/banc/assay/bureau.sh
@@ -81,6 +100,24 @@ poses)
   dans_vm tests/vm_bureau.sh 100
   sh tests/banc/assay/programme.sh
   dans_vm tests/vm_dictee.sh 660 ;;
+disque)
+  # Everything the VM fetches or compiles, by the SAME scripts as `poses`, which runs right after and finds it done.
+  ASSAY_STATE=$(git rev-parse --git-dir)/assay ASSAY_TREE=$(git rev-parse 'HEAD^{tree}'); export ASSAY_STATE ASSAY_TREE
+  mkdir -p "$ASSAY_STATE"
+  dans_vm vm_session.sh
+  sh tests/banc/assay/bureau.sh
+  dans_vm tests/vm_materiel.sh 900
+  dans_vm tests/vm_bureau.sh 100
+  dans_vm tests/vm_dictee.sh 660
+  . coquille/outils/lieux.sh
+  # The repository copy of THIS run is signed by its throw-away key: never handed to a run that has another one.
+  sh vm_ssh.sh "sudo -n rm -rf '$DEPOT_LOCAL'"
+  sh vm_arreter.sh
+  rm -f "$garde.neuf"; qemu-img convert -O qcow2 "$VM_DISQUE" "$garde.neuf"
+  rm -f "$VM_DISQUE"; mv -f "$garde.neuf" "$garde"
+  qemu-img create -q -f qcow2 -F qcow2 -b "$garde" "$VM_DISQUE"
+  sh tests/banc/assay/demarrer.sh
+  echo "bench disk: kept for the next runs ($(( $(stat -c %s "$garde") / 1048576 )) MB)" ;;
 jouer)
   # The bench line sent by tests/ci/distant.sh (workflow input, passed in the environment, never pasted into a
   # shell by the workflow). Its output between the two markers and its code are what distant.sh hands to assay.
@@ -89,5 +126,15 @@ jouer)
   c=0; sh -c "$LIGNE" || c=$?   # set -e: a red line must still reach its exit marker
   echo "assay-remote-exit: $c"
   exit $c ;;
-*) refus "step « ${1:-} » unknown (outils, coquille, image, demarrer, poses, jouer)" ;;
+chantier)
+  . coquille/outils/lieux.sh
+  # 🛑 The kept tree is named by the COMMIT's tree: the one just built carries this run's throw-away public key, so its
+  #    name exists in no other clone and the next run would copy (and rebuild) everything.
+  exec 7> "$ARBRE_COMPILE.verrou"; flock -w "$ATTENTE_MAX_S" -x 7 || abandon_verrou "compile folder"
+  sh tests/banc/miroir.sh "$PWD" "$(git rev-parse 'HEAD^{tree}')" "$ARBRE_COMPILE"
+  tar -C "$ARBRE_COMPILE" --exclude=./.git -cf "$BIBLIOTHEQUES/arbre.tar" .
+  exec 7>&-
+  sh coquille/outils/chantier.sh rendre
+  rm -f "$BIBLIOTHEQUES/chantier.tar.zst" "$BIBLIOTHEQUES/.empreinte" ;;   # the libraries alone: the hot copy holds them
+*) refus "step « ${1:-} » unknown (outils, coquille, image, demarrer, disque, poses, jouer, chantier)" ;;
 esac

@@ -235,7 +235,7 @@ for p in "$@"; do
   read -r c ms cb etat kms jms tms < "$_d/$p.fin"; [ "$etat" = - ] && etat=""
   sk=$(( ${sk:-0} + kms )); sj=$(( ${sj:-0} + jms )); st=$(( ${st:-0} + tms )); sr=$(( ${sr:-0} + ms ))
   [ $((kms + jms + tms)) -gt "${lent_ms:-0}" ] && { lent_ms=$((kms + jms + tms))
-    lent="$p (clone $kms ms: $(tr '\n' ' ' < "$_d/$p.parts" 2>/dev/null); judge $jms ms, throw $tms ms)"; }
+    lent="$p (clone $kms ms: $(cat "$_d/$p.parts" 2>/dev/null | tr '\n' ' '); judge $jms ms, throw $tms ms)"; }
   plafond=$(sed -n 's/^# plafond: *\([0-9]*\).*/\1/p' "$f")
   # 🛑 The VERDICT is assay's (`assay lane verdict`, C35): the judge's code first (1 red, 2 the next ones skipped, other =
   #    red named), INCONNU wins, then a code (1 and 124 name themselves, 255 = SSH lost, any other = named), then too
