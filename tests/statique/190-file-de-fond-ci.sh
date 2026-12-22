@@ -5,13 +5,14 @@
 # GitHub (it removes the checkout's public key); the workflow never runs on a push (tens of minutes each) and calls
 # each step the CI script knows, and only those.
 # The remote template (tests/ci/distant.sh) never sends a tree that is not HEAD's: UNKNOWN (3), named.
-# couvre: outils/image-banc.sh coquille/outils/compiler.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
+# couvre: outils/image-banc.sh outils/paquets-atelier.txt coquille/outils/compiler.sh tests/banc/assay/demarrer.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
 # sabotage: the archive date written in image-banc.sh
 # sabotage: a concurrency group with cancel-in-progress in the workflow
 # sabotage: a plain run value holding ": " (invalid YAML)
 # sabotage: a command that never ends, run by borne (it must end with its process tree, code 124)
 # sabotage: the runner without qemu-hw-display-virtio-gpu (QEMU crashes without a word, run 50953783411)
 # sabotage: the runner without GNU time (compiler.sh refuses to build, run 51025730725)
+# sabotage: a native machine lacking a workshop package (refused, the command said)
 # sabotage: the container left with docker's 64 MB of /dev/shm (the frozen VM does not fit)
 # sabotage: image-banc.sh unmounts with the keyring's gpg-agent alive (code 32, run 50952712491)
 # sabotage: the container started with no machine id (systemd-firstboot waited on a console, run 50949391546)
@@ -90,23 +91,32 @@ avant "$s" 'gpgconf --homedir .*--kill all' '^umount -R' && ! avant "$t/sans-gpg
   && ok "bench disk: the keyring's agents end before the root is unmounted" \
   || ko "bench disk: umount runs with the keyring's gpg-agent alive (target is busy), or this check is blind"
 # 22/12/2026 (run 50953783411): virtio-vga and virtio-gpu-pci need the module of a third package none of them names.
-gpu_pose() { awk '/pacman -Syu/ { l = 1 } l { print } l && !/\\$/ { exit }' "$1" | tr ' ' '\n' | grep -qx 'qemu-hw-display-virtio-gpu'; }
-sed 's/ qemu-hw-display-virtio-gpu / /' "$racine/tests/ci/file-de-fond.sh" > "$t/sans-gpu.sh"
-gpu_pose "$racine/tests/ci/file-de-fond.sh" && ! gpu_pose "$t/sans-gpu.sh" \
+a=$racine/outils/paquets-atelier.txt
+gpu_pose() { grep -qx 'qemu-hw-display-virtio-gpu' "$1"; }
+grep -vx 'qemu-hw-display-virtio-gpu' "$a" > "$t/sans-gpu.txt"
+gpu_pose "$a" && ! gpu_pose "$t/sans-gpu.txt" && appelle "$c" 'pacman -Syu .*outils/paquets-atelier[.]txt' \
   && ok "CI queue: the runner installs the module both display devices load" \
   || ko "CI queue: qemu-hw-display-virtio-gpu not installed (QEMU crashes without a word), or this check is blind"
 # 22/12/2026 (run 51025730725): compiler.sh refused, « GNU time missing (pacman -S time) ». Every package its refusals
-# name is DERIVED from it and must be on a pacman line of the runner: a new refusal never waits for a run to be seen.
-manque_paquets() {  # $1 compiler.sh, $2 CI script: prints each package refused for and not installed
-  poses=$(awk '/^ *#/ { next } /pacman -S(yu)? / { l = 1 } l { print } !/\\$/ { l = 0 }' "$2" | tr -s ' ' '\n')
+# name is DERIVED from it and must be in the workshop's list: a new refusal never waits for a run to be seen.
+manque_paquets() {  # $1 compiler.sh, $2 workshop list: prints each package refused for and not listed
   grep -v '^ *#' "$1" | sed -n 's/.*REFUSED: .*(pacman -S \([a-z0-9-]*\)).*/\1/p' | while read -r p; do
-    echo "$poses" | grep -qx "$p" || echo "$p"; done
+    grep -qx "$p" "$2" || echo "$p"; done
 }
 k=$racine/coquille/outils/compiler.sh
-sed 's/ mold time clang / mold clang /' "$c" > "$t/sans-time.sh"
-[ -z "$(manque_paquets "$k" "$c")" ] && [ "$(manque_paquets "$k" "$t/sans-time.sh")" = time ] \
-  && ok "CI queue: the runner installs every package compiler.sh refuses to build without" \
-  || ko "CI queue: compiler.sh would refuse for « $(manque_paquets "$k" "$c") », or this check is blind"
+grep -vx time "$a" > "$t/sans-time.txt"
+[ -z "$(manque_paquets "$k" "$a")" ] && [ "$(manque_paquets "$k" "$t/sans-time.txt")" = time ] \
+  && ok "CI queue: the workshop list holds every package compiler.sh refuses to build without" \
+  || ko "CI queue: compiler.sh would refuse for « $(manque_paquets "$k" "$a") », or this check is blind"
+# The native machine's refusal, EXECUTED: a fake pacman says which packages are missing.
+refus_natif() {  # $1 what `pacman -T` prints, $2 ATELIER
+  { echo "ATELIER=$2; pacman() { [ -z '$1' ] || echo '$1'; }"; grep '^\[ "$ATELIER" = natif \]' "$racine/tests/banc/assay/demarrer.sh"; echo 'echo started'; } > "$t/natif.sh"
+  (cd "$racine" && sh "$t/natif.sh" 2>&1)
+}
+has "$(refus_natif jq natif)" 'sudo pacman -S --needed jq' && ! has "$(refus_natif jq natif)" started \
+  && [ "$(refus_natif '' natif)" = started ] && [ "$(refus_natif jq wsl)" = started ] \
+  && ok "workshop: a native machine lacking a package is refused with its command" \
+  || ko "workshop: a native machine lacking a package is not told (demarrer.sh)"
 shm_large() { grep -v '^ *#' "$1" | grep -qE 'docker run .*--shm-size=[2-9]g'; }
 sed 's/ --shm-size=6g//' "$w" > "$t/petit.yml"
 shm_large "$w" && ! shm_large "$t/petit.yml" && ok "CI queue: /dev/shm holds the frozen VM" \

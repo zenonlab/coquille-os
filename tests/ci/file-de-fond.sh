@@ -27,10 +27,8 @@ export XDG_CACHE_HOME=/var/cache/file-de-fond
 mkdir -p "$XDG_CACHE_HOME/coquille/paquets" && chown -R 1000 "$XDG_CACHE_HOME"
 case ${1:-} in
 outils)
-  # 🛑 qemu-hw-display-virtio-gpu is named by NO dependency (pacman -Si, 11.1.4) and both other display packages need
-  # its module: without it QEMU dies of a segmentation fault, not one word (run 50953783411). Guard 190.
-  pacman -Syu --noconfirm --needed base-devel git rust arch-install-scripts qemu-base qemu-hw-display-virtio-gpu \
-    qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu-pci openbsd-netcat sshpass e2fsprogs gnupg > /dev/null
+  # The workshop's ONE list, the same a native Linux machine is asked for (demarrer.sh). Guard 190.
+  pacman -Syu --noconfirm --needed $(grep -v '^#' outils/paquets-atelier.txt) > /dev/null
   id -u 1000 > /dev/null 2>&1 || useradd -m -u 1000 constructeur
   git config --global --add safe.directory '*'
   rm -f outils/coquille-depot.asc
@@ -61,10 +59,7 @@ demarrer)
   [ $v = green ] ;;
 coquille)
   # The coquille package (`apercu` profile: the bench VM's), signed into the same throw-away repository: the bureau
-  # step installs it from there, as on the PC (vm_theme.sh, SigLevel Required). Libraries of its build only.
-  # `mold` and `time` are what compiler.sh refuses to build without (run 51025730725: « GNU time missing » at poses);
-  # guard 190 reads its refusals and asks for each of their packages here.
-  pacman -S --noconfirm --needed dbus libxkbcommon libpipewire fontconfig freetype2 mold time clang > /dev/null
+  # step installs it from there, as on the PC (vm_theme.sh, SigLevel Required).
   sh coquille/outils/paquet.sh apercu
   sh outils/depot-paquets.sh publier coquille ;;
 poses)

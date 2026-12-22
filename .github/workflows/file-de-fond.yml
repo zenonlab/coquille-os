@@ -26,7 +26,8 @@ permissions:
 jobs:
   queue:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Under distant.sh's own wait (3 h): the run ends first and says why.
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 — pinned 2026-12-04
         with:
@@ -68,7 +69,8 @@ jobs:
         timeout-minutes: 45
         run: docker exec -e GITHUB_ACTIONS=true arch sh /depot/tests/ci/file-de-fond.sh poses
       - name: bench line
-        timeout-minutes: 30
+        # The WHOLE queue in one line (assay C36): 100 routes at ~15 s of lane each, twice that on a slower machine.
+        timeout-minutes: 90
         if: inputs.run != ''
         env:
           LIGNE: ${{ inputs.run }}

@@ -1,0 +1,32 @@
+# THE WORKSHOP'S PACKAGES: what a Linux machine needs to build this OS and play its bench (one name per line). ONE list,
+# two readers: the CI runner installs it (tests/ci/file-de-fond.sh outils), a native Linux machine is refused by name
+# with the command to type when one is missing (tests/banc/assay/demarrer.sh). Never in paquets.txt: a PC that only USES
+# the OS has no need of a virtual machine monitor. Guard: tests/statique/190-file-de-fond-ci.sh.
+# Build: packages (makepkg), the coquille's libraries, its linker, and GNU time (compiler.sh refuses without both).
+base-devel
+git
+rust
+clang
+dbus
+fontconfig
+freetype2
+libpipewire
+libxkbcommon
+mold
+time
+# Coverage map of the routes (tests/banc/carte.sh: llvm-profdata, llvm-cov).
+llvm
+# Bench VM. 🛑 qemu-hw-display-virtio-gpu is named by NO dependency (pacman -Si, 11.1.4) and both other display packages
+# need its module: without it QEMU dies of a segmentation fault, not one word (run 50953783411).
+arch-install-scripts
+e2fsprogs
+gnupg
+openbsd-netcat
+qemu-base
+qemu-hw-display-virtio-gpu
+qemu-hw-display-virtio-gpu-pci
+qemu-hw-display-virtio-vga
+sshpass
+# Background queue sent to GitHub (tests/ci/distant.sh).
+curl
+jq
