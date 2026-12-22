@@ -7,6 +7,7 @@
 # The remote template (tests/ci/distant.sh) never sends a tree that is not HEAD's: UNKNOWN (3), named.
 # couvre: outils/image-banc.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
 # sabotage: the archive date written in image-banc.sh
+# sabotage: a concurrency group with cancel-in-progress in the workflow
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
 t=$(mktemp -d); : > "$t/disque.qcow2"
@@ -29,5 +30,17 @@ appelees=$(sed -n 's|.*tests/ci/file-de-fond[.]sh \([a-z]*\)$|\1|p' "$w" | sort 
 sortie=$(ASSAY_TREE=0000000000000000000000000000000000000000 sh "$racine/tests/ci/distant.sh" 'true' 2>&1); code=$?
 [ "$code" = 3 ] && has "$sortie" "is not HEAD's" && ok "remote template: a tree other than HEAD's is UNKNOWN, never sent" \
   || ko "remote template: a foreign tree was not refused as UNKNOWN (code $code: $sortie)"
+# Anchor of spec/Remote.tla: the run checks out the commit its caller published and prints it, the caller refuses
+# any other, and no concurrency group lets one dispatch end another caller's run.
+remote_run_plays_its_own_commit() {  # $1 workflow, $2 remote template
+  ! grep -q 'cancel-in-progress' "$1" && grep -qE 'ref: [$][{][{] *inputs[.]sha *[}][}]' "$1" \
+    && grep -q 'assay-remote-commit: ' "$1" && grep -q 'assay-remote-commit: [$]sha' "$2"
+}
+d=$racine/tests/ci/distant.sh
+remote_run_plays_its_own_commit "$w" "$d" && ok "remote: the run plays its caller's commit, never cancelled by another" \
+  || ko "remote: the run may play another commit or be cancelled by another dispatch (spec/Remote.tla)"
+sed 's/^permissions:/concurrency:\n  group: q\n  cancel-in-progress: true\npermissions:/' "$w" > "$t/annule.yml"
+remote_run_plays_its_own_commit "$t/annule.yml" "$d" && ko "remote guard BLIND to cancel-in-progress" \
+  || ok "remote guard seen red on cancel-in-progress"
 rm -rf "$t"
 exit $rouge

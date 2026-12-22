@@ -15,9 +15,12 @@ on:
         description: caller's id, read back by tests/ci/distant.sh
         required: false
         default: by-hand
-concurrency:
-  group: background-queue
-  cancel-in-progress: true
+      sha:
+        description: public commit to play, the one tests/ci/distant.sh published (empty = main, by hand)
+        required: false
+        default: ''
+# 🛑 No concurrency group: every run has its own machine, nothing is shared, and a group ends the run in progress or
+#    the one pending: a caller would lose its run to another caller's dispatch (spec/Remote.tla, RemoteCancel).
 permissions:
   contents: read
 jobs:
@@ -26,6 +29,11 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 — pinned 2026-12-04
+        with:
+          # The caller's commit, never main as it is now (spec/Remote.tla, RemoteFromMain); distant.sh reads it back.
+          ref: ${{ inputs.sha }}
+      - name: commit played
+        run: echo "assay-remote-commit: $(git rev-parse HEAD)"
       - name: Arch container, systemd as PID 1
         run: |
           test -c /dev/kvm

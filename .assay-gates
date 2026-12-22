@@ -47,3 +47,10 @@ machine-path qt6ct.conf covered absolute path rewritten by vm_theme.sh at instal
 # FLEET IP: Tailscale is SIMULATED with addresses of its block to prove remote desktop.
 fleet-ip coquille/src/remote_desktop.rs fixture CGNAT addresses of the simulated Tailscale peers in unit tests
 fleet-ip tests/vm/62-bureau-distance.sh fixture CGNAT addresses of the simulated Tailscale peers in the VM route
+concurrency-model coquille/outils/compiler.sh covered the build zone protocol is proven over every interleaving by tests/outils/zone-modele.py (guard 182)
+concurrency-model coquille/outils/chantier.sh covered the build zone protocol is proven over every interleaving by tests/outils/zone-modele.py (guard 182)
+concurrency-model vm_arreter.sh covered the VM stop protocol is proven over every interleaving by tests/outils/vm-modele.py (guard 184)
+concurrency-model vm_run.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
+concurrency-model vm_coquille.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
+concurrency-model vm_emballage.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
+concurrency-model vm_capture.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)

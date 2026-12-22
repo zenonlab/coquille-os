@@ -23,14 +23,18 @@ s=$(dirname "$(cle_depot)")/github-zenonlab-coquille-os.env
 [ -n "${COQUILLE_OS_ZENONLAB_PAT:-}" ] || inconnu "COQUILLE_OS_ZENONLAB_PAT missing in the secrets file"
 m=$(mktemp); trap 's=$?; set +e; rm -f "$m"; exit $s' EXIT
 printf 'Bench remote run\n' > "$m"
-sh outils/publier-public.sh "$m" > /dev/null || inconnu "publication refused (outils/publier-public.sh)"
+pub=$(sh outils/publier-public.sh "$m") || inconnu "publication refused (outils/publier-public.sh)"
+# 🛑 The run plays THIS commit, never `main` as it is when its machine starts: another publication may have moved it
+#    in between, and its verdict would be written for a tree it never played (spec/Remote.tla, RemoteFromMain).
+sha=$(printf '%s\n' "$pub" | sed -n 's/^public commit: \([0-9a-f]\{40\}\)$/\1/p')
+[ -n "$sha" ] || inconnu "the publication named no commit"
 api=https://api.github.com/repos/zenonlab/coquille-os
 appel() { curl -fsSL -H @/dev/fd/3 -H 'Accept: application/vnd.github+json' "$@" 3<<EOF
 Authorization: Bearer $COQUILLE_OS_ZENONLAB_PAT
 EOF
 }
 id=$(cat /proc/sys/kernel/random/uuid)
-corps=$(jq -nc --arg l "$ligne" --arg i "$id" '{ref:"main",inputs:{run:$l,id:$i}}')
+corps=$(jq -nc --arg l "$ligne" --arg i "$id" --arg s "$sha" '{ref:"main",inputs:{run:$l,id:$i,sha:$s}}')
 appel -X POST "$api/actions/workflows/file-de-fond.yml/dispatches" -d "$corps" > /dev/null || inconnu "dispatch refused"
 t0=$(date +%s); run=
 until [ -n "$run" ]; do
@@ -46,6 +50,7 @@ done
 job=$(appel "$api/actions/runs/$run/jobs" | jq -r '.jobs[0].id')
 appel "$api/actions/jobs/$job/logs" | sed 's/^[0-9TZ:.-]* //' | tr -d '\r' > "$m" || inconnu "log of run $run unreadable"
 grep -q '^assay-remote-begin$' "$m" || inconnu "run $run ended before the line ran: $(grep -m1 '##\[error\]' "$m")"
+grep -qx "assay-remote-commit: $sha" "$m" || inconnu "run $run did not play the published commit $sha"
 sed -n '/^assay-remote-begin$/,/^assay-remote-exit: /p' "$m" | sed '1d;$d'
 code=$(sed -n 's/^assay-remote-exit: \([0-9]*\)$/\1/p' "$m")
 [ -n "$code" ] || inconnu "run $run: no exit code of the line"

@@ -40,9 +40,11 @@ parent=""
 if git ls-remote --exit-code -q "$url" refs/heads/main > /dev/null 2>&1; then
   git fetch -q "$url" main
   parent=$(git rev-parse FETCH_HEAD)
-  [ "$(git rev-parse "$parent^{tree}")" = "$arbre" ] && { echo "public: nothing new (main already holds $arbre)"; exit 0; }
+  # `public commit:` = the commit that holds this tree (tests/ci/distant.sh makes its run check out exactly that one).
+  [ "$(git rev-parse "$parent^{tree}")" = "$arbre" ] && { echo "public: nothing new (main already holds $arbre)"; echo "public commit: $parent"; exit 0; }
 fi
 export GIT_AUTHOR_NAME="Zenon Lab" GIT_AUTHOR_EMAIL="$COQUILLE_OS_AUTHOR_EMAIL" GIT_COMMITTER_NAME="Zenon Lab" GIT_COMMITTER_EMAIL="$COQUILLE_OS_AUTHOR_EMAIL"
 commit=$(git commit-tree "$arbre" ${parent:+-p "$parent"} -F "$message")
 git push -q "$url" "$commit:refs/heads/main"
 echo "public: zenonlab/coquille-os main = $(echo "$commit" | cut -c1-7) (tree $arbre, without: $(echo $prives))"
+echo "public commit: $commit"
