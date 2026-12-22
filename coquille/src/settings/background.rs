@@ -269,7 +269,7 @@ pub fn main() -> i32 {
         return 1;
     }
     eprintln!("coquille diaporama: {}", n.display());
-    match coquille_foundation::core::signals_renders(&mut std::process::Command::new("sh")).arg(h.join(SCRIPT)).arg(&n).status() {
+    match coquille_foundation::launching::signals_renders(&mut std::process::Command::new("sh")).arg(h.join(SCRIPT)).arg(&n).status() {
         Ok(s) => s.code().unwrap_or(1),
         Err(e) => {
             eprintln!("coquille diaporama: fond.sh: {e}");

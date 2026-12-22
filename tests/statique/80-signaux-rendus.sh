@@ -1,6 +1,6 @@
 # STARTED PROGRAMME = EMPTY SIGNAL MASK (02/12/2026). The coquille BLOCKS SIGTERM (signalfd, bounded stop) and a child
 # inherits the mask at exec: orca started with SigBlk 0x4000 ignored `pkill -TERM` (route 49 RED). std::process does
-# NOT reset it. Every `Command::new` of the coquille MUST go through `noyau::signals_renders`.
+# NOT reset it. Every `Command::new` of the coquille MUST go through `launching::signals_renders`.
 # TYPED exceptions (closed list): essai = test code that never runs in the coquille in service.
 # couvre: coquille/src coquille/crates
 # sabotage: a bare Command::new added in a piece ; a dead exception

@@ -10,9 +10,6 @@ use std::collections::HashMap;
 
 use crate::bus::dbus::Value;
 
-pub const DEST: &str = "org.freedesktop.systemd1";
-pub const PATH: &str = "/org/freedesktop/systemd1";
-pub const IFACE: &str = "org.freedesktop.systemd1.Manager";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Place {

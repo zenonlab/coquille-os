@@ -17,6 +17,7 @@
 //! - Coordinates: RELATIVE to the window for every `coord_type` (Wayland gives a client no place on the screen;
 //!   same limit as GTK 4). Said, never guessed.
 
+use crate::bus::names::{ERROR_INVALID_ARGS, ERROR_UNKNOWN_METHOD, ERROR_UNKNOWN_OBJECT, ERROR_UNKNOWN_PROPERTY, PROPERTIES};
 use crate::tr;
 use crate::bus::Value;
 use crate::targets::{Target, Genre};
@@ -31,10 +32,6 @@ pub const APPLICATION: &str = "org.a11y.atspi.Application";
 pub const COMPONENT: &str = "org.a11y.atspi.Component";
 pub const ACTION: &str = "org.a11y.atspi.Action";
 pub const TEXT_EDITABLE: &str = "org.a11y.atspi.EditableText";
-pub const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
-pub const OBJECT_UNKNOWN: &str = "org.freedesktop.DBus.Error.UnknownObject";
-pub const METHOD_UNKNOWN: &str = "org.freedesktop.DBus.Error.UnknownMethod";
-pub const PROPERTY_UNKNOWN: &str = "org.freedesktop.DBus.Error.UnknownProperty";
 
 /// Roles (AtspiRole) and states (AtspiStateType, bit n of word n/32) read in the official doc.
 const ROLE_APPLICATION: u32 = 75;
@@ -238,7 +235,7 @@ const PROPERTIES_KNOWN: [(&str, &str); 13] = [
 pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &str, args: &[Value]) -> Suite {
     use Value::*;
     if !exists(a, o) {
-        return Suite::Error(OBJECT_UNKNOWN, format!("{}: element gone (tree changed)", path(o)));
+        return Suite::Error(ERROR_UNKNOWN_OBJECT, format!("{}: element gone (tree changed)", path(o)));
     }
     let arg_s = |i: usize| args.get(i).and_then(Value::string).unwrap_or("");
     let arg_i = |i: usize| match args.get(i) {
@@ -248,12 +245,12 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
     };
     let v = |x: Vec<Value>| Suite::Values(x);
     if !(iface == PROPERTIES || interfaces(a, o).contains(&iface)) {
-        return Suite::Error(METHOD_UNKNOWN, format!("{iface} missing on {}", path(o)));
+        return Suite::Error(ERROR_UNKNOWN_METHOD, format!("{iface} missing on {}", path(o)));
     }
     match (iface, member) {
         (PROPERTIES, "Get") => match property(a, me, id, o, arg_s(0), arg_s(1)) {
             Some(p) => v(vec![Variant(Box::new(p))]),
-            None => Suite::Error(PROPERTY_UNKNOWN, format!("{}.{}", arg_s(0), arg_s(1))),
+            None => Suite::Error(ERROR_UNKNOWN_PROPERTY, format!("{}.{}", arg_s(0), arg_s(1))),
         },
         (PROPERTIES, "GetAll") => {
             let i = arg_s(0);
@@ -267,15 +264,15 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
         (PROPERTIES, "Set") if o == Object::Root && arg_s(0) == APPLICATION && arg_s(1) == "Id" => match args.get(2) {
             Some(Variant(b)) => match **b {
                 I32(n) => Suite::SetId(n),
-                _ => Suite::Error("org.freedesktop.DBus.Error.InvalidArgs", "Id: integer expected".into()),
+                _ => Suite::Error(ERROR_INVALID_ARGS, "Id: integer expected".into()),
             },
-            _ => Suite::Error("org.freedesktop.DBus.Error.InvalidArgs", "Id: variant expected".into()),
+            _ => Suite::Error(ERROR_INVALID_ARGS, "Id: variant expected".into()),
         },
-        (PROPERTIES, _) => Suite::Error(METHOD_UNKNOWN, format!("Properties.{member}")),
+        (PROPERTIES, _) => Suite::Error(ERROR_UNKNOWN_METHOD, format!("Properties.{member}")),
         (ACCESSIBLE, "GetChildren") => v(vec![Array("(so)".into(), children(a, o).into_iter().map(|e| reference(me, e)).collect())]),
         (ACCESSIBLE, "GetChildAtIndex") => match children(a, o).get(arg_i(0).max(0) as usize).filter(|_| arg_i(0) >= 0) {
             Some(e) => v(vec![reference(me, *e)]),
-            None => Suite::Error("org.freedesktop.DBus.Error.InvalidArgs", format!("no child {}", arg_i(0))),
+            None => Suite::Error(ERROR_INVALID_ARGS, format!("no child {}", arg_i(0))),
         },
         (ACCESSIBLE, "GetIndexInParent") => v(vec![I32(match o {
             Object::Root => -1,
@@ -368,7 +365,7 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
         // Published contract, not done: « false » tells the client nothing changed (never a silent error).
         (TEXT_EDITABLE, "InsertText" | "CutText" | "DeleteText" | "PasteText") => v(vec![Boolean(false)]),
         (TEXT_EDITABLE, "CopyText") => v(vec![]),
-        _ => Suite::Error(METHOD_UNKNOWN, format!("{iface}.{member}")),
+        _ => Suite::Error(ERROR_UNKNOWN_METHOD, format!("{iface}.{member}")),
     }
 }
 
@@ -397,7 +394,7 @@ mod tests {
             Suite::Write { surface: IdSurface::for_test(1), x: 40.0, y: 25.0, name: "Recherche".into(), window: "coquille-lanceur".into(), text: "bonjour".into(), secret: false }
         );
         assert!(matches!(r(1, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Write { secret: true, .. }));
-        assert!(matches!(r(2, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Error(METHOD_UNKNOWN, _)));
+        assert!(matches!(r(2, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Error(ERROR_UNKNOWN_METHOD, _)));
         assert_eq!(r(0, TEXT_EDITABLE, "InsertText", &[Value::I32(0), Value::Str("x".into()), Value::I32(1)]), Suite::Values(vec![Value::Boolean(false)]));
     }
 
@@ -441,8 +438,8 @@ mod tests {
         let a = tree(vec![c]);
         let e = Object::Element(0, 0);
         assert_eq!(answer(&a, ":1.5", 0, e, ACCESSIBLE, "GetRole", &[]), Suite::Values(vec![Value::U32(ROLE_LABEL)]));
-        assert!(matches!(answer(&a, ":1.5", 0, e, ACTION, "DoAction", &[Value::I32(0)]), Suite::Error(METHOD_UNKNOWN, _)), "never activated");
-        assert!(matches!(answer(&a, ":1.5", 0, e, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Error(METHOD_UNKNOWN, _)), "never written");
+        assert!(matches!(answer(&a, ":1.5", 0, e, ACTION, "DoAction", &[Value::I32(0)]), Suite::Error(ERROR_UNKNOWN_METHOD, _)), "never activated");
+        assert!(matches!(answer(&a, ":1.5", 0, e, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Error(ERROR_UNKNOWN_METHOD, _)), "never written");
         assert_eq!(answer(&a, ":1.5", 0, e, ACCESSIBLE, "GetState", &[]), Suite::Values(vec![states(&[STATE_ENABLED, STATE_SENSITIVE, STATE_SHOWING, STATE_VISIBLE])]), "neither focusable nor editable");
     }
 
@@ -470,8 +467,8 @@ mod tests {
     #[test]
     fn gone_element_and_missing_interface_refused() {
         let a = reading();
-        assert!(matches!(answer(&a, ":1.5", 0, Object::Element(0, 9), ACCESSIBLE, "GetRole", &[]), Suite::Error(OBJECT_UNKNOWN, _)));
-        assert!(matches!(answer(&a, ":1.5", 0, Object::Window(0), ACTION, "DoAction", &[Value::I32(0)]), Suite::Error(METHOD_UNKNOWN, _)));
+        assert!(matches!(answer(&a, ":1.5", 0, Object::Element(0, 9), ACCESSIBLE, "GetRole", &[]), Suite::Error(ERROR_UNKNOWN_OBJECT, _)));
+        assert!(matches!(answer(&a, ":1.5", 0, Object::Window(0), ACTION, "DoAction", &[Value::I32(0)]), Suite::Error(ERROR_UNKNOWN_METHOD, _)));
     }
 
     #[test]

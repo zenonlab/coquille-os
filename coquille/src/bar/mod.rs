@@ -37,8 +37,7 @@ use slint::{ModelRc, VecModel};
 
 use crate::bus::dbus::{BusConnection, Message};
 use sound::DisplaySound;
-use crate::bus::hypr::common;
-use crate::bus::{Announcement, TOGGLE_DO_NOT_DISTURB, Event, EventHypr, WhichBus};
+use crate::bus::{hypr::common, names::DBUS, Announcement, TOGGLE_DO_NOT_DISTURB, Event, EventHypr, WhichBus};
 use crate::piece::prelude::*;
 use crate::bridge::spec::{Anchor, Keyboard, SurfaceLayer, Output, SpecSurface, Zone};
 
@@ -400,7 +399,7 @@ impl PieceBar {
     fn message_session(&mut self, ctx: &mut Context, m: &Message) {
         let Some(c) = session(ctx) else { return };
         let (mut music, mut icons, mut menu) = (false, false, false);
-        if m.member().as_deref() == Some("NameOwnerChanged") && m.interface().as_deref() == Some("org.freedesktop.DBus") {
+        if m.member().as_deref() == Some("NameOwnerChanged") && m.interface().as_deref() == Some(DBUS) {
             let a = m.arguments();
             let s = |i: usize| a.get(i).and_then(crate::bus::values::text).unwrap_or_default();
             music |= self.mpris.name_change(c, &s(0), &s(2));
@@ -547,7 +546,7 @@ impl Piece for PieceBar {
         // Each missing source is SAID and the bar goes on without it (never a missing bar for a bus).
         if let Some(c) = session(ctx) {
             let r = c
-                .add_rule("type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged'")
+                .add_rule(&format!("type='signal',sender='{DBUS}',interface='{DBUS}',member='NameOwnerChanged'"))
                 .and_then(|_| self.mpris.start(c))
                 .and_then(|_| self.tray.start(c));
             if let Err(e) = r {

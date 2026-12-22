@@ -9,6 +9,7 @@
 //! (`SpecWindow`: Settings panel), which Hyprland rounds without transparency. Window closed by the user
 //! (Super+Q) ⇒ hidden + `Event::WindowClosed` to the owning piece, never the program.
 
+mod events;
 pub mod keyboard;
 mod slots;
 #[allow(dead_code)] // published contract (see main.rs)
@@ -28,7 +29,7 @@ use smithay_client_toolkit::{
     dispatch2::Dispatch2,
     output::{OutputHandler, OutputState},
     reexports::{
-        calloop::{LoopHandle, RegistrationToken, timer::{TimeoutAction, Timer}},
+        calloop::RegistrationToken,
         client::{
             Connection, QueueHandle, WEnum,
             globals::GlobalList,
@@ -67,9 +68,11 @@ use smithay_client_toolkit::reexports::protocols::wp::{
 #[cfg(any(test, feature = "essais"))]
 pub mod preview;
 
-use crate::bus::{Address, Event};
-use crate::core::App;
-use crate::piece::NamePiece;
+use coquille_bus::File;
+use coquille_i18n as i18n;
+use coquille_ids::NamePiece;
+use coquille_memory as memory;
+use events::{DataScale, WithoutEvent};
 use keyboard::PlanKeyboard;
 use spec::{Keyboard, SurfaceLayer, FormatPixels, Output, SpecWindow, SpecSurface};
 
@@ -120,17 +123,7 @@ impl Platform for ShellPlatform {
     }
 }
 
-/// Handle of a surface (returned by `Context::create_surface`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-/// (slot, generation): an identifier kept after `destroy` never designates the next surface.
-pub struct IdSurface(usize, u32);
-
-#[cfg(test)]
-impl IdSurface {
-    pub fn for_test(i: usize) -> Self {
-        IdSurface(i, 0)
-    }
-}
+pub use coquille_ids::IdSurface;
 
 /// Surfaces whose handle was dropped this turn: the core destroys them at the end of its turn (`destroy_dropped`).
 type Dropped = Rc<RefCell<Vec<IdSurface>>>;
@@ -154,7 +147,7 @@ impl<C: ComponentHandle> Win<C> {
     /// TESTS: a component wrapped without a bridge (its drop hides it, nothing to destroy).
     #[cfg(any(test, feature = "essais"))]
     pub fn bare(component: C) -> Self {
-        Win { id: IdSurface(usize::MAX, 0), component, dropped: Rc::default() }
+        Win { id: IdSurface::new(usize::MAX, 0), component, dropped: Rc::default() }
     }
 }
 
@@ -359,6 +352,16 @@ impl CompositorWait {
     }
 }
 
+/// One tick of a timer the bridge asked for: the delay before the next one, `None` = over.
+pub type Tick = Box<dyn FnMut(&mut Bridge) -> Option<Duration>>;
+
+/// The ONLY thing the bridge asks of the loop, given by the core: so the bridge never knows who runs it (22/12/2026,
+/// the core's cycle cut; before, the bridge named the core's `App`).
+pub trait LoopTimers {
+    fn start(&self, delay: Duration, tick: Tick) -> Option<RegistrationToken>;
+    fn stop(&self, token: RegistrationToken);
+}
+
 pub struct Bridge {
     pub registry: RegistryState,
     pub seats: SeatState,
@@ -372,8 +375,10 @@ pub struct Bridge {
     management_scale: Option<WpFractionalScaleManagerV1>,
     cropper: Option<WpViewporter>,
     conn: Connection,
-    qh: QueueHandle<App>,
-    event_loop: LoopHandle<'static, App>,
+    qh: QueueHandle<Bridge>,
+    timers: Box<dyn LoopTimers>,
+    /// The core's queue: what the compositor says of a surface is told to the piece that owns it.
+    file: File,
     pointer: Option<ThemedPointer>,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     plan: Option<PlanKeyboard>,
@@ -440,9 +445,10 @@ fn choose_language() {
 impl Bridge {
     pub fn new(
         globals: &GlobalList,
-        qh: &QueueHandle<App>,
+        qh: &QueueHandle<Bridge>,
         conn: Connection,
-        event_loop: LoopHandle<'static, App>,
+        timers: Box<dyn LoopTimers>,
+        file: File,
         last: Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>,
     ) -> Result<Self, String> {
         Ok(Bridge {
@@ -458,7 +464,8 @@ impl Bridge {
             cropper: globals.bind(qh, 1..=1, WithoutEvent).ok(),
             conn,
             qh: qh.clone(),
-            event_loop,
+            timers,
+            file,
             pointer: None,
             keyboard: None,
             plan: None,
@@ -519,7 +526,7 @@ impl Bridge {
             presented: Shown::Nothing,
             repaint_all: true,
         });
-        Ok(Win { id: IdSurface(i, g), component, dropped: self.dropped.clone() })
+        Ok(Win { id: IdSurface::new(i, g), component, dropped: self.dropped.clone() })
     }
 
     /// Builds a component and takes the software window `ShellPlatform` gave it (single copy for surfaces and views).
@@ -548,9 +555,9 @@ impl Bridge {
         id: IdSurface,
         factory: impl FnOnce() -> Result<C, slint::PlatformError>,
     ) -> ViewMade<C> {
-        let name = self.surfaces.get(id.0, id.1).ok_or("surface inconnue")?.decl.name().to_string();
+        let name = self.surfaces.get(id.slot(), id.generation()).ok_or("surface inconnue")?.decl.name().to_string();
         let (component, window) = self.instantiate_component(&name, factory)?;
-        let s = self.surfaces.get_mut(id.0, id.1).ok_or("surface inconnue")?;
+        let s = self.surfaces.get_mut(id.slot(), id.generation()).ok_or("surface inconnue")?;
         if s.views.is_empty() {
             s.views.push(s.window.clone());
         }
@@ -563,8 +570,8 @@ impl Bridge {
     /// PRESENTS view `k` in the surface: it receives size, scale, keyboard focus and every event; the view
     /// left drops what it drew (`release`). Already presented or unknown ⇒ nothing.
     pub fn present_view(&mut self, id: IdSurface, k: usize) {
-        let focused = self.focus_keyboard == Some(id.0);
-        let Some(s) = self.surfaces.get_mut(id.0, id.1) else { return };
+        let focused = self.focus_keyboard == Some(id.slot());
+        let Some(s) = self.surfaces.get_mut(id.slot(), id.generation()) else { return };
         let Some(new) = s.views.get(k).cloned() else { return };
         if Rc::ptr_eq(&new, &s.window) {
             return;
@@ -585,7 +592,7 @@ impl Bridge {
     }
 
     pub fn show(&mut self, id: IdSurface) -> Result<(), String> {
-        let s = self.surfaces.get(id.0, id.1).ok_or("surface inconnue")?;
+        let s = self.surfaces.get(id.slot(), id.generation()).ok_or("surface inconnue")?;
         if s.layer.is_some() {
             return Ok(());
         }
@@ -606,7 +613,7 @@ impl Bridge {
                 o
             }
         };
-        let s = &mut self.surfaces[id.0];
+        let s = &mut self.surfaces[id.slot()];
         let Declaration::SurfaceLayer(sp) = &s.decl else { return Ok(()) };
         let layer = match sp.layer {
             SurfaceLayer::Background => Layer::Background,
@@ -643,7 +650,7 @@ impl Bridge {
         // First commit WITHOUT buffer: the compositor answers with `configure`, then we paint.
         self.wait_compositor.ask(std::time::Instant::now());
         w.commit();
-        let s = &mut self.surfaces[id.0];
+        let s = &mut self.surfaces[id.slot()];
         (s.scale_wl, s.view) = habits;
         s.layer = Some(Role::Window(w));
         s.presented = Shown::Nothing;
@@ -655,7 +662,7 @@ impl Bridge {
     /// the compositor sends `configure` back and `setup` creates the buffer at the new size (repainted whole).
     /// Hidden ⇒ will count at the next `montrer`.
     pub fn adjust(&mut self, id: IdSurface, f: impl FnOnce(&mut SpecSurface)) -> Result<(), String> {
-        let s = self.surfaces.get_mut(id.0, id.1).ok_or("surface inconnue")?;
+        let s = self.surfaces.get_mut(id.slot(), id.generation()).ok_or("surface inconnue")?;
         let visible = s.layer.is_some();
         let Declaration::SurfaceLayer(sp) = &mut s.decl else {
             return Err(format!("'{}' is a normal window: its size is the compositor's", s.decl.name()));
@@ -675,7 +682,7 @@ impl Bridge {
     }
 
     pub fn hide(&mut self, id: IdSurface) {
-        if let Some(s) = self.surfaces.get_mut(id.0, id.1) {
+        if let Some(s) = self.surfaces.get_mut(id.slot(), id.generation()) {
             // Scale objects destroyed BEFORE the surface (protocol: otherwise fatal error of the compositor).
             if let Some(e) = s.scale_wl.take() {
                 e.destroy();
@@ -690,7 +697,7 @@ impl Bridge {
             s.height = 0;
             s.logic = (0, 0);
             release(&s.window);
-            if self.focus_keyboard == Some(id.0) {
+            if self.focus_keyboard == Some(id.slot()) {
                 self.focus_keyboard = None;
                 s.window.window().dispatch_event(WindowEvent::WindowActiveChanged(false));
             }
@@ -713,7 +720,7 @@ impl Bridge {
     /// (`show`), without it nothing would be given back. Stale identifier ⇒ nothing.
     fn destroy(&mut self, id: IdSurface) {
         self.hide(id);
-        if let Some(s) = self.surfaces.remove(id.0, id.1) {
+        if let Some(s) = self.surfaces.remove(id.slot(), id.generation()) {
             let mut all = s.views.clone();
             if all.is_empty() {
                 all.push(s.window.clone());
@@ -737,7 +744,7 @@ impl Bridge {
     /// never « done » on a click that fell into the void (the client retries). The hover is given back afterwards
     /// (`PointerExited`): the real pointer takes it back at its next move.
     pub fn activate(&self, id: IdSurface, x: f32, y: f32) -> bool {
-        let Some(s) = self.surfaces.get(id.0, id.1).filter(|s| s.layer.is_some()) else { return false };
+        let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };
         let w = s.window.window();
         let position = LogicalPosition::new(x, y);
         let taken = |e| matches!(w.dispatch_event_with_result(e), Ok(slint::platform::WindowEventDispatchResult::Accepted));
@@ -754,7 +761,7 @@ impl Bridge {
     /// True = the text was taken (or the field emptied if `texte` is empty).
     pub fn write(&self, id: IdSurface, text: &str) -> bool {
         use slint::platform::Key;
-        let Some(s) = self.surfaces.get(id.0, id.1).filter(|s| s.layer.is_some()) else { return false };
+        let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };
         let w = s.window.window();
         let taken = |e| matches!(w.dispatch_event_with_result(e), Ok(slint::platform::WindowEventDispatchResult::Accepted));
         let key = |t: slint::SharedString| {
@@ -784,14 +791,14 @@ impl Bridge {
 
     /// LOGICAL height of a visible surface (element outside the visible area ⇒ scroll before the click).
     pub fn height(&self, id: IdSurface) -> Option<f32> {
-        let s = self.surfaces.get(id.0, id.1).filter(|s| s.layer.is_some())?;
+        let s = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some())?;
         let w = s.window.window();
         Some(w.size().to_logical(w.scale_factor()).height)
     }
 
     /// Wheel at the point (x, y) of the surface, `dy` logical pixels (like the user). True = an element took it.
     pub fn scroll(&self, id: IdSurface, x: f32, y: f32, dy: f32) -> bool {
-        let Some(s) = self.surfaces.get(id.0, id.1).filter(|s| s.layer.is_some()) else { return false };
+        let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };
         let w = s.window.window();
         let position = LogicalPosition::new(x, y);
         let _ = w.dispatch_event_with_result(WindowEvent::PointerMoved { position });
@@ -820,7 +827,7 @@ impl Bridge {
 
     #[allow(dead_code)] // contract published through Contexte::visible
     pub fn visible(&self, id: IdSurface) -> bool {
-        self.surfaces.get(id.0, id.1).is_some_and(|s| s.layer.is_some())
+        self.surfaces.get(id.slot(), id.generation()).is_some_and(|s| s.layer.is_some())
     }
 
     #[allow(dead_code)] // contract published through Contexte::ecrans
@@ -976,7 +983,7 @@ impl Bridge {
 
     fn stop_repetition(&mut self) {
         if let Some((_, token)) = self.repetition.take() {
-            self.event_loop.remove(token);
+            self.timers.stop(token);
         }
     }
 
@@ -995,16 +1002,13 @@ impl Bridge {
                 // `repeat_info`); it only exists while a key is HELD, and stops at release.
                 let interval = Duration::from_millis((1000 / by_second.max(1)) as u64);
                 let t = text.clone();
-                let token = self.event_loop.insert_source(Timer::from_duration(Duration::from_millis(delay.max(0) as u64)), move |_, _, app: &mut App| {
-                    match app.bridge.focus_keyboard {
-                        Some(i) => {
-                            app.bridge.surfaces[i].window.window().dispatch_event(WindowEvent::KeyPressRepeated { text: t.clone().into() });
-                            TimeoutAction::ToDuration(interval)
-                        }
-                        None => TimeoutAction::Drop,
-                    }
+                let tick: Tick = Box::new(move |bridge| {
+                    let i = bridge.focus_keyboard?;
+                    bridge.surfaces[i].window.window().dispatch_event(WindowEvent::KeyPressRepeated { text: t.clone().into() });
+                    Some(interval)
                 });
-                if let Ok(j) = token {
+                let token = self.timers.start(Duration::from_millis(delay.max(0) as u64), tick);
+                if let Some(j) = token {
                     self.repetition = Some((evdev, j));
                 }
             }
@@ -1022,260 +1026,12 @@ fn dress(
     management: Option<&WpFractionalScaleManagerV1>,
     cropper: Option<&WpViewporter>,
     surface: &wl_surface::WlSurface,
-    qh: &QueueHandle<App>,
+    qh: &QueueHandle<Bridge>,
 ) -> (Option<WpFractionalScaleV1>, Option<WpViewport>) {
     // 🛑 Fractional ONLY with the viewporter: a 1.5 scale without `wp_viewport` cannot be presented.
     let Some(r) = cropper else { return (None, None) };
     (management.map(|g| g.get_fractional_scale(surface, qh, DataScale(surface.clone()))), Some(r.get_viewport(surface, qh, WithoutEvent)))
 }
-
-/// Wayland objects without events (scale manager, viewporter and viewport of a surface).
-pub struct WithoutEvent;
-
-impl Dispatch2<WpFractionalScaleManagerV1, App> for WithoutEvent {
-    fn event(&self, _: &mut App, _: &WpFractionalScaleManagerV1, _: wp_fractional_scale_manager_v1::Event, _: &Connection, _: &QueueHandle<App>) {}
-}
-impl Dispatch2<WpViewporter, App> for WithoutEvent {
-    fn event(&self, _: &mut App, _: &WpViewporter, _: wp_viewporter::Event, _: &Connection, _: &QueueHandle<App>) {}
-}
-impl Dispatch2<WpViewport, App> for WithoutEvent {
-    fn event(&self, _: &mut App, _: &WpViewport, _: wp_viewport::Event, _: &Connection, _: &QueueHandle<App>) {}
-}
-
-/// Preferred scale sent by the compositor for ONE surface (the one it carries).
-pub struct DataScale(wl_surface::WlSurface);
-
-impl Dispatch2<WpFractionalScaleV1, App> for DataScale {
-    fn event(&self, app: &mut App, _: &WpFractionalScaleV1, ev: wp_fractional_scale_v1::Event, _: &Connection, _: &QueueHandle<App>) {
-        if let wp_fractional_scale_v1::Event::PreferredScale { scale } = ev {
-            app.bridge.change_scale(&self.0, scale);
-        }
-    }
-}
-
-/// Keyboard data (wl_keyboard), handled here and not by SCTK (its keyboard feature pulls the xkbcommon crate).
-pub struct DataKeyboard;
-
-impl Dispatch2<wl_keyboard::WlKeyboard, App> for DataKeyboard {
-    fn event(&self, app: &mut App, _: &wl_keyboard::WlKeyboard, ev: wl_keyboard::Event, _: &Connection, _: &QueueHandle<App>) {
-        let p = &mut app.bridge;
-        match ev {
-            wl_keyboard::Event::Keymap { format: WEnum::Value(wl_keyboard::KeymapFormat::XkbV1), fd, size } => match PlanKeyboard::from_fd(fd, size) {
-                Ok(plan) => p.plan = Some(plan),
-                Err(e) => eprintln!("coquille: {e}"),
-            },
-            wl_keyboard::Event::Enter { surface, .. } => {
-                p.focus_keyboard = p.index(&surface);
-                if let Some(i) = p.focus_keyboard {
-                    p.surfaces[i].window.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
-                }
-            }
-            wl_keyboard::Event::Leave { .. } => {
-                let mut left = None;
-                if let Some(i) = p.focus_keyboard.take() {
-                    p.surfaces[i].window.window().dispatch_event(WindowEvent::WindowActiveChanged(false));
-                    // NORMAL window still shown that loses the keyboard ⇒ its piece knows it (transient panel closed).
-                    // ⚠️ A surface hidden by the piece itself has already emptied `focus_keyboard` (`hide`): nothing is
-                    // sent for it (no loop close ⇒ left ⇒ close).
-                    if matches!(p.surfaces[i].decl, Declaration::Window(_)) && p.surfaces[i].layer.is_some() {
-                        left = Some((p.surfaces[i].piece, IdSurface(i, p.surfaces.generation(i))));
-                    }
-                }
-                p.stop_repetition();
-                if let Some((piece, id)) = left {
-                    app.core.file.push(Address::Piece(piece), Event::WindowLeft(id));
-                }
-            }
-            wl_keyboard::Event::Key { key, state, .. } => {
-                p.key(key, state == WEnum::Value(wl_keyboard::KeyState::Pressed));
-            }
-            wl_keyboard::Event::Modifiers { mods_depressed, mods_latched, mods_locked, group, .. } => {
-                if let Some(plan) = p.plan.as_mut() {
-                    plan.modifiers(mods_depressed, mods_latched, mods_locked, group);
-                }
-            }
-            wl_keyboard::Event::RepeatInfo { rate, delay } => p.cadence = (rate, delay),
-            _ => {}
-        }
-    }
-}
-
-impl App {
-    /// The compositor closed surface `i` (a layer or a window): hidden, never the whole program, and its piece
-    /// told through `WindowClosed`. ONE door for both handlers (guard 90 found the two copies on 07/12/2026).
-    fn closed_by_compositor(&mut self, i: usize) {
-        let piece = self.bridge.surfaces[i].piece;
-        let id = IdSurface(i, self.bridge.surfaces.generation(i));
-        self.bridge.hide(id);
-        self.core.file.push(Address::Piece(piece), Event::WindowClosed(id));
-    }
-}
-
-impl LayerShellHandler for App {
-    /// The compositor closed the surface (screen removed...): it is hidden, never the whole program, and the
-    /// owning piece KNOWS it (`WindowClosed`). 🛑 Without this message, the bar still believed it served the removed
-    /// screen and never came back when plugged again (route 22-ecrans RED on 29/11).
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
-        if let Some(i) = self.bridge.index(layer.wl_surface()) {
-            eprintln!("coquille: surface « {} » closed by the compositor", self.bridge.surfaces[i].decl.name());
-            self.closed_by_compositor(i);
-        }
-    }
-
-    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, c: LayerSurfaceConfigure, _: u32) {
-        self.bridge.wait_compositor.answered(std::time::Instant::now());
-        if let Some(i) = self.bridge.index(layer.wl_surface()) {
-            self.bridge.setup(i, c.new_size.0, c.new_size.1);
-        }
-    }
-}
-
-impl WindowHandler for App {
-    /// Close asked (Super+Q): the window is HIDDEN (buffer given back), the component kept, and the owning
-    /// piece knows it (`WindowClosed`) to cancel what was waiting for the user (D-Bus agents...).
-    fn request_close(&mut self, _: &Connection, _: &QueueHandle<Self>, w: &Window) {
-        if let Some(i) = self.bridge.index(w.wl_surface()) {
-            self.closed_by_compositor(i);
-        }
-    }
-
-    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, w: &Window, c: WindowConfigure, _: u32) {
-        self.bridge.wait_compositor.answered(std::time::Instant::now());
-        if let Some(i) = self.bridge.index(w.wl_surface()) {
-            let (l, h) = match &self.bridge.surfaces[i].decl {
-                Declaration::Window(f) => size_window(c.new_size, (f.width, f.height)),
-                Declaration::SurfaceLayer(_) => return,
-            };
-            self.bridge.setup(i, l, h);
-        }
-    }
-}
-
-/// Size retained for a window: the compositor's if it is given, otherwise the declared size (protocol:
-/// « no size = up to the client »). PURE function (tested).
-fn size_window(proposed: (Option<std::num::NonZeroU32>, Option<std::num::NonZeroU32>), declared: (u32, u32)) -> (u32, u32) {
-    (proposed.0.map_or(declared.0, |v| v.get()), proposed.1.map_or(declared.1, |v| v.get()))
-}
-
-impl CompositorHandler for App {
-    /// WHOLE scale of the compositor: only for a surface without fractional scale (which is exact:
-    /// Hyprland also sends 2 for a screen at 150 %, to ignore).
-    fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, ws: &wl_surface::WlSurface, factor: i32) {
-        let fractional = self.bridge.index(ws).is_some_and(|i| self.bridge.surfaces[i].scale_wl.is_some());
-        if !fractional && factor > 0 {
-            self.bridge.change_scale(ws, factor as u32 * 120);
-        }
-    }
-    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
-    /// Image displayed during an animation: the loop wakes up and `draw_all` paints the next step.
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
-    fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
-}
-
-impl OutputHandler for App {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.bridge.exited
-    }
-    // Screen plugged, removed or renamed ⇒ the pieces read `screens()` again (bar on each screen).
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, o: wl_output::WlOutput) {
-        eprintln!("coquille: Wayland output added: {:?}", self.bridge.exited.info(&o).and_then(|i| i.name));
-        self.core.file.push(Address::All, Event::ScreensChanges);
-    }
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
-        self.core.file.push(Address::All, Event::ScreensChanges);
-    }
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, o: wl_output::WlOutput) {
-        eprintln!("coquille: Wayland output removed: {:?}", self.bridge.exited.info(&o).and_then(|i| i.name));
-        self.core.file.push(Address::All, Event::ScreensChanges);
-    }
-}
-
-impl SeatHandler for App {
-    fn seat_state(&mut self) -> &mut SeatState {
-        &mut self.bridge.seats
-    }
-    fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-    fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
-        let p = &mut self.bridge;
-        if cap == Capability::Pointer && p.pointer.is_none() {
-            let surface = p.compositor.create_surface(qh);
-            p.pointer = p.seats.get_pointer_with_theme::<_, ()>(qh, &seat, p.shm.wl_shm(), surface, ThemeSpec::System).ok();
-        }
-        if cap == Capability::Keyboard && p.keyboard.is_none() {
-            p.keyboard = Some(seat.get_keyboard(qh, DataKeyboard));
-        }
-    }
-    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat, cap: Capability) {
-        if cap == Capability::Pointer {
-            self.bridge.pointer = None;
-        }
-        if cap == Capability::Keyboard {
-            if let Some(k) = self.bridge.keyboard.take() {
-                k.release();
-            }
-            self.bridge.stop_repetition();
-        }
-    }
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-}
-
-impl PointerHandler for App {
-    fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_pointer::WlPointer, events: &[PointerEvent]) {
-        let p = &mut self.bridge;
-        for ev in events {
-            if matches!(ev.kind, PointerEventKind::Enter { .. }) {
-                if let Some(ptr) = &p.pointer {
-                    let _ = ptr.set_cursor(&p.conn, CursorIcon::Default);
-                }
-            }
-            let Some(i) = p.index(&ev.surface) else { continue };
-            let position = LogicalPosition::new(ev.position.0 as f32, ev.position.1 as f32);
-            let mouse_button = |b: u32| match b {
-                0x110 => Some(PointerEventButton::Left),
-                0x111 => Some(PointerEventButton::Right),
-                0x112 => Some(PointerEventButton::Middle),
-                _ => None,
-            };
-            let event = match ev.kind {
-                PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => WindowEvent::PointerMoved { position },
-                PointerEventKind::Leave { .. } => WindowEvent::PointerExited,
-                PointerEventKind::Press { button, .. } => match mouse_button(button) {
-                    Some(button) => WindowEvent::PointerPressed { position, button },
-                    None => continue,
-                },
-                PointerEventKind::Release { button, .. } => match mouse_button(button) {
-                    Some(button) => WindowEvent::PointerReleased { position, button },
-                    None => continue,
-                },
-                // Wheel: Wayland counts positive downwards, Slint positive = content going down.
-                PointerEventKind::Axis { horizontal, vertical, .. } => WindowEvent::PointerScrolled {
-                    position,
-                    delta_x: -horizontal.absolute as f32,
-                    delta_y: -vertical.absolute as f32,
-                },
-            };
-            let _ = p.surfaces[i].window.window().dispatch_event_with_result(event);
-        }
-    }
-}
-
-impl ShmHandler for App {
-    fn shm_state(&mut self) -> &mut Shm {
-        &mut self.bridge.shm
-    }
-}
-
-smithay_client_toolkit::delegate_registry!(App);
-
-impl ProvidesRegistryState for App {
-    fn registry(&mut self) -> &mut RegistryState {
-        &mut self.bridge.registry
-    }
-    registry_handlers![OutputState, SeatState];
-}
-
-smithay_client_toolkit::delegate_dispatch2!(App);
 
 #[cfg(test)]
 mod tests {
@@ -1294,6 +1050,7 @@ mod tests {
         assert_eq!(w.waited, Some(ms(9)), "the first answer only");
     }
 
+    use super::events::size_window;
     use super::*;
     use std::num::NonZeroU32;
 

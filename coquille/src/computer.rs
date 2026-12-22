@@ -14,7 +14,8 @@
 //! SEPARATE process: the only place where a blocking D-Bus call is allowed (`BusConnection::call_blocking`, bounded to `DELAY_MS`).
 //! Bounded walk: `NODES_MAX` objects, `DEPTH_MAX` levels (a list of 10,000 files freezes nothing).
 
-use coquille_foundation::atspi::{ACCESSIBLE, ACTION, PROPERTIES, ROOT, REGISTRY, TEXT_EDITABLE};
+use coquille_foundation::bus::names::{A11Y_BUS, A11Y_BUS_PATH, COQUILLE, PROPERTIES, SETTINGS_PATH};
+use coquille_foundation::atspi::{ACCESSIBLE, ACTION, ROOT, REGISTRY, TEXT_EDITABLE};
 use coquille_foundation::bus::dbus::BusConnection;
 use coquille_foundation::bus::{Message, WhichBus, Value};
 
@@ -159,7 +160,7 @@ const SETTING_DELAY_MS: i32 = 25_000;
 /// ONE call to the Settings piece; its text answer, or its named refusal.
 fn setting(words: &[&str]) -> Result<String, String> {
     let s = BusConnection::open(WhichBus::Session).map_err(|e| format!("{NO_COQUILLE} (session bus: {e})"))?;
-    let mut m = Message::call("fr.coquille.Coquille", "/fr/coquille/Reglages", "fr.coquille.Reglages", "Reglage")?;
+    let mut m = Message::call(COQUILLE, SETTINGS_PATH, "fr.coquille.Reglages", "Reglage")?;
     m.add(&[Value::Array("s".into(), words.iter().map(|w| Value::Str((*w).into())).collect())])?;
     let r = s.call_blocking(&m, SETTING_DELAY_MS).map_err(|e| if e.contains("ServiceUnknown") || e.contains("NameHasNoOwner") { format!("{NO_COQUILLE} ({e})") } else { e })?;
     r.arguments().first().and_then(Value::string).map(str::to_string).ok_or_else(|| "empty answer".to_string())
@@ -167,7 +168,7 @@ fn setting(words: &[&str]) -> Result<String, String> {
 
 fn bus() -> Result<BusConnection, String> {
     let s = BusConnection::open(WhichBus::Session)?;
-    let r = s.call_blocking(&Message::call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress")?, DELAY_MS)?;
+    let r = s.call_blocking(&Message::call(A11Y_BUS, A11Y_BUS_PATH, A11Y_BUS, "GetAddress")?, DELAY_MS)?;
     let a = r.arguments().first().and_then(Value::string).map(str::to_string).ok_or("accessibility bus address unreadable")?;
     BusConnection::open_address(&a)
 }
@@ -292,7 +293,7 @@ fn see(f: &str, file: &std::path::Path) -> Result<String, String> {
     use coquille_foundation::bus::hypr;
     let clients = hypr::windows().ok_or("Hyprland unreachable or windows unreadable (HYPRLAND_INSTANCE_SIGNATURE?)")?;
     let id = window_targeted(&clients, f)?;
-    let s = coquille_foundation::core::signals_renders(&mut std::process::Command::new("grim")).arg("-T").arg(&id).arg(file).output().map_err(|e| format!("grim: {e}"))?;
+    let s = coquille_foundation::launching::signals_renders(&mut std::process::Command::new("grim")).arg("-T").arg(&id).arg(file).output().map_err(|e| format!("grim: {e}"))?;
     if !s.status.success() {
         // The STATUS always said (30/11: empty « grim : » at the bench, unreadable cause: code or signal was missing).
         return Err(format!("grim ({}): {}", s.status, String::from_utf8_lossy(&s.stderr).trim()));

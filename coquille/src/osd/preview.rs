@@ -6,8 +6,7 @@ use crate::bridge::preview::render;
 #[test]
 #[ignore]
 fn preview_osd() {
-    let d = crate::preview_memory::folder().unwrap_or_else(|| "/mnt/r/tmp/apercu".into()).display().to_string();
-    std::fs::create_dir_all(&d).unwrap();
+    let d = crate::preview_memory::folder_by_hand();
     for (name, genre, pc, mute, active) in [("piece-notifs-jauge", 0, 45, false, false), ("piece-notifs-jauge-muet", 0, 45, true, false), ("piece-notifs-jauge-dnd", 1, 0, false, true)] {
         render(
             Gauge::new,

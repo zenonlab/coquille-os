@@ -12,6 +12,7 @@
 //! - Devices read again when the section opens and at each daemon signal while it is open;
 //!   RELEASED when the panel closes.
 
+use crate::bus::names::{DBUS, DBUS_PATH, ERROR_UNKNOWN_OBJECT, PROPERTIES};
 use std::time::{Duration, Instant};
 
 use coquille_foundation::{n_, tr, trf};
@@ -43,8 +44,6 @@ pub const IFACE_REQUEST: &str = "org.freedesktop.portal.Request";
 pub const CAP_SEND: usize = 32;
 /// Label of the chooser's confirm button (`accept_label`).
 pub const BUTTON_SEND: &str = n_!("Send");
-const PROPS: &str = "org.freedesktop.DBus.Properties";
-const DBUS: &str = "org.freedesktop.DBus";
 /// Devices shown at most (bounded memory; a network has 1 or 2).
 pub const CAP_DEVICES: usize = 16;
 const CAP_WAITS: usize = 64;
@@ -224,7 +223,7 @@ pub const NE_ANSWERS_STEP: &str = n_!("The linked phone is not responding.");
 fn error_a_say(a: &Wait, name: &str) -> Option<String> {
     Some(match a {
         Wait::Battery(_) => return None,
-        Wait::List if name == "org.freedesktop.DBus.Error.UnknownObject" => return None,
+        Wait::List if name == ERROR_UNKNOWN_OBJECT => return None,
         Wait::Startup => tr!("KDE Connect did not start (kdeconnect package installed?).").into(),
         Wait::Choice => tr!("The file chooser does not open (desktop portal missing).").into(),
         Wait::Action("shareUrls") => tr!("The phone did not receive the files.").into(),
@@ -321,7 +320,7 @@ impl Phone {
         self.lost = false;
         self.searches = 0;
         let args = [Value::Str(SERVICE.into()), Value::U32(0)];
-        self.call(ctx, DBUS, "/org/freedesktop/DBus", DBUS, "StartServiceByName", &args, Wait::Startup);
+        self.call(ctx, DBUS, DBUS_PATH, DBUS, "StartServiceByName", &args, Wait::Startup);
     }
 
     /// On / Off button: writes the choice (atomic), then starts or stops the daemon.
@@ -345,7 +344,7 @@ impl Phone {
     /// ONLY stop door of the daemon: asks the bus for the process that holds its name, then SIGTERM (reply `Pid`).
     fn stop_daemon(&mut self, ctx: &mut Context) {
         let args = [Value::Str(SERVICE.into())];
-        self.call(ctx, DBUS, "/org/freedesktop/DBus", DBUS, "GetConnectionUnixProcessID", &args, Wait::Pid);
+        self.call(ctx, DBUS, DBUS_PATH, DBUS, "GetConnectionUnixProcessID", &args, Wait::Pid);
     }
 
     /// Starts the SEARCH again (`forceOnNetworkChange`: the daemon announces itself again on the network; measured in the VM: a
@@ -547,9 +546,9 @@ impl Phone {
                 for id in ids {
                     let ch = path_device(&id);
                     let p = [Value::Str(IFACE_DEVICE.into())];
-                    self.call(ctx, SERVICE, &ch, PROPS, "GetAll", &p, Wait::Properties(id.clone()));
+                    self.call(ctx, SERVICE, &ch, PROPERTIES, "GetAll", &p, Wait::Properties(id.clone()));
                     let b = [Value::Str(IFACE_BATTERY.into())];
-                    self.call(ctx, SERVICE, &format!("{ch}/battery"), PROPS, "GetAll", &b, Wait::Battery(id));
+                    self.call(ctx, SERVICE, &format!("{ch}/battery"), PROPERTIES, "GetAll", &b, Wait::Battery(id));
                 }
                 if self.devices.is_empty() {
                     eprintln!("coquille: settings: phone: 0 device(s)");

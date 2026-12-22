@@ -963,7 +963,7 @@ mod tests {
 
     /// Variant names of `enum Action` (mod.rs), read from the SOURCE so a variant added later is seen.
     fn variants(source: &str) -> Vec<String> {
-        let body = source.split("\nenum Action {\n").nth(1).and_then(|b| b.split("\n}\n").next()).unwrap_or_default();
+        let body = source.split("enum Action {\n").nth(1).and_then(|b| b.split("\n}\n").next()).unwrap_or_default();
         body.lines()
             .map(str::trim)
             .filter(|l| l.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
@@ -1003,10 +1003,10 @@ mod tests {
     /// 🛑 Goal step 5: every setting of the OS is reachable by a key; what is not a setting says WHY, typed.
     #[test]
     fn every_action_has_a_key_or_a_typed_exception() {
-        let (actions, keys) = (include_str!("mod.rs"), include_str!("keys.rs"));
+        let (actions, keys) = (include_str!("messages.rs"), include_str!("keys.rs"));
         assert_eq!(judge(actions, keys), Vec::<String>::new());
         // Sabotages: a variant added without a key; an exception left after its variant is gone.
-        let added = actions.replacen("\nenum Action {\n", "\nenum Action {\n    NewSetting(bool),\n", 1);
+        let added = actions.replacen("enum Action {\n", "enum Action {\n    NewSetting(bool),\n", 1);
         assert!(judge(&added, keys).iter().any(|r| r.starts_with("NewSetting")), "guard blind to a variant without a key");
         let gone = actions.replacen("    BaTick,\n", "", 1);
         assert!(judge(&gone, keys).iter().any(|r| r.starts_with("BaTick")), "guard blind to a dead exception");

@@ -11,6 +11,7 @@ pub mod dbus;
 pub mod gpu;
 pub mod hypr;
 pub mod monitors;
+pub mod names;
 pub mod notifier;
 pub mod values;
 
@@ -22,7 +23,16 @@ use std::rc::Rc;
 pub use dbus::{Message, WhichBus, Value};
 pub use hypr::EventHypr;
 
-use crate::piece::NamePiece;
+use coquille_ids::{IdSurface, NamePiece};
+
+// Neighbouring bricks seen under `crate::`, as in the core.
+use coquille_hardware as hardware;
+use coquille_i18n as i18n;
+use coquille_i18n::{tr, trf};
+use coquille_json as json;
+use coquille_pw as pw;
+use coquille_settings_hypr as settings_hypr;
+use coquille_xdg as xdg;
 
 /// What a piece can receive.
 #[derive(Debug)]
@@ -48,11 +58,11 @@ pub enum Event {
     /// Surface of the piece CLOSED from outside, already HIDDEN by the core: normal window closed by the user
     /// (Super+Q) or layer surface closed by the compositor (display removed). Addressed to the owning piece (cancel
     /// what was waiting for the user, free the bar of the removed display). Each piece compares the id to its own.
-    WindowClosed(crate::bridge::IdSurface),
+    WindowClosed(IdSurface),
     /// Normal window of the piece that LOSES the keyboard (click elsewhere, other window activated): the compositor says so
     /// (`wl_keyboard.leave`), never guessed. Addressed to the owning piece: a transient panel (launcher,
     /// notification centre) closes there, like the Start menu; Settings ignores it (work window).
-    WindowLeft(crate::bridge::IdSurface),
+    WindowLeft(IdSurface),
     /// List of displays changed (display plugged, removed, or its name finally known): said by WAYLAND (`wl_output`), the
     /// only authority (a Hyprland event may arrive before the display on the Wayland side). BROADCAST; the list is read
     /// through `Context::screens()`.
@@ -158,11 +168,15 @@ impl File {
 /// the piece will receive at once (`Event::Internal`), with the `Context`, in the same pass of the loop.
 #[derive(Clone)]
 pub struct Sender {
-    pub(crate) file: File,
-    pub(crate) piece: NamePiece,
+    file: File,
+    piece: NamePiece,
 }
 
 impl Sender {
+    /// Handed by the core (`Context::sender`): the queue, and the piece that speaks.
+    pub fn new(file: File, piece: NamePiece) -> Self {
+        Sender { file, piece }
+    }
     /// Message to oneself (private type of the piece, read again by `downcast_ref`).
     pub fn send<T: Any>(&self, m: T) {
         self.file.push(Address::Piece(self.piece), Event::Internal(Box::new(m)));

@@ -10,7 +10,7 @@
 //!   the card goes first); none ⇒ `LIBGL_ALWAYS_SOFTWARE=true` (software OpenGL rendering; software Vulkan: known,
 //!   not done). Cost at rest: ZERO (file read when an application starts, nothing kept).
 //! - Cards driving a screen (`cards_with_screen`, connectors `cardN-*/status`): kept after the DESKTOP's card (Settings).
-//! PURE functions (tested): `read`, `write`, `choice_for`, `environnement`, `connector_card`; card names: brick `materiel` (only reader of pci.ids).
+//! PURE functions (tested): `read`, `write`, `choice_for`, `environnement`, `connector`; card names: brick `materiel` (only reader of pci.ids).
 
 use crate::trf;
 use std::path::PathBuf;
@@ -120,6 +120,37 @@ pub fn save(r: &Settings) -> Result<(), String> {
     std::fs::write(&t, write(r)).and_then(|_| std::fs::rename(&t, &p)).map_err(|e| format!("{} : {e}", p.display()))
 }
 
+/// The kernel's list of graphics cards and their connectors. ONE reader of its form: this file (dashboard, startup
+/// health and Settings each parsed it, 22/12/2026).
+pub const DRM: &str = "/sys/class/drm";
+
+/// The machine's cards as the kernel lists them: (`device` folder, its bus address), one per device, in `cardN` order.
+pub fn devices() -> Vec<(PathBuf, String)> {
+    let mut v: Vec<(u32, PathBuf, String)> = Vec::new();
+    for e in std::fs::read_dir(DRM).into_iter().flatten().flatten() {
+        let Some(n) = e.file_name().to_str().and_then(|n| n.strip_prefix("card")).and_then(|n| n.parse().ok()) else { continue };
+        let dev = e.path().join("device");
+        let Some(a) = std::fs::canonicalize(&dev).ok().and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned())) else { continue };
+        v.push((n, dev, a));
+    }
+    v.sort_by_key(|(n, _, _)| *n);
+    let mut seen = std::collections::HashSet::new();
+    v.into_iter().filter(|(_, _, a)| seen.insert(a.clone())).map(|(_, d, a)| (d, a)).collect()
+}
+
+/// The connectors with a screen plugged in NOW: (`card1`, `DP-2`), sorted.
+pub fn connected() -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = std::fs::read_dir(DRM)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| std::fs::read_to_string(e.path().join("status")).is_ok_and(|s| s.trim() == "connected"))
+        .filter_map(|e| connector(&e.file_name().to_string_lossy()).map(|(c, n)| (c.to_string(), n.to_string())))
+        .collect();
+    v.sort();
+    v
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Card {
     pub address: String,
@@ -129,22 +160,16 @@ pub struct Card {
 /// The machine's cards (one per PCI address, in `cardN` order).
 pub fn cards() -> Vec<Card> {
     let (ids, _) = crate::hardware::bases(std::path::Path::new("/"));
-    let mut v: Vec<(u32, Card)> = Vec::new();
-    let Ok(d) = std::fs::read_dir("/sys/class/drm") else { return Vec::new() };
-    for e in d.flatten() {
-        let n = e.file_name().to_string_lossy().into_owned();
-        let Some(num) = n.strip_prefix("card").and_then(|x| x.parse::<u32>().ok()) else { continue };
-        let dev = e.path().join("device");
-        let Some(address) = address_of(&dev) else { continue };
-        let read_id = |f: &str| std::fs::read_to_string(dev.join(f)).ok().map(|s| s.trim().trim_start_matches("0x").to_string()).unwrap_or_default();
-        let (ve, ap) = (read_id("vendor"), read_id("device"));
-        let name = crate::hardware::input(&ids, &ve, &ap).map(|e| crate::hardware::name_full(&e)).unwrap_or_else(|| trf!("Card {}:{}", ve, ap));
-        if !v.iter().any(|(_, c)| c.address == address) {
-            v.push((num, Card { address, name }));
-        }
-    }
-    v.sort_by_key(|(n, _)| *n);
-    v.into_iter().map(|(_, c)| c).collect()
+    devices()
+        .into_iter()
+        .filter(|(_, address)| address_valid(address))
+        .map(|(dev, address)| {
+            let read_id = |f: &str| std::fs::read_to_string(dev.join(f)).ok().map(|s| s.trim().trim_start_matches("0x").to_string()).unwrap_or_default();
+            let (ve, ap) = (read_id("vendor"), read_id("device"));
+            let name = crate::hardware::input(&ids, &ve, &ap).map(|e| crate::hardware::name_full(&e)).unwrap_or_else(|| trf!("Card {}:{}", ve, ap));
+            Card { address, name }
+        })
+        .collect()
 }
 
 /// PCI address of a card's `device` link (`/sys/class/drm/cardN/device`), followed to the end; None if not a PCI address.
@@ -152,28 +177,21 @@ fn address_of(dev: &std::path::Path) -> Option<String> {
     std::fs::canonicalize(dev).ok().and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned())).filter(|a| address_valid(a))
 }
 
-/// `card1-DP-2` (connector of card 1) ⇒ `card1`; `card1`, `renderD128`, `version` ⇒ None. Pure.
-pub fn connector_card(entry: &str) -> Option<&str> {
-    let (card, connector) = entry.split_once('-')?;
-    (card.len() > 4 && card.starts_with("card") && card[4..].bytes().all(|b| b.is_ascii_digit()) && !connector.is_empty()).then_some(card)
+/// `card1-DP-2` ⇒ (`card1`, `DP-2`); `card1`, `renderD128`, `version` ⇒ None (Hyprland gives a connector the
+/// same name). PURE.
+pub fn connector(entry: &str) -> Option<(&str, &str)> {
+    let (card, name) = entry.split_once('-')?;
+    (card.len() > 4 && card.starts_with("card") && card[4..].bytes().all(|b| b.is_ascii_digit()) && !name.is_empty()).then_some((card, name))
 }
 
 /// PCI addresses of the cards that drive a CONNECTED screen NOW (`/sys/class/drm/cardN-<connector>/status` = `connected`),
 /// read when Settings > Graphics cards opens, never at rest. Desktop's card (08/12/2026): each of them stays in
 /// `AQ_DRM_DEVICES` after the chosen card, otherwise its screens stay black (Hyprland wiki « Multi-GPU », read on 08/12/2026).
 pub fn cards_with_screen() -> Vec<String> {
-    let Ok(d) = std::fs::read_dir("/sys/class/drm") else { return Vec::new() };
     let mut v: Vec<String> = Vec::new();
-    for e in d.flatten() {
-        let n = e.file_name().to_string_lossy().into_owned();
-        let Some(card) = connector_card(&n) else { continue };
-        if !matches!(std::fs::read_to_string(e.path().join("status")), Ok(s) if s.trim() == "connected") {
-            continue;
-        }
-        if let Some(a) = address_of(&std::path::Path::new("/sys/class/drm").join(card).join("device")) {
-            if !v.contains(&a) {
-                v.push(a);
-            }
+    for (card, _) in connected() {
+        if let Some(a) = address_of(&std::path::Path::new(DRM).join(card).join("device")).filter(|a| !v.contains(a)) {
+            v.push(a);
         }
     }
     v
@@ -208,12 +226,14 @@ mod tests {
 
     #[test]
     fn connector_names_its_card() {
-        assert_eq!(connector_card("card1-DP-2"), Some("card1"));
-        assert_eq!(connector_card("card12-HDMI-A-1"), Some("card12"));
-        assert_eq!(connector_card("card1"), None, "the card itself is no connector");
-        assert_eq!(connector_card("renderD128"), None);
-        assert_eq!(connector_card("card-x"), None);
-        assert_eq!(connector_card("cardx-DP-1"), None);
-        assert_eq!(connector_card("card1-"), None);
+        assert_eq!(connector("card1-DP-2"), Some(("card1", "DP-2")));
+        assert_eq!(connector("card12-HDMI-A-1"), Some(("card12", "HDMI-A-1")));
+        assert_eq!(connector("card1"), None, "the card itself is no connector");
+        assert_eq!(connector("renderD128"), None);
+        assert_eq!(connector("card-x"), None);
+        assert_eq!(connector("cardx-DP-1"), None);
+        assert_eq!(connector("card1-"), None);
+        assert_eq!(connector("card1-Virtual-1"), Some(("card1", "Virtual-1")));
+        assert_eq!(connector("version"), None);
     }
 }

@@ -8,6 +8,7 @@
 //!   `SecondaryActivate`, right = its dbusmenu menu (or `ContextMenu` if it has none); `ItemIsMenu` ⇒ menu on left click.
 //! NO polling: everything arrives through received calls and signals. Models `Registry` and `NodeMenu` PURE and tested.
 
+use crate::bus::names::{ERROR_UNKNOWN_METHOD, ERROR_UNKNOWN_PROPERTY, INTROSPECTABLE, PROPERTIES};
 use std::collections::HashMap;
 
 use crate::bus::values::{boolean, strings, integer_large, inputs, nu, bytes, text};
@@ -19,7 +20,6 @@ const OBS_PATH: &str = "/StatusNotifierWatcher";
 const ITEM: &str = "org.kde.StatusNotifierItem";
 const ITEM_PATH: &str = "/StatusNotifierItem";
 const MENU: &str = "com.canonical.dbusmenu";
-const PROPS: &str = "org.freedesktop.DBus.Properties";
 /// Size of the tray icons (waybar: `icon-size: 16`).
 pub const SIZE: i32 = 16;
 
@@ -301,7 +301,7 @@ impl Tray {
             c.ask_name(&host)?;
             c.add_rule(&format!("type='signal',interface='{OBSERVER}'"))?;
             self.send(c, call(OBSERVER, OBS_PATH, OBSERVER, "RegisterStatusNotifierHost", &[Value::Str(host)]), None);
-            let get = call(OBSERVER, OBS_PATH, PROPS, "Get", &[Value::Str(OBSERVER.into()), Value::Str("RegisteredStatusNotifierItems".into())]);
+            let get = call(OBSERVER, OBS_PATH, PROPERTIES, "Get", &[Value::Str(OBSERVER.into()), Value::Str("RegisteredStatusNotifierItems".into())]);
             self.send(c, get, Some(Wait::ListObserver));
         }
         Ok(())
@@ -309,7 +309,7 @@ impl Tray {
 
     fn reread(&mut self, c: &BusConnection, key: &str) {
         let Some(i) = self.registry.items.iter().find(|i| i.key == key) else { return };
-        let m = call(&i.bus, &i.path, PROPS, "GetAll", &[Value::Str(ITEM.into())]);
+        let m = call(&i.bus, &i.path, PROPERTIES, "GetAll", &[Value::Str(ITEM.into())]);
         self.send(c, m, Some(Wait::Properties(key.to_string())));
     }
 
@@ -357,19 +357,19 @@ impl Tray {
                 self.signal(c, "StatusNotifierHostRegistered", &[]);
                 rep(&[])
             }
-            (Some(PROPS), Some("Get")) => match property(&s(1), self.registry.keys()) {
+            (Some(PROPERTIES), Some("Get")) => match property(&s(1), self.registry.keys()) {
                 Some(v) => rep(&[Value::Variant(Box::new(v))]),
-                None => m.error("org.freedesktop.DBus.Error.UnknownProperty", "unknown property"),
+                None => m.error(ERROR_UNKNOWN_PROPERTY, "unknown property"),
             },
-            (Some(PROPS), Some("GetAll")) => {
+            (Some(PROPERTIES), Some("GetAll")) => {
                 let e = ["RegisteredStatusNotifierItems", "IsStatusNotifierHostRegistered", "ProtocolVersion"]
                     .into_iter()
                     .filter_map(|n| Some((Value::Str(n.into()), Value::Variant(Box::new(property(n, self.registry.keys())?)))))
                     .collect();
                 rep(&[Value::Dict("s".into(), "v".into(), e)])
             }
-            (Some("org.freedesktop.DBus.Introspectable"), Some("Introspect")) => rep(&[Value::Str(INTROSPECTION.into())]),
-            _ => m.error("org.freedesktop.DBus.Error.UnknownMethod", "method unknown to the watcher"),
+            (Some(INTROSPECTABLE), Some("Introspect")) => rep(&[Value::Str(INTROSPECTION.into())]),
+            _ => m.error(ERROR_UNKNOWN_METHOD, "method unknown to the watcher"),
         };
         r.map_err(|e| eprintln!("coquille: bar: watcher reply: {e}")).ok()
     }

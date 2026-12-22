@@ -1,0 +1,14 @@
+# The names every layer of the core speaks (file src/ids.rs): which piece, which surface. No dependency.
+[package]
+name = "coquille-ids"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/ids.rs"
+
+[features]
+# Test tools, through coquille-foundation/essais.
+essais = []

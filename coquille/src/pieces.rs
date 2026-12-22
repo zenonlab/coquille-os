@@ -484,6 +484,64 @@ mod tests {
         assert!(traverse.is_empty(), "import of the capture piece outside it (go through the core): {traverse:?}");
     }
 
+    /// System names a line of production code writes WHOLE: a D-Bus name (`org.freedesktop.UPower`) or a path of at
+    /// least two folders (`/sys/class/drm`). PURE, for the guard and its sabotages.
+    fn system_names(code: &str) -> Vec<&str> {
+        let word = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b));
+        code.lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .flat_map(|l| l.split('"').skip(1))
+            .filter(|s| match s.strip_prefix('/') {
+                Some(p) => p.split('/').count() >= 2 && p.split('/').all(word),
+                None => ["org.", "net.", "com.", "fr."].iter().any(|d| s.starts_with(d)) && word(s) && s.split('.').all(|x| !x.is_empty()),
+            })
+            .collect()
+    }
+
+    /// The names two files write: (name, files). PURE.
+    fn written_twice(v: &[(String, String)]) -> Vec<(String, Vec<&str>)> {
+        let mut by: std::collections::BTreeMap<&str, std::collections::BTreeSet<&str>> = Default::default();
+        for (file, text) in v {
+            for n in system_names(production(text)) {
+                by.entry(n).or_default().insert(file);
+            }
+        }
+        by.into_iter().filter(|(_, f)| f.len() > 1).map(|(n, f)| (n.to_string(), f.into_iter().collect())).collect()
+    }
+
+    /// 🛑 ONE FACT, ONE FILE (22/12/2026, operator: never two sources that say the same thing): a system name two files
+    /// need lives in `bus/names.rs`, a reader two pieces need in the core (`pacman.rs`, `bus/gpu.rs`). Guard 90 sees
+    /// copied CODE, never a copied NAME: 38 names were written in 2 to 8 files.
+    #[test]
+    fn a_system_name_is_written_once() {
+        let v = sources();
+        let twice = written_twice(&v);
+        assert!(twice.is_empty(), "system name written in several files (import it from crate::bus::names): {twice:#?}");
+        let f = |n: &str, t: &str| (n.to_string(), t.to_string());
+        let bus = f("a.rs", "const A: &str = \"org.bluez.Device1\";");
+        assert_eq!(written_twice(&[bus.clone(), f("b.rs", "call(c, \"org.bluez.Device1\", x)")]).len(), 1, "sabotage: a bus name");
+        assert_eq!(written_twice(&[f("a.rs", "x(\"/sys/class/net\")"), f("b.rs", "y(\"/sys/class/net\")")]).len(), 1, "sabotage: a kernel path");
+        assert!(written_twice(&[bus.clone(), f("b.rs", "// \"org.bluez.Device1\"")]).is_empty(), "a comment is no copy");
+        assert!(written_twice(&[bus, f("b.rs", "#[cfg(test)]\nmod tests {\n x(\"org.bluez.Device1\")\n}")]).is_empty(), "a test is an oracle");
+        assert!(system_names("a(\"/dev/\"); b(\"/tmp\"); c(\"org.\")").is_empty(), "a prefix is no name");
+    }
+
+    /// Files outside the bridge that MAKE a surface identifier. PURE, for the guard and its sabotage.
+    fn surface_ids_forged(v: &[(String, String)]) -> Vec<&str> {
+        v.iter().filter(|(f, t)| f != "ids.rs" && !f.starts_with("bridge/") && production(t).contains("IdSurface::new(")).map(|(f, _)| f.as_str()).collect()
+    }
+
+    /// 🛑 A surface identifier comes from the bridge, never made elsewhere (22/12/2026: the type left the bridge for the
+    /// leaf crate `coquille-ids`, so its constructor became visible): a forged one would aim at somebody else's window.
+    #[test]
+    fn a_surface_id_comes_from_the_bridge() {
+        let forged = sources();
+        let forged = surface_ids_forged(&forged);
+        assert!(forged.is_empty(), "surface identifier made outside the bridge: {forged:?}");
+        let f = |n: &str| (n.to_string(), "let id = IdSurface::new(0, 1);".to_string());
+        assert_eq!(surface_ids_forged(&[f("dock/mod.rs"), f("bridge/mod.rs"), f("ids.rs")]), ["dock/mod.rs"], "sabotage: a piece forges one");
+    }
+
     /// Lines of production code that cap a collection BY HAND (a copy of `crate::capped`): a loop on a length, a
     /// `truncate` or a `remove(0)` on the piece's own state. PURE, for the guard and its sabotages.
     fn hand_caps(code: &str) -> Vec<String> {
@@ -536,16 +594,15 @@ mod tests {
         ];
         // `queue`: the event file, emptied by the core loop on every turn (`take` in core.rs). `checked`: the insert is
         // itself conditioned on the cap (refused once full). `consumed`: a builder returned by value, dropped with it.
-        let pools: [(&str, &str, &str); 11] = [
+        let pools: [(&str, &str, &str); 10] = [
             ("bar/mod.rs", "bars", "pool"),
             ("capture/mod.rs", "surfaces", "pool"),
             ("corners/mod.rs", "corners", "pool"),
             ("bridge/slots.rs", "cases", "pool"),
             ("bridge/slots.rs", "generations", "pool"),
-            ("bridge/mod.rs", "core.file", "queue"),
+            ("bridge/events.rs", "file", "queue"),
             ("bus/mod.rs", "file", "queue"),
             ("core.rs", "file", "queue"),
-            ("piece.rs", "core.file", "queue"),
             ("dock/mod.rs", "unknown", "checked"),
             ("png_written.rs", "o", "consumed"),
         ];

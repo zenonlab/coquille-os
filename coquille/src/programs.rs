@@ -61,7 +61,7 @@ pub const PROGRAMS: &[&str] = &[
     "wtype",       // launcher: typed emoji; dictation: text typed in the active window
 ];
 
-/// Programs of BACKGROUND upkeep nobody waits on: `core::spawn` starts them at the lowest CPU and disk priority
+/// Programs of BACKGROUND upkeep nobody waits on: `launching::spawn` starts them at the lowest CPU and disk priority
 /// (`SCHED_IDLE` + idle I/O class), whatever door launched them. Measured 08/12/2026: updatedb on a 120 000-file
 /// home took 5.2 s of CPU beside the launcher's own frames. 🛑 Never a program the user waits on (capture, search
 /// answer, typing): under SCHED_IDLE it may starve. Each name MUST also be in `PROGRAMS`.

@@ -5,6 +5,7 @@
 //! 🛑 Name and password change only with the hotspot OFF (fields greyed otherwise, as the help sentence says): the
 //! connection is rewritten (`Update`) then activated, never two hotspot connections.
 
+use crate::bus::names::{NM, NM_CONNECTION, NM_PATH};
 use coquille_foundation::{n_, tr, trf};
 use super::{Wait, PieceSettings, login, share_connection as pc, network_private as pn, wifi};
 use crate::bus::Value;
@@ -69,7 +70,7 @@ impl PieceSettings {
         match self.pc.conn.clone() {
             Some(c) => {
                 self.pc.name = c.name;
-                self.call(ctx, wifi::NM, &c.path, pn::IFACE_CONNECTION, "GetSecrets", vec![Value::Str("802-11-wireless-security".into())], Wait::ShareSecrets);
+                self.call(ctx, NM, &c.path, NM_CONNECTION, "GetSecrets", vec![Value::Str("802-11-wireless-security".into())], Wait::ShareSecrets);
             }
             None => {
                 if self.pc.name.is_empty() {
@@ -107,7 +108,7 @@ impl PieceSettings {
         if self.pc_state().is_some() {
             let uuid = self.pc.conn.as_ref().map(|c| c.uuid.clone()).unwrap_or_default();
             if let Some(active) = self.pn.actives.iter().find(|(_, (u, _))| *u == uuid).map(|(c, _)| c.clone()) {
-                self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "DeactivateConnection", vec![Value::Path(active)], Wait::Action(tr!("stopping connection sharing")));
+                self.call(ctx, NM, NM_PATH, NM, "DeactivateConnection", vec![Value::Path(active)], Wait::Action(tr!("stopping connection sharing")));
             }
             return;
         }
@@ -118,8 +119,8 @@ impl PieceSettings {
             Err(e) => return self.say(&trf!("Mobile hotspot: {}.", e)),
         };
         match self.pc.conn.clone() {
-            Some(c) => self.call(ctx, wifi::NM, &c.path, pn::IFACE_CONNECTION, "Update", vec![settings], Wait::ShareWritten(c.path.clone())),
-            None => self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "AddAndActivateConnection",
+            Some(c) => self.call(ctx, NM, &c.path, NM_CONNECTION, "Update", vec![settings], Wait::ShareWritten(c.path.clone())),
+            None => self.call(ctx, NM, NM_PATH, NM, "AddAndActivateConnection",
                 vec![settings, Value::Path(dev), Value::Path("/".into())], Wait::Action(n_!("Mobile hotspot"))),
         }
     }
@@ -127,7 +128,7 @@ impl PieceSettings {
     /// Connection rewritten: activated on the Wi-Fi card.
     pub(super) fn pc_activate(&mut self, path: String, ctx: &mut Context) {
         let Some(dev) = self.nm_device.clone() else { return };
-        self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "ActivateConnection",
+        self.call(ctx, NM, NM_PATH, NM, "ActivateConnection",
             vec![Value::Path(path), Value::Path(dev), Value::Path("/".into())], Wait::Action(n_!("Mobile hotspot")));
     }
 

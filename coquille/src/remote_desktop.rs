@@ -64,7 +64,7 @@ pub fn note(active: bool, address: Option<&str>, login: &str) -> String {
 }
 
 fn read_address() -> Option<String> {
-    let s = crate::core::signals_renders(&mut std::process::Command::new(READ_ADDRESS[0])).args(&READ_ADDRESS[1..]).output().ok()?;
+    let s = crate::launching::signals_renders(&mut std::process::Command::new(READ_ADDRESS[0])).args(&READ_ADDRESS[1..]).output().ok()?;
     address(&String::from_utf8_lossy(&s.stdout))
 }
 
@@ -72,7 +72,7 @@ fn read_address() -> Option<String> {
 /// between the two is never lost. `None` = `ip monitor` impossible or finished (said in the journal).
 fn wait_address() -> Option<String> {
     use std::io::BufRead;
-    let mut m = match crate::core::signals_renders(&mut std::process::Command::new("ip"))
+    let mut m = match crate::launching::signals_renders(&mut std::process::Command::new("ip"))
         .args(["-o", "-4", "monitor", "address"])
         .stdout(std::process::Stdio::piped())
         .spawn()
@@ -110,7 +110,7 @@ fn key(d: &Path) -> Result<(), String> {
         return Ok(());
     }
     let t = d.join(format!("{KEY}.tmp"));
-    let s = crate::core::signals_renders(&mut std::process::Command::new("openssl"))
+    let s = crate::launching::signals_renders(&mut std::process::Command::new("openssl"))
         .args(["genrsa", "-traditional", "-out"])
         .arg(&t)
         .arg("3072")
@@ -147,7 +147,7 @@ pub fn main() -> i32 {
         return 1;
     }
     eprintln!("coquille bureau-distance: listening on {a}:{PORT} (Tailscale only)");
-    let e = crate::core::signals_renders(&mut std::process::Command::new("wayvnc")).arg(format!("--config={}", conf.display())).exec();
+    let e = crate::launching::signals_renders(&mut std::process::Command::new("wayvnc")).arg(format!("--config={}", conf.display())).exec();
     eprintln!("coquille bureau-distance: wayvnc: {e}");
     1
 }

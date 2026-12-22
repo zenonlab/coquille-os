@@ -6,15 +6,13 @@
 //! (once) or « Trust » (accepts AND sets `Trusted = true`: the device will not ask again).
 //! PIN code entry (`RequestPinCode`/`RequestPasskey`, old devices): refused (declared).
 
+use crate::bus::names::{BLUEZ_ADAPTER, BLUEZ_DEVICE, ERROR_UNKNOWN_METHOD};
 use coquille_foundation::{tr, trf};
 use std::collections::BTreeMap;
 
 use super::values::{boolean, field, inputs, integer, sign, text};
 use crate::bus::Value;
 
-pub const BLUEZ: &str = "org.bluez";
-pub const IFACE_ADAPTER: &str = "org.bluez.Adapter1";
-pub const IFACE_DEVICE: &str = "org.bluez.Device1";
 /// Battery of a device (BlueZ `org.bluez.Battery1`, `Percentage` y, 0-100, doc bluez `org.bluez.Battery.rst`):
 /// present only while the device reports it, on the SAME object path as its `Device1`. Read from
 /// `GetManagedObjects`, followed by `InterfacesAdded`/`PropertiesChanged` like `Device1`: never asked on its own.
@@ -50,7 +48,7 @@ pub fn update_battery(a: &mut Device, props: &Value) {
 /// stays, its level forgotten (BlueZ removes `Battery1` at each disconnection: dropping the whole device then took
 /// a paired device off the list); `Device1`/`Adapter1` gone, or no interface list ⇒ the device is removed. Returns whether the OBJECT itself is gone (adapter included).
 pub fn interfaces_removed(devices: &mut BTreeMap<String, Device>, path: &str, gone: &[String]) -> bool {
-    let whole = gone.is_empty() || gone.iter().any(|i| i == IFACE_DEVICE || i == IFACE_ADAPTER);
+    let whole = gone.is_empty() || gone.iter().any(|i| i == BLUEZ_DEVICE || i == BLUEZ_ADAPTER);
     if whole {
         devices.remove(path);
     } else if gone.iter().any(|i| i == IFACE_BATTERY)
@@ -113,14 +111,14 @@ pub fn read_objects(objects: &Value) -> (Option<Adapter>, BTreeMap<String, Devic
     let mut adapter: Option<Adapter> = None;
     let mut devices = BTreeMap::new();
     for (path, ifaces) in inputs(objects) {
-        if let Some(p) = field(ifaces, IFACE_ADAPTER)
+        if let Some(p) = field(ifaces, BLUEZ_ADAPTER)
             && adapter_preferred(adapter.as_ref().map(|a| a.path.as_str()), path)
         {
             let mut a = Adapter { path: path.to_string(), ..Default::default() };
             update_adapter(&mut a, p);
             adapter = Some(a);
         }
-        if let Some(p) = field(ifaces, IFACE_DEVICE) {
+        if let Some(p) = field(ifaces, BLUEZ_DEVICE) {
             let mut a = Device::default();
             update_device(&mut a, p);
             if let Some(b) = field(ifaces, IFACE_BATTERY) {
@@ -206,7 +204,7 @@ pub fn decide_agent(member: &str, args: &[Value]) -> Result<Option<Question>, &'
         "DisplayPinCode" | "DisplayPasskey" | "Release" | "Cancel" => Ok(None),
         // Code entry: not handled (declared).
         "RequestPinCode" | "RequestPasskey" => Err(ERROR_REFUSED),
-        _ => Err("org.freedesktop.DBus.Error.UnknownMethod"),
+        _ => Err(ERROR_UNKNOWN_METHOD),
     }
 }
 
@@ -230,18 +228,18 @@ mod tests {
             "o".into(),
             "a{sa{sv}}".into(),
             vec![
-                (Value::Path("/org/bluez/hci0".into()), ifaces(IFACE_ADAPTER, dict_sv(vec![("Powered", Value::Boolean(true))]))),
+                (Value::Path("/org/bluez/hci0".into()), ifaces(BLUEZ_ADAPTER, dict_sv(vec![("Powered", Value::Boolean(true))]))),
                 (
                     Value::Path("/org/bluez/hci0/dev_AA".into()),
-                    ifaces(IFACE_DEVICE, dict_sv(vec![("Alias", Value::Str("Casque".into())), ("Paired", Value::Boolean(true)), ("Connected", Value::Boolean(true))])),
+                    ifaces(BLUEZ_DEVICE, dict_sv(vec![("Alias", Value::Str("Casque".into())), ("Paired", Value::Boolean(true)), ("Connected", Value::Boolean(true))])),
                 ),
                 (
                     Value::Path("/org/bluez/hci0/dev_BB".into()),
-                    ifaces(IFACE_DEVICE, dict_sv(vec![("Alias", Value::Str("Souris".into())), ("RSSI", Value::I16(-50))])),
+                    ifaces(BLUEZ_DEVICE, dict_sv(vec![("Alias", Value::Str("Souris".into())), ("RSSI", Value::I16(-50))])),
                 ),
                 (
                     Value::Path("/org/bluez/hci0/dev_CC".into()),
-                    ifaces(IFACE_DEVICE, dict_sv(vec![("Alias", Value::Str("CC-DD".into())), ("Address", Value::Str("CC:DD".into()))])),
+                    ifaces(BLUEZ_DEVICE, dict_sv(vec![("Alias", Value::Str("CC-DD".into())), ("Address", Value::Str("CC:DD".into()))])),
                 ),
             ],
         )
@@ -262,14 +260,14 @@ mod tests {
     fn two_adapters_shortest_path_and_only_its_devices() {
         // hci1 received BEFORE hci0 (non-guaranteed order of GetManagedObjects, seen on 29/11 with 2 virtual controllers).
         let ifaces = |name: &str, props: Value| Value::Dict("s".into(), "a{sv}".into(), vec![(Value::Str(name.into()), props)]);
-        let dev = |alias: &str| ifaces(IFACE_DEVICE, dict_sv(vec![("Alias", Value::Str(alias.into()))]));
+        let dev = |alias: &str| ifaces(BLUEZ_DEVICE, dict_sv(vec![("Alias", Value::Str(alias.into()))]));
         let o = Value::Dict(
             "o".into(),
             "a{sa{sv}}".into(),
             vec![
-                (Value::Path("/org/bluez/hci1".into()), ifaces(IFACE_ADAPTER, dict_sv(vec![]))),
+                (Value::Path("/org/bluez/hci1".into()), ifaces(BLUEZ_ADAPTER, dict_sv(vec![]))),
                 (Value::Path("/org/bluez/hci1/dev_00".into()), dev("PC vu de la clé")),
-                (Value::Path("/org/bluez/hci0".into()), ifaces(IFACE_ADAPTER, dict_sv(vec![]))),
+                (Value::Path("/org/bluez/hci0".into()), ifaces(BLUEZ_ADAPTER, dict_sv(vec![]))),
                 (Value::Path("/org/bluez/hci0/dev_01".into()), dev("Casque")),
             ],
         );
@@ -299,7 +297,7 @@ mod tests {
             "s".into(),
             "a{sv}".into(),
             vec![
-                (Value::Str(IFACE_DEVICE.into()), dict_sv(vec![("Alias", Value::Str("Casque".into())), ("Connected", Value::Boolean(true))])),
+                (Value::Str(BLUEZ_DEVICE.into()), dict_sv(vec![("Alias", Value::Str("Casque".into())), ("Connected", Value::Boolean(true))])),
                 (Value::Str(IFACE_BATTERY.into()), dict_sv(vec![("Percentage", Value::Octet(80))])),
             ],
         );
@@ -320,7 +318,7 @@ mod tests {
         assert!(!interfaces_removed(&mut m, "/d", &[IFACE_BATTERY.to_string()]));
         assert_eq!(m["/d"].battery, None, "level forgotten");
         assert!(m.contains_key("/d"), "device kept");
-        assert!(interfaces_removed(&mut m, "/d", &[IFACE_DEVICE.to_string(), IFACE_BATTERY.to_string()]));
+        assert!(interfaces_removed(&mut m, "/d", &[BLUEZ_DEVICE.to_string(), IFACE_BATTERY.to_string()]));
         assert!(m.is_empty());
         assert!(interfaces_removed(&mut m, "/org/bluez/hci0", &[]), "no list ⇒ whole object");
     }

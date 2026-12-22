@@ -586,10 +586,9 @@ pub fn needs_restart(packages: &[(String, String)], deleted: &std::collections::
         .collect()
 }
 
-/// A folder of pacman's local database (`name-version-release`) ⇒ its package when the update announced it (`names`):
-/// the only folders whose `files` `late` reads. PURE.
-pub fn announced<'a>(folder: &'a str, names: &[String]) -> Option<&'a str> {
-    super::software::name_of_folder(folder).filter(|n| names.iter().any(|x| x == n))
+/// Did the update announce this package (`names`)? The only ones whose `files` `late` reads. PURE.
+pub fn announced(package: &str, names: &[String]) -> bool {
+    names.iter().any(|n| n == package)
 }
 
 /// `pacman -Qu` (fresh database copy) ⇒ the HELD packages with an update (lines ending in `[ignored]`). PURE.
@@ -1047,9 +1046,8 @@ mod tests {
         assert!(needs_restart(&packages[4..], &deleted).is_empty(), "nothing at startup, nothing mapped: no restart");
         assert_eq!(package_files(&db(&["usr/", "usr/bin/x"])), ["usr/bin/x"], "folders left out, other sections ignored");
         let names = ["viewer".to_string(), "kernel-any-name".to_string()];
-        assert_eq!(announced("kernel-any-name-7.0.1-2", &names), Some("kernel-any-name"), "a package the update announced");
-        assert_eq!(announced("headers-7.0.1-2", &names), None, "a package it did not announce is never read");
-        assert_eq!(announced("ALPM_DB_VERSION", &names), None, "a file of the database is no package");
+        assert_eq!(announced("kernel-any-name", &names), true, "a package the update announced");
+        assert_eq!(announced("headers", &names), false, "a package it did not announce is never read");
     }
 
     /// A program whose output is PARSED runs in the C locale (16/12/2026, route 93: the French session's pacman wrote

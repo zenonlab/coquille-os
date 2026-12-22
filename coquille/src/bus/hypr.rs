@@ -202,13 +202,13 @@ pub enum Which {
 }
 
 /// Screens: the lit ones, or every one with the off ones.
-pub fn screens(which: Which) -> Result<Vec<crate::bus::monitors::Monitor>, ErrorHypr> {
+pub fn screens(which: Which) -> Result<Vec<crate::monitors::Monitor>, ErrorHypr> {
     let reading = match which {
         Which::Lit => Reading::Screens,
         Which::WithOff => Reading::ScreensAll,
     };
     let t = read(reading).ok_or(ErrorHypr::Unreachable)?;
-    crate::bus::monitors::read_monitors(&t).map_err(ErrorHypr::Unreadable)
+    crate::monitors::read_monitors(&t).map_err(ErrorHypr::Unreadable)
 }
 
 /// Shown windows, from the most recent to the oldest.
@@ -521,7 +521,7 @@ pub fn desktop_cards(addresses: &[String]) -> Result<Lua, String> {
     if addresses.is_empty() {
         return Ok(Lua(DESKTOP_AUTOMATIC.into()));
     }
-    if let Some(a) = addresses.iter().find(|a| !crate::bus::gpu::address_valid(a)) {
+    if let Some(a) = addresses.iter().find(|a| !crate::gpu::address_valid(a)) {
         return Err(format!("card '{a}': malformed PCI address, nothing kept"));
     }
     let list = addresses.iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(", ");
@@ -538,7 +538,7 @@ pub fn desktop_cards_read(line: &str) -> Vec<String> {
     let Some(i) = line.find("ipairs({") else { return Vec::new() };
     let rest = &line[i + "ipairs({".len()..];
     let Some(j) = rest.find('}') else { return Vec::new() };
-    rest[..j].split(',').map(|s| s.trim().trim_matches('"').to_string()).filter(|a| crate::bus::gpu::address_valid(a)).collect()
+    rest[..j].split(',').map(|s| s.trim().trim_matches('"').to_string()).filter(|a| crate::gpu::address_valid(a)).collect()
 }
 
 /// Name of a screen or a key: letters, digits, `-`, `_` only (otherwise named refusal, nothing applied). SINGLE SOURCE
@@ -868,7 +868,7 @@ mod tests {
         assert_eq!(b, vec![Desktop { id: 2, screen: "DP-1".into() }, Desktop { id: 1, screen: "HDMI-A-1".into() }]);
         assert_eq!(desktops_read("x"), None);
         assert_eq!(ErrorHypr::Unreachable.to_string(), "Hyprland is not responding");
-        let m = crate::bus::monitors::read_monitors(r#"[{"id":0,"name":"A","width":1,"height":1},{"id":1,"name":"B","width":1,"height":1,"mirrorOf":"0","disabled":true,"vrr":true,"currentFormat":"XRGB2101010","transform":1}]"#).unwrap();
+        let m = crate::monitors::read_monitors(r#"[{"id":0,"name":"A","width":1,"height":1},{"id":1,"name":"B","width":1,"height":1,"mirrorOf":"0","disabled":true,"vrr":true,"currentFormat":"XRGB2101010","transform":1}]"#).unwrap();
         assert_eq!((m[1].copy_of.as_deref(), m[1].off, m[1].vrr, m[1].ten_bits, m[1].rotation), (Some("A"), true, true, true, 1));
     }
 

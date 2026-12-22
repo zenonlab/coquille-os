@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/audio coquille/src/settings/common.slint coquille/src/settings/mod.rs coquille/src/pw/mixer.rs
+# couvre: coquille/src/settings/audio coquille/src/settings/common.slint coquille/src/settings/mod.rs coquille/src/settings/sound_piece.rs coquille/src/pw/mixer.rs
 # plafond: 20
 # --- Settings > Sound sets the volume of the chosen MICROPHONE (OS gap, 08/12, doc coquille-socle-pw.md): the INPUT
 # card's line « Micro (VM) » (virtual source posed by vm_theme.sh) is read by name (« Volume de Micro (VM) : 50 % »,

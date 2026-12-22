@@ -17,8 +17,6 @@ use crate::bus::values::{boolean, field, dict_sasv, dict_sv, set, text};
 /// Firewall (`firewall.sh`, root through pkexec) and its state (the shell's systemd service).
 pub const FIREWALL: [&str; 2] = ["pkexec", "/usr/lib/coquille/parefeu.sh"];
 pub const STATE_FIREWALL: [&str; 3] = ["systemctl", "is-active", "coquille-parefeu.service"];
-pub const IFACE_ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
-pub const IFACE_CONNECTION: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 /// State of an active connection (NMActiveConnectionState): 2 = activated.
 pub const ACTIVE: u32 = 2;
 

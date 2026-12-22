@@ -8,11 +8,12 @@
 //! - Qt (qt6ct): palette `tokyo-night[-day].conf` + icons, rewritten in `qt6ct.conf` (`qt_6_ct_with`).
 //! 🛑 ONE writer: Settings > Appearance. Any other write to these four audiences diverges silently.
 
+use crate::bus::names::GNOME_INTERFACE;
 use std::path::Path;
 
 /// `gsettings` commands of the choice (GTK 4 preference, GTK 3 theme, icons). PURE.
 pub fn commands_gsettings(light: bool) -> [[&'static str; 5]; 3] {
-    let i = "org.gnome.desktop.interface";
+    let i = GNOME_INTERFACE;
     [
         ["gsettings", "set", i, "color-scheme", if light { "prefer-light" } else { "prefer-dark" }],
         ["gsettings", "set", i, "gtk-theme", if light { "adw-gtk3" } else { "adw-gtk3-dark" }],
@@ -73,7 +74,7 @@ pub fn main() -> i32 {
     let light = crate::switches::Switch::ModeLight.active();
     let mut code = 0;
     for c in commands_gsettings(light) {
-        let ok = crate::core::signals_renders(&mut std::process::Command::new(c[0])).args(&c[1..]).status().is_ok_and(|s| s.success());
+        let ok = crate::launching::signals_renders(&mut std::process::Command::new(c[0])).args(&c[1..]).status().is_ok_and(|s| s.success());
         if !ok {
             eprintln!("coquille apparence: {} {} refused", c[3], c[4]);
             code = 1;

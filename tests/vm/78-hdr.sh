@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/screens.rs coquille/src/settings/display coquille/src/settings/common.slint coquille/src/settings_hypr.rs
+# couvre: coquille/src/settings/screens.rs coquille/src/settings/screens_piece.rs coquille/src/settings/display coquille/src/settings/common.slint coquille/src/settings_hypr.rs
 # plafond: 30
 # --- HDR in Settings > Displays (OS gap 21/21, code of 07/12, doc coquille-ecrans-hyprland.md): off by default,
 # offered as a 15 s TRIAL like every screen change (route 36). « Next HDR » + « Appliquer » puts the screen on trial,

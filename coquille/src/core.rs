@@ -1,4 +1,5 @@
-//! CORE: the single loop, its sources, the dispatch of events to the pieces, the core's D-Bus service.
+//! CORE (crate `coquille-core`, 22/12/2026: only the binary depends on it, so a change of the loop rebuilds no piece):
+//! the single loop, its sources, the dispatch of events to the pieces, the core's D-Bus service.
 //! Read first `bus/mod.rs` (the why) and `piece.rs` (the contract of the pieces).
 //!
 //! 🛑 D-Bus service of the core `fr.coquille.Coquille` (session bus, path `/fr/coquille/Coquille`):
@@ -12,10 +13,12 @@
 //! The name is asked WITHOUT a queue: a 2nd shell on the same session stops (code 3), never two
 //! bars on top of each other. 🛑 Code 3 is excluded from automatic restart (`RestartPreventExitStatus=3`).
 
+// The core's bricks seen under `crate::`, as in a piece.
+use coquille_foundation::*;
+
+use crate::bus::names::{A11Y_BUS, A11Y_BUS_PATH, COQUILLE, ERROR_UNKNOWN_METHOD, ERROR_UNKNOWN_OBJECT, SYSTEMD, SYSTEMD_MANAGER, SYSTEMD_PATH};
 use std::collections::{HashMap, HashSet};
 use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
-use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use smithay_client_toolkit::reexports::calloop::{
@@ -29,10 +32,10 @@ use smithay_client_toolkit::reexports::client::{Connection, globals::registry_qu
 use crate::bus::dbus::{BusConnection, Genre};
 use crate::bus::hypr::{self, common};
 use crate::bus::{Address, Event, File, Message, CAP_BY_PASS, WhichBus, Value};
-use crate::piece::{Subscriptions, Context, NamePiece, Piece, StartWhen};
-use crate::bridge::{ShellPlatform, Bridge};
+use crate::launching::{APP_PIPE, spawn};
+use crate::piece::{Context, Engine, NamePiece, Piece, StartWhen, Subscriptions};
+use crate::bridge::{Bridge, LoopTimers, ShellPlatform, Tick};
 
-pub const NAME_DBUS: &str = "fr.coquille.Coquille";
 const PEER: &str = "org.freedesktop.DBus.Peer";
 
 /// What `org.freedesktop.DBus.Peer` answers (PURE): `Ping` = empty reply, `GetMachineId` = the identifier read,
@@ -54,7 +57,7 @@ fn answer_peer(m: &Message) -> Result<Message, String> {
             Ok(r)
         }
         Ok(Err(e)) => m.error("org.freedesktop.DBus.Error.Failed", &e),
-        Err(()) => m.error("org.freedesktop.DBus.Error.UnknownMethod", "Peer: Ping, GetMachineId"),
+        Err(()) => m.error(ERROR_UNKNOWN_METHOD, "Peer: Ping, GetMachineId"),
     }
 }
 pub const PATH_DBUS: &str = "/fr/coquille/Coquille";
@@ -83,13 +86,13 @@ pub enum Update {
 }
 
 pub struct Core {
-    pub(crate) event_loop: LoopHandle<'static, App>,
-    pub(crate) file: File,
+    event_loop: LoopHandle<'static, App>,
+    file: File,
     dbus: HashMap<WhichBus, (Rc<BusConnection>, RegistrationToken)>,
     /// Descriptors handed over by the pieces (PipeWire of the settings).
     fds: HashMap<(NamePiece, u64), RegistrationToken>,
     /// Set by `Context::defer_reply` during `Piece::call_dbus` (reset to false before each piece).
-    pub(crate) reply_deferred: bool,
+    reply_deferred: bool,
     /// Stop asked (SIGTERM) and pieces that still hold the exit (`Context::keep_output`).
     stop: bool,
     kept: HashSet<NamePiece>,
@@ -112,6 +115,150 @@ pub struct Core {
     /// 🛑 Opened by `Context::sound_connect` only, never by a piece (see `Subscriptions::sound`).
     sound: Option<(crate::pw::sound::Sound, RegistrationToken)>,
     sound_last: crate::pw::sound::StateSound,
+}
+
+/// What the pieces ask of the loop (`piece::Engine`), through `Context` only.
+impl Engine for Core {
+    fn file(&self) -> &File {
+        &self.file
+    }
+
+    fn defer_reply(&mut self) {
+        self.reply_deferred = true;
+    }
+
+    fn dbus(&mut self, bus: WhichBus) -> Result<&BusConnection, String> {
+        if !self.dbus.contains_key(&bus) {
+            let c = BusConnection::open(bus)?;
+            self.plug_dbus(bus, c)?;
+        }
+        Ok(&self.dbus[&bus].0)
+    }
+
+    fn launch(&mut self, argv: &[&str], piece: NamePiece) -> Result<u32, String> {
+        crate::programs::allowed_argv(argv)?;
+        self.launch_with(argv, piece, false, None, &[]).map(|(pid, _)| pid)
+    }
+
+    /// USER's application (`Exec` of a `.desktop` file): only door without the `programs::PROGRAMS` list.
+    /// 🛑 ONLY door that sets the GRAPHICS CARD chosen in Settings (`bus::gpu`, read at each start: nothing kept).
+    fn launch_app(&mut self, argv: &[&str], id: &str, piece: NamePiece) -> Result<u32, String> {
+        let id = if id.ends_with(".desktop") { id.to_string() } else { format!("{id}.desktop") };
+        let env = crate::bus::gpu::env_for(&id);
+        if !env.is_empty() {
+            eprintln!("coquille: {id} started with {}", env.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" "));
+        }
+        let (pid, _) = self.launch_with(argv, piece, APP_PIPE, None, &env)?;
+        // 🛑 The user's application LEAVES the coquille's cgroup at once: coquille.service is KillMode=mixed, so
+        // everything left in it is killed when the coquille stops (crash restart, update restart, session end).
+        // 13/12/2026: every app opened from the dock or the launcher died with the coquille, unsaved work lost.
+        // Never remove this move; a failure is said (the app runs, but still dies with the coquille).
+        let (name, args) = app_scope(&id, pid);
+        let r = crate::bus::Message::call(SYSTEMD, SYSTEMD_PATH, SYSTEMD_MANAGER, "StartTransientUnit").and_then(|mut m| {
+            m.add(&args)?;
+            m.no_reply();
+            self.dbus(WhichBus::Session)?.send(&m)
+        });
+        if let Err(e) = r {
+            eprintln!("coquille: {id}: own scope {name} not created ({e}): it will stop with the coquille");
+        }
+        Ok(pid)
+    }
+
+    /// Like `launch`, but the program's standard INPUT is the file `entree` (opened here read-only):
+    /// `wl-copy --type image/png` receives a capture without pipe nor thread (the core reads the file for it).
+    fn launch_input(&mut self, argv: &[&str], input: &std::path::Path, piece: NamePiece) -> Result<u32, String> {
+        let prog = argv.first().copied().unwrap_or("");
+        crate::programs::allowed_argv(argv)?;
+        let f = std::fs::File::open(input).map_err(|e| format!("{prog}: open {}: {e}", input.display()))?;
+        self.launch_with(argv, piece, false, Some(f), &[]).map(|(pid, _)| pid)
+    }
+
+    /// Like `launch`, but the standard output arrives through a NON-BLOCKING pipe returned to the caller (see
+    /// `Context::launch_reading`). The end of the program also arrives as `ProcessFinished`.
+    fn launch_reading(&mut self, argv: &[&str], piece: NamePiece) -> Result<(u32, OwnedFd), String> {
+        crate::programs::allowed_argv(argv)?;
+        let (pid, output) = self.launch_with(argv, piece, true, None, &[])?;
+        Ok((pid, output.ok_or_else(|| format!("{}: output pipe missing", argv[0]))?))
+    }
+
+    /// Like `launch_input`, but the standard input is `texte` in a file in MEMORY (`memfd_create`,
+    /// MFD_CLOEXEC): never on disk, never as argument (account password, dconf settings of the proxy).
+    fn launch_text(&mut self, argv: &[&str], text: &str, piece: NamePiece) -> Result<u32, String> {
+        use std::io::Write as _;
+        crate::programs::allowed_argv(argv)?;
+        let fd = unsafe { libc::memfd_create(c"coquille-entree".as_ptr(), libc::MFD_CLOEXEC) };
+        if fd < 0 {
+            return Err(format!("memfd: {}", std::io::Error::last_os_error()));
+        }
+        let mut f = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(fd) });
+        f.write_all(text.as_bytes()).map_err(|e| format!("memfd: {e}"))?;
+        // Reading from the start through a NEW descriptor (own position, closed here after the start).
+        let input = std::fs::File::open(format!("/proc/self/fd/{fd}")).map_err(|e| format!("memfd: {e}"))?;
+        self.launch_with(argv, piece, false, Some(input), &[]).map(|(pid, _)| pid)
+    }
+
+    /// Sets the variables given to EVERY program started afterwards (door of `Context::set_env_launched`).
+    fn set_env_launched(&mut self, pairs: Vec<(String, String)>) {
+        self.env_launched = pairs;
+    }
+
+    fn watch_fd(&mut self, fd: OwnedFd, token: u64, piece: NamePiece) -> Result<(), String> {
+        let file = self.file.clone();
+        let t = self
+            .event_loop
+            .insert_source(Generic::new(fd, Interest::READ, Mode::Level), move |_, _, _| {
+                file.push(Address::Piece(piece), Event::Fd { token });
+                Ok(PostAction::Continue)
+            })
+            .map_err(|e| format!("watch descriptor {token}: {e}"))?;
+        if let Some(old) = self.fds.insert((piece, token), t) {
+            self.event_loop.remove(old);
+        }
+        Ok(())
+    }
+
+    fn forget_fd(&mut self, token: u64, piece: NamePiece) {
+        if let Some(t) = self.fds.remove(&(piece, token)) {
+            self.event_loop.remove(t);
+        }
+    }
+
+    fn keep_output(&mut self, piece: NamePiece, keep: bool) {
+        if keep {
+            self.kept.insert(piece);
+        } else {
+            self.kept.remove(&piece);
+        }
+    }
+
+    /// Opens the shared sound connection if it is closed (start of a reader, gesture after a lost connection).
+    /// Idempotent: the second reader finds it open. An error is SAID; the readers keep `known: false`.
+    fn sound_connect(&mut self) {
+        if self.sound.is_some() {
+            return;
+        }
+        let (s, fd) = match crate::pw::sound::Sound::open() {
+            Ok(x) => x,
+            Err(e) => return eprintln!("coquille: sound: {e}"),
+        };
+        let t = self.event_loop.insert_source(Generic::new(fd, Interest::READ, Mode::Level), |_, _, app: &mut App| {
+            app.core.sound_pump();
+            Ok(PostAction::Continue)
+        });
+        match t {
+            Ok(t) => {
+                self.sound = Some((s, t));
+                self.sound_pump();
+            }
+            Err(e) => eprintln!("coquille: sound: PipeWire in the loop: {e}"),
+        }
+    }
+
+    /// Last state sent (`known: false` while PipeWire said nothing or the connection is closed).
+    fn sound_state(&self) -> crate::pw::sound::StateSound {
+        self.sound_last.clone()
+    }
 }
 
 /// Door of the coverage counters, provided by the binary (the only one to link LLVM's profile engine).
@@ -137,14 +284,6 @@ fn issue<T>(reply: Option<T>, deferred: bool) -> Issue<T> {
 }
 
 impl Core {
-    pub fn dbus(&mut self, bus: WhichBus) -> Result<&BusConnection, String> {
-        if !self.dbus.contains_key(&bus) {
-            let c = BusConnection::open(bus)?;
-            self.plug_dbus(bus, c)?;
-        }
-        Ok(&self.dbus[&bus].0)
-    }
-
     /// Puts an open connection into the loop (readable ⇒ `receive_dbus`).
     fn plug_dbus(&mut self, bus: WhichBus, c: BusConnection) -> Result<(), String> {
         {
@@ -182,74 +321,6 @@ impl Core {
         }
     }
 
-    pub fn launch(&mut self, argv: &[&str], piece: NamePiece) -> Result<u32, String> {
-        crate::programs::allowed_argv(argv)?;
-        self.launch_with(argv, piece, false, None, &[]).map(|(pid, _)| pid)
-    }
-
-    /// USER's application (`Exec` of a `.desktop` file): only door without the `programs::PROGRAMS` list.
-    /// 🛑 ONLY door that sets the GRAPHICS CARD chosen in Settings (`bus::gpu`, read at each start: nothing kept).
-    pub fn launch_app(&mut self, argv: &[&str], id: &str, piece: NamePiece) -> Result<u32, String> {
-        let id = if id.ends_with(".desktop") { id.to_string() } else { format!("{id}.desktop") };
-        let env = crate::bus::gpu::env_for(&id);
-        if !env.is_empty() {
-            eprintln!("coquille: {id} started with {}", env.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" "));
-        }
-        let (pid, _) = self.launch_with(argv, piece, APP_PIPE, None, &env)?;
-        // 🛑 The user's application LEAVES the coquille's cgroup at once: coquille.service is KillMode=mixed, so
-        // everything left in it is killed when the coquille stops (crash restart, update restart, session end).
-        // 13/12/2026: every app opened from the dock or the launcher died with the coquille, unsaved work lost.
-        // Never remove this move; a failure is said (the app runs, but still dies with the coquille).
-        let (name, args) = app_scope(&id, pid);
-        let r = crate::bus::Message::call(SYSTEMD, SYSTEMD_PATH, SYSTEMD_MANAGER, "StartTransientUnit").and_then(|mut m| {
-            m.add(&args)?;
-            m.no_reply();
-            self.dbus(WhichBus::Session)?.send(&m)
-        });
-        if let Err(e) = r {
-            eprintln!("coquille: {id}: own scope {name} not created ({e}): it will stop with the coquille");
-        }
-        Ok(pid)
-    }
-
-    /// Like `launch`, but the program's standard INPUT is the file `entree` (opened here read-only):
-    /// `wl-copy --type image/png` receives a capture without pipe nor thread (the core reads the file for it).
-    pub fn launch_input(&mut self, argv: &[&str], input: &std::path::Path, piece: NamePiece) -> Result<u32, String> {
-        let prog = argv.first().copied().unwrap_or("");
-        crate::programs::allowed_argv(argv)?;
-        let f = std::fs::File::open(input).map_err(|e| format!("{prog}: open {}: {e}", input.display()))?;
-        self.launch_with(argv, piece, false, Some(f), &[]).map(|(pid, _)| pid)
-    }
-
-    /// Like `launch`, but the standard output arrives through a NON-BLOCKING pipe returned to the caller (see
-    /// `Context::launch_reading`). The end of the program also arrives as `ProcessFinished`.
-    pub fn launch_reading(&mut self, argv: &[&str], piece: NamePiece) -> Result<(u32, OwnedFd), String> {
-        crate::programs::allowed_argv(argv)?;
-        let (pid, output) = self.launch_with(argv, piece, true, None, &[])?;
-        Ok((pid, output.ok_or_else(|| format!("{}: output pipe missing", argv[0]))?))
-    }
-
-    /// Like `launch_input`, but the standard input is `texte` in a file in MEMORY (`memfd_create`,
-    /// MFD_CLOEXEC): never on disk, never as argument (account password, dconf settings of the proxy).
-    pub fn launch_text(&mut self, argv: &[&str], text: &str, piece: NamePiece) -> Result<u32, String> {
-        use std::io::Write as _;
-        crate::programs::allowed_argv(argv)?;
-        let fd = unsafe { libc::memfd_create(c"coquille-entree".as_ptr(), libc::MFD_CLOEXEC) };
-        if fd < 0 {
-            return Err(format!("memfd: {}", std::io::Error::last_os_error()));
-        }
-        let mut f = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(fd) });
-        f.write_all(text.as_bytes()).map_err(|e| format!("memfd: {e}"))?;
-        // Reading from the start through a NEW descriptor (own position, closed here after the start).
-        let input = std::fs::File::open(format!("/proc/self/fd/{fd}")).map_err(|e| format!("memfd: {e}"))?;
-        self.launch_with(argv, piece, false, Some(input), &[]).map(|(pid, _)| pid)
-    }
-
-    /// Sets the variables given to EVERY program started afterwards (door of `Context::set_env_launched`).
-    pub fn set_env_launched(&mut self, pairs: Vec<(String, String)>) {
-        self.env_launched = pairs;
-    }
-
     fn launch_with(&mut self, argv: &[&str], piece: NamePiece, pipe: bool, input: Option<std::fs::File>, env: &[(String, String)]) -> Result<(u32, Option<OwnedFd>), String> {
         let prog = argv.first().copied().unwrap_or("");
         // Variables set live first, then those of the call (graphics card) which win.
@@ -277,104 +348,6 @@ impl Core {
         Ok((pid, output))
     }
 
-    #[allow(dead_code)] // contract published through Contexte::surveiller_fd
-    pub fn watch_fd(&mut self, fd: OwnedFd, token: u64, piece: NamePiece) -> Result<(), String> {
-        let file = self.file.clone();
-        let t = self
-            .event_loop
-            .insert_source(Generic::new(fd, Interest::READ, Mode::Level), move |_, _, _| {
-                file.push(Address::Piece(piece), Event::Fd { token });
-                Ok(PostAction::Continue)
-            })
-            .map_err(|e| format!("watch descriptor {token}: {e}"))?;
-        if let Some(old) = self.fds.insert((piece, token), t) {
-            self.event_loop.remove(old);
-        }
-        Ok(())
-    }
-
-    #[allow(dead_code)] // contract published through Contexte::oublier_fd
-    pub fn forget_fd(&mut self, token: u64, piece: NamePiece) {
-        if let Some(t) = self.fds.remove(&(piece, token)) {
-            self.event_loop.remove(t);
-        }
-    }
-}
-
-/// Starts `argv` detached (process group of its own, input and errors to /dev/null). `tube` ⇒ its standard output
-/// is returned as a NON-BLOCKING descriptor (`O_NONBLOCK`): 🛑 MANDATORY, the single loop reads without ever waiting;
-/// otherwise /dev/null. `entree` = file given as standard input (otherwise /dev/null: a started program NEVER waits for the
-/// keyboard). Separate function so it can be tested without loop (tests `non_blocking_output_pipe`,
-/// `standard_input_from_a_file`).
-/// Gives the started program an EMPTY signal mask. 🛑 MANDATORY on EVERY program started by the shell: it
-/// blocks SIGTERM (signalfd, `signal_stop`) and a child INHERITS the mask at exec (measured on 02/12: orca started with
-/// SigBlk 0x4000, `pkill -TERM` without effect, route 49 RED). std::process does NOT reset it.
-pub fn signals_renders(c: &mut Command) -> &mut Command {
-    // SAFETY: between fork and exec, only async-signal-safe calls (sigemptyset, sigprocmask).
-    unsafe {
-        c.pre_exec(|| {
-            let mut empty: libc::sigset_t = std::mem::zeroed();
-            libc::sigemptyset(&mut empty);
-            if libc::sigprocmask(libc::SIG_SETMASK, &empty, std::ptr::null_mut()) != 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        })
-    }
-}
-
-/// Puts the program about to start at the LOWEST priority, CPU and disk (programs in `programs::BACKGROUND`):
-/// `SCHED_IDLE` (sched(7): runs only when nothing else wants the CPU) and I/O class idle (ioprio_set(2):
-/// IOPRIO_WHO_PROCESS = 1, IOPRIO_CLASS_IDLE = 3 in bits 13 and up). 🛑 Both, or the disk walk still competes.
-/// `background` false = nothing changed (every other launch keeps the normal priority).
-fn background_priority(c: &mut Command, background: bool) -> &mut Command {
-    if !background {
-        return c;
-    }
-    // SAFETY: between fork and exec, only raw system calls (sched_setscheduler, ioprio_set), async-signal-safe.
-    unsafe {
-        c.pre_exec(|| {
-            let param = libc::sched_param { sched_priority: 0 };
-            if libc::sched_setscheduler(0, libc::SCHED_IDLE, &param) != 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            if libc::syscall(libc::SYS_ioprio_set, 1, 0, 3 << 13) != 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        })
-    }
-}
-
-fn spawn(argv: &[&str], pipe: bool, input: Option<std::fs::File>, env: &[(String, String)]) -> Result<(std::process::Child, Option<OwnedFd>), String> {
-    let (prog, args) = argv.split_first().ok_or("empty command")?;
-    let mut child = background_priority(signals_renders(&mut Command::new(prog)), crate::programs::BACKGROUND.contains(prog))
-        .args(args)
-        .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-        .stdin(input.map_or_else(Stdio::null, Stdio::from))
-        .stdout(if pipe { Stdio::piped() } else { Stdio::null() })
-        .stderr(Stdio::null())
-        // Process group of its own: a signal to the shell (service restart) does not touch the started application.
-        .process_group(0)
-        .spawn()
-        .map_err(|e| format!("start {prog}: {e}"))?;
-    let output = match child.stdout.take() {
-        Some(s) => {
-            let fd = OwnedFd::from(s);
-            let raw = std::os::fd::AsRawFd::as_raw_fd(&fd);
-            // SAFETY: valid descriptor, owned by `fd` during both calls.
-            let ok = unsafe {
-                let f = libc::fcntl(raw, libc::F_GETFL);
-                f >= 0 && libc::fcntl(raw, libc::F_SETFL, f | libc::O_NONBLOCK) >= 0
-            };
-            if !ok {
-                return Err(format!("{prog}: output pipe cannot be made non-blocking"));
-            }
-            Some(fd)
-        }
-        None => None,
-    };
-    Ok((child, output))
 }
 
 /// Does a piece receive this event? PURE function (tested): it is the whole addressing rule of the bus.
@@ -402,6 +375,19 @@ pub fn recipient(a: Address, ev: &Event, name: NamePiece, ab: Subscriptions) -> 
     }
 }
 
+/// The loop's timers, lent to the bridge (`LoopTimers`: the bridge never knows the core).
+struct Timers(LoopHandle<'static, App>);
+
+impl LoopTimers for Timers {
+    fn start(&self, delay: std::time::Duration, mut tick: Tick) -> Option<RegistrationToken> {
+        let step = move |_, _: &mut (), app: &mut App| tick(&mut app.bridge).map_or(TimeoutAction::Drop, TimeoutAction::ToDuration);
+        self.0.insert_source(Timer::from_duration(delay), step).ok()
+    }
+    fn stop(&self, token: RegistrationToken) {
+        self.0.remove(token);
+    }
+}
+
 pub struct App {
     pub bridge: Bridge,
     pub core: Core,
@@ -417,7 +403,7 @@ impl App {
         let App { bridge, core, pieces, .. } = self;
         let (p, _) = &mut pieces[i];
         let name = p.name();
-        (Context { bridge, core, piece: name }, p)
+        (Context::new(bridge, core, name), p)
     }
 
     /// Empties the queue: each event goes to the addressed pieces, in order. Then reads D-Bus again (a blocking call
@@ -507,7 +493,7 @@ impl App {
             answer_peer(&m)
         } else if bus == WhichBus::Accessibility {
             self.call_atspi(c, &m)
-        } else if bus == WhichBus::Session && m.path().as_deref() == Some(PATH_DBUS) && m.interface().as_deref() == Some(NAME_DBUS) {
+        } else if bus == WhichBus::Session && m.path().as_deref() == Some(PATH_DBUS) && m.interface().as_deref() == Some(COQUILLE) {
             self.call_of_foundation(&m)
         } else {
             let mut r = None;
@@ -530,7 +516,7 @@ impl App {
                     Issue::Next => {}
                 }
             }
-            r.unwrap_or_else(|| m.error("org.freedesktop.DBus.Error.UnknownMethod", "no piece of the shell handles this call"))
+            r.unwrap_or_else(|| m.error(ERROR_UNKNOWN_METHOD, "no piece of the shell handles this call"))
         };
         if m.without_reply() {
             return;
@@ -575,10 +561,10 @@ impl App {
                 match self.core.coverage.map(|f| f(&what)) {
                     Some(Ok(())) => m.reply(),
                     Some(Err(e)) => m.error("fr.coquille.Coquille.Error.Couverture", &e),
-                    None => m.error("org.freedesktop.DBus.Error.UnknownMethod", "coverage missing"),
+                    None => m.error(ERROR_UNKNOWN_METHOD, "coverage missing"),
                 }
             }
-            _ => m.error("org.freedesktop.DBus.Error.UnknownMethod", "methods: Ouvrir(ss), Pieces(), Memoire(); elements by name: AT-SPI (coquille ordi)"),
+            _ => m.error(ERROR_UNKNOWN_METHOD, "methods: Ouvrir(ss), Pieces(), Memoire(); elements by name: AT-SPI (coquille ordi)"),
         }
     }
 }
@@ -621,7 +607,7 @@ impl App {
     /// AT-SPI question: collection on demand, PURE reply of `atspi::answer`, action injected into the window.
     fn call_atspi(&mut self, c: &BusConnection, m: &Message) -> Result<Message, String> {
         let Some(o) = m.path().as_deref().and_then(crate::atspi::object) else {
-            return m.error(crate::atspi::OBJECT_UNKNOWN, "object unknown to the shell");
+            return m.error(ERROR_UNKNOWN_OBJECT, "object unknown to the shell");
         };
         self.collect_targets();
         let tree = crate::atspi::tree(crate::targets::snapshot());
@@ -685,9 +671,6 @@ fn pidfd_of(pid: u32) -> Option<OwnedFd> {
     (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
-const SYSTEMD: &str = "org.freedesktop.systemd1";
-const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
-const SYSTEMD_MANAGER: &str = "org.freedesktop.systemd1.Manager";
 
 /// The user's application in ITS OWN scope, the systemd convention for desktops (systemd.io « Desktop Environment
 /// Integration »: `app-<launcher>-<ApplicationID>-<RANDOM>.scope`, the pid as the unique part). PURE: the unit's name
@@ -848,16 +831,6 @@ fn each_timed(app: &mut App, which: &[usize], label: &str, mut step: impl FnMut(
     }
 }
 
-impl Core {
-    pub(crate) fn keep_output(&mut self, piece: NamePiece, keep: bool) {
-        if keep {
-            self.kept.insert(piece);
-        } else {
-            self.kept.remove(&piece);
-        }
-    }
-}
-
 /// SIGTERM blocked then read by signalfd (the kernel delivers it as a readable descriptor: no timer, no
 /// asynchronous handler). 🛑 MANDATORY with `KillMode=mixed`: without it, the shell dies on the spot and
 /// systemd kills wf-recorder by SIGKILL (unfinished file); without `mixed`, wf-recorder receives SIGTERM and blocks 90 s.
@@ -900,13 +873,14 @@ pub fn start(all: Vec<Box<dyn crate::piece::Piece>>, coverage: Option<Coverage>)
     // (signature removed, stop with the session) = Hyprland's official path: coquille.service PartOf=graphical-session.target.
     let end_compositor = pid_of_compositor(&conn).and_then(pidfd_of);
     stages.mark("wayland");
-    let (globals, file_wl) = registry_queue_init::<App>(&conn).expect("registre Wayland");
+    let (globals, file_wl) = registry_queue_init::<Bridge>(&conn).expect("registre Wayland");
     stages.mark("registry"); // a round trip: the compositor's first answer, slow while it is still starting
     let qh = file_wl.handle();
     let mut event_loop: EventLoop<'static, App> = EventLoop::try_new().expect("boucle calloop");
     let h = event_loop.handle();
 
-    let bridge = match Bridge::new(&globals, &qh, conn.clone(), h.clone(), last) {
+    let file = File::default();
+    let bridge = match Bridge::new(&globals, &qh, conn.clone(), Box::new(Timers(h.clone())), file.clone(), last) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("coquille: {e}");
@@ -914,7 +888,7 @@ pub fn start(all: Vec<Box<dyn crate::piece::Piece>>, coverage: Option<Coverage>)
         }
     };
     stages.mark("bridge");
-    let core = Core::new(h.clone(), coverage);
+    let core = Core::new(h.clone(), file, coverage);
     let pieces = all.into_iter().map(|p| {
         let ab = p.subscriptions();
         (p, ab)
@@ -923,23 +897,23 @@ pub fn start(all: Vec<Box<dyn crate::piece::Piece>>, coverage: Option<Coverage>)
     // ONE round trip before the pieces start: the screens (`wl_output`, their name) are then known, and the
     // bar sits on each of them from the start. Reply of the compositor, never a fixed-length wait.
     let mut file_wl = file_wl;
-    if let Err(e) = file_wl.roundtrip(&mut app) {
+    if let Err(e) = file_wl.roundtrip(&mut app.bridge) {
         eprintln!("coquille: initial Wayland round trip: {e}");
     }
-    WaylandSource::new(conn.clone(), file_wl).insert(h.clone()).expect("source Wayland");
+    h.insert_source(WaylandSource::new(conn.clone(), file_wl), |_, queue, app: &mut App| queue.dispatch_pending(&mut app.bridge)).expect("source Wayland");
     stages.mark("round trip");
 
     // SINGLE instance per session: the core's D-Bus name decides (the D-Bus daemon is the arbiter, no home-made lock).
-    match app.core.dbus(WhichBus::Session).and_then(|c| c.ask_name(NAME_DBUS)) {
+    match app.core.dbus(WhichBus::Session).and_then(|c| c.ask_name(COQUILLE)) {
         Ok(true) => {}
         Ok(false) => {
-            eprintln!("coquille: a coquille already runs on this session ({NAME_DBUS} is taken)");
+            eprintln!("coquille: a coquille already runs on this session ({COQUILLE} is taken)");
             std::process::exit(CODE_ALREADY_LAUNCHED);
         }
-        Err(e) => eprintln!("coquille: session bus unavailable, service {NAME_DBUS} missing: {e}"),
+        Err(e) => eprintln!("coquille: session bus unavailable, service {COQUILLE} missing: {e}"),
     }
     // Accessibility (AT-SPI): address of the bus asked WITHOUT waiting; the reply opens the bus (recevoir_dbus).
-    let request = Message::call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress")
+    let request = Message::call(A11Y_BUS, A11Y_BUS_PATH, A11Y_BUS, "GetAddress")
         .and_then(|m| app.core.dbus(WhichBus::Session).and_then(|c| c.send(&m)));
     match request {
         Ok(n) => app.core.atspi_address = Some(n),
@@ -1101,42 +1075,10 @@ pub fn at_rest(delay: Option<std::time::Duration>) -> bool {
     delay.is_none_or(|d| d >= std::time::Duration::from_millis(100))
 }
 
-/// A user's application never gets its output on a pipe of ours: nobody reads it, and a pipe never read kills
-/// the app (SIGPIPE) at its first write once the coquille drops its end. Test `an_app_output_is_never_piped`.
-pub const APP_PIPE: bool = false;
-
 impl Core {
     /// The state at start (tested: a shell born « stopping » would exit at once, one born « updating » would restart).
-    fn new(event_loop: LoopHandle<'static, App>, coverage: Option<Coverage>) -> Core {
-        Core { event_loop, file: File::default(), dbus: HashMap::new(), fds: HashMap::new(), reply_deferred: false, stop: false, kept: HashSet::new(), update: Update::Idle, atspi_address: None, atspi_id: 0, coverage, env_launched: Vec::new(), sound: None, sound_last: Default::default() }
-    }
-
-    /// Opens the shared sound connection if it is closed (start of a reader, gesture after a lost connection).
-    /// Idempotent: the second reader finds it open. An error is SAID; the readers keep `known: false`.
-    pub fn sound_connect(&mut self) {
-        if self.sound.is_some() {
-            return;
-        }
-        let (s, fd) = match crate::pw::sound::Sound::open() {
-            Ok(x) => x,
-            Err(e) => return eprintln!("coquille: sound: {e}"),
-        };
-        let t = self.event_loop.insert_source(Generic::new(fd, Interest::READ, Mode::Level), |_, _, app: &mut App| {
-            app.core.sound_pump();
-            Ok(PostAction::Continue)
-        });
-        match t {
-            Ok(t) => {
-                self.sound = Some((s, t));
-                self.sound_pump();
-            }
-            Err(e) => eprintln!("coquille: sound: PipeWire in the loop: {e}"),
-        }
-    }
-
-    /// Last state sent (`known: false` while PipeWire said nothing or the connection is closed).
-    pub fn sound_state(&self) -> crate::pw::sound::StateSound {
-        self.sound_last.clone()
+    fn new(event_loop: LoopHandle<'static, App>, file: File, coverage: Option<Coverage>) -> Core {
+        Core { event_loop, file, dbus: HashMap::new(), fds: HashMap::new(), reply_deferred: false, stop: false, kept: HashSet::new(), update: Update::Idle, atspi_address: None, atspi_id: 0, coverage, env_launched: Vec::new(), sound: None, sound_last: Default::default() }
     }
 
     /// Consumes what PipeWire sent; connection lost ⇒ said, closed (source removed BEFORE the connection is dropped).
@@ -1309,116 +1251,6 @@ mod tests_compositor {
 mod tests {
     use super::*;
     use crate::bus::EventHypr;
-
-    /// Reads a NON-BLOCKING pipe of `spawn` until its REAL end (last write end closed).
-    /// 🛑 MANDATORY in these tests, never direct `read_to_end`/`read_to_string`: the tests run on several
-    /// threads, and the process copied by ANOTHER test (between its fork and its exec) keeps for a moment the write end
-    /// of our pipe ⇒ EAGAIN after `wait()` (measured on 02/12: 5 failures out of 12 of `standard_input_from_a_file`).
-    /// Time: no delay — `poll` without bound, it is the kernel that knows when the pipe is finished.
-    fn read_pipe(fd: OwnedFd) -> Vec<u8> {
-        use std::io::Read;
-        let mut f = std::fs::File::from(fd);
-        let (mut read, mut bloc) = (Vec::new(), [0u8; 4096]);
-        loop {
-            match f.read(&mut bloc) {
-                Ok(0) => return read,
-                Ok(n) => read.extend_from_slice(&bloc[..n]),
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    let mut p = libc::pollfd { fd: std::os::fd::AsRawFd::as_raw_fd(&f), events: libc::POLLIN, revents: 0 };
-                    // SAFETY: a single valid pollfd, owned by `p` during the call.
-                    unsafe { libc::poll(&mut p, 1, -1) };
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(e) => panic!("pipe read: {e}"),
-            }
-        }
-    }
-
-    /// Number of DIRECT reads of a pipe in the tests of this file (outside `read_pipe`): must stay 0.
-    fn reading_directs(source: &str) -> usize {
-        let trials = source.split_once(concat!("mod ", "tests {")).map_or("", |(_, t)| t);
-        trials.matches(concat!(".read", "_to_")).count()
-    }
-
-    #[test]
-    fn test_pipes_read_by_helper() {
-        assert_eq!(reading_directs(include_str!("core.rs")), 0, "pipe read without read_pipe (intermittent EAGAIN)");
-        let sabotaged = concat!("mod ", "tests {\n std::fs::File::from(fd).read", "_to_end(&mut v);");
-        assert_eq!(reading_directs(sabotaged), 1, "guard BLIND on a direct read");
-    }
-
-    /// A program started by a shell that BLOCKS SIGTERM leaves with an empty mask (otherwise `pkill -TERM` on it
-    /// does nothing: orca stayed on, 02/12). Seen red without `signals_renders`.
-    /// `programs::BACKGROUND` programs run at idle CPU and disk priority; every other launch keeps the normal one.
-    #[test]
-    fn background_program_takes_only_idle_cpu_and_disk() {
-        // Field 41 of /proc/<pid>/stat = scheduling policy (proc(5)): 5 = SCHED_IDLE, 0 = SCHED_OTHER.
-        let read = |idle: bool| {
-            let probe = background_priority(signals_renders(&mut Command::new("sh")), idle)
-                .args(["-c", "cut -d' ' -f41 /proc/$$/stat; ionice -p $$"])
-                .stdout(Stdio::piped())
-                .output()
-                .unwrap();
-            String::from_utf8(probe.stdout).unwrap()
-        };
-        let background = read(true);
-        assert!(background.starts_with("5\n") && background.contains("idle"), "background launch: {background}");
-        let normal = read(false);
-        assert!(normal.starts_with("0\n") && !normal.contains("idle"), "normal launch: {normal}");
-    }
-
-    #[test]
-    fn program_launched_with_an_empty_mask() {
-        unsafe {
-            let mut m: libc::sigset_t = std::mem::zeroed();
-            libc::sigemptyset(&mut m);
-            libc::sigaddset(&mut m, libc::SIGTERM);
-            libc::pthread_sigmask(libc::SIG_BLOCK, &m, std::ptr::null_mut());
-        }
-        let (mut child, fd) = spawn(&["sh", "-c", "grep SigBlk /proc/self/status"], true, None, &[]).unwrap();
-        let _ = child.wait(); // NON-BLOCKING pipe: read once the program finished, never before
-        let text = String::from_utf8(read_pipe(fd.expect("tube"))).unwrap();
-        assert!(text.contains("SigBlk:\t0000000000000000"), "inherited mask: {text}");
-    }
-
-    /// Pipe of `launch_reading`: non-blocking (the loop must never wait) and read until the end.
-    #[test]
-    fn non_blocking_output_pipe() {
-        let (mut child, fd) = spawn(&["sh", "-c", "printf \"abc$CARTE\""], true, None, &[("CARTE".into(), "-pci".into())]).unwrap();
-        let fd = fd.expect("pipe returned");
-        let flags = unsafe { libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(&fd), libc::F_GETFL) };
-        assert!(flags & libc::O_NONBLOCK != 0, "O_NONBLOCK obligatoire");
-        child.wait().unwrap();
-        let s = String::from_utf8(read_pipe(fd)).unwrap();
-        assert_eq!(s, "abc-pci", "launch environment passed on (chosen graphics card)");
-        let (mut e2, f2) = spawn(&["true"], false, None, &[]).unwrap();
-        assert!(f2.is_none(), "without pipe: /dev/null");
-        e2.wait().unwrap();
-        assert!(spawn(&[], false, None, &[]).is_err());
-    }
-
-    #[test]
-    fn an_app_output_is_never_piped() {
-        let (mut child, fd) = spawn(&["sh", "-c", "echo an app writes"], super::APP_PIPE, None, &[]).unwrap();
-        assert!(fd.is_none(), "a pipe nobody reads would kill the app at its first write");
-        assert!(child.wait().unwrap().success());
-    }
-
-    /// `launch_input` (wl-copy of a capture): the file arrives AS IS on the standard input; without file,
-    /// /dev/null (a program that reads its input never blocks).
-    #[test]
-    fn standard_input_from_a_file() {
-        let path = std::env::temp_dir().join(format!("coquille-entree-{}", std::process::id()));
-        std::fs::write(&path, b"PNG\x00\xff octets").unwrap();
-        let read = |input: Option<std::fs::File>| {
-            let (mut e, fd) = spawn(&["cat"], true, input, &[]).unwrap();
-            e.wait().unwrap();
-            read_pipe(fd.unwrap())
-        };
-        assert_eq!(read(Some(std::fs::File::open(&path).unwrap())), b"PNG\x00\xff octets");
-        assert!(read(None).is_empty(), "without file: /dev/null");
-        std::fs::remove_file(&path).unwrap();
-    }
 
     /// The AT-SPI registry sets aside an application whose `Ping` fails: empty reply, never an error.
     #[test]
@@ -1635,7 +1467,7 @@ mod tests_live_update {
     #[test]
     fn a_new_shell_starts_idle() {
         let event_loop: super::EventLoop<'static, super::App> = super::EventLoop::try_new().unwrap();
-        let c = Core::new(event_loop.handle(), None);
+        let c = Core::new(event_loop.handle(), crate::bus::File::default(), None);
         assert!(!c.stop && !c.reply_deferred && c.kept.is_empty(), "born stopping = exits at once");
         assert_eq!(c.update, Update::Idle, "born updating = restarts at once");
         assert!(c.atspi_address.is_none() && c.atspi_id == 0 && c.env_launched.is_empty() && c.dbus.is_empty() && c.fds.is_empty());

@@ -14,7 +14,7 @@ coquille/src/home/mod.rs -p coquille-home
 coquille/src/settings/audio/ui.rs -p coquille-settings-audio-ui
 coquille/src/settings/keys.rs -p coquille-settings
 coquille/src/sizes.rs -p coquille-sizes
-coquille/src/bus/dbus.rs -p coquille-foundation
+coquille/src/bus/dbus.rs -p coquille-bus
 coquille/src/computer.rs -p coquille
 tests/vm/lancer.sh'
 proprio() {   # proprio <tree> <cases>: empty = every owner right. One call per case, all at once (~0.3 s each).

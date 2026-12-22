@@ -1,0 +1,20 @@
+# The LOOP of the shell (file src/core.rs): sources, dispatch to the pieces, D-Bus service. Only the binary depends on it
+# (22/12/2026: last cut of the core's cycle): a change here rebuilds neither a piece nor the foundation.
+[package]
+name = "coquille-core"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/core.rs"
+
+[dependencies]
+coquille-foundation.workspace = true
+smithay-client-toolkit.workspace = true
+slint.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+coquille-foundation = { workspace = true, features = ["essais"] }

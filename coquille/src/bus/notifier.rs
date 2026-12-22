@@ -4,13 +4,12 @@
 //! recording). 🛑 The server may be the shell itself (notifications piece): NEVER wait for the answer
 //! (deadlock on the single thread), everything goes through the loop.
 
+use crate::names::{NOTIFICATIONS, NOTIFICATIONS_PATH};
 use std::path::Path;
 
-use crate::bus::dbus::{BusConnection, Genre};
-use crate::bus::{Message, Value};
+use crate::dbus::{BusConnection, Genre};
+use crate::{Message, Value};
 
-pub const DESTINATION: &str = "org.freedesktop.Notifications";
-pub const PATH: &str = "/org/freedesktop/Notifications";
 /// Rule to add ONCE per piece (libdbus counts the rules: never one per notification).
 pub const RULE_ACTION: &str =
     "type='signal',interface='org.freedesktop.Notifications',member='ActionInvoked',path='/org/freedesktop/Notifications'";
@@ -36,7 +35,7 @@ pub fn arguments(app: &str, title: &str, body: &str, image: Option<&Path>, actio
 
 /// Sends `Notify`; returns the CALL NUMBER (the answer will carry it in `number_answered`).
 pub fn notifier(c: &BusConnection, title: &str, body: &str, image: Option<&Path>, actions: &[(&str, &str)]) -> Result<u32, String> {
-    let mut m = Message::call(DESTINATION, PATH, DESTINATION, "Notify")?;
+    let mut m = Message::call(NOTIFICATIONS, NOTIFICATIONS_PATH, NOTIFICATIONS, "Notify")?;
     m.add(&arguments("Coquille", title, body, image, actions))?;
     c.send(&m)
 }
@@ -54,7 +53,7 @@ pub fn reply_notify(m: &Message) -> Option<(u32, u32)> {
 
 /// Signal `ActionInvoked(u id, s key)`.
 pub fn action_invoked(m: &Message) -> Option<(u32, String)> {
-    if m.genre() != Genre::Signal || m.member().as_deref() != Some("ActionInvoked") || m.interface().as_deref() != Some(DESTINATION) {
+    if m.genre() != Genre::Signal || m.member().as_deref() != Some("ActionInvoked") || m.interface().as_deref() != Some(NOTIFICATIONS) {
         return None;
     }
     match m.arguments().as_slice() {

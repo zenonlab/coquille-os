@@ -1,4 +1,4 @@
-# couvre: coquille/src/appearance.rs coquille/src/settings/mod.rs coquille/src/switches.rs coquille/src/core.rs coquille/src/main.rs coquille/theme poser-bureau.sh gtk3.sh gtk4.css qt6ct-tokyo-night-day.conf qt6ct-tokyo-night.conf coquille/src/settings/display coquille/src/settings/common.slint
+# couvre: coquille/src/appearance.rs coquille/src/settings/mod.rs coquille/src/settings/background_piece.rs coquille/src/switches.rs coquille/src/core.rs coquille/src/main.rs coquille/theme poser-bureau.sh gtk3.sh gtk4.css qt6ct-tokyo-night-day.conf qt6ct-tokyo-night.conf coquille/src/settings/display coquille/src/settings/common.slint
 # plafond: 30
 # --- Light mode (OS gap 12/21, doc coquille-mode-clair.md), like a user, BY NAME. Off by default:
 # dark everywhere. « Mode clair » (Settings > Wallpaper) ⇒ LIVE, coquille not restarted: Settings window repainted in

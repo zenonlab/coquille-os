@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/background.rs coquille/src/settings/mod.rs coquille/src/switches.rs coquille/src/main.rs coquille/coquille-diaporama.timer coquille/coquille-diaporama.service fond.sh coquille/src/settings/display coquille/src/settings/common.slint
+# couvre: coquille/src/settings/background.rs coquille/src/settings/mod.rs coquille/src/settings/background_piece.rs coquille/src/switches.rs coquille/src/main.rs coquille/coquille-diaporama.timer coquille/coquille-diaporama.service fond.sh coquille/src/settings/display coquille/src/settings/common.slint
 # plafond: 30
 # --- Wallpaper slideshow (OS gap 11/21, doc coquille-diaporama.md), like a user, BY NAME. Off by
 # default: timer inactive, 0 processes. « Diaporama » ⇒ user systemd timer ENABLED (survives restart)

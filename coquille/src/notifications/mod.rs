@@ -15,8 +15,8 @@
 //! - `Ouvrir` (shortcuts): `historique` (or empty) = toggles the panel; `ne-pas-deranger` = toggles;
 //!   `ne-pas-deranger:1|0`; `effacer` = empties the history; `fermer-tout` = closes the cards.
 //!
-//! 🛑 NAME `org.freedesktop.Notifications`: asked ONLY if mako cannot hold it. mako installed
-//! (`mako` found in the PATH) ⇒ the piece does NOT ASK for it at start (otherwise, at the start of the session,
+//! 🛑 NOTIFICATIONS `org.freedesktop.Notifications`: asked ONLY if mako cannot hold it. mako installed
+//! (`mako` found in the NOTIFICATIONS_PATH) ⇒ the piece does NOT ASK for it at start (otherwise, at the start of the session,
 //! the shell started before mako would steal the name from it). The name is freed (mako stopped, signal `NameOwnerChanged`)
 //! ⇒ the piece takes it at once (without queue: `DO_NOT_QUEUE`, never stolen from a live owner).
 //! 🛑 Expirations: ONE `slint::Timer` set on the next deadline (`State::next_deadline`), never
@@ -27,6 +27,7 @@
 // Core seen under `crate::` (one crate per piece since 29/11/2026: the paths stay those of before).
 // Global import: a `use crate::files;` of the piece masks it without conflict.
 #[allow(unused_imports)]
+use crate::bus::names::{DBUS, ERROR_INVALID_ARGS, ERROR_UNKNOWN_METHOD, INTROSPECTABLE, NOTIFICATIONS, NOTIFICATIONS_PATH, owner_rule};
 use coquille_foundation::*;
 
 pub mod request;
@@ -54,8 +55,6 @@ use crate::bridge::spec::{Anchor, SurfaceLayer, SpecWindow, SpecSurface};
 use request::{Delay, Request, Icon, Pixels, Urgency};
 use state::{State, Group, Notif, Reason};
 
-pub const NAME: &str = "org.freedesktop.Notifications";
-pub const PATH: &str = "/org/freedesktop/Notifications";
 pub const IFACE_COQUILLE: &str = "fr.coquille.Notifications";
 pub const PATH_COQUILLE: &str = "/fr/coquille/Notifications";
 
@@ -298,9 +297,9 @@ pub fn lines_history(e: &State, icons: &mut Icons) -> Vec<Line> {
     v
 }
 
-/// Is the program `nom` installed (in the PATH)? One-off reading of the file system.
+/// Is the program `nom` installed (in the NOTIFICATIONS_PATH)? One-off reading of the file system.
 fn installed(name: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+    std::env::var_os("NOTIFICATIONS_PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
 }
 
 fn read_file_exceptions() -> Vec<String> {
@@ -320,7 +319,7 @@ fn read_file_exceptions() -> Vec<String> {
 
 const INTROSPECTION: &str = r#"<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <node>
- <interface name="org.freedesktop.Notifications">
+ <interface name=NOTIFICATIONS>
   <method name="Notify"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="as" direction="in"/><arg type="a{sv}" direction="in"/><arg type="i" direction="in"/><arg type="u" direction="out"/></method>
   <method name="CloseNotification"><arg type="u" direction="in"/></method>
   <method name="GetCapabilities"><arg type="as" direction="out"/></method>
@@ -335,7 +334,7 @@ const INTROSPECTION: &str = r#"<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS 
   <method name="OuvrirHistorique"/>
   <signal name="NePasDerangerChange"><arg type="b"/><arg type="b"/><arg type="b"/></signal>
  </interface>
- <interface name="org.freedesktop.DBus.Introspectable"><method name="Introspect"><arg type="s" direction="out"/></method></interface>
+ <interface name=INTROSPECTABLE><method name="Introspect"><arg type="s" direction="out"/></method></interface>
 </node>
 "#;
 
@@ -380,16 +379,16 @@ impl PieceNotifications {
             return;
         }
         if !release && installed("mako") {
-            eprintln!("coquille: mako is installed, it keeps {NAME}; the notifications piece takes over if it stops");
+            eprintln!("coquille: mako is installed, it keeps {NOTIFICATIONS}; the notifications piece takes over if it stops");
             return;
         }
-        match ctx.dbus(WhichBus::Session).and_then(|c| c.ask_name(NAME)) {
+        match ctx.dbus(WhichBus::Session).and_then(|c| c.ask_name(NOTIFICATIONS)) {
             Ok(true) => {
                 self.server = true;
-                eprintln!("coquille: notification server ({NAME})");
+                eprintln!("coquille: notification server ({NOTIFICATIONS})");
             }
-            Ok(false) => eprintln!("coquille: {NAME} is held by another server"),
-            Err(e) => eprintln!("coquille: {NAME}: {e}"),
+            Ok(false) => eprintln!("coquille: {NOTIFICATIONS} is held by another server"),
+            Err(e) => eprintln!("coquille: {NOTIFICATIONS}: {e}"),
         }
     }
 
@@ -408,7 +407,7 @@ impl PieceNotifications {
         if self.summarys.remove(&id) {
             return;
         }
-        self.signal(ctx, PATH, NAME, "NotificationClosed", &[Value::U32(id), Value::U32(reason as u32)]);
+        self.signal(ctx, NOTIFICATIONS_PATH, NOTIFICATIONS, "NotificationClosed", &[Value::U32(id), Value::U32(reason as u32)]);
     }
 
     /// Dismisses the visible notifications: all (`None`) or those of the group `key`. ONE copy (guard 90).
@@ -428,7 +427,7 @@ impl PieceNotifications {
 
     fn action(&mut self, ctx: &mut Context, id: u32, key: &str) {
         if !self.summarys.contains(&id) {
-            self.signal(ctx, PATH, NAME, "ActionInvoked", &[Value::U32(id), Value::Str(key.into())]);
+            self.signal(ctx, NOTIFICATIONS_PATH, NOTIFICATIONS, "ActionInvoked", &[Value::U32(id), Value::Str(key.into())]);
         }
         self.close(ctx, id, Reason::Rejected);
     }
@@ -538,7 +537,7 @@ impl PieceNotifications {
         let sender = ctx.sender();
         let ui = ctx.create_surface(spec_group(i), GroupNotifs::new)?;
         let id = ui.id();
-        // Cards reachable BY NAME too (guard 130): actions, close, group header, collected when the card is shown.
+        // Cards reachable BY NOTIFICATIONS too (guard 130): actions, close, group header, collected when the card is shown.
         ui.global::<Targets>().on_note(coquille_foundation::targets::callback("coquille-notification", id));
         let e = sender.clone();
         ui.on_dismiss(move |id| e.send(Msg::Close(id as u32)));
@@ -741,7 +740,7 @@ impl PieceNotifications {
                     r.add(&[Value::U32(id)])?;
                     Ok(r)
                 }
-                Err(e) => m.error("org.freedesktop.DBus.Error.InvalidArgs", &e),
+                Err(e) => m.error(ERROR_INVALID_ARGS, &e),
             },
             Some("CloseNotification") => {
                 if let Some(Value::U32(id)) = m.arguments().first() {
@@ -766,7 +765,7 @@ impl PieceNotifications {
                 ])?;
                 Ok(r)
             }
-            _ => m.error("org.freedesktop.DBus.Error.UnknownMethod", "methods: Notify, CloseNotification, GetCapabilities, GetServerInformation"),
+            _ => m.error(ERROR_UNKNOWN_METHOD, "methods: Notify, CloseNotification, GetCapabilities, GetServerInformation"),
         }
     }
 
@@ -783,7 +782,7 @@ impl PieceNotifications {
                     self.refresh(ctx);
                     m.reply()
                 }
-                _ => m.error("org.freedesktop.DBus.Error.InvalidArgs", "DefinirNePasDeranger attend (b)"),
+                _ => m.error(ERROR_INVALID_ARGS, "DefinirNePasDeranger attend (b)"),
             },
             Some("BasculerNePasDeranger") => {
                 let v = !self.state.manual;
@@ -797,7 +796,7 @@ impl PieceNotifications {
                 self.toggle_history(ctx, Some(true));
                 m.reply()
             }
-            _ => m.error("org.freedesktop.DBus.Error.UnknownMethod", "methods: EtatNePasDeranger, DefinirNePasDeranger(b), BasculerNePasDeranger, OuvrirHistorique"),
+            _ => m.error(ERROR_UNKNOWN_METHOD, "methods: EtatNePasDeranger, DefinirNePasDeranger(b), BasculerNePasDeranger, OuvrirHistorique"),
         }
     }
 }
@@ -822,7 +821,7 @@ impl Piece for PieceNotifications {
         self.heights = vec![HEIGHT_TEMPORARY; state::MAX_GROUPS_VISIBLE];
         // Centre (history): window created at OPENING only (`create_history`), nothing at rest.
         let c = ctx.dbus(WhichBus::Session)?;
-        c.add_rule(&format!("type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='{NAME}'"))?;
+        c.add_rule(&owner_rule(NOTIFICATIONS))?;
         self.attempt_name(ctx, false);
         self.announce_dnd(ctx);
         // Session opened inside the scheduled window ⇒ on at once (never at the next minute).
@@ -862,15 +861,15 @@ impl Piece for PieceNotifications {
             }
             Event::MessageDBus { bus: WhichBus::Session, message } if message.genre() == Genre::Signal => {
                 let member = message.member();
-                if member.as_deref() == Some("NameOwnerChanged") && message.interface().as_deref() == Some("org.freedesktop.DBus") {
+                if member.as_deref() == Some("NameOwnerChanged") && message.interface().as_deref() == Some(DBUS) {
                     let a = message.arguments();
                     let text = |i: usize| a.get(i).and_then(Value::string).unwrap_or("").to_string();
-                    if text(0) == NAME && text(2).is_empty() {
+                    if text(0) == NOTIFICATIONS && text(2).is_empty() {
                         self.attempt_name(ctx, true);
                     }
-                } else if member.as_deref() == Some("NameLost") && message.arguments().first().and_then(Value::string) == Some(NAME) {
+                } else if member.as_deref() == Some("NameLost") && message.arguments().first().and_then(Value::string) == Some(NOTIFICATIONS) {
                     self.server = false;
-                    eprintln!("coquille: {NAME} lost");
+                    eprintln!("coquille: {NOTIFICATIONS} lost");
                 }
             }
             _ => {}
@@ -881,9 +880,9 @@ impl Piece for PieceNotifications {
         let path = call.path();
         let iface = call.interface();
         let r = match (path.as_deref(), iface.as_deref()) {
-            (Some(PATH), Some(NAME)) => self.call_notifications(call, ctx),
+            (Some(NOTIFICATIONS_PATH), Some(NOTIFICATIONS)) => self.call_notifications(call, ctx),
             (Some(PATH_COQUILLE), Some(IFACE_COQUILLE)) => self.call_coquille(call, ctx),
-            (Some(PATH | PATH_COQUILLE), Some("org.freedesktop.DBus.Introspectable")) => call.reply().and_then(|mut r| {
+            (Some(NOTIFICATIONS_PATH | PATH_COQUILLE), Some(INTROSPECTABLE)) => call.reply().and_then(|mut r| {
                 r.add(&[Value::Str(INTROSPECTION.into())])?;
                 Ok(r)
             }),

@@ -36,7 +36,7 @@ const COQUILLE_BINARY: &str = "/usr/bin/coquille";
 /// Program run to its end: exit code, standard output, standard error. Start failure ⇒ `Err` (the caller decides
 /// what a missing program means).
 fn run_found(argv: &[&str]) -> std::io::Result<(Option<i32>, String, String)> {
-    let o = coquille_foundation::core::signals_renders(&mut std::process::Command::new(argv[0])).args(&argv[1..]).env("LC_ALL", "C").output()?;
+    let o = coquille_foundation::launching::signals_renders(&mut std::process::Command::new(argv[0])).args(&argv[1..]).env("LC_ALL", "C").output()?;
     Ok((o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned()))
 }
 
@@ -45,7 +45,7 @@ fn run_found(argv: &[&str]) -> std::io::Result<(Option<i32>, String, String)> {
 /// Program run to its end: (exit code, standard output); its standard error goes to the journal. Start failure ⇒
 /// `(None, "")` (said in the journal).
 pub(super) fn run(argv: &[&str]) -> (Option<i32>, String) {
-    match coquille_foundation::core::signals_renders(&mut std::process::Command::new(argv[0])).args(&argv[1..]).env("LC_ALL", "C").stderr(std::process::Stdio::inherit()).output() {
+    match coquille_foundation::launching::signals_renders(&mut std::process::Command::new(argv[0])).args(&argv[1..]).env("LC_ALL", "C").stderr(std::process::Stdio::inherit()).output() {
         Ok(o) => (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned()),
         Err(e) => {
             eprintln!("coquille maj-auto: {}: {e}", argv[0]);
@@ -151,16 +151,7 @@ fn after_update(observed: &str, names: &[String]) -> Outcome {
 /// database, the replaced files still mapped by the running processes this user may read (`/proc/*/maps`; others are
 /// refused by the kernel and skipped). Read ONCE per update, never at rest.
 fn late(names: &[String]) -> Vec<String> {
-    let mut packages = Vec::new();
-    if let Ok(rd) = std::fs::read_dir("/var/lib/pacman/local") {
-        for d in rd.flatten() {
-            let folder = d.file_name().to_string_lossy().into_owned();
-            let Some(name) = updates::announced(&folder, names) else { continue };
-            if let Ok(db) = std::fs::read_to_string(d.path().join("files")) {
-                packages.push((name.to_string(), db));
-            }
-        }
-    }
+    let packages: Vec<(String, String)> = crate::pacman::installed(|n| updates::announced(n, names)).collect();
     let maps: Vec<String> = std::fs::read_dir("/proc")
         .map(|rd| rd.flatten().filter_map(|p| std::fs::read_to_string(p.path().join("maps")).ok()).collect())
         .unwrap_or_default();

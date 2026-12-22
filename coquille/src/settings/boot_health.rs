@@ -125,12 +125,6 @@ pub fn config_errors_read(json: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// sysfs entry `card1-DP-1` ⇒ `DP-1` (the name Hyprland gives the same connector). PURE.
-pub fn connector(entry: &str) -> Option<String> {
-    let (card, name) = entry.split_once('-')?;
-    (card.starts_with("card") && card[4..].chars().all(|c| c.is_ascii_digit()) && !name.is_empty()).then(|| name.to_string())
-}
-
 /// `systemctl --failed --plain --no-legend` ⇒ unit names. PURE.
 pub fn failed_read(output: &str) -> Vec<String> {
     output.lines().filter_map(|l| l.split_whitespace().next()).map(String::from).collect()
@@ -211,7 +205,7 @@ pub fn hardware_report(sick: &[Sickness], devices: &[(&str, String)]) -> String 
 /// points to its card: deduplicated).
 fn devices() -> Vec<(&'static str, String)> {
     let mut v = vec![];
-    for (kind, class) in [("graphics", "/sys/class/drm"), ("sound", "/sys/class/sound"), ("network", "/sys/class/net")] {
+    for (kind, class) in [("graphics", crate::bus::gpu::DRM), ("sound", "/sys/class/sound"), ("network", "/sys/class/net")] {
         let mut ids: Vec<String> = std::fs::read_dir(class)
             .map(|d| d.flatten().filter_map(|e| std::fs::read_to_string(e.path().join("device/modalias")).ok()).filter_map(|m| device_id(&m)).collect())
             .unwrap_or_default();
@@ -249,14 +243,7 @@ pub fn main_args(args: &[String]) -> i32 {
 
 /// Connected connectors read from sysfs.
 fn connected() -> Vec<String> {
-    let Ok(d) = std::fs::read_dir("/sys/class/drm") else { return vec![] };
-    let mut v: Vec<String> = d
-        .flatten()
-        .filter(|e| std::fs::read_to_string(e.path().join("status")).is_ok_and(|s| s.trim() == "connected"))
-        .filter_map(|e| connector(&e.file_name().to_string_lossy()))
-        .collect();
-    v.sort();
-    v
+    crate::bus::gpu::connected().into_iter().map(|(_, name)| name).collect()
 }
 
 /// `/dev/dri/cardN` held open by the process `pid`.
@@ -425,11 +412,6 @@ mod tests {
     fn readers_of_the_measured_outputs() {
         assert_eq!(config_errors_read("[\n\t\"\"\n]\n"), Vec::<String>::new(), "VM, 13/12: no error");
         assert_eq!(config_errors_read(r#"["Config error in file x at line 3: bad"]"#), vec!["Config error in file x at line 3: bad".to_string()]);
-        assert_eq!(connector("card1-Virtual-1"), Some("Virtual-1".into()));
-        assert_eq!(connector("card0-HDMI-A-1"), Some("HDMI-A-1".into()));
-        assert_eq!(connector("card0"), None);
-        assert_eq!(connector("renderD128"), None);
-        assert_eq!(connector("version"), None);
         assert_eq!(sink_read("id 31, type PipeWire:Interface:Node\n  * media.class = \"Audio/Sink\"\n  * node.name = \"sortie-vm\"\n"), Some("sortie-vm".into()));
         assert_eq!(sink_read("Object not found\n"), None);
         assert_eq!(failed_read("a.service loaded failed failed A\nb.socket loaded failed failed B\n"), vec!["a.service".to_string(), "b.socket".to_string()]);

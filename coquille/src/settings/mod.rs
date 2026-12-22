@@ -21,6 +21,7 @@
 // Core seen under `crate::` (one crate per piece since 29/11/2026: the paths stay those of before).
 // Glob import: a `use crate::files;` of the piece masks it without conflict.
 #[allow(unused_imports)]
+use crate::bus::names::{BLUEZ, BLUEZ_AGENTS, BLUEZ_PATH, BLUEZ_ADAPTER, BLUEZ_DEVICE, DBUS, DBUS_PATH, ERROR_UNKNOWN_METHOD, NM, NM_ACCESS_POINT, NM_ACTIVE, NM_CONNECTION, NM_DEVICE, NM_PATH, NM_SETTINGS, OBJECT_MANAGER, PROPERTIES, SETTINGS_PATH, UPOWER, UPOWER_PATH, owner_rule};
 use coquille_foundation::{failure, n_, tr, trf};
 use coquille_foundation::*;
 
@@ -88,6 +89,19 @@ pub mod ethernet;
 pub mod computer_name;
 mod keys;
 mod keys_piece;
+mod background_piece;
+mod radios_piece;
+mod screens_piece;
+mod switches_piece;
+mod devices_piece;
+mod sound_piece;
+mod messages;
+mod models;
+
+use messages::*;
+use background_piece::ReadingThumbnail;
+use models::*;
+use screens_piece::{screens_real, TrialScreen};
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -204,405 +218,8 @@ const TOKEN_HARDWARE: u64 = 3;
 /// Brightness programs (ddcutil, brightnessctl) of `brightness::State`, one at a time.
 pub const TOKEN_BRIGHTNESS: u64 = 15;
 
-/// Video thumbnail being read: aimed line, output of the program (door `output.rs`, all or nothing).
 /// Length of the trial of a display setting before automatic return (Windows 11: 15 s).
 const TRIAL_SCREEN_S: u32 = 15;
-
-/// Display trial in progress: only one at a time (Apply greyed during the trial).
-struct TrialScreen {
-    name: String,
-    trial: crate::piece::TrialHypr,
-    /// Keeps the one-second timer alive; stopped when falling with the trial.
-    _timer: slint::Timer,
-    rest: u32,
-    before: screens::Screen,
-    sent: screens::Screen,
-}
-
-/// REAL screens (off ones included) + « fullscreen only » read again in the kept line.
-fn screens_real(ctx: &mut Context) -> Result<Vec<screens::Screen>, String> {
-    let mut v = screens::from_monitors(&ctx.screens_hypr(crate::piece::Which::WithOff).map_err(|e| format!("{e} (displays)"))?);
-    let guards = crate::settings_hypr::path().and_then(|c| std::fs::read_to_string(c).ok()).map(|t| crate::settings_hypr::read(&t)).unwrap_or_default();
-    screens::fix_by_guard(&mut v, &guards);
-    Ok(v)
-}
-
-struct ReadingThumbnail {
-    line: usize,
-    output: crate::output::Output,
-}
-const PROPS: &str = "org.freedesktop.DBus.Properties";
-const DBUS: &str = "org.freedesktop.DBus";
-const OBJECTS: &str = "org.freedesktop.DBus.ObjectManager";
-
-/// A radio of the system (see `Wait::Radio`): which property is switched, and where it is read again.
-#[derive(Clone, Debug)]
-enum Radio {
-    Wifi,
-    /// Adapter path.
-    Bluetooth(String),
-}
-
-impl Radio {
-    fn label(&self) -> &'static str {
-        match self {
-            Radio::Wifi => "Wi-Fi",
-            Radio::Bluetooth(_) => "Bluetooth",
-        }
-    }
-}
-
-/// Why a D-Bus reply is awaited.
-#[derive(Clone, Debug)]
-enum Wait {
-    NmMain,
-    NmDevices,
-    NmDevice(String),
-    /// Path kept for the error message (`{:?}`), not for the reply (the device is already retained).
-    NmWithoutThread(#[allow(dead_code)] String),
-    NmPoint(String),
-    NmConnections,
-    NmConnection(String),
-    BzObjects,
-    BzRecording,
-    /// The shell asked to be the DEFAULT agent: its success is journaled (route 19 waits for it, 20/12/2026).
-    BzDefault,
-    /// Action of which only the ERROR matters (said in the status line), with its label.
-    Action(&'static str),
-    /// Pairing started by the user: succeeded ⇒ connection.
-    BzPairing(String),
-    /// Date and language (date.rs): properties of timedate1, of locale1, list of the time zones.
-    TdProps,
-    LcProps,
-    TdTimezones,
-    /// Change asked (time zone, automatic time, language): succeeded ⇒ read again; error ⇒ said (label).
-    Date(&'static str),
-    /// Power (alimentation.rs): is the profiles daemon ALREADY running (never woken to display);
-    /// its properties; the battery (UPower); a changed profile (succeeded ⇒ read again, error ⇒ said).
-    PpdPresent,
-    PpdProps,
-    Battery,
-    /// Battery health (power.rs): the REAL devices of UPower (`EnumerateDevices`), then each one's properties
-    /// (`Type`, `PowerSupply`, `Capacity`).
-    BatteryDevices,
-    BatteryHealth,
-    /// Ethernet (ethernet.rs): the devices of NetworkManager, each one's properties (ethernet kept), its cable
-    /// (`Device.Wired`), its IPv4 address (`IP4Config`); the path is the device's.
-    EthernetDevices,
-    EthernetDevice(String),
-    EthernetWired(String),
-    EthernetBluetooth(String),
-    EthernetIp(String),
-    /// Computer name (computer_name.rs): hostname1's properties; a change asked (succeeded ⇒ read again, error ⇒
-    /// said with its label).
-    HostProps,
-    Host(&'static str),
-    /// `OnBattery` of the UPower daemon (battery usage per application).
-    OnBattery,
-    Power(&'static str),
-    /// Radio switched (Wi-Fi `WirelessEnabled`, Bluetooth `Powered`): succeeded ⇒ the property READ AGAIN (both
-    /// services announce it AFTER their reply, route 73 of 06/12; a radio already switched answers here, else its
-    /// key waits for the announcement: keys_piece.rs); error ⇒ said (label). 🛑 NEVER a plain `set_prop` for a radio.
-    Radio(Radio),
-    /// The adapter's properties read again after `Radio::Bluetooth` (path kept: several adapters may exist).
-    BzAdapter(String),
-    /// Private network (reseau_prive_piece.rs): active connections of NetworkManager, then each of them (uuid, state).
-    VpnActives,
-    VpnActive(String),
-    /// OpenVPN (gap 10/21): imported connection found again by its uuid; its settings read again (`true` = with
-    /// the form's username, otherwise made private after the import); rewritten (`true` = then activated).
-    OvpnImported,
-    OvpnSettings(String, bool),
-    OvpnWritten(String, bool),
-    /// Connection sharing (partage_connexion_piece.rs): its password (`GetSecrets`), its connection rewritten
-    /// (`Update`, succeeded ⇒ activated).
-    ShareSecrets,
-    ShareWritten(String),
-    /// Fingerprint (gap 14/21, fingerprint_piece.rs): fprintd's reader, then its enrolled fingers.
-    FpDevice,
-    FpFingers,
-}
-
-/// Messages of the Slint callbacks (Evenement::Interne).
-enum Action {
-    Section(i32),
-    Close,
-    Volume(i32, i32, f32),
-    Mute(i32, i32),
-    Default(i32, i32),
-    BtTurnOn(bool),
-    BtRunSearch,
-    BtEndSearch,
-    BtAct(String),
-    BtAnswer(i32),
-    WifiTurnOn(bool),
-    WifiRefresh,
-    WifiChoose(String),
-    WifiValidate,
-    ShareToggle,
-    ProxyToggle(proxy::Mode),
-    WifiCancel,
-    /// « Forget » of a known network: the saved connection's path (`Settings.Connection.Delete`).
-    WifiForget(String),
-    ScreenMode(String, i32),
-    ScreenScale(String, i32),
-    ScreenApply(String),
-    /// (screen, k, ±1): k = 2 rotation, 3 use, 4 FreeSync, 5 colours, 6 position, 7 HDR (ui.slint `screen-option`).
-    ScreenOption(String, i32, i32),
-    /// Preview box dropped: move in pixels of the PREVIEW (converted by the factor of `view::cases_screens`).
-    ScreenMoved(String, f32, f32),
-    ScreenIdentifier,
-    /// End of the 3 s of « Identify »: the numbers are destroyed (nothing at rest).
-    ScreenIdentifierEnd,
-    ScreenMain(String),
-    /// Brightness slider of a screen, position 0..1 (set at once, no trial: a dim screen stays readable).
-    ScreenBrightness(String, f32),
-    /// Brightness arrows of a screen, step in percent (±10).
-    ScreenBrightnessStep(String, i32),
-    ScreenKeep,
-    ScreenRevert,
-    /// One second of the trial elapsed (timer of the piece); at 0 = automatic return.
-    ScreenSecond,
-    BackgroundChoose(String),
-    BackgroundNext,
-    DictationChoose(String),
-    /// Line (`cards::GLOBAL` or `.desktop` id), direction of the button ‹ (-1) or › (+1).
-    GpuChoice(String, i32),
-    /// ‹ (-1) or › (+1) of the DESKTOP's card (kept for the next session, `cards::KEY_DESKTOP`).
-    GpuDesktop(i32),
-    /// « Sign out now » after a desktop card change (`bus::hypr::ARGV_QUIT`, the launcher's own door).
-    GpuSignOut,
-    PhoneActivate(bool),
-    /// Device, action (closed list of `phone::method`).
-    PhoneAct(String, String),
-    PhoneSend(String),
-    /// Pairing request sent again while the phone has not answered (`phone::RESEND_EVERY`).
-    PhoneResend,
-    /// Slider (0 speed, 1 repetition, 2 delay, 3 scroll speed) and position 0..1.
-    InputCursor(i32, f32),
-    /// Switch (0 natural mouse, 1 natural touchpad, 2 tap to click, 3 focus follows the mouse).
-    InputToggle(i32),
-    /// Window look slider (0 corners, 1 gap between windows, 2 gap at the edges, 3 border) and position 0..1.
-    LookCursor(i32, f32),
-    InputLayout(i32),
-    DateNtp(bool),
-    DateSearch(String),
-    DateTimezone(String),
-    DateLanguageNeighbor(i32),
-    DateLanguageApply,
-    /// Regional format (OS gap: LC_TIME and LC_NUMERIC through locale1): neighbouring format, apply.
-    DateFormatNeighbor(i32),
-    DateFormatApply,
-    PowerProfile(String),
-    PowerDelay(i32, i32),
-    /// Settings > Power « System started by default »: an arrow switches Windows ⇔ Linux.
-    PowerBoot,
-    UpdateRunSearch,
-    UpdateInstaller,
-    /// Back to a snapshot (gap 5/21): switch, « Go back » on line i, Cancel, second of the count,
-    /// « Restart now ».
-    UpdateBackToggle,
-    UpdateRevert(i32),
-    UpdateBackCancel,
-    UpdateBackSecond,
-    UpdateRestart,
-    /// Update pause (gap 16/21): length in days (one of `updates::PAUSES`), 0 = resume.
-    UpdatePause(i32),
-    /// Automatic update (gap 17/21): switch.
-    UpdateAutoToggle,
-    /// Custom shortcuts (gap 6/21): switch, « Change » and « Default » on line i, captured key.
-    KeysToggle,
-    KeysModifier(i32),
-    KeysDefault(i32),
-    KeysKey(String, bool, bool, bool, bool),
-    LogRunSearch(String),
-    LogPackage(String, bool),
-    LogDefault(i32, i32),
-    /// « Startup apps »: the task manager opened on its Startup section (its single list of autostart apps).
-    LogStartup,
-    EspClean(i32),
-    EspAuto,
-    BackgroundSlide,
-    BackgroundSlideNeighbor(i32),
-    BackgroundModeLight,
-    /// Fonts (gap 13/21): (0 interface, 1 terminal; steps, -1 / +1 from the window, a whole jump from a key).
-    FontNeighbor(i32, i32),
-    SaveRefresh,
-    SaveDiskNeighbor(i32),
-    SaveToggle(String),
-    SaveNow,
-    ConfRemove(i32),
-    ConfCamera,
-    /// Privacy: « Clear history » of the Clipboard card (`cliphist wipe`).
-    ConfWipeClipboard,
-    PnConnect(i32),
-    PnAlways(i32),
-    PnImport(i32),
-    PnIdValidate,
-    PnIdCancel,
-    IkAdd,
-    PnFirewall,
-    RdToggle,
-    TorToggle,
-    ImpFind,
-    ImpAct(PrinterAction, i32),
-    AcctChangePwd,
-    AcctAdd,
-    AcctNameChange,
-    AcctAct(AccountAction, i32),
-    /// New computer name typed in Accounts (checked by `computer_name::check`, then hostname1).
-    ComputerName(String),
-    /// « Add a fingerprint » (gap 14/21): fprintd-enroll for the next finger.
-    AcctFingerprint,
-    /// Automatic login on / off (gap 15/21, users_piece.rs).
-    AcctAutologin(bool),
-    AccNeighbor(i32, i32),
-    AccToggle(i32),
-    /// Colour filter (gap 18/21): index of `access::FILTERS` to set (0 = none).
-    AccFilter(i32),
-    /// (key of the application, switch 0 allow / 1 banners / 2 priority).
-    NotifToggle(String, i32),
-    /// Night light: (0 start, 1 end, 2 warmth; steps, ±1 from the window, a whole jump from a key).
-    VeiNeighbor(i32, i32),
-    VeiToggle,
-    /// System sounds (login, alert, USB stick): core switch, off by default.
-    SoundsToggle,
-    /// « Dock always shown » (Settings > Wallpaper): toggles `Switch::DockAlwaysShown`, then the dock reads it again.
-    DockAlwaysToggle,
-    /// Battery usage per application (OS gap 2/21): timer tick, switch.
-    BaTick,
-    BaToggle,
-    /// Scheduled do not disturb (Notifications section): switch, and (0 start, 1 end; steps, ±1 from the window, a
-    /// whole jump from a key) of its hours.
-    DndToggle,
-    DndNeighbor(i32, i32),
-    /// Hot corners (Wallpaper section): (corner = position in `hot_corners::Angle::ALL`; steps around the gestures,
-    /// -1 / +1 from the window, a whole jump from a key).
-    CornerNeighbor(i32, i32),
-}
-
-/// Who waits for the typed password.
-enum TargetPwd {
-    /// New network chosen in the list.
-    Network { path: String, ssid: Vec<u8>, security: wifi::Security },
-    /// `GetSecrets` of NetworkManager (deferred reply).
-    Agent { call: Message, ssid: String },
-}
-
-struct Models {
-    exited: Rc<VecModel<LineSound>>,
-    inputs: Rc<VecModel<LineSound>>,
-    apps: Rc<VecModel<LineSound>>,
-    bt: Rc<VecModel<LineBt>>,
-    wifi: Rc<VecModel<LineWifi>>,
-    /// Saved Wi-Fi profiles (« Known networks »): `path` = connection path, `ssid` = name shown, `known` true.
-    wifi_known: Rc<VecModel<LineWifi>>,
-    screens: Rc<VecModel<LineScreen>>,
-    screens_cases: Rc<VecModel<CaseScreen>>,
-    backgrounds: Rc<VecModel<Thumbnail>>,
-    dictation: Rc<VecModel<LineDictation>>,
-    gpu: Rc<VecModel<LineGpu>>,
-    phone: Rc<VecModel<LinePhone>>,
-    peripherals: Rc<VecModel<LinePeripheral>>,
-    date_results: Rc<VecModel<LineTimezone>>,
-    power_profiles: Rc<VecModel<LineProfile>>,
-    ba_lines: Rc<VecModel<LineBattery>>,
-    update_packages: Rc<VecModel<LineUpdate>>,
-    update_snapshots: Rc<VecModel<LineUpdate>>,
-    keys_list: Rc<VecModel<LineShortcut>>,
-    log_results: Rc<VecModel<LineSoftware>>,
-    log_installed: Rc<VecModel<LineSoftware>>,
-    log_defaults: Rc<VecModel<LineDefault>>,
-    esp_disks: Rc<VecModel<LineDisk>>,
-    esp_places: Rc<VecModel<LinePlace>>,
-    save_configs: Rc<VecModel<LineSave>>,
-    conf_usages: Rc<VecModel<LineUsage>>,
-    conf_authorizations: Rc<VecModel<LineAuthorization>>,
-    pn_vpns: Rc<VecModel<LineVpn>>,
-    imp_lines: Rc<VecModel<LinePrinter>>,
-    acct_accounts: Rc<VecModel<LineCount>>,
-    notif_apps: Rc<VecModel<LineNotif>>,
-}
-
-impl Models {
-    fn new() -> Self {
-        Models {
-            exited: Rc::new(VecModel::default()),
-            inputs: Rc::new(VecModel::default()),
-            apps: Rc::new(VecModel::default()),
-            bt: Rc::new(VecModel::default()),
-            wifi: Rc::new(VecModel::default()),
-            wifi_known: Rc::new(VecModel::default()),
-            screens: Rc::new(VecModel::default()),
-            screens_cases: Rc::new(VecModel::default()),
-            backgrounds: Rc::new(VecModel::default()),
-            dictation: Rc::new(VecModel::default()),
-            gpu: Rc::new(VecModel::default()),
-            phone: Rc::new(VecModel::default()),
-            peripherals: Rc::new(VecModel::default()),
-            date_results: Rc::new(VecModel::default()),
-            power_profiles: Rc::new(VecModel::default()),
-            ba_lines: Rc::new(VecModel::default()),
-            update_packages: Rc::new(VecModel::default()),
-            update_snapshots: Rc::new(VecModel::default()),
-            keys_list: Rc::new(VecModel::default()),
-            log_results: Rc::new(VecModel::default()),
-            log_installed: Rc::new(VecModel::default()),
-            log_defaults: Rc::new(VecModel::default()),
-            esp_disks: Rc::new(VecModel::default()),
-            esp_places: Rc::new(VecModel::default()),
-            save_configs: Rc::new(VecModel::default()),
-            conf_usages: Rc::new(VecModel::default()),
-            conf_authorizations: Rc::new(VecModel::default()),
-            pn_vpns: Rc::new(VecModel::default()),
-            imp_lines: Rc::new(VecModel::default()),
-            acct_accounts: Rc::new(VecModel::default()),
-            notif_apps: Rc::new(VecModel::default()),
-        }
-    }
-
-    fn plug(&self, ui: &PanelSettings) {
-        ui.set_exited(ModelRc::from(self.exited.clone()));
-        ui.set_inputs(ModelRc::from(self.inputs.clone()));
-        ui.set_apps(ModelRc::from(self.apps.clone()));
-        ui.set_bt(ModelRc::from(self.bt.clone()));
-        ui.set_wifi(ModelRc::from(self.wifi.clone()));
-        ui.set_wifi_known(ModelRc::from(self.wifi_known.clone()));
-        ui.set_screens(ModelRc::from(self.screens.clone()));
-        ui.set_screens_cases(ModelRc::from(self.screens_cases.clone()));
-        ui.set_backgrounds(ModelRc::from(self.backgrounds.clone()));
-        ui.set_dictation(ModelRc::from(self.dictation.clone()));
-        ui.set_gpu(ModelRc::from(self.gpu.clone()));
-        ui.set_phone(ModelRc::from(self.phone.clone()));
-        ui.set_peripherals(ModelRc::from(self.peripherals.clone()));
-        ui.set_date_results(ModelRc::from(self.date_results.clone()));
-        ui.set_power_profiles(ModelRc::from(self.power_profiles.clone()));
-        ui.set_ba_lines(ModelRc::from(self.ba_lines.clone()));
-        ui.set_update_packages(ModelRc::from(self.update_packages.clone()));
-        ui.set_update_snapshots(ModelRc::from(self.update_snapshots.clone()));
-        ui.set_keys_list(ModelRc::from(self.keys_list.clone()));
-        ui.set_log_results(ModelRc::from(self.log_results.clone()));
-        ui.set_log_installed(ModelRc::from(self.log_installed.clone()));
-        ui.set_log_defaults(ModelRc::from(self.log_defaults.clone()));
-        ui.set_esp_disks(ModelRc::from(self.esp_disks.clone()));
-        ui.set_esp_places(ModelRc::from(self.esp_places.clone()));
-        ui.set_save_configs(ModelRc::from(self.save_configs.clone()));
-        ui.set_conf_usages(ModelRc::from(self.conf_usages.clone()));
-        ui.set_conf_authorizations(ModelRc::from(self.conf_authorizations.clone()));
-        ui.set_pn_vpns(ModelRc::from(self.pn_vpns.clone()));
-        ui.set_imp_lines(ModelRc::from(self.imp_lines.clone()));
-        ui.set_acct_accounts(ModelRc::from(self.acct_accounts.clone()));
-        ui.set_notif_apps(ModelRc::from(self.notif_apps.clone()));
-    }
-}
-
-/// List of the screen replaced ONLY if it changes (Slint then repaints nothing): one copy for all the
-/// sections (updates, applications, storage; 30/11/2026).
-fn replace<T: Clone + PartialEq + 'static>(m: &VecModel<T>, v: Vec<T>) {
-    if m.row_count() != v.len() || m.iter().zip(v.iter()).any(|(a, b)| a != *b) {
-        m.set_vec(v);
-    }
-}
 
 /// PURE: lines of the « Dictation language » list from the dictation piece's announcement (`Announcement::ChoiceDictation`).
 /// Each label (`dictation::model::Choice::label`: « <language> — <model>, <state> ») is split into TWO lines on
@@ -867,126 +484,6 @@ fn login() -> String {
 
 
 impl PieceSettings {
-    /// End of a display trial: `keep` = kept (read again at start), otherwise the old setting comes back. The timer
-    /// dies with the trial. The page starts again from what is REALLY in place (sent kept, or the previous one).
-    /// « Identify » (Windows 11): a big number for 3 s in the top-left corner of each desktop screen, the same as
-    /// the preview. Surfaces created here and DESTROYED at the end (nothing at rest); a 2nd press restarts the 3 s.
-    fn identifier(&mut self, ctx: &mut Context) {
-        self.end_identifier();
-        let mut v = Vec::new();
-        for (i, c) in self.screens.iter().enumerate().filter(|(_, c)| c.screen.advance.copy_of.is_none() && !c.screen.advance.off) {
-            let mut spec = crate::bridge::spec::SpecSurface::new("coquille-numero", crate::bridge::spec::SurfaceLayer::Top, crate::bridge::spec::Anchor { top: true, bottom: false, left: true, right: false }, 180, 180);
-            spec.margins = [48, 0, 0, 48];
-            spec.zone = crate::bridge::spec::Zone::IgnoreTheOthers;
-            spec.output = crate::bridge::spec::Output::Named(c.screen.name.clone());
-            match ctx.create_surface(spec, NumberScreen::new) {
-                Ok(ui) => {
-                    let id = ui.id();
-                    ui.set_number((i + 1).to_string().into());
-                    if let Err(e) = ctx.show(id) {
-                        eprintln!("coquille: settings: identify {}: {e}", c.screen.name);
-                    }
-                    v.push((id, ui));
-                }
-                Err(e) => eprintln!("coquille: settings: identify {}: {e}", c.screen.name),
-            }
-        }
-        let timer = slint::Timer::default();
-        let sender = ctx.sender();
-        timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_secs(3), move || sender.send(Action::ScreenIdentifierEnd));
-        eprintln!("coquille: settings: identify {} screen(s)", v.len());
-        self.numbers = Some((v, timer));
-    }
-
-    fn end_identifier(&mut self) {
-        // Nothing at rest: dropping the `Win` destroys the window at the end of the turn (src/bridge/mod.rs).
-        self.numbers = None;
-    }
-
-    fn finish_trial_screen(&mut self, keep: bool, ctx: &mut Context) {
-        let Some(e) = self.trial_screen.take() else { return };
-        let r = if keep { e.trial.keep(ctx) } else { e.trial.cancel(ctx) };
-        if let Err(m) = r {
-            self.say(failure("settings", n_!("The display setting could not be applied."), &m));
-        }
-        if let Some(c) = self.screens.iter_mut().find(|c| c.screen.name == e.name) {
-            *c = view::ScreenChosen::from(if keep { e.sent } else { e.before });
-        }
-        eprintln!("coquille: settings: screen {} {}", e.name, if keep { "kept" } else { "restored" });
-        self.display();
-    }
-
-    /// Scheduled do not disturb: switch and hours read again on the disk (core doors `switches`, `dnd_schedule`).
-    fn dnd_reread(&mut self) {
-        self.dnd = (crate::switches::Switch::DndSchedule.active(), crate::dnd_schedule::load());
-    }
-
-    /// Switch or hour changed (`which`: None = switch; 0 start, 1 end with `direction` -1/+1): written through the
-    /// core doors, then the notifications piece (owner of do-not-disturb) is told to look at the schedule NOW (never
-    /// at the next minute only). The screen shows what is READ back from the disk.
-    fn dnd_change(&mut self, which: Option<i32>, direction: i32, ctx: &mut Context) {
-        self.dnd_reread();
-        let r = match which {
-            None => crate::switches::Switch::DndSchedule.set(!self.dnd.0),
-            Some(w) => {
-                let mut h = self.dnd.1;
-                // The window sends ±1; a key (keys.rs) the whole jump: |direction| steps, ONE write.
-                for _ in 0..direction.unsigned_abs() {
-                    if w == 0 {
-                        h.start = crate::dnd_schedule::offset(h.start, direction);
-                    } else {
-                        h.end = crate::dnd_schedule::offset(h.end, direction);
-                    }
-                }
-                crate::dnd_schedule::save(&h)
-            }
-        };
-        if let Err(e) = r {
-            return self.say(failure("settings", n_!("The do not disturb schedule could not be saved."), &e));
-        }
-        self.dnd_reread();
-        eprintln!("coquille: settings: do not disturb schedule {} {}-{}", keys::text_on_off(self.dnd.0), crate::hour::hhmm(self.dnd.1.start), crate::hour::hhmm(self.dnd.1.end));
-        ctx.open(NamePiece::Notifications, crate::bus::CHECK_DND_SCHEDULE);
-        self.dnd_display();
-    }
-
-    fn dnd_display(&self) {
-        let Some(u) = &self.ui else { return };
-        let (on, h) = self.dnd;
-        u.set_dnd_scheduled(on);
-        u.set_dnd_start(crate::hour::hour(h.start / 60, h.start % 60).into());
-        u.set_dnd_end(crate::hour::hour(h.end / 60, h.end % 60).into());
-    }
-
-    /// « System sounds » switch: read again from disk, inverted, written through the core door; the screen shows
-    /// what is WRITTEN (write failure ⇒ the switch does not move and the error is said).
-    fn sounds_toggle(&mut self) {
-        let s = crate::switches::Switch::Sounds;
-        let wanted = !s.active();
-        if let Err(e) = s.set(wanted) {
-            return self.say(failure("settings", n_!("The system sounds setting could not be saved."), &e));
-        }
-        eprintln!("coquille: settings: system sounds {}", if wanted { "on" } else { "off" });
-        if let Some(u) = &self.ui {
-            u.set_sounds_active(s.active());
-        }
-    }
-
-    /// 🛑 The dock owns its hiding: Settings writes the switch (ONE door, `switches.rs`) then ASKS the dock to read
-    /// it again (`REREAD_DOCK_HIDING`); never a state of the dock changed from here.
-    fn dock_always_toggle(&mut self, ctx: &mut Context) {
-        let s = crate::switches::Switch::DockAlwaysShown;
-        let wanted = !s.active();
-        if let Err(e) = s.set(wanted) {
-            return self.say(failure("settings", n_!("The dock setting could not be saved."), &e));
-        }
-        eprintln!("coquille: settings: dock always shown {}", if wanted { "on" } else { "off" });
-        ctx.open(NamePiece::Dock, crate::bus::REREAD_DOCK_HIDING);
-        if let Some(u) = &self.ui {
-            u.set_dock_always(s.active());
-        }
-    }
-
     fn say(&self, t: &str) {
         eprintln!("coquille: settings: {t}");
         if let Some(ui) = &self.ui {
@@ -1002,22 +499,12 @@ impl PieceSettings {
     }
 
     fn get_all(&mut self, ctx: &mut Context, dest: &str, path: &str, iface: &str, a: Wait) {
-        self.call(ctx, dest, path, PROPS, "GetAll", vec![Value::Str(iface.into())], a);
+        self.call(ctx, dest, path, PROPERTIES, "GetAll", vec![Value::Str(iface.into())], a);
     }
 
     fn set_prop(&mut self, ctx: &mut Context, dest: &str, path: &str, iface: &str, name: &str, v: Value, label: &'static str) {
         let args = vec![Value::Str(iface.into()), Value::Str(name.into()), variant(v)];
-        self.call(ctx, dest, path, PROPS, "Set", args, Wait::Action(label));
-    }
-
-    /// Switches a radio, then reads its property again on the reply (`Wait::Radio`).
-    fn switch_radio(&mut self, ctx: &mut Context, r: Radio, on: bool) {
-        let (dest, path, iface, name) = match &r {
-            Radio::Wifi => (wifi::NM, wifi::PATH_NM.to_string(), wifi::NM, "WirelessEnabled"),
-            Radio::Bluetooth(p) => (bluetooth::BLUEZ, p.clone(), bluetooth::IFACE_ADAPTER, "Powered"),
-        };
-        let args = vec![Value::Str(iface.into()), Value::Str(name.into()), variant(Value::Boolean(on))];
-        self.call(ctx, dest, &path, PROPS, "Set", args, Wait::Radio(r));
+        self.call(ctx, dest, path, PROPERTIES, "Set", args, Wait::Action(label));
     }
 
     fn send(&self, ctx: &mut Context, m: Result<Message, String>) {
@@ -1026,21 +513,6 @@ impl PieceSettings {
         }
     }
 
-    // ------------------------------------------------------------------ start of the system bus services
-
-    fn initialize_nm(&mut self, ctx: &mut Context) {
-        self.call(ctx, wifi::NM, wifi::PATH_AGENTS, "org.freedesktop.NetworkManager.AgentManager", "Register",
-            vec![Value::Str(wifi::NAME_AGENT.into())], Wait::Action(n_!("Wi-Fi agent")));
-        self.get_all(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, Wait::NmMain);
-        self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "GetDevices", vec![], Wait::NmDevices);
-        self.call(ctx, wifi::NM, wifi::PATH_SETTINGS, "org.freedesktop.NetworkManager.Settings", "ListConnections", vec![], Wait::NmConnections);
-    }
-
-    fn initialize_bluez(&mut self, ctx: &mut Context) {
-        self.call(ctx, bluetooth::BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
-            vec![Value::Path(bluetooth::PATH_AGENT.into()), Value::Str("KeyboardDisplay".into())], Wait::BzRecording);
-        self.call(ctx, bluetooth::BLUEZ, "/", OBJECTS, "GetManagedObjects", vec![], Wait::BzObjects);
-    }
 
     // ------------------------------------------------------------------ affichage
 
@@ -1270,13 +742,13 @@ impl PieceSettings {
             }
             Section::Wifi => {
                 if let Some(d) = self.nm_device.clone() {
-                    self.call(ctx, wifi::NM, &d, wifi::IFACE_WITHOUT_THREAD, "RequestScan", vec![values::dict_sv(vec![])], Wait::Action("__recherche"));
+                    self.call(ctx, NM, &d, wifi::IFACE_WITHOUT_THREAD, "RequestScan", vec![values::dict_sv(vec![])], Wait::Action("__recherche"));
                 }
                 self.pc_enter(ctx);
                 self.pc_fields();
                 // Ethernet: read again at each entry (nothing followed at rest).
                 self.ethernet = None;
-                self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "GetDevices", vec![], Wait::EthernetDevices);
+                self.call(ctx, NM, NM_PATH, NM, "GetDevices", vec![], Wait::EthernetDevices);
             }
             Section::Screens => {
                 self.vei_enter();
@@ -1332,12 +804,12 @@ impl PieceSettings {
                 self.power.sleep = std::fs::read_to_string(path_hypridle()).map(|t| power::read_hypridle(&t)).unwrap_or(power::SLEEP_DEFAULT);
                 self.power.profile = profile_saved();
                 self.power.profiles.clear();
-                self.call(ctx, DBUS, "/org/freedesktop/DBus", DBUS, "NameHasOwner", vec![Value::Str(power::PPD.into())], Wait::PpdPresent);
+                self.call(ctx, DBUS, DBUS_PATH, DBUS, "NameHasOwner", vec![Value::Str(power::PPD.into())], Wait::PpdPresent);
                 self.ba_enter(ctx);
-                self.get_all(ctx, power::UPOWER, power::PATH_BATTERY, power::IFACE_DEVICE, Wait::Battery);
+                self.get_all(ctx, UPOWER, power::PATH_BATTERY, power::IFACE_DEVICE, Wait::Battery);
                 // Health: read again at each entry (worst of the computer's batteries, power::health_merge).
                 self.power.health = None;
-                self.call(ctx, power::UPOWER, power::PATH_UPOWER, power::UPOWER, "EnumerateDevices", vec![], Wait::BatteryDevices);
+                self.call(ctx, UPOWER, UPOWER_PATH, UPOWER, "EnumerateDevices", vec![], Wait::BatteryDevices);
                 // Startup: efivars files (no process); the card shows only with a Windows entry.
                 self.power.boot = crate::boot_choice::read();
                 self.power.boot_message.clear();
@@ -1401,89 +873,6 @@ impl PieceSettings {
         self.display();
     }
 
-    /// Reads all the hardware (sysfs) and puts it in lines. Called at entry and at each kernel message.
-    fn reread_hardware(&mut self) {
-        self.hardware = crate::hardware::list(std::path::Path::new("/"));
-        let l = peripherals::lines(&self.hardware);
-        self.models.peripherals.set_vec(
-            l.into_iter()
-                .map(|x| LinePeripheral { header: x.header, title: x.title.into(), detail: x.detail.into(), alert: x.alert })
-                .collect::<Vec<_>>(),
-        );
-        if let Some(ui) = &self.ui {
-            ui.set_peripherals_summary(peripherals::summary(&self.hardware).into());
-        }
-        eprintln!("coquille: settings: {} device(s) read", self.hardware.len());
-    }
-
-    /// Mouse and keyboard: a CHANGED value is applied (hyprctl eval) then kept (door reglages_hypr), the
-    /// same Lua line for both. Unchanged (slider moving within the same step): nothing, no process started.
-    /// Sleep delays changed: WHOLE config rewritten (atomic) then hypridle restarted (it never reads its
-    /// config again by itself: no signal nor option for that, `hypridle --help` read on 29/11).
-    fn set_sleep(&mut self, v: power::Sleep, ctx: &mut Context) {
-        if v == self.power.sleep {
-            return;
-        }
-        let c = path_hypridle();
-        if let Some(d) = c.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        if let Err(e) = crate::files::write_atomic(&c, power::conf_hypridle(&v).as_bytes()) {
-            self.say(failure("settings", n_!("The sleep setting could not be saved."), &e));
-            return;
-        }
-        if let Err(e) = ctx.launch(&["systemctl", "--user", "restart", "hypridle.service"]) {
-            self.say(failure("settings", n_!("The sleep setting could not be applied."), &e));
-        }
-        eprintln!("coquille: settings: sleep: lock {} s, screens {} s, sleep {} s", v.lock, v.screen, v.sleep);
-        self.power.sleep = v;
-        self.display();
-    }
-
-    fn reread_date(&mut self, ctx: &mut Context) {
-        self.get_all(ctx, date::TD, date::PATH_TD, date::TD, Wait::TdProps);
-        self.get_all(ctx, date::LC, date::PATH_LC, date::LC, Wait::LcProps);
-    }
-
-    fn set_input(&mut self, s: input::Input, ctx: &mut Context) {
-        if s == self.input {
-            return;
-        }
-        let lua = input::lua(&s);
-        if let Err(e) = ctx.set_hypr(input::KEY, &lua) {
-            self.say(failure("settings", n_!("The mouse and keyboard setting could not be applied."), &e));
-            return;
-        }
-        eprintln!("coquille: settings: mouse and keyboard kept: {}", lua.text());
-        self.input = s;
-        self.display();
-    }
-
-    /// Window corners, gaps, border: a CHANGED value is applied then kept through the door `set_hypr` (one Lua
-    /// line, key `window_look::KEY`). Unchanged (slider within the same pixel): nothing started.
-    fn set_look(&mut self, l: window_look::Look, ctx: &mut Context) {
-        if l == self.look {
-            return;
-        }
-        let lua = window_look::lua(&l);
-        if let Err(e) = ctx.set_hypr(window_look::KEY, &lua) {
-            self.say(failure("settings", n_!("The window look setting could not be applied."), &e));
-            return;
-        }
-        eprintln!("coquille: settings: window look kept: {}", lua.text());
-        self.look = l;
-        self.display();
-    }
-
-    /// Section left or panel closed: kernel listening closed, list emptied (nothing at rest).
-    fn release_hardware(&mut self, ctx: &mut Context) {
-        if self.listening_hardware.take().is_some() {
-            ctx.forget_fd(TOKEN_HARDWARE);
-        }
-        self.hardware = Vec::new();
-        self.models.peripherals.set_vec(Vec::new());
-    }
-
     /// Closing (Escape, Super+Q): every pending question receives its « cancelled » reply; memory given back.
     fn close(&mut self, ctx: &mut Context) {
         if let Some(TargetPwd::Agent { call, .. }) = self.target_pwd.take() {
@@ -1533,357 +922,9 @@ impl PieceSettings {
         self.id = None;
     }
 
-    // ------------------------------------------------------------------ sound
 
-    /// PipeWire connection (core mixer): opened when entering Sound or Privacy, CLOSED with the window.
-    fn connect_pw(&mut self, ctx: &mut Context) {
-        if self.pw.is_some() {
-            return;
-        }
-        match sound::Pw::connect() {
-            Ok((pw, fd)) => match ctx.watch_fd(fd, TOKEN_PIPEWIRE) {
-                Ok(()) => {
-                    self.pw = Some(pw);
-                    self.sound_connected = true;
-                    self.pipewire();
-                }
-                Err(e) => self.sound_message = failure("settings", n_!("The sound service cannot be reached."), &e).into(),
-            },
-            Err(e) => self.sound_message = failure("settings", n_!("The sound service cannot be reached."), &e).into(),
-        }
-    }
 
-    fn pipewire(&mut self) {
-        let Some(pw) = self.pw.as_mut() else { return };
-        let notes = pw.iterate();
-        let mut change = false;
-        for n in &notes {
-            change |= self.sound.apply(n);
-        }
-        if change {
-            self.display();
-        }
-    }
 
-    fn node(&self, g: i32, id: i32) -> Option<&sound::Node> {
-        self.sound.nodes.get(&(id as u32)).filter(|n| n.genre == genre_sound(g))
-    }
-
-    // ------------------------------------------------------------------ fonds
-
-    /// Slideshow (gap 11/21): complementary file of the timer (read again at each use, nothing in memory).
-    fn background_slide_conf() -> Option<PathBuf> {
-        crate::xdg::config().map(|c| c.join(background::INTERVAL_CONF))
-    }
-
-    fn background_slide_interval() -> u32 {
-        Self::background_slide_conf().and_then(|c| std::fs::read_to_string(c).ok()).map_or(background::INTERVAL_DEFAULT, |t| background::read_interval(&t))
-    }
-
-    fn background_slide_display(&self) {
-        let Some(ui) = &self.ui else { return };
-        ui.set_background_slide(crate::switches::Switch::Slideshow.active());
-        ui.set_background_slide_interval(background::label_interval(Self::background_slide_interval()).into());
-    }
-
-    /// Choice written (door `switches`) THEN timer enabled or stopped. 🛑 Never the timer without the choice:
-    /// `coquille diaporama` reads the switch again. The interval is written BEFORE the activation (timer read again by systemd).
-    fn background_slide_toggle(&mut self, ctx: &mut Context) {
-        let i = crate::switches::Switch::Slideshow;
-        let yes = !i.active();
-        if let Err(e) = i.set(yes) {
-            return self.say(failure("settings", n_!("The slideshow could not change."), &e));
-        }
-        if yes && let Err(e) = self.background_slide_write(Self::background_slide_interval()) {
-            return self.say(failure("settings", n_!("The slideshow could not change."), &e));
-        }
-        self.background_slide_apply(yes, ctx);
-    }
-
-    fn background_slide_neighbor(&mut self, direction: i32, ctx: &mut Context) {
-        // The window sends ±1; a key (keys.rs) the whole jump: |direction| steps, ONE write and one timer restart.
-        let m = (0..direction.unsigned_abs()).fold(Self::background_slide_interval(), |m, _| background::neighbor_interval(m, direction));
-        if let Err(e) = self.background_slide_write(m) {
-            return self.say(failure("settings", n_!("The slideshow could not change."), &e));
-        }
-        // Off: the choice is kept, nothing is started (taken at the next activation).
-        if crate::switches::Switch::Slideshow.active() {
-            self.background_slide_apply(true, ctx);
-        } else {
-            self.background_slide_display();
-        }
-    }
-
-    fn background_slide_write(&self, min: u32) -> Result<(), String> {
-        let c = Self::background_slide_conf().ok_or_else(|| "neither XDG_CONFIG_HOME nor HOME: interval not saved".to_string())?;
-        crate::files::write_atomic(&c, background::text_interval(min).as_bytes())
-    }
-
-    fn background_slide_apply(&mut self, active: bool, ctx: &mut Context) {
-        match ctx.launch(&background::command_timer(active)) {
-            Ok(pid) => eprintln!(
-                "coquille: settings: slideshow {} every {} (pid {pid})",
-                if active { "on" } else { "off" },
-                background::label_interval(Self::background_slide_interval())
-            ),
-            Err(e) => self.say(failure("settings", n_!("The slideshow could not be scheduled."), &e)),
-        }
-        self.background_slide_display();
-    }
-
-    /// Light mode (12/21): choice written (door `switches`) THEN applied everywhere, live: scheme of the process
-    /// (all the shell's windows repaint through Slint binding, the box follows `Theme.light`), gsettings,
-    /// GTK 3 and qt6ct files. 🛑 Never applied without the choice: `core::start` and `coquille apparence` read it again.
-    fn background_mode_light(&mut self, ctx: &mut Context) {
-        let i = crate::switches::Switch::ModeLight;
-        let light = !i.active();
-        if let Err(e) = i.set(light) {
-            return self.say(failure("settings", n_!("Light mode could not change."), &e));
-        }
-        crate::appearance::apply_process(light);
-        for c in crate::appearance::commands_gsettings(light) {
-            if let Err(e) = ctx.launch(&c) {
-                self.say(failure("settings", n_!("Light mode could not change."), &format!("{}: {e}", c[3])));
-            }
-        }
-        if let Err(e) = crate::appearance::write_files(light) {
-            self.say(failure("settings", n_!("Light mode could not change."), &e));
-        }
-        eprintln!("coquille: settings: {} mode", if light { "light" } else { "dark" });
-    }
-
-    fn load_backgrounds(&mut self, ctx: &mut Context) {
-        self.background_slide_display();
-        let h = home();
-        let folder = background::folder(&h);
-        self.backgrounds_folder = background::folder_shown(&folder, &h);
-        self.backgrounds = background::list(&folder);
-        let current = background::background_current(&home().join(background::BACKGROUND_KEPT));
-        let v: Vec<Thumbnail> = self
-            .backgrounds
-            .iter()
-            .map(|p| Thumbnail { path: p.to_string_lossy().as_ref().into(), image: slint::Image::default(), active: current.as_deref() == Some(p.as_path()) })
-            .collect();
-        self.models.backgrounds.set_vec(v);
-        self.schedule_thumbnail(ctx);
-    }
-
-    /// One thumbnail per pass of the loop (timer at 0, asked by the piece): the panel stays alive.
-    fn schedule_thumbnail(&mut self, ctx: &mut Context) {
-        let t = slint::Timer::default();
-        let sender = ctx.sender();
-        t.start(slint::TimerMode::SingleShot, std::time::Duration::ZERO, move || sender.send(Action::BackgroundNext));
-        self.backgrounds_timer = Some(t);
-    }
-
-    fn thumbnail_next(&mut self, ctx: &mut Context) {
-        let m = &self.models.backgrounds;
-        let Some(i) = (0..m.row_count()).find(|&i| m.row_data(i).is_some_and(|f| f.image.size().width == 0 && !f.path.is_empty())) else {
-            self.backgrounds_timer = None;
-            return;
-        };
-        let mut f = m.row_data(i).expect("ligne existante");
-        if background::is_video(std::path::Path::new(f.path.as_str())) {
-            return self.launch_thumbnail_video(i, f.path.to_string(), ctx);
-        }
-        match background::thumbnail(std::path::Path::new(f.path.as_str())) {
-            Some(img) => f.image = img,
-            None => f.path = "".into(), // unreadable: no longer offered
-        }
-        m.set_row_data(i, f);
-        self.schedule_thumbnail(ctx);
-    }
-
-    /// 1st image of a video: ffmpegthumbnailer writes a PNG on its output, read without blocking (`Event::Fd`).
-    fn launch_thumbnail_video(&mut self, line: usize, path: String, ctx: &mut Context) {
-        self.backgrounds_timer = None;
-        // All or nothing: a PNG cut at the cap would be a false image.
-        match crate::output::Output::launch_with(ctx, &background::command_thumbnail_video(&path), TOKEN_THUMBNAIL_VIDEO, background::CAP_THUMBNAIL_VIDEO, crate::output::Cap::Refuse) {
-            Ok(output) => self.backgrounds_video = Some(ReadingThumbnail { line, output }),
-            Err(e) => {
-                eprintln!("coquille: settings: thumbnail of {path}: {e}");
-                self.thumbnail_video_finished(line, None, ctx);
-            }
-        }
-    }
-
-    /// ffmpegthumbnailer's output readable: consume everything (level-triggered watching), finish at the end of the stream.
-    fn thumbnail_video_readable(&mut self, ctx: &mut Context) {
-        if !self.backgrounds_video.as_mut().is_some_and(|l| l.output.read()) {
-            return;
-        }
-        let Some(l) = self.backgrounds_video.take() else { return };
-        let bytes = l.output.close_bytes(ctx);
-        let p = self.models.backgrounds.row_data(l.line).map(|f| PathBuf::from(f.path.as_str())).unwrap_or_default();
-        let image = (!bytes.is_empty()).then(|| background::thumbnail_bytes(bytes, "image/png", &p)).flatten();
-        self.thumbnail_video_finished(l.line, image, ctx);
-    }
-
-    /// Puts the thumbnail (or removes the unreadable video from the list), then goes to the next one.
-    fn thumbnail_video_finished(&mut self, line: usize, image: Option<slint::Image>, ctx: &mut Context) {
-        let m = &self.models.backgrounds;
-        if let Some(mut f) = m.row_data(line) {
-            match image {
-                Some(img) => f.image = img,
-                None => {
-                    eprintln!("coquille: settings: video without a thumbnail: {}", f.path);
-                    f.path = "".into();
-                }
-            }
-            m.set_row_data(line, f);
-        }
-        self.schedule_thumbnail(ctx);
-    }
-
-    fn choose_background(&mut self, path: &str, ctx: &mut Context) {
-        // 🛑 Only a LISTED image can be applied (the path comes from the interface, never from outside).
-        let Some(p) = self.backgrounds.iter().find(|p| p.to_string_lossy() == path).cloned() else { return };
-        let text_path = p.to_string_lossy().into_owned();
-        let h = home();
-        // Still or animated: fond.sh decides (SINGLE SOURCE with the start), the shell waits for nothing.
-        if let Err(e) = ctx.launch(&["sh", &h.join(background::SCRIPT).to_string_lossy(), &text_path]) {
-            return self.say(failure("settings", n_!("The wallpaper could not change."), &e));
-        }
-        let guard = background::folder(&h).join(background::NAME_ORIGIN);
-        if let Err(e) = background::keep(&p, &h.join(background::BACKGROUND_KEPT), &guard) {
-            self.say(failure("settings", n_!("The wallpaper could not be saved."), &e));
-        }
-        let m = &self.models.backgrounds;
-        for i in 0..m.row_count() {
-            if let Some(mut f) = m.row_data(i) {
-                let a = f.path.as_str() == path;
-                if f.active != a {
-                    f.active = a;
-                    m.set_row_data(i, f);
-                }
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ Bluetooth
-
-    fn stop_search(&mut self, ctx: &mut Context) {
-        if let Some(a) = self.bt_adapter.clone() {
-            self.call(ctx, bluetooth::BLUEZ, &a.path, bluetooth::IFACE_ADAPTER, "StopDiscovery", vec![], Wait::Action("__fin_recherche"));
-        }
-    }
-
-    fn bt_act(&mut self, path: &str, ctx: &mut Context) {
-        let Some(a) = self.bt_devices.get(path).cloned() else { return };
-        let (method, wait) = if a.connected {
-            ("Disconnect", Wait::Action(tr!("Bluetooth disconnection")))
-        } else if a.paired {
-            ("Connect", Wait::Action(n_!("Bluetooth connection")))
-        } else {
-            ("Pair", Wait::BzPairing(path.to_string()))
-        };
-        self.call(ctx, bluetooth::BLUEZ, path, bluetooth::IFACE_DEVICE, method, vec![], wait);
-    }
-
-    fn bt_answer(&mut self, choice: i32, ctx: &mut Context) {
-        let Some((q, call)) = self.bt_question.take() else { return };
-        if choice == 0 {
-            self.send(ctx, call.error(bluetooth::ERROR_REFUSED, "refused by the user"));
-        } else {
-            self.send(ctx, call.reply());
-            if choice == 2 {
-                let d = q.device().to_string();
-                self.set_prop(ctx, bluetooth::BLUEZ, &d, bluetooth::IFACE_DEVICE, "Trusted", Value::Boolean(true), n_!("Bluetooth trust"));
-            }
-        }
-        self.display();
-    }
-
-    // ------------------------------------------------------------------ Wi-Fi
-
-    /// NetworkManager gone or (re)started: EVERY path it had given is dead (it then answers `UnknownMethod`).
-    /// 🛑 ONLY place that forgets it: a NetworkManager state added to the piece MUST be emptied here. Paid on 04/12:
-    /// sharing and active connections of the private network kept ⇒ `GetSecrets`/`Update`/`VpnActive` to dead paths,
-    /// « Wi-Fi: the request failed. » (test `nm_forget_clears_all_its_state`).
-    fn nm_forget(&mut self) {
-        self.nm_device = None;
-        self.nm_active = None;
-        self.points.clear();
-        self.known.clear();
-        self.ssid_connection.clear();
-        self.pc.conn = None;
-        self.pn.vpns.clear();
-        self.pn.actives.clear();
-    }
-
-    fn wifi_choose(&mut self, path: &str, ctx: &mut Context) {
-        let (points, active) = self.pc_points_seen();
-        let Some(r) = wifi::networks(&points, active, self.nm_state, &self.known).into_iter().find(|r| r.path == path) else { return };
-        let Some(dev) = self.nm_device.clone() else { return };
-        if r.connected || r.in_progress {
-            return;
-        }
-        if let Some(conn) = self.known.get(&r.ssid_bytes).cloned() {
-            self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "ActivateConnection",
-                vec![Value::Path(conn), Value::Path(dev), Value::Path(r.path)], Wait::Action(n_!("Wi-Fi connection")));
-        } else if wifi::request_pwd(r.security) {
-            self.cancel_agent(ctx);
-            self.target_pwd = Some(TargetPwd::Network { path: r.path, ssid: r.ssid_bytes, security: r.security });
-        } else {
-            self.add_and_activate(&r.ssid_bytes, r.security, "", &r.path, ctx);
-        }
-        self.display();
-    }
-
-    fn add_and_activate(&mut self, ssid: &[u8], s: wifi::Security, pwd: &str, point: &str, ctx: &mut Context) -> bool {
-        let Some(dev) = self.nm_device.clone() else { return false };
-        match wifi::settings_new(ssid, s, pwd, &login()) {
-            Ok(r) => {
-                self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "AddAndActivateConnection",
-                    vec![r, Value::Path(dev), Value::Path(point.into())], Wait::Action(n_!("Wi-Fi connection")));
-                true
-            }
-            Err(e) => {
-                if let Some(ui) = &self.ui {
-                    ui.set_pwd_error(e.as_str().into());
-                }
-                false
-            }
-        }
-    }
-
-    fn wifi_validate(&mut self, ctx: &mut Context) {
-        let Some(ui) = self.ui.as_ref() else { return };
-        let pwd = ui.get_pwd().to_string();
-        match self.target_pwd.take() {
-            Some(TargetPwd::Network { path, ssid, security }) => {
-                if !self.add_and_activate(&ssid, security, &pwd, &path, ctx) {
-                    self.target_pwd = Some(TargetPwd::Network { path, ssid, security });
-                    return;
-                }
-            }
-            Some(TargetPwd::Agent { call, ssid }) => {
-                if !wifi::pwd_valid(&pwd) {
-                    ui.set_pwd_error(tr!("8 to 63 characters").into());
-                    self.target_pwd = Some(TargetPwd::Agent { call, ssid });
-                    return;
-                }
-                let r = call.reply().and_then(|mut r| {
-                    r.add(&[wifi::reply_secrets(&pwd)])?;
-                    Ok(r)
-                });
-                self.send(ctx, r);
-            }
-            None => return,
-        }
-        if let Some(ui) = &self.ui {
-            ui.set_pwd("".into());
-            ui.set_pwd_error("".into());
-            ui.set_pwd_visible(false);
-        }
-        self.display();
-    }
-
-    fn cancel_agent(&mut self, ctx: &mut Context) {
-        if let Some(TargetPwd::Agent { call, .. }) = self.target_pwd.take() {
-            self.send(ctx, call.error(wifi::ERROR_CANCELLED, "cancelled"));
-        }
-    }
 
     // ------------------------------------------------------------------ D-Bus messages received
 
@@ -1898,21 +939,21 @@ impl PieceSettings {
             }
             Wait::NmDevices => {
                 for d in first.map(strings).unwrap_or_default() {
-                    self.get_all(ctx, wifi::NM, &d, "org.freedesktop.NetworkManager.Device", Wait::NmDevice(d.clone()));
+                    self.get_all(ctx, NM, &d, NM_DEVICE, Wait::NmDevice(d.clone()));
                 }
             }
             Wait::NmDevice(d) => {
                 if self.nm_device.is_none() && first.and_then(|p| field(p, "DeviceType")).and_then(integer) == Some(wifi::TYPE_WIFI) {
                     self.nm_device = Some(d.clone());
                     self.nm_state = first.and_then(|p| field(p, "State")).and_then(integer).unwrap_or(0);
-                    self.get_all(ctx, wifi::NM, &d, wifi::IFACE_WITHOUT_THREAD, Wait::NmWithoutThread(d.clone()));
+                    self.get_all(ctx, NM, &d, wifi::IFACE_WITHOUT_THREAD, Wait::NmWithoutThread(d.clone()));
                 }
             }
             Wait::NmWithoutThread(_) => {
                 let Some(p) = first else { return };
                 self.nm_active = field(p, "ActiveAccessPoint").and_then(text).filter(|c| *c != "/").map(String::from);
                 for ap in field(p, "AccessPoints").map(strings).unwrap_or_default() {
-                    self.get_all(ctx, wifi::NM, &ap, wifi::IFACE_POINT, Wait::NmPoint(ap.clone()));
+                    self.get_all(ctx, NM, &ap, NM_ACCESS_POINT, Wait::NmPoint(ap.clone()));
                 }
             }
             Wait::NmPoint(ap) => {
@@ -1923,7 +964,7 @@ impl PieceSettings {
             }
             Wait::NmConnections => {
                 for c in first.map(strings).unwrap_or_default() {
-                    self.call(ctx, wifi::NM, &c, "org.freedesktop.NetworkManager.Settings.Connection", "GetSettings", vec![], Wait::NmConnection(c.clone()));
+                    self.call(ctx, NM, &c, NM_CONNECTION, "GetSettings", vec![], Wait::NmConnection(c.clone()));
                 }
             }
             Wait::VpnActives => {
@@ -1968,14 +1009,14 @@ impl PieceSettings {
                 }
             }
             Wait::BzRecording => {
-                self.call(ctx, bluetooth::BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent",
+                self.call(ctx, BLUEZ, BLUEZ_PATH, BLUEZ_AGENTS, "RequestDefaultAgent",
                     vec![Value::Path(bluetooth::PATH_AGENT.into())], Wait::BzDefault);
             }
             // 🛑 Journaled (20/12/2026): bluez keeps the LAST default agent, and this reply may come after the adapter list
             // (« Rechercher » shown). A test or tool that needs another default agent waits for THIS line, never an order.
             Wait::BzDefault => eprintln!("coquille: settings: bluetooth default agent set"),
             Wait::BzPairing(d) => {
-                self.call(ctx, bluetooth::BLUEZ, &d, bluetooth::IFACE_DEVICE, "Connect", vec![], Wait::Action(n_!("Bluetooth connection")));
+                self.call(ctx, BLUEZ, &d, BLUEZ_DEVICE, "Connect", vec![], Wait::Action(n_!("Bluetooth connection")));
             }
             Wait::Action(_) => {}
             Wait::TdProps => {
@@ -2053,7 +1094,7 @@ impl PieceSettings {
             Wait::EthernetDevices => {
                 self.ethernet = Some(BTreeMap::new());
                 for d in first.map(strings).unwrap_or_default() {
-                    self.get_all(ctx, wifi::NM, &d, ethernet::IFACE_DEVICE, Wait::EthernetDevice(d.clone()));
+                    self.get_all(ctx, NM, &d, NM_DEVICE, Wait::EthernetDevice(d.clone()));
                 }
             }
             Wait::EthernetDevice(d) => {
@@ -2064,9 +1105,9 @@ impl PieceSettings {
                     None => (ethernet::IFACE_WIRED, Wait::EthernetWired(d.clone())),
                 };
                 self.ethernet.get_or_insert_with(BTreeMap::new).insert(d.clone(), w);
-                self.get_all(ctx, wifi::NM, &d, iface, wait);
+                self.get_all(ctx, NM, &d, iface, wait);
                 if let Some(ip4) = ip4 {
-                    self.get_all(ctx, wifi::NM, &ip4, ethernet::IFACE_IP4, Wait::EthernetIp(d));
+                    self.get_all(ctx, NM, &ip4, ethernet::IFACE_IP4, Wait::EthernetIp(d));
                 }
             }
             Wait::EthernetWired(d) => {
@@ -2087,7 +1128,7 @@ impl PieceSettings {
             Wait::BatteryDevices => {
                 for d in first.map(strings).unwrap_or_default() {
                     if d != power::PATH_BATTERY {
-                        self.get_all(ctx, power::UPOWER, &d, power::IFACE_DEVICE, Wait::BatteryHealth);
+                        self.get_all(ctx, UPOWER, &d, power::IFACE_DEVICE, Wait::BatteryHealth);
                     }
                 }
             }
@@ -2111,8 +1152,8 @@ impl PieceSettings {
             Wait::Radio(r) => {
                 eprintln!("coquille: settings: {} radio switched", r.label());
                 match r {
-                    Radio::Wifi => self.get_all(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, Wait::NmMain),
-                    Radio::Bluetooth(p) => self.get_all(ctx, bluetooth::BLUEZ, &p.clone(), bluetooth::IFACE_ADAPTER, Wait::BzAdapter(p)),
+                    Radio::Wifi => self.get_all(ctx, NM, NM_PATH, NM, Wait::NmMain),
+                    Radio::Bluetooth(p) => self.get_all(ctx, BLUEZ, &p.clone(), BLUEZ_ADAPTER, Wait::BzAdapter(p)),
                 }
             }
             Wait::FpDevice => self.fp_device(first.and_then(text), ctx),
@@ -2130,15 +1171,15 @@ impl PieceSettings {
         let (Some(iface), Some(member), Some(path)) = (m.interface(), m.member(), m.path()) else { return };
         let args = m.arguments();
         match (iface.as_str(), member.as_str()) {
-            (PROPS, "PropertiesChanged") => {
+            (PROPERTIES, "PropertiesChanged") => {
                 let (Some(i), Some(p)) = (args.first().and_then(|v| v.string()), args.get(1)) else { return };
                 match i {
-                    wifi::IFACE_POINT => {
+                    NM_ACCESS_POINT => {
                         if let Some(point) = self.points.get_mut(&path) {
                             wifi::update_point(point, p);
                         }
                     }
-                    wifi::IFACE_DEVICE if Some(&path) == self.nm_device.as_ref() => {
+                    NM_DEVICE if Some(&path) == self.nm_device.as_ref() => {
                         if let Some(e) = field(p, "State").and_then(integer) {
                             self.nm_state = e;
                         }
@@ -2148,13 +1189,13 @@ impl PieceSettings {
                             self.nm_active = Some(a.to_string()).filter(|c| c != "/");
                         }
                     }
-                    battery_apps::IFACE_DAEMON if path == battery_apps::PATH_DAEMON => {
+                    UPOWER if path == UPOWER_PATH => {
                         if let Some(b) = field(p, "OnBattery").and_then(boolean) {
                             self.ba_ac(b);
                             self.display();
                         }
                     }
-                    wifi::NM if path == wifi::PATH_NM => {
+                    NM if path == NM_PATH => {
                         if let Some(b) = field(p, "WirelessEnabled").and_then(boolean) {
                             self.nm_on = b;
                         }
@@ -2164,7 +1205,7 @@ impl PieceSettings {
                             self.pn_actives(strings(a), ctx);
                         }
                     }
-                    bluetooth::IFACE_DEVICE => {
+                    BLUEZ_DEVICE => {
                         if let Some(a) = self.bt_devices.get_mut(&path) {
                             bluetooth::update_device(a, p);
                         }
@@ -2174,7 +1215,7 @@ impl PieceSettings {
                             bluetooth::update_battery(a, p);
                         }
                     }
-                    bluetooth::IFACE_ADAPTER => {
+                    BLUEZ_ADAPTER => {
                         if let Some(a) = self.bt_adapter.as_mut().filter(|a| a.path == path) {
                             bluetooth::update_adapter(a, p);
                         }
@@ -2184,7 +1225,7 @@ impl PieceSettings {
             }
             (wifi::IFACE_WITHOUT_THREAD, "AccessPointAdded") => {
                 if let Some(ap) = args.first().and_then(|v| v.string()) {
-                    self.get_all(ctx, wifi::NM, ap, wifi::IFACE_POINT, Wait::NmPoint(ap.to_string()));
+                    self.get_all(ctx, NM, ap, NM_ACCESS_POINT, Wait::NmPoint(ap.to_string()));
                 }
                 return;
             }
@@ -2193,13 +1234,13 @@ impl PieceSettings {
                     self.points.remove(ap);
                 }
             }
-            ("org.freedesktop.NetworkManager.Settings", "NewConnection") => {
+            (NM_SETTINGS, "NewConnection") => {
                 if let Some(c) = args.first().and_then(|v| v.string()) {
-                    self.call(ctx, wifi::NM, c, "org.freedesktop.NetworkManager.Settings.Connection", "GetSettings", vec![], Wait::NmConnection(c.to_string()));
+                    self.call(ctx, NM, c, NM_CONNECTION, "GetSettings", vec![], Wait::NmConnection(c.to_string()));
                 }
                 return;
             }
-            ("org.freedesktop.NetworkManager.Settings", "ConnectionRemoved") => {
+            (NM_SETTINGS, "ConnectionRemoved") => {
                 if let Some(c) = args.first().and_then(|v| v.string()) {
                     self.pn.vpns.remove(c);
                     self.pc_forgot(c);
@@ -2209,18 +1250,18 @@ impl PieceSettings {
                 }
             }
             // VPN modified (« always on »): read again. Active connection changing state: followed while the window is open.
-            (network_private::IFACE_CONNECTION, "Updated") if self.pn.vpns.contains_key(&path) => {
-                self.call(ctx, wifi::NM, &path, network_private::IFACE_CONNECTION, "GetSettings", vec![], Wait::NmConnection(path.clone()));
+            (NM_CONNECTION, "Updated") if self.pn.vpns.contains_key(&path) => {
+                self.call(ctx, NM, &path, NM_CONNECTION, "GetSettings", vec![], Wait::NmConnection(path.clone()));
                 return;
             }
-            (network_private::IFACE_ACTIVE, "StateChanged") => {
+            (NM_ACTIVE, "StateChanged") => {
                 if let Some(e) = args.first().and_then(integer) {
                     self.pn_active(path, None, Some(e));
                 }
             }
-            (OBJECTS, "InterfacesAdded") => {
+            (OBJECT_MANAGER, "InterfacesAdded") => {
                 let (Some(o), Some(ifaces)) = (args.first().and_then(|v| v.string()), args.get(1)) else { return };
-                if let Some(p) = field(ifaces, bluetooth::IFACE_DEVICE) {
+                if let Some(p) = field(ifaces, BLUEZ_DEVICE) {
                     let mut a = bluetooth::Device::default();
                     bluetooth::update_device(&mut a, p);
                     self.bt_devices.insert(o.to_string(), a);
@@ -2231,7 +1272,7 @@ impl PieceSettings {
                 {
                     bluetooth::update_battery(a, p);
                 }
-                if let Some(p) = field(ifaces, bluetooth::IFACE_ADAPTER)
+                if let Some(p) = field(ifaces, BLUEZ_ADAPTER)
                     && bluetooth::adapter_preferred(self.bt_adapter.as_ref().map(|a| a.path.as_str()), o)
                 {
                     let mut a = bluetooth::Adapter { path: o.to_string(), ..Default::default() };
@@ -2239,7 +1280,7 @@ impl PieceSettings {
                     self.bt_adapter = Some(a);
                 }
             }
-            (OBJECTS, "InterfacesRemoved") => {
+            (OBJECT_MANAGER, "InterfacesRemoved") => {
                 if let Some(o) = args.first().and_then(|v| v.string()) {
                     let gone = args.get(1).map(strings).unwrap_or_default();
                     // Only the battery gone (device disconnected) ⇒ the device stays listed, its level forgotten.
@@ -2248,21 +1289,21 @@ impl PieceSettings {
                     }
                 }
             }
-            ("org.freedesktop.DBus", "NameOwnerChanged") => {
+            (DBUS, "NameOwnerChanged") => {
                 // NetworkManager or BlueZ (re)started: its agents and its state are to redo (it forgot everything).
                 let name = args.first().and_then(|v| v.string()).unwrap_or("");
                 let new = args.get(2).and_then(|v| v.string()).unwrap_or("");
                 match (name, new.is_empty()) {
-                    (wifi::NM, false) => {
+                    (NM, false) => {
                         self.nm_forget();
                         self.initialize_nm(ctx);
                     }
-                    (bluetooth::BLUEZ, false) => self.initialize_bluez(ctx),
-                    (bluetooth::BLUEZ, true) => {
+                    (BLUEZ, false) => self.initialize_bluez(ctx),
+                    (BLUEZ, true) => {
                         self.bt_adapter = None;
                         self.bt_devices.clear();
                     }
-                    (wifi::NM, true) => self.nm_forget(),
+                    (NM, true) => self.nm_forget(),
                     _ => return,
                 }
             }
@@ -2304,7 +1345,7 @@ impl PieceSettings {
             }
             Action::BtRunSearch => {
                 let Some(a) = self.bt_adapter.clone() else { return };
-                self.call(ctx, bluetooth::BLUEZ, &a.path, bluetooth::IFACE_ADAPTER, "StartDiscovery", vec![], Wait::Action(n_!("Bluetooth search")));
+                self.call(ctx, BLUEZ, &a.path, BLUEZ_ADAPTER, "StartDiscovery", vec![], Wait::Action(n_!("Bluetooth search")));
                 // The radio does not search endlessly: stop at 30 s (single-use timer, asked by the piece).
                 let t = slint::Timer::default();
                 let sender = ctx.sender();
@@ -2339,7 +1380,7 @@ impl PieceSettings {
                 // 🛑 Only a path NetworkManager gave as a saved Wi-Fi profile: never a path typed by the caller.
                 // The line leaves the list on `ConnectionRemoved` (the service's word), never before.
                 if self.ssid_connection.contains_key(c) {
-                    self.call(ctx, wifi::NM, c, network_private::IFACE_CONNECTION, "Delete", vec![], Wait::Action(n_!("Forget network")));
+                    self.call(ctx, NM, c, NM_CONNECTION, "Delete", vec![], Wait::Action(n_!("Forget network")));
                 }
             }
             Action::ScreenMode(name, d) | Action::ScreenScale(name, d) => {
@@ -2441,62 +1482,8 @@ impl PieceSettings {
                 }
                 self.display();
             }
-            // 🛑 Every display change is a TRIAL (black screen possible: 10 bits refused, mode out of range): applied
-            // without being kept, automatic return after `TRIAL_SCREEN_S` without « Keep » (Windows does 15 s).
-            Action::ScreenApply(name) => {
-                let Some(c) = self.screens.iter().find(|c| &c.screen.name == name).cloned() else { return };
-                if self.trial_screen.is_some() {
-                    return;
-                }
-                let real: Vec<screens::Screen> = self.screens.iter().map(|c| c.screen.clone()).collect();
-                if let Err(refusal) = screens::rest_one_desktop(name, &c.advance, &real) {
-                    self.say(&refusal);
-                    return;
-                }
-                let e = &c.screen;
-                let current = format!("{}x{}@{}Hz", e.width, e.height, e.frequency);
-                let mode = e.modes.get(c.mode).cloned().unwrap_or_else(|| current.clone());
-                // 🛑 Never over another display (« Extend » after « Mirror » kept the mirrored 0x0): `position_free`.
-                let (l, h) = screens::split_mode(&mode).map_or((e.width, e.height), |(l, h, _)| (l, h));
-                let (l, h) = screens::size_logic(l, h, screens::SCALES[c.scale], c.advance.rotation);
-                let wanted = screens::Rect { x: c.position.0, y: c.position.1, l, h };
-                let position = screens::position_free(&e.name, wanted, &c.advance, &real);
-                let new = screens::lua_screen(&e.name, &mode, position.0, position.1, screens::SCALES[c.scale], &c.advance);
-                let old = screens::lua_screen(&e.name, &current, e.x, e.y, e.scale, &e.advance);
-                let (new, old) = match (new, old) {
-                    (Ok(n), Ok(a)) => (n, a),
-                    (Err(m), _) | (_, Err(m)) => return self.say(failure("settings", n_!("The display setting could not be applied."), &m)),
-                };
-                match ctx.attempt_hypr(&format!("ecran:{}", e.name), new, old) {
-                    Ok(trial) => {
-                        let mut sent = e.clone();
-                        sent.scale = screens::SCALES[c.scale];
-                        sent.advance = c.advance.clone();
-                        (sent.x, sent.y) = position;
-                        if let Some((l, h, f)) = screens::split_mode(&mode) {
-                            (sent.width, sent.height, sent.frequency) = (l, h, f);
-                        }
-                        let timer = slint::Timer::default();
-                        let sender = ctx.sender();
-                        timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || sender.send(Action::ScreenSecond));
-                        eprintln!("coquille: settings: screen {} on trial", e.name);
-                        self.trial_screen = Some(TrialScreen { name: e.name.clone(), trial, _timer: timer, rest: TRIAL_SCREEN_S, before: e.clone(), sent });
-                    }
-                    Err(m) => self.say(failure("settings", n_!("The display setting could not be applied."), &m)),
-                }
-                self.display();
-            }
-            Action::ScreenSecond => {
-                let finished = self.trial_screen.as_mut().is_some_and(|e| {
-                    e.rest = e.rest.saturating_sub(1);
-                    e.rest == 0
-                });
-                if finished {
-                    self.finish_trial_screen(false, ctx);
-                } else {
-                    self.display();
-                }
-            }
+            Action::ScreenApply(name) => self.try_screen(name, ctx),
+            Action::ScreenSecond => self.second_trial_screen(ctx),
             Action::ScreenKeep => self.finish_trial_screen(true, ctx),
             Action::ScreenRevert => self.finish_trial_screen(false, ctx),
             Action::BackgroundChoose(c) => self.choose_background(c, ctx),
@@ -2590,7 +1577,7 @@ impl PieceSettings {
             Action::PowerProfile(pr) => {
                 if *pr != self.power.profile {
                     let args = vec![Value::Str(power::PPD.into()), Value::Str("ActiveProfile".into()), variant(Value::Str(pr.clone()))];
-                    self.call(ctx, power::PPD, power::PATH_PPD, PROPS, "Set", args, Wait::Power(tr!("power profile")));
+                    self.call(ctx, power::PPD, power::PATH_PPD, PROPERTIES, "Set", args, Wait::Power(tr!("power profile")));
                 }
             }
             Action::PowerDelay(which, direction) => {
@@ -2832,70 +1819,6 @@ impl PieceSettings {
         callback!(on_corner_neighbor, |c, d| Action::CornerNeighbor(c, d));
     }
 
-    fn call_agent(&mut self, m: &Message, ctx: &mut Context) -> Option<Message> {
-        let path = m.path()?;
-        let iface = m.interface().unwrap_or_default();
-        let member = m.member().unwrap_or_default();
-        let args = m.arguments();
-        if path == wifi::PATH_AGENT && iface == wifi::IFACE_AGENT {
-            return match member.as_str() {
-                "GetSecrets" => {
-                    let section = args.get(2).and_then(|v| v.string()).unwrap_or("");
-                    let flags = args.get(4).and_then(integer).unwrap_or(0);
-                    let ssid = args.first().and_then(wifi::ssid_of_settings);
-                    match ssid {
-                        Some(ssid) if section == "802-11-wireless-security" && wifi::interaction_allowed(flags) => {
-                            // One question at a time: the previous one is cancelled (it MUST receive its reply).
-                            self.cancel_agent(ctx);
-                            self.target_pwd = Some(TargetPwd::Agent { call: m.clone(), ssid: String::from_utf8_lossy(&ssid).into_owned() });
-                            ctx.defer_reply();
-                            self.open(Section::Wifi, ctx);
-                            // Password REFUSED by the network (REQUEST_NEW): said under the field, field emptied. Journal:
-                            // trace read by the VM routes (tests/vm) (the screen cannot be read by a script).
-                            eprintln!("coquille: settings: Wi-Fi password requested by NetworkManager (flags {flags:#x}): « {} »", wifi::phrase_request(flags));
-                            if let Some(ui) = &self.ui {
-                                ui.set_pwd("".into());
-                                ui.set_pwd_error(wifi::phrase_request(flags).into());
-                            }
-                            None
-                        }
-                        _ => m.error(wifi::ERROR_WITHOUT_SECRET, "the shell only provides the Wi-Fi password, on request").ok(),
-                    }
-                }
-                "CancelGetSecrets" => {
-                    self.cancel_agent(ctx);
-                    self.display();
-                    m.reply().ok()
-                }
-                // Secrets kept by NetworkManager itself (flags 0): nothing to save here.
-                "SaveSecrets" | "DeleteSecrets" => m.reply().ok(),
-                _ => m.error("org.freedesktop.DBus.Error.UnknownMethod", "method unknown to the agent").ok(),
-            };
-        }
-        if path == bluetooth::PATH_AGENT && iface == bluetooth::IFACE_AGENT {
-            if member == "Cancel" {
-                self.bt_question = None;
-                self.display();
-            }
-            return match bluetooth::decide_agent(&member, &args) {
-                Ok(Some(q)) => {
-                    // Observability (16/12/2026, route 19: Settings reopened after the route closed it): each question
-                    // that reopens Settings names itself; the device path is no secret.
-                    eprintln!("coquille: settings: bluetooth agent asks {member} ({})", args.first().and_then(|v| v.string()).unwrap_or_default());
-                    if let Some((_, old)) = self.bt_question.take() {
-                        self.send(ctx, old.error(bluetooth::ERROR_CANCELLED, "replaced"));
-                    }
-                    self.bt_question = Some((q, m.clone()));
-                    ctx.defer_reply();
-                    self.open(Section::Bluetooth, ctx);
-                    None
-                }
-                Ok(None) => m.reply().ok(),
-                Err(e) => m.error(e, "not handled by the shell").ok(),
-            };
-        }
-        None
-    }
 }
 
 impl Piece for PieceSettings {
@@ -2908,15 +1831,15 @@ impl Piece for PieceSettings {
         // Measured on 29/11: the window kept hidden cost 130 KiB of written memory at rest, for life.
         // System bus: signals of NetworkManager and BlueZ, and their (re)starts (rules = LOCAL D-Bus daemon).
         let rules = [
-            "type='signal',sender='org.freedesktop.NetworkManager'",
-            "type='signal',sender='org.bluez'",
-            "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.freedesktop.NetworkManager'",
-            "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.bluez'",
+            format!("type='signal',sender='{NM}'"),
+            format!("type='signal',sender='{BLUEZ}'"),
+            owner_rule(NM),
+            owner_rule(BLUEZ),
         ];
         match ctx.dbus(WhichBus::System) {
             Ok(c) => {
                 for r in rules {
-                    if let Err(e) = c.add_rule(r) {
+                    if let Err(e) = c.add_rule(&r) {
                         eprintln!("coquille: settings: D-Bus rule « {r} »: {e}");
                     }
                 }
@@ -2926,7 +1849,7 @@ impl Piece for PieceSettings {
         // Energy profile kept from one session to the next: the daemon (activated on demand, never at start) is
         // woken ONLY if the saved profile is not the default one; it puts it back in place when starting.
         if profile_saved() != power::PROFILE_DEFAULT {
-            self.call(ctx, power::PPD, power::PATH_PPD, PROPS, "Get",
+            self.call(ctx, power::PPD, power::PATH_PPD, PROPERTIES, "Get",
                 vec![Value::Str(power::PPD.into()), Value::Str("ActiveProfile".into())], Wait::Action(tr!("power profile restored at start")));
         }
         // Remote desktop (gap 4/21): its service has no [Install] (it would leave before WAYLAND_DISPLAY); the
@@ -3089,7 +2012,7 @@ impl Piece for PieceSettings {
     fn call_dbus(&mut self, bus: WhichBus, call: &Message, ctx: &mut Context) -> Option<Message> {
         match bus {
             WhichBus::System => self.call_agent(call, ctx),
-            WhichBus::Session if call.path().as_deref() == Some(keys_piece::PATH) => self.call_setting(call, ctx),
+            WhichBus::Session if call.path().as_deref() == Some(SETTINGS_PATH) => self.call_setting(call, ctx),
             _ => None,
         }
     }
@@ -3130,13 +2053,13 @@ mod tests {
     /// read the OLD value; NetworkManager and BlueZ announce the property after). Needles assembled: not counted.
     #[test]
     fn radios_read_again_after_their_switch() {
-        let source = include_str!("mod.rs");
+        let source = concat!(include_str!("mod.rs"), include_str!("radios_piece.rs"));
         let plain = |s: &str| {
             s.lines().any(|l| l.contains(concat!("self.set_", "prop(")) && (l.contains(concat!("\"Wireless", "Enabled\"")) || l.contains(concat!("\"Pow", "ered\""))))
         };
         assert!(!plain(source), "a radio switched by set_prop: its key answers before the property changes");
         let sabotaged = source.replacen(concat!("self.switch_", "radio(ctx, Radio::Wifi, *b)"),
-            concat!("self.set_", "prop(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, \"Wireless", "Enabled\", Value::Boolean(*b), \"Wi-Fi\")"), 1);
+            concat!("self.set_", "prop(ctx, NM, NM_PATH, NM, \"Wireless", "Enabled\", Value::Boolean(*b), \"Wi-Fi\")"), 1);
         assert!(plain(&sabotaged), "guard blind to a radio switched by set_prop");
     }
 

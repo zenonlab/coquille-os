@@ -134,6 +134,13 @@ pub fn evict(d: &Path, p: &Cap, new: u64) -> Vec<String> {
     a_evict(p, &files, new).into_iter().filter(|n| std::fs::remove_file(d.join(n)).is_ok()).collect()
 }
 
+/// Root of the arch-config REPOSITORY (hyprland.lua, emojis-fr.txt) for the tests of every crate: 🛑 never
+/// `env!("CARGO_MANIFEST_DIR")` elsewhere (each crate lives in `crates/<name>`, the path would change silently).
+#[cfg(any(test, feature = "essais"))]
+pub fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

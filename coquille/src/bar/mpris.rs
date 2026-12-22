@@ -3,6 +3,7 @@
 //! `NameOwnerChanged` (player arriving/leaving) and `PropertiesChanged` (title, state).
 //! The model (`Readers`) is PURE and tested; `Mpris` only sends/receives the messages.
 
+use crate::bus::names::{DBUS, DBUS_PATH, PROPERTIES};
 use std::collections::HashMap;
 
 use crate::bus::values::{inputs, nu, text};
@@ -123,14 +124,14 @@ pub struct Mpris {
 impl Mpris {
     pub fn start(&mut self, c: &BusConnection) -> Result<(), String> {
         // NameOwnerChanged is shared with the tray: the rule is added ONCE by the bar (mod.rs).
-        c.add_rule(&format!("type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='{PATH}'"))?;
-        let m = Message::call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")?;
+        c.add_rule(&format!("type='signal',interface='{PROPERTIES}',member='PropertiesChanged',path='{PATH}'"))?;
+        let m = Message::call(DBUS, DBUS_PATH, DBUS, "ListNames")?;
         self.list_names = c.send(&m)?;
         Ok(())
     }
 
     fn ask(&mut self, c: &BusConnection, name: &str) {
-        let r = Message::call(name, PATH, "org.freedesktop.DBus.Properties", "GetAll").and_then(|mut m| {
+        let r = Message::call(name, PATH, PROPERTIES, "GetAll").and_then(|mut m| {
             m.add(&[Value::Str(IFACE_READER.into())])?;
             c.send(&m)
         });

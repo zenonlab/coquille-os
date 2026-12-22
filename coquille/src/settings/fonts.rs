@@ -8,8 +8,8 @@
 //! 🛑 Nothing at rest: the families are read on ENTERING the section (3 short processes), never watched.
 //! Known, not done: the coquille's own text (token `font` of theme/tokens.txt, compiled) and Qt apps (qt6ct.conf).
 
-/// GSettings schema of the interface font (glib2's `gsettings`).
-pub const SCHEMA: &str = "org.gnome.desktop.interface";
+use crate::bus::names::GNOME_INTERFACE;
+
 /// Shipped choices: gtk-settings.ini (`gtk-font-name=Inter 11`) and foot.ini (`font=JetBrainsMono Nerd Font:size=11`).
 pub const DEFAULT_INTERFACE: &str = "Inter";
 pub const DEFAULT_TERMINAL: &str = "JetBrainsMono Nerd Font";
@@ -48,13 +48,13 @@ pub fn argv_families(mono: bool) -> Vec<String> {
 
 /// `gsettings get` of the interface font.
 pub fn argv_interface_read() -> Vec<String> {
-    ["gsettings", "get", SCHEMA, "font-name"].map(String::from).to_vec()
+    ["gsettings", "get", GNOME_INTERFACE, "font-name"].map(String::from).to_vec()
 }
 
 /// `gsettings set` of the interface font: family + the kept size.
 pub fn argv_interface_set(family: &str) -> Vec<String> {
     let name = format!("{family} {SIZE_INTERFACE}");
-    ["gsettings", "set", SCHEMA, "font-name", name.as_str()].map(String::from).to_vec()
+    ["gsettings", "set", GNOME_INTERFACE, "font-name", name.as_str()].map(String::from).to_vec()
 }
 
 /// A family written into foot.ini and passed to gsettings: no separator of either syntax (`:` options, `,` list,

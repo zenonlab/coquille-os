@@ -11,9 +11,13 @@ path = "../../src/foundation.rs"
 
 [features]
 # Test tools of the pieces (apercu_memoire, pont::apercu): dev-dependencies only.
-essais = ["coquille-i18n/essais"]
+essais = ["coquille-i18n/essais", "coquille-bridge/essais", "coquille-bus/essais", "coquille-files/essais", "coquille-ids/essais"]
 
 [dependencies]
+coquille-ids.workspace = true
+coquille-bus.workspace = true
+coquille-bridge.workspace = true
+coquille-piece.workspace = true
 coquille-json.workspace = true
 coquille-png-written.workspace = true
 coquille-png-read.workspace = true
@@ -39,5 +43,10 @@ libc.workspace = true
 i-slint-common.workspace = true
 
 [dev-dependencies]
+# The test tools of its own bricks, asked by its tests even without its feature.
+coquille-bridge = { workspace = true, features = ["essais"] }
+coquille-bus = { workspace = true, features = ["essais"] }
+coquille-files = { workspace = true, features = ["essais"] }
+coquille-ids = { workspace = true, features = ["essais"] }
 # The layout judge's probe window (test only, never shipped): its ancestor-clip rule seen red on a real Slint tree.
 coquille-probe-ui = { path = "../probe-ui" }

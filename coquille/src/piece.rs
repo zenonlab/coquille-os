@@ -11,9 +11,17 @@ use std::os::fd::OwnedFd;
 
 use slint::ComponentHandle;
 
-use crate::bus::{Address, Announcement, Sender, Event, Message, WhichBus, dbus::BusConnection};
+// The bricks under the names the whole coquille gives them (`crate::bus`…).
+use coquille_bridge as bridge;
+use coquille_bus as bus;
+use coquille_files as files;
+use coquille_i18n as i18n;
+use coquille_pw as pw;
+use coquille_settings_hypr as settings_hypr;
+use coquille_xdg as xdg;
+
+use crate::bus::{Address, Announcement, File, Sender, Event, Message, WhichBus, dbus::BusConnection};
 use crate::bus::hypr::{Reading, Lua, argv_eval};
-use crate::core::Core;
 use crate::bridge::{
     IdSurface, Bridge, Win,
     spec::{SpecWindow, SpecSurface},
@@ -24,76 +32,11 @@ use crate::bridge::{
 /// imported separately, never added here.
 pub mod prelude {
     pub use crate::bus::{Event, EventHypr};
-    pub use crate::piece::{Subscriptions, Context, NamePiece, Piece, StartWhen, Which};
+    pub use crate::{Subscriptions, Context, NamePiece, Piece, StartWhen, Which};
     pub use crate::bridge::{IdSurface, View, Win};
 }
 
-/// Name of each piece. 🛑 CLOSED and stable list: it is also the public name of `fr.coquille.Coquille.Ouvrir`
-/// (Hyprland shortcuts). Adding a piece = a variant here + a line in `pieces.rs`, nothing else.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum NamePiece {
-    Bar,
-    Dock,
-    Launcher,
-    Notifications,
-    Osd,
-    Settings,
-    ModeGame,
-    Disks,
-    Capture,
-    Dashboard,
-    Dictation,
-    Corners,
-    Preview,
-    Password,
-    /// Login screen: SEPARATE program (`coquille accueil`, greeter account), NEVER in `ALL` nor in the
-    /// desktop's registry (the desktop has exactly the 14 pieces of `ALL`, tests `registry_full` and route 01).
-    Home,
-}
-
-impl NamePiece {
-    pub const ALL: [NamePiece; 14] = [
-        NamePiece::Bar,
-        NamePiece::Dock,
-        NamePiece::Launcher,
-        NamePiece::Notifications,
-        NamePiece::Osd,
-        NamePiece::Settings,
-        NamePiece::ModeGame,
-        NamePiece::Disks,
-        NamePiece::Capture,
-        NamePiece::Dashboard,
-        NamePiece::Dictation,
-        NamePiece::Corners,
-        NamePiece::Preview,
-        NamePiece::Password,
-    ];
-
-    pub fn text(self) -> &'static str {
-        match self {
-            NamePiece::Bar => "barre",
-            NamePiece::Dock => "dock",
-            NamePiece::Launcher => "lanceur",
-            NamePiece::Notifications => "notifications",
-            NamePiece::Osd => "osd",
-            NamePiece::Settings => "reglages",
-            NamePiece::ModeGame => "mode-jeu",
-            NamePiece::Disks => "disques",
-            NamePiece::Capture => "capture",
-            NamePiece::Dashboard => "tableau",
-            NamePiece::Dictation => "dictee",
-            NamePiece::Corners => "coins",
-            NamePiece::Preview => "apercu",
-            NamePiece::Password => "motdepasse",
-            NamePiece::Home => "accueil",
-        }
-    }
-
-    pub fn from_text(t: &str) -> Option<NamePiece> {
-        NamePiece::ALL.into_iter().find(|n| n.text() == t)
-    }
-}
-
+pub use coquille_ids::NamePiece;
 pub use crate::bus::hypr::Which;
 
 /// When a piece starts (`Piece::start_when`), launchd's model: RunAtLoad, after the first image, or on demand.
@@ -205,14 +148,39 @@ impl TrialHypr {
     }
 }
 
-/// The single door of a piece to the core, valid for the time of one call.
-pub struct Context<'a> {
-    pub(crate) bridge: &'a mut Bridge,
-    pub(crate) core: &'a mut Core,
-    pub(crate) piece: NamePiece,
+/// What a piece may ask of the LOOP, implemented by the core (`src/core.rs`). The pieces only ever see `Context`: this
+/// contract is what lets them live without knowing the loop (22/12/2026, last cut of the core's cycle).
+/// Each method is described on the `Context` door that calls it.
+pub trait Engine {
+    fn file(&self) -> &File;
+    fn defer_reply(&mut self);
+    fn dbus(&mut self, bus: WhichBus) -> Result<&BusConnection, String>;
+    fn launch(&mut self, argv: &[&str], piece: NamePiece) -> Result<u32, String>;
+    fn launch_app(&mut self, argv: &[&str], id: &str, piece: NamePiece) -> Result<u32, String>;
+    fn launch_input(&mut self, argv: &[&str], input: &std::path::Path, piece: NamePiece) -> Result<u32, String>;
+    fn launch_reading(&mut self, argv: &[&str], piece: NamePiece) -> Result<(u32, OwnedFd), String>;
+    fn launch_text(&mut self, argv: &[&str], text: &str, piece: NamePiece) -> Result<u32, String>;
+    fn set_env_launched(&mut self, pairs: Vec<(String, String)>);
+    fn watch_fd(&mut self, fd: OwnedFd, token: u64, piece: NamePiece) -> Result<(), String>;
+    fn forget_fd(&mut self, token: u64, piece: NamePiece);
+    fn keep_output(&mut self, piece: NamePiece, keep: bool);
+    fn sound_connect(&mut self);
+    fn sound_state(&self) -> crate::pw::sound::StateSound;
 }
 
-impl Context<'_> {
+/// The single door of a piece to the core, valid for the time of one call.
+pub struct Context<'a> {
+    bridge: &'a mut Bridge,
+    core: &'a mut dyn Engine,
+    piece: NamePiece,
+}
+
+impl<'a> Context<'a> {
+    /// Made by the core for the time of one call.
+    pub fn new(bridge: &'a mut Bridge, core: &'a mut dyn Engine, piece: NamePiece) -> Self {
+        Context { bridge, core, piece }
+    }
+
     /// Creates the Slint component (`factory` = `MonComponent::new`) and attaches to it a surface declared by `spec`.
     /// The surface is HIDDEN: `montrer` puts it on screen. Invalid spec ⇒ named refusal.
     pub fn create_surface<C: ComponentHandle>(
@@ -254,7 +222,7 @@ impl Context<'_> {
     /// of the call and will send `call.reply()` / `call.error(...)` through `ctx.dbus(bus)?.send(...)`.
     /// 🛑 A deferred reply MUST end up leaving (reply or error), otherwise the caller waits until its timeout.
     pub fn defer_reply(&mut self) {
-        self.core.reply_deferred = true;
+        self.core.defer_reply();
     }
 
     /// Puts the surface on screen (creates the layer-shell surface). No effect if already visible.
@@ -294,7 +262,7 @@ impl Context<'_> {
 
     /// Publishes a state to ALL pieces (`Event::Announcement`): contract between pieces, see `bus::Announcement`.
     pub fn announce(&self, a: Announcement) {
-        self.core.file.push(Address::All, Event::Announcement(a));
+        self.core.file().push(Address::All, Event::Announcement(a));
     }
 
     /// Names of the known screens (`DP-1`...), for `Output::Named`.
@@ -304,12 +272,12 @@ impl Context<'_> {
 
     /// For the Slint callbacks: `sender.send(MonMessage)` ⇒ `Event::Internal` to this piece.
     pub fn sender(&self) -> Sender {
-        Sender { file: self.core.file.clone(), piece: self.piece }
+        Sender::new(self.core.file().clone(), self.piece)
     }
 
     /// Asks another piece to open (`Event::Open`).
     pub fn open(&self, target: NamePiece, argument: &str) {
-        self.core.file.push(Address::Piece(target), Event::Open { argument: argument.to_string() });
+        self.core.file().push(Address::Piece(target), Event::Open { argument: argument.to_string() });
     }
 
     /// Starts a detached program (its own process group, outputs to /dev/null). Its end arrives as

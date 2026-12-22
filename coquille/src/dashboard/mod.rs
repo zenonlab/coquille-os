@@ -53,9 +53,8 @@ use std::time::{Duration, Instant};
 
 use slint::{ModelRc, SharedString, VecModel};
 
-use crate::bus::{Announcement, TOGGLE_DO_NOT_DISTURB, Event, WhichBus};
-use crate::bus::monitors;
-use crate::bus::notifier;
+use crate::bus::names::{SYSTEMD, SYSTEMD_MANAGER, SYSTEMD_PATH};
+use crate::bus::{monitors, notifier, Announcement, TOGGLE_DO_NOT_DISTURB, Event, WhichBus};
 use crate::files;
 use crate::piece::prelude::*;
 use crate::bridge::spec::SpecWindow;
@@ -448,7 +447,7 @@ impl PieceDashboard {
     /// ASYNCHRONOUS call to the systemd manager of a bus; the reply arrives as `MessageDBus`.
     fn call_systemd(&mut self, ctx: &mut Context, place: services::Place, method: &str, args: Vec<crate::bus::Value>, a: WaitService) {
         let bus = bus_of(place);
-        let r = crate::bus::Message::call(services::DEST, services::PATH, services::IFACE, method).and_then(|mut m| {
+        let r = crate::bus::Message::call(SYSTEMD, SYSTEMD_PATH, SYSTEMD_MANAGER, method).and_then(|mut m| {
             m.add(&args)?;
             ctx.dbus(bus)?.send(&m)
         });

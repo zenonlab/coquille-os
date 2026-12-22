@@ -13,6 +13,7 @@
 pub mod polkit;
 mod ui;
 
+use crate::bus::names::{ERROR_UNKNOWN_METHOD, PROPERTIES, owner_rule};
 use coquille_foundation::{tr, trf};
 use coquille_foundation::*;
 pub use coquille_password_ui::{Targets, Password};
@@ -33,7 +34,6 @@ pub const WIDTH: u32 = 480;
 pub const HEIGHT: u32 = 300;
 const TOKEN_HELPER: u64 = 1;
 const LOGIN1: &str = "org.freedesktop.login1";
-const PROPS: &str = "org.freedesktop.DBus.Properties";
 
 pub fn spec() -> SpecWindow {
     SpecWindow::fixed("coquille-motdepasse", tr!("Authentication"), WIDTH, HEIGHT)
@@ -90,7 +90,7 @@ impl PiecePassword {
     fn save(&mut self, ctx: &mut Context) {
         let path = format!("/org/freedesktop/login1/user/_{}", accounts::uid());
         let args = vec![Value::Str("org.freedesktop.login1.User".into()), Value::Str("Display".into())];
-        self.call(ctx, LOGIN1, &path, PROPS, "Get", args, Wait::Session);
+        self.call(ctx, LOGIN1, &path, PROPERTIES, "Get", args, Wait::Session);
     }
 
     fn reply(&mut self, a: Wait, m: &Message, ctx: &mut Context) {
@@ -311,8 +311,7 @@ impl Piece for PiecePassword {
 
     fn start(&mut self, ctx: &mut Context) -> Result<(), String> {
         // polkitd restarted (update): it forgets the agents ⇒ we register again on its return.
-        let r = "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.freedesktop.PolicyKit1'";
-        ctx.dbus(WhichBus::System)?.add_rule(r)?;
+        ctx.dbus(WhichBus::System)?.add_rule(&owner_rule(polkit::AUTHORITY))?;
         // Session restarted (the service survives): login1 announces the new one and the old one leaving ⇒ Display read again.
         for member in ["SessionNew", "SessionRemoved"] {
             let r = format!("type='signal',sender='{LOGIN1}',interface='org.freedesktop.login1.Manager',member='{member}'");
@@ -376,7 +375,7 @@ impl Piece for PiecePassword {
                 }
                 m.reply().ok()
             }
-            _ => m.error("org.freedesktop.DBus.Error.UnknownMethod", "method unknown to the agent").ok(),
+            _ => m.error(ERROR_UNKNOWN_METHOD, "method unknown to the agent").ok(),
         }
     }
 }

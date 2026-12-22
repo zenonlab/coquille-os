@@ -10,6 +10,10 @@ publish = false
 doctest = false
 path = "../../src/files.rs"
 
+[features]
+# Test tools (`repo`), through coquille-foundation/essais.
+essais = []
+
 [dependencies]
 chrono.workspace = true
 

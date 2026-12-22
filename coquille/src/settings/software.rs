@@ -27,9 +27,7 @@ pub const RESULTS_SHOWN: usize = 30;
 pub const OPEN_STARTUP: &str = "demarrage";
 
 /// Arch package name: `[a-z0-9@._+-]`, never empty, never starting with `-` or `.` (makepkg's rule).
-pub fn name_valid(n: &str) -> bool {
-    !n.is_empty() && !n.starts_with(['-', '.']) && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"@._+-".contains(&b))
-}
+pub use crate::pacman::name_valid;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Software {
@@ -71,13 +69,6 @@ pub fn apps_of_package(files: &str) -> Vec<String> {
         .filter(|f| f.ends_with(".desktop") && !f.contains('/'))
         .map(String::from)
         .collect()
-}
-
-/// Package name from its folder in the local database (`gimp-3.2.8-2` ⇒ `gimp`): version and release removed.
-pub fn name_of_folder(d: &str) -> Option<&str> {
-    let i = d.rfind('-')?;
-    let j = d[..i].rfind('-')?;
-    Some(&d[..j]).filter(|n| name_valid(n))
 }
 
 /// Categories of the default applications (Windows 11's order: browser first). The 1st type of each list is
@@ -183,8 +174,6 @@ mod tests {
 
     #[test]
     fn safe_names_and_commands() {
-        assert!(name_valid("gimp") && name_valid("libc++") && name_valid("python-pip"));
-        assert!(!name_valid("-rf") && !name_valid("") && !name_valid("a b") && !name_valid("A"));
         assert_eq!(installer("gimp"), ["pkexec", "pacman", "-S", "--noconfirm", "--", "gimp"]);
         assert_eq!(uninstall("gimp")[2], "-Rns");
         assert_eq!(run_search("--x", "/b")[4..], ["--".to_string(), "--x".to_string()]);
@@ -205,9 +194,6 @@ mod tests {
     #[test]
     fn package_and_apps_from_local_database() {
         assert_eq!(apps_of_package("%FILES%\nusr/\nusr/share/applications/gimp.desktop\nusr/share/applications/x/y.desktop\nusr/bin/gimp\n"), ["gimp.desktop"]);
-        assert_eq!(name_of_folder("gimp-3.2.8-2"), Some("gimp"));
-        assert_eq!(name_of_folder("python-pip-25.1-1"), Some("python-pip"));
-        assert_eq!(name_of_folder("x"), None);
     }
 
     #[test]

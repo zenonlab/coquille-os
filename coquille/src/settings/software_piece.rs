@@ -78,14 +78,9 @@ impl PieceSettings {
     fn software_reread(&mut self) {
         let apps = crate::apps::load();
         let mut owner: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-        if let Ok(rd) = std::fs::read_dir("/var/lib/pacman/local") {
-            for d in rd.flatten() {
-                let n = d.file_name().to_string_lossy().into_owned();
-                let Some(package) = software::name_of_folder(&n) else { continue };
-                let Ok(files) = std::fs::read_to_string(d.path().join("files")) else { continue };
-                for id in software::apps_of_package(&files) {
-                    owner.insert(id, package.to_string());
-                }
+        for (package, files) in crate::pacman::installed(|_| true) {
+            for id in software::apps_of_package(&files) {
+                owner.insert(id, package.clone());
             }
         }
         let mut inst: Vec<Installed> =

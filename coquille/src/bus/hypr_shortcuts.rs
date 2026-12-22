@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn mod_is_super_and_repo_readable() {
-        let lua = std::fs::read_to_string(crate::preview_memory::repo().join("hyprland.lua")).expect("hyprland.lua");
+        let lua = std::fs::read_to_string(coquille_files::repo().join("hyprland.lua")).expect("hyprland.lua");
         assert!(lua.contains("local mod = \"SUPER\""), "MOD doit suivre hyprland.lua");
         let (r, f) = read_lua(&lua);
         assert!(r.len() >= 40 && r.iter().any(|r| r.default == "SUPER + E") && f.len() == 2, "{} raccourcis, {} familles", r.len(), f.len());

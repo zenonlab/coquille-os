@@ -29,8 +29,8 @@ src/dictation/proof.rs|heap: used|journal
 src/core.rs|{} hidden character(s)|journal
 src/computer.rs|'"'"'{target}'"'"' activated under|agent
 src/computer.rs|'"'"'{target}'"'"' written under|agent
-src/settings/mod.rs|self.say(&refusal);|traduit
-src/settings/mod.rs|ui.set_pwd_error(e.as_str().into());|traduit
+src/settings/screens_piece.rs|self.say(&refusal);|traduit
+src/settings/radios_piece.rs|ui.set_pwd_error(e.as_str().into());|traduit
 src/settings/proxy_piece.rs|trf!("Proxy: {}.", e)|traduit
 src/settings/network_private_piece.rs|trf!("VPN not set: {}.", e)|traduit
 src/settings/network_private_piece.rs|trf!("File refused: {}.", e)|traduit
@@ -116,7 +116,7 @@ printf 'fn f(&mut self, e: &str) {\n    self.px.message = format!("Proxy : {e}."
 # Sabotage of the error rule: the slideshow error shown raw again (trf! then bare), the porte left free, a translated
 # refusal declared `traduit` free, a dead `traduit` RED.
 sed 's/self\.say(failure("settings", n_!("The slideshow could not change\."), &e))/self.say(\&trf!("Slideshow: {}", e))/' \
-  "$racine/coquille/src/settings/mod.rs" > "$d/c.rs"
+  "$racine/coquille/src/settings/background_piece.rs" > "$d/c.rs"
 printf 'fn g(&mut self) {\n    if let Err(e) = x() {\n        self.say(&e);\n    }\n    if let Err(e) = y() {\n        self.say(failure("s", n_!("No."), &e));\n    }\n    if let Err(refusal) = z() {\n        self.say(&refusal);\n    }\n}\n' > "$d/d.rs"
 [ "$(juger "" "$d/c.rs" | grep -c 'error detail shown raw')" -ge 3 ] \
   && [ "$(juger 'd.rs|self.say(&refusal);|traduit' "$d/d.rs" | grep -c 'error detail shown raw')" -eq 1 ] \

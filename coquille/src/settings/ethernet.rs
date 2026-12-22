@@ -17,7 +17,6 @@ pub const TYPE_ETHERNET: u32 = 1;
 /// `NM_DEVICE_TYPE_BT` (NetworkManager D-Bus API, `NMDeviceType`): a Bluetooth device offering a network (a phone
 /// sharing its connection, PAN/NAP); its IP link is `IpInterface` (bnep0), `Interface` being the Bluetooth address.
 pub const TYPE_BLUETOOTH: u32 = 5;
-pub const IFACE_DEVICE: &str = "org.freedesktop.NetworkManager.Device";
 pub const IFACE_WIRED: &str = "org.freedesktop.NetworkManager.Device.Wired";
 pub const IFACE_BLUETOOTH: &str = "org.freedesktop.NetworkManager.Device.Bluetooth";
 pub const IFACE_IP4: &str = "org.freedesktop.NetworkManager.IP4Config";

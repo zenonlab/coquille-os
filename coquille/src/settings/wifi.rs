@@ -12,15 +12,11 @@ use std::collections::BTreeMap;
 use super::values::{field, dict_sasv, dict_sv, integer, bytes};
 use crate::bus::Value;
 
-pub const NM: &str = "org.freedesktop.NetworkManager";
-pub const PATH_NM: &str = "/org/freedesktop/NetworkManager";
 pub const PATH_SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
 pub const PATH_AGENTS: &str = "/org/freedesktop/NetworkManager/AgentManager";
 pub const PATH_AGENT: &str = "/org/freedesktop/NetworkManager/SecretAgent";
 pub const IFACE_AGENT: &str = "org.freedesktop.NetworkManager.SecretAgent";
 pub const IFACE_WITHOUT_THREAD: &str = "org.freedesktop.NetworkManager.Device.Wireless";
-pub const IFACE_DEVICE: &str = "org.freedesktop.NetworkManager.Device";
-pub const IFACE_POINT: &str = "org.freedesktop.NetworkManager.AccessPoint";
 /// The agent's identifier with NetworkManager.
 pub const NAME_AGENT: &str = "fr.coquille.reglages";
 /// `NM_DEVICE_TYPE_WIFI`.

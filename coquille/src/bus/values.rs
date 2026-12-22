@@ -8,7 +8,7 @@
 
 use std::borrow::Cow;
 
-use crate::bus::Value;
+use crate::Value;
 
 /// Removes the `Variant` envelopes (a property always arrives as `v`).
 pub fn nu(v: &Value) -> &Value {

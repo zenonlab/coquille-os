@@ -22,7 +22,7 @@ fn main() {
     coquille_foundation::i18n::install(include!(concat!(env!("OUT_DIR"), "/languages.rs")));
     coquille_foundation::i18n::set_thousands(&coquille_foundation::sizes::formats().thousands);
     #[cfg(coverage)]
-    let c: Option<coquille_foundation::core::Coverage> = Some(coverage::act);
+    let c: Option<coquille_core::Coverage> = Some(coverage::act);
     #[cfg(not(coverage))]
     let c = None;
     // EVERY word of the binary is ONE line of `WORDS`, resolved by `coquille_foundation::short::route` (tested):
@@ -60,8 +60,8 @@ fn main() {
             eprintln!("coquille: unknown word {:?}: refused (the desktop starts only without an argument)", args[1]);
             std::process::exit(coquille_foundation::short::CODE_UNKNOWN_WORD)
         }
-        Route::Home => coquille_foundation::core::start(vec![Box::new(coquille_home::PieceHome::default())], c),
-        Route::Desktop => coquille_foundation::core::start(pieces::all(), c),
+        Route::Home => coquille_core::start(vec![Box::new(coquille_home::PieceHome::default())], c),
+        Route::Desktop => coquille_core::start(pieces::all(), c),
     }
 }
 

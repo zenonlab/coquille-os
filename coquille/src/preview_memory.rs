@@ -7,6 +7,7 @@
 //! 🛑 The background desktop is SYNTHETIC (computed gradients): never an image of the operator.
 //! ⚠️ Not to be confused with `bridge/preview.rs` (PPM image of a component, the bridge's platform, no measurement).
 
+use crate::bus::names::SMAPS_ROLLUP;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -200,16 +201,18 @@ pub fn window_judged_square<C: slint::ComponentHandle>(name: &str, new: impl Fn(
     ui.hide().unwrap();
 }
 
-/// Root of the arch-config REPOSITORY (hyprland.lua, emojis-fr.txt) for the tests of every crate: 🛑 never
-/// `env!("CARGO_MANIFEST_DIR")` in a piece (its crate lives in `crates/<piece>`, the path would change silently).
-pub fn repo() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
+pub use coquille_files::repo;
 
 /// 🛑 Folder of the proof images of ALL pieces: the `APERCU` variable, ALONE (29/11: 5 different names
 /// had grown, one per piece). Absent = no image written. Never another variable name.
 pub fn folder() -> Option<PathBuf> {
     std::env::var_os("APERCU").filter(|d| !d.is_empty()).map(PathBuf::from)
+}
+
+/// The same folder for a preview asked by hand (ignored tests): `APERCU`, else the working disk; created.
+pub fn folder_by_hand() -> String {
+    let d = folder().unwrap_or_else(|| "/mnt/r/tmp/apercu".into());
+    std::fs::create_dir_all(&d).map(|()| d.display().to_string()).expect("images folder")
 }
 
 /// PNG of the render (opaque surface: alpha ignored).
@@ -223,7 +226,7 @@ pub fn write(t: &[PremultipliedRgbaColor], l: u32, h: u32, name: &str) -> Option
 
 /// Process PSS in KiB (`smaps_rollup`, kernel ≥ 4.14).
 pub fn pss_kib() -> u64 {
-    let t = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+    let t = std::fs::read_to_string(SMAPS_ROLLUP).unwrap();
     t.lines().find_map(|l| l.strip_prefix("Pss:")).and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok()).unwrap()
 }
 

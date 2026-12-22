@@ -14,6 +14,7 @@
 // Core seen under `crate::` (one crate per piece since 29/11/2026: the paths stay those of before).
 // Global import: a `use crate::files;` of the piece masks it without conflict.
 #[allow(unused_imports)]
+use crate::bus::names::{DBUS, NOTIFICATIONS, NOTIFICATIONS_PATH, OBJECT_MANAGER, PROPERTIES, owner_rule};
 use coquille_foundation::{tr, trf};
 use coquille_foundation::*;
 
@@ -34,8 +35,6 @@ pub const ACTION_OPEN: &str = "ouvrir";
 pub const ACTION_EJECT: &str = "ejecter";
 /// Cap of the pending calls and followed notifications (a key = a few entries; bounds the space).
 const CAP: usize = 64;
-const NOTIFS: &str = "org.freedesktop.Notifications";
-const PATH_NOTIFS: &str = "/org/freedesktop/Notifications";
 
 /// Call waiting for its answer (matched by bus + number).
 #[derive(Clone, Debug)]
@@ -91,7 +90,7 @@ impl PieceDisks {
             dict_sv(vec![]),
             Value::I32(-1),
         ];
-        let m = Message::call(NOTIFS, PATH_NOTIFS, NOTIFS, "Notify").and_then(|mut m| {
+        let m = Message::call(NOTIFICATIONS, NOTIFICATIONS_PATH, NOTIFICATIONS, "Notify").and_then(|mut m| {
             m.add(&args)?;
             Ok(m)
         });
@@ -200,13 +199,13 @@ impl PieceDisks {
         let path = m.path().unwrap_or_default();
         let args = m.arguments();
         match (m.interface().as_deref(), m.member().as_deref()) {
-            (Some("org.freedesktop.DBus.ObjectManager"), Some("InterfacesAdded")) if path == ROOT => {
+            (Some(OBJECT_MANAGER), Some("InterfacesAdded")) if path == ROOT => {
                 if let (Some(o), Some(ifaces)) = (args.first().and_then(text), args.get(1)) {
                     self.state.add(o, ifaces);
                     self.mount_what_must_be(ctx);
                 }
             }
-            (Some("org.freedesktop.DBus.ObjectManager"), Some("InterfacesRemoved")) if path == ROOT => {
+            (Some(OBJECT_MANAGER), Some("InterfacesRemoved")) if path == ROOT => {
                 if let (Some(o), Some(l)) = (args.first().and_then(text), args.get(1)) {
                     let name = self.state.name(o);
                     if let Some(v) = self.state.remove(o, &strings(l))
@@ -218,13 +217,13 @@ impl PieceDisks {
                     }
                 }
             }
-            (Some("org.freedesktop.DBus.Properties"), Some("PropertiesChanged")) if path.starts_with(ROOT) => {
+            (Some(PROPERTIES), Some("PropertiesChanged")) if path.starts_with(ROOT) => {
                 if let (Some(iface), Some(props)) = (args.first().and_then(text), args.get(1)) {
                     self.state.properties(&path, iface, props);
                 }
             }
             // UDisks restarted: read everything again (its objects may have changed during its absence).
-            (Some("org.freedesktop.DBus"), Some("NameOwnerChanged")) if args.first().and_then(text) == Some(UDISKS) => {
+            (Some(DBUS), Some("NameOwnerChanged")) if args.first().and_then(text) == Some(UDISKS) => {
                 if args.get(2).and_then(text).is_some_and(|n| !n.is_empty()) {
                     self.read_all(ctx);
                 }
@@ -234,7 +233,7 @@ impl PieceDisks {
     }
 
     fn signal_session(&mut self, m: &Message, ctx: &mut Context) {
-        if m.interface().as_deref() != Some(NOTIFS) {
+        if m.interface().as_deref() != Some(NOTIFICATIONS) {
             return;
         }
         let args = m.arguments();
@@ -265,7 +264,7 @@ impl PieceDisks {
     }
 
     fn read_all(&mut self, ctx: &mut Context) {
-        let m = Message::call(UDISKS, ROOT, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects");
+        let m = Message::call(UDISKS, ROOT, OBJECT_MANAGER, "GetManagedObjects");
         self.call(ctx, WhichBus::System, m, Wait::Objects);
     }
 }
@@ -278,12 +277,12 @@ impl Piece for PieceDisks {
     fn start(&mut self, ctx: &mut Context) -> Result<(), String> {
         // Rules = LOCAL D-Bus daemon (short call). UDisks' signals + its (re)start; the notifications' buttons.
         let system = [
-            "type='signal',sender='org.freedesktop.UDisks2'",
-            "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.freedesktop.UDisks2'",
+            format!("type='signal',sender='{UDISKS}'"),
+            owner_rule(UDISKS),
         ];
         let c = ctx.dbus(WhichBus::System).map_err(|e| format!("system bus: {e}"))?;
         for r in system {
-            c.add_rule(r).map_err(|e| format!("rule '{r}': {e}"))?;
+            c.add_rule(&r).map_err(|e| format!("rule '{r}': {e}"))?;
         }
         let r = "type='signal',interface='org.freedesktop.Notifications',path='/org/freedesktop/Notifications'";
         ctx.dbus(WhichBus::Session)?.add_rule(r).map_err(|e| format!("rule '{r}': {e}"))?;

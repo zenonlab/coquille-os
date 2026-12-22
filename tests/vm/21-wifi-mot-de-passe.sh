@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/wifi.rs coquille/src/settings/mod.rs coquille/src/settings/view.rs tests/vm_materiel.sh coquille/src/settings/wifi coquille/src/settings/common.slint
+# couvre: coquille/src/settings/wifi.rs coquille/src/settings/mod.rs coquille/src/settings/radios_piece.rs coquille/src/settings/view.rs tests/vm_materiel.sh coquille/src/settings/wifi coquille/src/settings/common.slint
 # plafond: 45
 # --- Wi-Fi 2/2: password REFUSED by the access point (old password typed, the access point changed its own), simulated radio of
 # commun.sh. NetworkManager asks the coquille's secret agent again (REQUEST_NEW), the coquille SAYS it in

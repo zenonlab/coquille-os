@@ -8,13 +8,14 @@
 //! Migration: if `dock-epingles` does not exist and `~/.cache/nwg-dock-pinned` (same format: one key per
 //! line) exists, it is READ and copied once. nwg-dock's file is never modified nor deleted.
 
+use crate::bus::names::LOUPE;
 use std::path::{Path, PathBuf};
 
 pub const CAP_PINS: usize = 32;
 pub const CAP_RECENT: usize = 3;
 pub const CAP_LINE: usize = 255;
 /// Pinned entries when no file exists (= `vm_theme.sh`, nwg-dock's ones set on 28/11).
-pub const PINS_DEFAULT: [&str; 3] = ["thunar", "foot", "org.gnome.Loupe"];
+pub const PINS_DEFAULT: [&str; 3] = ["thunar", "foot", LOUPE];
 
 /// An acceptable key: not empty, bounded, without newline nor control character (otherwise the file would change
 /// meaning when read again).

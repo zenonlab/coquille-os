@@ -1,0 +1,27 @@
+# The event bus of the core (files src/bus/): events, D-Bus, Hyprland. It knows neither the bridge, nor the pieces,
+# nor the loop (22/12/2026: first cut of the core's cycle). A change recompiles only it and what uses it.
+[package]
+name = "coquille-bus"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/bus/mod.rs"
+
+[features]
+# Test tools, through coquille-foundation/essais.
+essais = ["coquille-ids/essais"]
+
+[dependencies]
+coquille-ids.workspace = true
+coquille-json.workspace = true
+coquille-hardware.workspace = true
+coquille-i18n.workspace = true
+coquille-pw.workspace = true
+coquille-settings-hypr.workspace = true
+coquille-xdg.workspace = true
+
+[dev-dependencies]
+coquille-files = { workspace = true, features = ["essais"] }

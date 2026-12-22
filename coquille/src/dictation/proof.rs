@@ -8,6 +8,7 @@
 //! - `cargo test vrai_micro -- --ignored --nocapture` (PipeWire + WirePlumber alive): 3 s of microphone captured by the
 //!   core `pw::Capture` then transcribed.
 
+use crate::bus::names::SMAPS_ROLLUP;
 use std::time::Instant;
 
 use super::thread::Engine;
@@ -18,7 +19,7 @@ fn choice() -> super::model::Choice {
 }
 
 fn rollup_kib(key: &str) -> u64 {
-    std::fs::read_to_string("/proc/self/smaps_rollup")
+    std::fs::read_to_string(SMAPS_ROLLUP)
         .ok()
         .and_then(|s| s.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
         .unwrap_or(0)

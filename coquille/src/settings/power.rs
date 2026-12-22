@@ -14,13 +14,11 @@
 
 pub const PPD: &str = "org.freedesktop.UPower.PowerProfiles";
 pub const PATH_PPD: &str = "/org/freedesktop/UPower/PowerProfiles";
-pub const UPOWER: &str = "org.freedesktop.UPower";
 pub const PATH_BATTERY: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 pub const IFACE_DEVICE: &str = "org.freedesktop.UPower.Device";
-/// UPower daemon object: `EnumerateDevices() -> ao` lists the REAL devices. 🛑 The battery HEALTH (`Capacity`) is read
+/// UPower daemon object (`UPOWER_PATH`): `EnumerateDevices() -> ao` lists the REAL devices. 🛑 The battery HEALTH (`Capacity`) is read
 /// on a real battery, NEVER on `DisplayDevice`: the composite device has no meaningful `Capacity` (UPower doc,
 /// « DisplayDevice »: only Type, State, Percentage, Energy*, TimeTo*, IsPresent, IconName, WarningLevel).
-pub const PATH_UPOWER: &str = "/org/freedesktop/UPower";
 /// UPower `Type` of a battery (enum UpDeviceKind: 2 = battery); `PowerSupply` = it powers THIS computer (a mouse or
 /// headset battery is Type 5, 6…, and a UPS is 3: never counted as the laptop's health).
 pub const TYPE_BATTERY: u32 = 2;

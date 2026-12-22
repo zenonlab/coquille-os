@@ -1,0 +1,27 @@
+# The Wayland bridge of the core (files src/bridge/): surfaces, software rendering, keyboard, pointer. It knows the bus
+# and the names, neither the pieces nor the loop (22/12/2026: second cut of the core's cycle).
+[package]
+name = "coquille-bridge"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/bridge/mod.rs"
+
+[features]
+# Test tools (`preview`, handles for a test), through coquille-foundation/essais.
+essais = ["coquille-ids/essais", "coquille-i18n/essais"]
+
+[dependencies]
+coquille-bus.workspace = true
+coquille-i18n.workspace = true
+coquille-ids.workspace = true
+coquille-memory.workspace = true
+slint.workspace = true
+smithay-client-toolkit.workspace = true
+i-slint-core.workspace = true
+libc.workspace = true
+# Slint translator interface (OUR tr, src/slint_tr.rs), implemented by `Translator`.
+tr.workspace = true

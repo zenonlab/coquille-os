@@ -9,7 +9,8 @@
 //! 🛑 Nothing at rest: state read on ENTERING the section (3 `gsettings list-recursively`, 2 Hyprland getoption);
 //!    the screen reader runs ONLY if enabled.
 
-pub const SCHEMAS: [&str; 3] = ["org.gnome.desktop.interface", "org.gnome.desktop.a11y.interface", "org.gnome.desktop.a11y.applications"];
+pub const SCHEMAS: [&str; 3] = [GNOME_INTERFACE, "org.gnome.desktop.a11y.interface", "org.gnome.desktop.a11y.applications"];
+use crate::bus::names::GNOME_INTERFACE;
 use coquille_foundation::{n_, tr};
 use crate::bus::hypr::{self, Lua, Value};
 
@@ -187,8 +188,8 @@ pub fn read_gsettings(a: &mut Access, t: &str) {
         let (Some(s), Some(k), Some(v)) = (m.next(), m.next(), m.next()) else { continue };
         let number = || v.rsplit(' ').next().and_then(|n| n.parse::<f64>().ok());
         match (s, k) {
-            ("org.gnome.desktop.interface", "text-scaling-factor") => a.text = plus_near(&TEXTS, number().unwrap_or(1.0)),
-            ("org.gnome.desktop.interface", "cursor-size") => a.pointer = plus_near(&pointers, number().unwrap_or(24.0)),
+            (GNOME_INTERFACE, "text-scaling-factor") => a.text = plus_near(&TEXTS, number().unwrap_or(1.0)),
+            (GNOME_INTERFACE, "cursor-size") => a.pointer = plus_near(&pointers, number().unwrap_or(24.0)),
             ("org.gnome.desktop.a11y.interface", "high-contrast") => a.contrast = v == "true",
             _ => {}
         }

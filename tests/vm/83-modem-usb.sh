@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/ethernet.rs coquille/src/settings/mod.rs
+# couvre: coquille/src/settings/ethernet.rs coquille/src/settings/mod.rs coquille/src/settings/radios_piece.rs
 # plafond: 40
 # --- A PHONE SHARING ITS CONNECTION BY USB (14/12/2026, doc coquille-modem-usb.md): the opposite of route 65 (there the
 # computer shares). A REAL USB network gadget is simulated (dummy_hcd + g_ncm of the kernel: the « phone » side is a

@@ -12,6 +12,7 @@
 //! - 10 s timer alive only with the panel open on Power and the switch on; it reads the
 //!   `OnBattery` property again (UPower, local), never /proc on mains.
 
+use crate::bus::names::{PROPERTIES, UPOWER, UPOWER_PATH};
 use coquille_foundation::{failure, n_, tr};
 use std::collections::HashMap;
 
@@ -26,13 +27,13 @@ pub const INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
 /// Rows shown (the hungriest first; the rest is under 1 % in practice).
 pub const LINES: usize = 8;
 
-/// UPower daemon: its `OnBattery` property says « the machine runs on battery ».
-pub const PATH_DAEMON: &str = "/org/freedesktop/UPower";
-pub const IFACE_DAEMON: &str = "org.freedesktop.UPower";
+/// UPower daemon (`UPOWER`): its `OnBattery` property says « the machine runs on battery ».
 /// 🛑 TRANSIENT listening to the mains ⇄ battery change (immediate stop when plugged in, never at the next tick):
 /// set by `ba_enter`, removed by `ba_stop`. Never at startup: UPower also signals each percentage,
 /// the shell would be woken at rest.
-const RULE: &str = "type='signal',sender='org.freedesktop.UPower',path='/org/freedesktop/UPower',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'";
+fn rule() -> String {
+    format!("type='signal',sender='{UPOWER}',path='{UPOWER_PATH}',interface='{PROPERTIES}',member='PropertiesChanged'")
+}
 
 /// Shares of each program between `start` (pid ⇒ ticks) and `fin` (the core's survey). PURE.
 /// A pid absent from the start (started during the window) counts all its ticks; a counter that went back (reused pid)
@@ -69,7 +70,7 @@ pub fn note(active: bool, battery: bool, lines: usize) -> &'static str {
 #[derive(Default)]
 pub struct BatteryApps {
     timer: Option<slint::Timer>,
-    /// `RULE` set on the system bus (to be removed).
+    /// `rule()` set on the system bus (to be removed).
     listening: bool,
     /// First survey on battery (pid ⇒ ticks); `None` = no window open.
     start: Option<HashMap<u32, u64>>,
@@ -89,7 +90,7 @@ impl PieceSettings {
         let e = ctx.sender();
         t.start(slint::TimerMode::Repeated, INTERVAL, move || e.send(Action::BaTick));
         self.ba.timer = Some(t);
-        match ctx.dbus(WhichBus::System).and_then(|c| c.add_rule(RULE)) {
+        match ctx.dbus(WhichBus::System).and_then(|c| c.add_rule(&rule())) {
             Ok(()) => self.ba.listening = true,
             Err(e) => eprintln!("coquille: settings: battery per app: listening to UPower refused: {e}"),
         }
@@ -99,7 +100,7 @@ impl PieceSettings {
     /// Leaving the section, panel closed or switch off: no more timer or listening, window forgotten.
     pub(super) fn ba_stop(&mut self, ctx: &mut Context) {
         if self.ba.listening {
-            if let Err(e) = ctx.dbus(WhichBus::System).and_then(|c| c.remove_rule(RULE)) {
+            if let Err(e) = ctx.dbus(WhichBus::System).and_then(|c| c.remove_rule(&rule())) {
                 eprintln!("coquille: settings: battery per app: listening to UPower not removed: {e}");
             }
         }
@@ -108,7 +109,7 @@ impl PieceSettings {
 
     /// Timer tick: reads `OnBattery` again (UPower); the survey follows in `ba_ac`.
     pub(super) fn ba_tic(&mut self, ctx: &mut Context) {
-        self.get_all(ctx, super::power::UPOWER, PATH_DAEMON, IFACE_DAEMON, super::Wait::OnBattery);
+        self.get_all(ctx, UPOWER, UPOWER_PATH, UPOWER, super::Wait::OnBattery);
     }
 
     /// `OnBattery` received: on battery and timer alive ⇒ /proc survey; otherwise window closed again.

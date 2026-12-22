@@ -40,6 +40,11 @@ libc = "0.2"
 # With it, libfontconfig is opened at start (present on any Arch). DO NOT remove.
 i-slint-common = { version = "=1.19.1", default-features = false, features = ["fontconfig-dlopen"] }
 coquille-foundation ={ path = "crates/foundation" }
+coquille-ids = { path = "crates/ids" }
+coquille-bridge = { path = "crates/bridge" }
+coquille-core = { path = "crates/core" }
+coquille-piece = { path = "crates/piece" }
+coquille-bus = { path = "crates/bus" }
 coquille-json = { path = "crates/json" }
 coquille-png-written = { path = "crates/png-written" }
 coquille-png-read = { path = "crates/png-read" }
@@ -58,6 +63,7 @@ coquille-xdg = { path = "crates/xdg" }
 coquille-i18n = { path = "crates/i18n" }
 
 [dependencies]
+coquille-core.workspace = true
 coquille-foundation.workspace = true
 coquille-bar = { path = "crates/bar" }
 coquille-dock = { path = "crates/dock" }

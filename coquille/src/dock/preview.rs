@@ -7,6 +7,7 @@
 //!   APERCU=<captures folder> cargo test apercu -- --ignored
 //! Images: piece-dock-{epingles,ouverte,plusieurs,survol,clavier,replie}.png (×2, nearest neighbour).
 
+use crate::bus::names::LOUPE;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -74,7 +75,7 @@ fn preview() {
     let index = Index::load();
     let mut cache = HashMap::new();
     let win = |a: &str, app: &str| Window { address: a.into(), app: app.into(), desktop: "1".into() };
-    let mut state = State::new(vec!["thunar".into(), "foot".into(), "org.gnome.Loupe".into()], vec![]);
+    let mut state = State::new(vec!["thunar".into(), "foot".into(), LOUPE.into()], vec![]);
 
     // `survol`: pointer set AFTER the cells are set (a new model recreates the cells, hover included; the real
     // dock updates its model in place).

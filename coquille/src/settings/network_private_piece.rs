@@ -4,6 +4,7 @@
 //! NetworkManager's changes followed ONLY with the window open; lists emptied on closing. The known VPNs
 //! (path, name, « always ») are held with the Wi-Fi connections, already read at startup (`Wait::NmConnection`).
 
+use crate::bus::names::{NM, NM_ACTIVE, NM_CONNECTION, NM_PATH, NM_SETTINGS};
 use coquille_foundation::{failure, n_, tr, trf};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -105,14 +106,14 @@ impl PieceSettings {
     }
 
     pub(super) fn pn_reread_actives(&mut self, ctx: &mut Context) {
-        self.get_all(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, Wait::VpnActives);
+        self.get_all(ctx, NM, NM_PATH, NM, Wait::VpnActives);
     }
 
     /// NetworkManager's `GetAll` answer: active connections ⇒ each read.
     pub(super) fn pn_actives(&mut self, paths: Vec<String>, ctx: &mut Context) {
         self.pn.actives.retain(|c, _| paths.contains(c));
         for c in paths {
-            self.get_all(ctx, wifi::NM, &c, pn::IFACE_ACTIVE, Wait::VpnActive(c.clone()));
+            self.get_all(ctx, NM, &c, NM_ACTIVE, Wait::VpnActive(c.clone()));
         }
     }
 
@@ -133,7 +134,7 @@ impl PieceSettings {
     pub(super) fn pn_connect(&mut self, i: i32, ctx: &mut Context) {
         let Some(v) = self.pn_vpn(i) else { return };
         match self.pn.actives.iter().find(|(_, (u, _))| *u == v.uuid).map(|(c, _)| c.clone()) {
-            Some(active) => self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "DeactivateConnection", vec![Value::Path(active)], Wait::Action(tr!("VPN disconnection"))),
+            Some(active) => self.call(ctx, NM, NM_PATH, NM, "DeactivateConnection", vec![Value::Path(active)], Wait::Action(tr!("VPN disconnection"))),
             // OpenVPN without a kept login: the form first (Windows: « Connect » asks for name and
             // password, « Remember » box; here remembered by default by NetworkManager, only root reads it).
             None if v.username_required => {
@@ -150,7 +151,7 @@ impl PieceSettings {
     }
 
     fn pn_activate(&mut self, path: String, ctx: &mut Context) {
-        self.call(ctx, wifi::NM, wifi::PATH_NM, wifi::NM, "ActivateConnection",
+        self.call(ctx, NM, NM_PATH, NM, "ActivateConnection",
             vec![Value::Path(path), Value::Path("/".into()), Value::Path("/".into())], Wait::Action(tr!("VPN connection")));
     }
 
@@ -167,7 +168,7 @@ impl PieceSettings {
         self.pn.erase_username();
         self.pn.username = Some((name, pwd));
         self.pn.input = None;
-        self.call(ctx, wifi::NM, &path, pn::IFACE_CONNECTION, "GetSettings", vec![], Wait::OvpnSettings(path.clone(), true));
+        self.call(ctx, NM, &path, NM_CONNECTION, "GetSettings", vec![], Wait::OvpnSettings(path.clone(), true));
         self.display();
     }
 
@@ -182,7 +183,7 @@ impl PieceSettings {
     /// Uuid read in nmcli's output ⇒ path of the connection (`GetConnectionByUuid`).
     pub(super) fn pn_ovpn_imported(&mut self, path: Option<String>, ctx: &mut Context) {
         match path {
-            Some(c) => self.call(ctx, wifi::NM, &c, pn::IFACE_CONNECTION, "GetSettings", vec![], Wait::OvpnSettings(c.clone(), false)),
+            Some(c) => self.call(ctx, NM, &c, NM_CONNECTION, "GetSettings", vec![], Wait::OvpnSettings(c.clone(), false)),
             None => self.pn.message = tr!("VPN imported, but not found: reopen Private network.").into(),
         }
     }
@@ -206,7 +207,7 @@ impl PieceSettings {
             Ok(()) => {
                 // Flag 0x1 = `NM_SETTINGS_UPDATE2_FLAG_TO_DISK` (nm-dbus-interface.h): kept across reboots.
                 let args = vec![r, Value::U32(1), crate::bus::values::dict_sv(vec![])];
-                self.call(ctx, wifi::NM, &path, pn::IFACE_CONNECTION, "Update2", args, Wait::OvpnWritten(path.clone(), username));
+                self.call(ctx, NM, &path, NM_CONNECTION, "Update2", args, Wait::OvpnWritten(path.clone(), username));
             }
             Err(e) => {
                 eprintln!("coquille: settings: vpn: {path}: {e}");
@@ -281,7 +282,7 @@ impl PieceSettings {
             Ok((settings, ignored)) => {
                 self.pn.message = if ignored.is_empty() { String::new() } else { trf!("Not applied: {}.", ignored.join(", ")) };
                 eprintln!("coquille: settings: vpn: import {} ⇒ {iface}", f.display());
-                self.call(ctx, wifi::NM, wifi::PATH_SETTINGS, "org.freedesktop.NetworkManager.Settings", "AddConnection", vec![settings], Wait::Action(tr!("VPN import")));
+                self.call(ctx, NM, wifi::PATH_SETTINGS, NM_SETTINGS, "AddConnection", vec![settings], Wait::Action(tr!("VPN import")));
             }
             Err(e) => {
                 eprintln!("coquille: settings: vpn: {}: {e}", f.display());
@@ -309,7 +310,7 @@ impl PieceSettings {
             Ok(s) => {
                 eprintln!("coquille: settings: vpn: IKEv2 {} (post-quantum {post_quantum})", server.trim());
                 self.pn.message.clear();
-                self.call(ctx, wifi::NM, wifi::PATH_SETTINGS, "org.freedesktop.NetworkManager.Settings", "AddConnection", vec![s], Wait::Action(n_!("IKEv2 VPN")));
+                self.call(ctx, NM, wifi::PATH_SETTINGS, NM_SETTINGS, "AddConnection", vec![s], Wait::Action(n_!("IKEv2 VPN")));
             }
             Err(e) => self.pn.message = trf!("VPN not created: {}.", e),
         }
@@ -376,7 +377,7 @@ impl PieceSettings {
             (Task::Tor(_), Some(0)) => {}
             (Task::Tor(b), _) => self.pn.message = if *b { tr!("Tor: the service could not be started.") } else { tr!("Tor: the service could not be stopped.") }.to_string(),
             (Task::ImportOvpn(_), Some(0)) => match pn::uuid_imported(&e.text) {
-                Some(u) => self.call(ctx, wifi::NM, wifi::PATH_SETTINGS, "org.freedesktop.NetworkManager.Settings", "GetConnectionByUuid",
+                Some(u) => self.call(ctx, NM, wifi::PATH_SETTINGS, NM_SETTINGS, "GetConnectionByUuid",
                     vec![Value::Str(u)], Wait::OvpnImported),
                 None => self.pn.message = tr!("VPN imported, but its connection is not found: reopen Private network.").into(),
             },

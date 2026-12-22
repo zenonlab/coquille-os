@@ -673,7 +673,7 @@ mod tests {
     /// 🛑 A blocking call in the shell would freeze bar, dock and windows: only the `ordi` client is allowed.
     #[test]
     fn blocking_call_reserved_to_client() {
-        let src = crate::preview_memory::repo().join("coquille/src");
+        let src = coquille_files::repo().join("coquille/src");
         let mut faults = Vec::new();
         let mut battery = vec![src.clone()];
         while let Some(d) = battery.pop() {

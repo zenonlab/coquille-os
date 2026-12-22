@@ -15,7 +15,6 @@
 use super::keys::{self, InputKey, Io, Key, Now, Request};
 use super::*;
 
-pub const PATH: &str = "/fr/coquille/Reglages";
 const ERROR: &str = "fr.coquille.Reglages.Error";
 
 /// A call waiting for its answer; `expected` = value the window shows once the actions are played.

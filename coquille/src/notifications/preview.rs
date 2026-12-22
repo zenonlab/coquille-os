@@ -1,19 +1,15 @@
 //! Visual proof of the notifications (tests ignored by default): renders a simple, urgent, group, history card
 //! with the piece's REAL code (`State`, `fill_group`, `lines_history`) and the bridge's software rendering.
-//! `cargo test apercu_notifications -- --ignored`; PPM images in `$APERCU` (default /mnt/r/tmp/apercu).
+//! `cargo test apercu_notifications -- --ignored`; PPM images in `$APERCU` (default: `folder_by_hand`).
 
+use crate::bus::names::LOUPE;
 use std::time::{Duration, Instant};
 
 use super::request::{Delay, Request, Icon, Urgency};
 use super::state::{State, Reason};
 use super::*;
 use crate::bridge::preview::{render, render_adjusted};
-
-fn folder() -> String {
-    let d = crate::preview_memory::folder().unwrap_or_else(|| "/mnt/r/tmp/apercu".into()).display().to_string();
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
+use crate::preview_memory::folder_by_hand as folder;
 
 fn dem(app: &str, icon: &str, title: &str, body: &str) -> Request {
     Request {
@@ -80,7 +76,7 @@ fn preview_notifications() {
     e.toggle_group("discord");
     e.receive(dem("Thunar", "org.xfce.thunar", "Copy finished", "12 files"), "18:07".into(), t);
     e.receive(dem("Steam", "steam", "Update ready", ""), "18:07".into(), t);
-    e.receive(dem("Loupe", "org.gnome.Loupe", "x", ""), "18:08".into(), t);
+    e.receive(dem("Loupe", LOUPE, "x", ""), "18:08".into(), t);
     e.receive(dem("Foot", "foot", "y", ""), "18:08".into(), t);
     // The Discord group is the oldest: we put it first for the image by making a 4th message arrive.
     e.display(t);

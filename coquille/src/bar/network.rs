@@ -5,6 +5,7 @@
 //! asynchronously, the answer arrives as `Event::MessageDBus` (matched by `number_answered`).
 //! PURE, tested models `StateNetwork` / `StateBluetooth`.
 
+use crate::bus::names::{BLUEZ, BLUEZ_ADAPTER, BLUEZ_DEVICE, NM, NM_ACCESS_POINT, NM_ACTIVE, NM_PATH, OBJECT_MANAGER, PROPERTIES, owner_rule};
 use std::collections::{BTreeMap, HashMap};
 
 use super::icons;
@@ -12,12 +13,6 @@ use crate::bus::values::{boolean, strings, integer_large, inputs, nu, text};
 use crate::bus::dbus::{BusConnection, Genre, Message};
 use crate::bus::Value;
 
-pub const NM: &str = "org.freedesktop.NetworkManager";
-const NM_PATH: &str = "/org/freedesktop/NetworkManager";
-const NM_AP: &str = "org.freedesktop.NetworkManager.AccessPoint";
-const NM_ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
-pub const BLUEZ: &str = "org.bluez";
-const PROPS: &str = "org.freedesktop.DBus.Properties";
 
 /// Display of a two-half button: icon (left half), text (right half), on or not, present or not.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -98,8 +93,8 @@ impl StateBluetooth {
 
     pub fn properties(&mut self, path: &str, iface: &str, props: &[(&str, &Value)]) {
         let (table, key) = match iface {
-            "org.bluez.Adapter1" => (&mut self.adapters, "Powered"),
-            "org.bluez.Device1" => (&mut self.devices, "Connected"),
+            BLUEZ_ADAPTER => (&mut self.adapters, "Powered"),
+            BLUEZ_DEVICE => (&mut self.devices, "Connected"),
             _ => return,
         };
         let e = table.entry(path.to_string()).or_insert(false);
@@ -111,10 +106,10 @@ impl StateBluetooth {
     pub fn remove(&mut self, path: &str, ifaces: &[String]) {
         for i in ifaces {
             match i.as_str() {
-                "org.bluez.Adapter1" => {
+                BLUEZ_ADAPTER => {
                     self.adapters.remove(path);
                 }
-                "org.bluez.Device1" => {
+                BLUEZ_DEVICE => {
                     self.devices.remove(path);
                 }
                 _ => {}
@@ -156,13 +151,13 @@ pub struct Network {
 }
 
 fn props_get_all(dest: &str, path: &str, iface: &str) -> Result<Message, String> {
-    let mut m = Message::call(dest, path, PROPS, "GetAll")?;
+    let mut m = Message::call(dest, path, PROPERTIES, "GetAll")?;
     m.add(&[Value::Str(iface.into())])?;
     Ok(m)
 }
 
 fn props_set(dest: &str, path: &str, iface: &str, name: &str, v: Value) -> Result<Message, String> {
-    let mut m = Message::call(dest, path, PROPS, "Set")?;
+    let mut m = Message::call(dest, path, PROPERTIES, "Set")?;
     m.add(&[Value::Str(iface.into()), Value::Str(name.into()), Value::Variant(Box::new(v))])?;
     Ok(m)
 }
@@ -179,11 +174,11 @@ impl Network {
 
     pub fn start(&mut self, c: &BusConnection) -> Result<(), String> {
         for r in [
-            format!("type='signal',sender='{NM}',interface='{PROPS}',member='PropertiesChanged'"),
-            format!("type='signal',sender='{BLUEZ}',interface='{PROPS}',member='PropertiesChanged'"),
-            format!("type='signal',sender='{BLUEZ}',interface='org.freedesktop.DBus.ObjectManager'"),
-            format!("type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='{NM}'"),
-            format!("type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='{BLUEZ}'"),
+            format!("type='signal',sender='{NM}',interface='{PROPERTIES}',member='PropertiesChanged'"),
+            format!("type='signal',sender='{BLUEZ}',interface='{PROPERTIES}',member='PropertiesChanged'"),
+            format!("type='signal',sender='{BLUEZ}',interface='{OBJECT_MANAGER}'"),
+            owner_rule(NM),
+            owner_rule(BLUEZ),
         ] {
             c.add_rule(&r)?;
         }
@@ -197,7 +192,7 @@ impl Network {
     }
 
     fn reread_bluez(&mut self, c: &BusConnection) {
-        self.send(c, Message::call(BLUEZ, "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"), Wait::BluezObjects);
+        self.send(c, Message::call(BLUEZ, "/", OBJECT_MANAGER, "GetManagedObjects"), Wait::BluezObjects);
     }
 
     /// Wi-Fi: reads the active connection again to find its access point (its strength).
@@ -229,7 +224,7 @@ impl Network {
                         let ap = args.first().map(inputs).unwrap_or_default().into_iter().find(|(k, _)| *k == "SpecificObject").and_then(|(_, v)| text(v)).map(String::from);
                         if let Some(ap) = ap.filter(|a| a.len() > 1) {
                             self.nm.point_access = ap.clone();
-                            self.send(c, props_get_all(NM, &ap, NM_AP), Wait::NmPointAccess(ap));
+                            self.send(c, props_get_all(NM, &ap, NM_ACCESS_POINT), Wait::NmPointAccess(ap));
                         }
                     }
                     Wait::NmPointAccess(ap) => {
@@ -291,7 +286,7 @@ impl Network {
                                 self.follow_point_access(c);
                             }
                             true
-                        } else if iface == NM_AP && path == self.nm.point_access {
+                        } else if iface == NM_ACCESS_POINT && path == self.nm.point_access {
                             if let Some((_, f)) = props.into_iter().find(|(k, _)| *k == "Strength") {
                                 self.nm.force = integer_large(f).map(|x| x.clamp(0, 100) as u8);
                             }
@@ -336,7 +331,7 @@ impl Network {
     /// Left half of the Bluetooth button: turns the first adapter on/off (`Powered`).
     pub fn toggle_bluetooth(&self, c: &BusConnection) {
         let Some((path, on)) = self.bt.adapter() else { return };
-        if let Err(e) = props_set(BLUEZ, path, "org.bluez.Adapter1", "Powered", Value::Boolean(!on)).and_then(|m| c.send(&m)) {
+        if let Err(e) = props_set(BLUEZ, path, BLUEZ_ADAPTER, "Powered", Value::Boolean(!on)).and_then(|m| c.send(&m)) {
             eprintln!("coquille: bar: Bluetooth: {e}");
         }
     }

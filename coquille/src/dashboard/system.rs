@@ -313,17 +313,7 @@ pub fn read_cards() -> Vec<Card> {
     let read = |p: &std::path::Path| std::fs::read_to_string(p).ok().map(|s| s.trim().to_string());
     let hex = |s: Option<String>| s.and_then(|v| u16::from_str_radix(v.trim_start_matches("0x"), 16).ok());
     let mut views: Vec<Card> = vec![];
-    let Ok(d) = std::fs::read_dir("/sys/class/drm") else { return views };
-    for e in d.flatten() {
-        let n = e.file_name().to_string_lossy().to_string();
-        if !n.starts_with("card") || n.contains('-') {
-            continue; // card0-DP-1 = an output, not a card
-        }
-        let dev = e.path().join("device");
-        let Some(address) = std::fs::canonicalize(&dev).ok().and_then(|p| p.file_name().map(|f| f.to_string_lossy().to_string())) else { continue };
-        if views.iter().any(|c| c.address == address) {
-            continue;
-        }
+    for (dev, address) in crate::bus::gpu::devices() {
         let name = match (hex(read(&dev.join("vendor"))), hex(read(&dev.join("device")))) {
             (Some(f), Some(a)) => crate::hardware::input(&ids, &format!("{f:04x}"), &format!("{a:04x}")).and_then(|e| crate::hardware::name_commercial(&e)).unwrap_or_else(|| format!("Carte {address}")),
             _ => trf!("Card {}", address),

@@ -1,0 +1,22 @@
+# Contract of the pieces (src/piece.rs): `Piece`, `Context` (their only door to the core) and `Engine`, what the loop
+# owes them. It knows the bridge and the bus, never the loop (22/12/2026: last cut of the core's cycle).
+[package]
+name = "coquille-piece"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/piece.rs"
+
+[dependencies]
+coquille-bridge.workspace = true
+coquille-bus.workspace = true
+coquille-files.workspace = true
+coquille-i18n.workspace = true
+coquille-ids.workspace = true
+coquille-pw.workspace = true
+coquille-settings-hypr.workspace = true
+coquille-xdg.workspace = true
+slint.workspace = true

@@ -26,7 +26,7 @@ pub fn card_of(path: &str) -> Option<String> {
 
 /// I/O: `renderD*` of card `cardN` (sysfs).
 pub fn node_of_card(card: &str) -> Option<String> {
-    std::fs::read_dir(format!("/sys/class/drm/{card}/device/drm")).ok()?.flatten().filter_map(|e| e.file_name().into_string().ok()).find(|n| n.starts_with("renderD"))
+    std::fs::read_dir(format!("{}/{card}/device/drm", crate::bus::gpu::DRM)).ok()?.flatten().filter_map(|e| e.file_name().into_string().ok()).find(|n| n.starts_with("renderD"))
 }
 
 /// wf-recorder command line (0.6, manual `wf-recorder(1)`): screen `-o`, file `-f`, sound of the default OUTPUT
