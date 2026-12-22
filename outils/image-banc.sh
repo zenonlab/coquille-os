@@ -25,7 +25,7 @@ for p in pacstrap arch-chroot genfstab sfdisk mkfs.ext4 losetup qemu-img udevadm
 done
 serveur="Server = https://archive.archlinux.org/repos/$archive/\$repo/os/\$arch"
 t=$(mktemp -d); brut="$t/disque.raw"; m="$t/racine"; boucle=""
-trap 's=$?; set +e; umount -R "$m" 2> /dev/null; [ -n "$boucle" ] && losetup -d "$boucle"; rm -rf "$t"; exit $s' EXIT
+trap 's=$?; set +e; gpgconf --homedir "$m/etc/pacman.d/gnupg" --kill all 2> /dev/null; umount -R "$m" 2> /dev/null; [ -n "$boucle" ] && losetup -d "$boucle"; rm -rf "$t"; exit $s' EXIT
 truncate -s 40G "$brut"
 printf 'label: dos\n,,L,*\n' | sfdisk -q "$brut"
 boucle=$(losetup -fP --show "$brut")
@@ -48,6 +48,9 @@ arch-chroot "$m" sh -e -c "
   grub-install --target=i386-pc $boucle > /dev/null 2>&1
   grub-mkconfig -o /boot/grub/grub.cfg > /dev/null 2>&1"
 ln -sf /run/systemd/resolve/stub-resolv.conf "$m/etc/resolv.conf"
+# ⚠️ OBLIGATOIRE before umount: `pacstrap -K` inits the pacman keyring, whose gpg-agent keeps living in the mounted
+# root; umount then fails « target is busy » (code 32, GitHub run 50952712491). gpgconf ends every daemon of that home.
+gpgconf --homedir "$m/etc/pacman.d/gnupg" --kill all
 umount -R "$m"
 qemu-img convert -O qcow2 "$brut" "$sortie"
 echo "bench disk: $sortie (Arch $archive, account arch, sshd, eth0 DHCP, BIOS GRUB)"

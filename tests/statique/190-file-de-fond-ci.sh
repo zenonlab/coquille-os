@@ -10,6 +10,7 @@
 # sabotage: a concurrency group with cancel-in-progress in the workflow
 # sabotage: a plain run value holding ": " (invalid YAML)
 # sabotage: a command that never ends, run by borne (it must end with its process tree, code 124)
+# sabotage: image-banc.sh unmounts with the keyring's gpg-agent alive (code 32, run 50952712491)
 # sabotage: the container started with no machine id (systemd-firstboot waited on a console, run 50949391546)
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
@@ -80,5 +81,10 @@ id_avant() { appelle "$1" 'systemd-machine-id-setup .*exec /usr/lib/systemd/syst
 grep -v 'systemd-machine-id-setup' "$w" > "$t/sans-id.yml"
 id_avant "$w" && ! id_avant "$t/sans-id.yml" && ok "CI queue: the container gets its machine id before systemd starts" \
   || ko "CI queue: systemd starts with no machine id (systemd-firstboot holds the boot), or this check is blind"
+# 22/12/2026 (run 50952712491): the keyring's gpg-agent kept the mounted root busy, umount ended with code 32.
+grep -v 'gpgconf' "$s" > "$t/sans-gpg.sh"
+avant "$s" 'gpgconf --homedir .*--kill all' '^umount -R' && ! avant "$t/sans-gpg.sh" 'gpgconf --homedir .*--kill all' '^umount -R' \
+  && ok "bench disk: the keyring's agents end before the root is unmounted" \
+  || ko "bench disk: umount runs with the keyring's gpg-agent alive (target is busy), or this check is blind"
 rm -rf "$t"
 exit $rouge
