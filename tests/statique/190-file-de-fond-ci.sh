@@ -10,6 +10,7 @@
 # sabotage: a concurrency group with cancel-in-progress in the workflow
 # sabotage: a plain run value holding ": " (invalid YAML)
 # sabotage: a command that never ends, run by borne (it must end with its process tree, code 124)
+# sabotage: the container started with no machine id (systemd-firstboot waited on a console, run 50949391546)
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
 t=$(mktemp -d); : > "$t/disque.qcow2"
@@ -74,5 +75,10 @@ borne 5 false > /dev/null 2>&1; code=$?
 appelle "$racine/tests/ci/file-de-fond.sh" 'borne [0-9]+ pacman .*zenonlab-outils' \
   && appelle "$racine/tests/ci/file-de-fond.sh" 'borne [0-9]+ sh .*poser-forge' \
   && ok "CI queue: the tools install is bounded with its evidence" || ko "CI queue: the tools install runs unbounded (borne)"
+# 22/12/2026 (run 50949391546): no machine id = first boot, systemd-firstboot waits on a console and holds every job.
+id_avant() { appelle "$1" 'systemd-machine-id-setup .*exec /usr/lib/systemd/systemd'; }
+grep -v 'systemd-machine-id-setup' "$w" > "$t/sans-id.yml"
+id_avant "$w" && ! id_avant "$t/sans-id.yml" && ok "CI queue: the container gets its machine id before systemd starts" \
+  || ko "CI queue: systemd starts with no machine id (systemd-firstboot holds the boot), or this check is blind"
 rm -rf "$t"
 exit $rouge

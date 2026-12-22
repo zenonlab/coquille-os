@@ -36,7 +36,10 @@ park=$(sed -n 's/^park \(\/.*\)/\1/p' "$m"); [ -z "$park" ] || install -d -m 177
 sh "$ici/../cargo-lock.sh"
 # 4. Idle build folders evicted with no build running (13/12/2026) and parked before the machine stops (20/12/2026).
 # In a chroot (installer, pacstrap) systemd is not running: enabled only, they start at the first boot.
-if [ -d /run/systemd/system ]; then systemctl daemon-reload && systemctl enable --now forge-evict-idle.timer forge-evict-idle.shutdown.service; else systemctl enable forge-evict-idle.timer forge-evict-idle.shutdown.service; fi
+# ⚠️ `--no-block` is REQUIRED: this runs inside pacman's scriptlet, and a start job queued behind an unfinished boot
+# never ends (run 50949391546, 2026-12-22: systemd-firstboot held sysinit.target, pacman waited 600 s). The units are
+# still enabled AND started, systemd does it when the boot allows; the install never waits on it.
+if [ -d /run/systemd/system ]; then systemctl daemon-reload && systemctl --no-block enable --now forge-evict-idle.timer forge-evict-idle.shutdown.service; else systemctl enable forge-evict-idle.timer forge-evict-idle.shutdown.service; fi
 tmp=$(mktemp -d /dev/shm/poser-forge.XXXXXX 2>/dev/null || mktemp -d); trap 'rm -rf "$tmp"' EXIT
 # Proof: the machine file is read and the machine lock is taken, then given back (stdin closed at once).
 held=$("$b/forge" --hold-lock < /dev/null 2>&1) || true

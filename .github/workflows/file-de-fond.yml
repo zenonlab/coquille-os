@@ -41,7 +41,9 @@ jobs:
           test -c /dev/kvm
           docker run -d --name arch --privileged --cgroupns=host -e container=docker \
             -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v /dev:/dev -v "$GITHUB_WORKSPACE:/depot" \
-            archlinux:latest /usr/lib/systemd/systemd
+            archlinux:latest sh -c 'systemd-machine-id-setup && exec /usr/lib/systemd/systemd'
+          # The image has no machine id: systemd took it for a FIRST boot, and systemd-firstboot waited on a console
+          # nobody types in, holding sysinit.target and every start job behind it (run 50949391546, 2026-12-22).
           # systemd answers on its private socket once up: asked, never guessed (60 s bound, then its log says why).
           for i in $(seq 60); do docker exec arch test -S /run/systemd/private && break; sleep 1; done
           docker exec arch test -S /run/systemd/private || { docker ps -a; docker logs arch 2>&1 | tail -40; exit 1; }
