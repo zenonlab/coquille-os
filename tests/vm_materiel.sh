@@ -14,7 +14,8 @@
 # Space: only the btvirt binary stays (~1 MB, ~/.cache/vm-essai); the sources are erased after the compilation.
 set -e
 echo arch | sudo -S true 2>/dev/null
-sudo -n pacman -S --noconfirm --needed ydotool hostapd iw dnsmasq dhcpcd tigervnc gcc make pkgconf python-dbus >/dev/null 2>&1
+sudo -n pacman -S --noconfirm --needed ydotool hostapd iw dnsmasq dhcpcd tigervnc gcc make pkgconf python-dbus >/tmp/materiel-pacman.txt 2>&1 \
+  || { tail -n 8 /tmp/materiel-pacman.txt; echo "ROUGE: test tools not installed (pacman)"; exit 1; }
 
 # NetworkManager manages the ONLY simulated client radio (wlan0). 🛑 eth0 stays with systemd-networkd: managed by NetworkManager,
 # it would cut the VM's SSH. Official NetworkManager.conf doc (1.58, read on 29/11/2026): `[keyfile]

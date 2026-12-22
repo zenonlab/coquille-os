@@ -10,7 +10,9 @@
 #             replicated AI environment and NEVER leaves it.
 #   demarrer  the bench's demarrer step, then one SSH command in the VM: prints `assay: demarrer green|red <ms>`.
 #   coquille  the coquille package (apercu profile), signed into the same repository.
-#   poses     the programme build, then the bench's bureau, emballage and programme steps (same scripts as the PC).
+#   poses     the programme build, then all the PC's bench VM received over time, in this order: automatic login
+#             (vm_session.sh), bureau, simulated hardware (tests/vm_materiel.sh), emballage, the desktop awaited,
+#             programme, dictation model. Same scripts as the PC. Guard 193.
 #   jouer     the bench line LIGNE (tests/ci/distant.sh), between the markers distant.sh reads back.
 # 🛑 The throw-away key: the checkout's outils/coquille-depot.asc is REMOVED first (this copy only, the runner is
 #    thrown away), `depot-paquets.sh cle` makes a new pair. No PC ever trusts it; the real key never leaves the PC.
@@ -18,6 +20,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 refus() { echo "REFUSED: $*" >&2; exit 2; }
+# dans_vm <script> [ceiling s]: one script played in the bench VM (vm_run.sh holds the VM lock), its failure NAMED.
+dans_vm() { sh vm_run.sh "$PWD/$1" ${2-} || { _c=$?; echo "ROUGE: $1 failed in the VM (code $_c; 124 = cut at ${2:-60} s, 3 = VM busy, 255 = SSH)"; exit $_c; }; }
 . tests/ci/borne.sh
 [ "${GITHUB_ACTIONS:-}" = true ] || refus "CI only (GITHUB_ACTIONS=true): this script removes the repository's public key"
 [ "$(id -u)" = 0 ] || refus "root only"
@@ -69,9 +73,14 @@ poses)
   mkdir -p "$ASSAY_STATE"
   . tests/banc/assay/commun.sh
   compiler_coquille "build $programme_vm"
+  dans_vm vm_session.sh
   sh tests/banc/assay/bureau.sh
+  # Ceilings of distant work no authority here can time: packages then btvirt compiled in the VM; the 400 MB model.
+  dans_vm tests/vm_materiel.sh 900
   sh tests/banc/assay/emballage.sh poser
-  sh tests/banc/assay/programme.sh ;;
+  dans_vm tests/vm_bureau.sh 100
+  sh tests/banc/assay/programme.sh
+  dans_vm tests/vm_dictee.sh 660 ;;
 jouer)
   # The bench line sent by tests/ci/distant.sh (workflow input, passed in the environment, never pasted into a
   # shell by the workflow). Its output between the two markers and its code are what distant.sh hands to assay.
