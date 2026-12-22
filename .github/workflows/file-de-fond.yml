@@ -33,7 +33,9 @@ jobs:
           # The caller's commit, never main as it is now (spec/Remote.tla, RemoteFromMain); distant.sh reads it back.
           ref: ${{ inputs.sha }}
       - name: commit played
-        run: echo "assay-remote-commit: $(git rev-parse HEAD)"
+        # A block, never a plain value: a plain one holding ": " is invalid YAML (garde 190).
+        run: |
+          echo "assay-remote-commit: $(git rev-parse HEAD)"
       - name: Arch container, systemd as PID 1
         run: |
           test -c /dev/kvm

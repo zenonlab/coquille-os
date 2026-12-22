@@ -8,6 +8,7 @@
 # couvre: outils/image-banc.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
 # sabotage: the archive date written in image-banc.sh
 # sabotage: a concurrency group with cancel-in-progress in the workflow
+# sabotage: a plain run value holding ": " (invalid YAML)
 . "$(dirname "$0")/commun.sh"
 s=$racine/outils/image-banc.sh; c=$racine/tests/ci/file-de-fond.sh; w=$racine/.github/workflows/file-de-fond.yml
 t=$(mktemp -d); : > "$t/disque.qcow2"
@@ -42,5 +43,24 @@ remote_run_plays_its_own_commit "$w" "$d" && ok "remote: the run plays its calle
 sed 's/^permissions:/concurrency:\n  group: q\n  cancel-in-progress: true\npermissions:/' "$w" > "$t/annule.yml"
 remote_run_plays_its_own_commit "$t/annule.yml" "$d" && ko "remote guard BLIND to cancel-in-progress" \
   || ok "remote guard seen red on cancel-in-progress"
+# Paid on 2026-12-22: `run: echo "assay-remote-commit: $(...)"` is a PLAIN scalar holding ": ", invalid YAML (GitHub:
+# « error in your yaml syntax on line 36 »); every dispatch was refused « no workflow_dispatch trigger » for a day.
+# A plain value (not quoted, not a block) never holds ": " before its comment; lines inside a block are skipped.
+yaml_nu() {  # $1 workflow: prints « line N » for each plain value YAML refuses
+  awk '{ match($0, /^ */); ind = RLENGTH }
+    bloc >= 0 && (ind > bloc || $0 ~ /^ *$/) { next } { bloc = -1 }
+    /^ *#/ { next }
+    match($0, /^ *(- +)?[A-Za-z_-]+: /) { v = substr($0, RLENGTH + 1)
+      if (v ~ /^[|>]/) { bloc = ind; next }
+      c = index(v, " #"); if (c) v = substr(v, 1, c - 1)
+      if (v !~ /^["[{]/ && substr(v, 1, 1) != q && index(v, ": ")) print "line " NR }
+  ' q="'" bloc=-1 "$1"
+}
+for f in "$racine"/.github/workflows/*.yml; do
+  n=$(yaml_nu "$f"); [ -z "$n" ] && ok "workflow ${f##*/}: no plain value YAML refuses" \
+    || ko "workflow ${f##*/}: plain value holding ': ' (quote it or make it a block): $n"
+done
+printf '      - name: x\n        run: echo "a: b"\n' > "$t/nu.yml"
+[ -n "$(yaml_nu "$t/nu.yml")" ] && ok "yaml guard seen red on a plain run holding ': '" || ko "yaml guard BLIND to a plain run holding ': '"
 rm -rf "$t"
 exit $rouge
