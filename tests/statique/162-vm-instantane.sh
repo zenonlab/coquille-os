@@ -14,7 +14,7 @@
 #     then the shortest while the budget holds, the rest in the background queue (`foreground all` made a core
 #     change play 100 routes in 626 s before the 3 reds had their verdict).
 # couvre: coquille/outils/lieux.sh vm_demarrer.sh vm_instantane.sh tests/vm/lancer.sh tests/banc assay.conf vm_coquille.sh vm_emballage.sh
-# sabotage: VM beside an orphan copy ; cont assumed taken (no info status after it) ; a route played outside essai, jouer before cloner, oublier after the cold start, maitre without its mv, a copy stopped without its scope, the vm step without `lanes N`, the vm step with `foreground all`, lancer.sh counting copies elsewhere ; copies over the physical cores ; a frozen state of another machine resumed
+# sabotage: VM beside an orphan copy ; cont assumed taken (no info status after it) ; a route played outside essai, jouer before cloner, oublier after the cold start, maitre without its mv, a copy stopped without its scope, the vm step without `lanes N`, the vm step with `foreground all`, lancer.sh counting copies elsewhere ; copies over the physical cores ; a frozen state of another machine resumed ; the WSL scope waited for on native Linux ; a dead copy waited for without end ; a gesture before the routes without its bound
 . "$(dirname "$0")/commun.sh"
 qemu_ailleurs() { grep -ln 'qemu-system-x86_64' "$@" 2>/dev/null; }
 # jouer_hors_copie <lancer.sh>: lines where a route is played outside essai, or essai's order broken
@@ -128,4 +128,37 @@ repris() { awk '/^reprendre\(\) \{/ { r = 1 } r && /^}/ { r = 0 } r' "$1" > "$1.
 [ -z "$(repris "$racine/vm_instantane.sh")" ] && ok "rule 11: a resumed state is running by QEMU's word" || ko "$(repris "$racine/vm_instantane.sh")"
 s11=$(mktemp); grep -v "info status" "$racine/vm_instantane.sh" > "$s11"
 [ -n "$(repris "$s11")" ] && ok "rule 11 seen red: cont assumed taken" || ko "rule 11 BLIND"; rm -f "$s11"
+# 🛑 Rule 13 (22/12/2026, GitHub run 51091289309): every wait for a copy ENDS, on both systems. The door's sign is asked
+# of lieux.sh (porte_passee: a scope under WSL, QEMU's monitor on native Linux); a copy that died is UNKNOWN, named.
+# EXECUTED: the waiting lines of the real scripts, on a system where the scope never comes, then beside a dead copy.
+t13=$(mktemp -d)
+clone_natif() {   # clone_natif <the native porte_passee> : the wait of cloner ends?
+  { echo 'systemctl() { case $3 in *-hote.scope) return 1 ;; esac; }; moniteur() { echo "VM status: paused"; }; c_u=g162; c_m=none'
+    echo "$1"; sed -n '/^  until porte_passee /p' "$racine/vm_instantane.sh"; echo 'echo clone-went-on-13'; } > "$t13/clone.sh"
+  [ "$(timeout 1 sh "$t13/clone.sh" 2>&1)" = clone-went-on-13 ]; }
+# In lieux.sh the WSL branch comes first, the native one second.
+sed -n 's/^  \(porte_passee() .*\)/\1/p' "$racine/coquille/outils/lieux.sh" > "$t13/signes"
+[ "$(wc -l < "$t13/signes")" -eq 2 ] && clone_natif "$(sed -n 2p "$t13/signes")" && ok "rule 13: a copy starts on native Linux too (the door's sign asked of lieux.sh)" || ko "rule 13: on native Linux a copy waits for ever for a sign only WSL gives"
+clone_natif "$(sed -n 1p "$t13/signes")" && ko "rule 13 BLIND: the WSL scope waited for on native Linux" || ok "rule 13 seen red: the WSL scope waited for on native Linux"
+h=$(cd "$racine" && grep -nE '^[^#]*is-active.*-hote' vm_*.sh tests/vm/*.sh tests/banc/*.sh tests/banc/assay/*.sh tests/ci/*.sh)
+[ -z "$h" ] && ok "rule 13: no script asks for the WSL scope itself" || ko "rule 13: the WSL scope asked outside lieux.sh (never there on native Linux): $h"
+copie_morte() {   # copie_morte <lancer.sh>: the wait for a result ends beside a copy that died without one
+  { echo '_d=$1; p=07-x; true & wait'; sed -n '/^  until \[ -e "$_d\/$p.fin" \]/p; /^  \[ -e "$_d\/$p.fin" \] ||/p' "$1"; echo 'cat "$_d/$p.out"'; } > "$t13/morte.sh"
+  rm -f "$t13"/07-x.*; timeout 1 sh "$t13/morte.sh" "$t13" 2>&1 | grep -q '^INCONNU  07-x: '; }
+copie_morte "$racine/tests/vm/lancer.sh" && ok "rule 13: a copy that died is UNKNOWN, named" || ko "rule 13: a copy that died is waited for without end"
+sed 's/ || \[ -z "$(jobs -pr)" \]; do/; do/' "$racine/tests/vm/lancer.sh" > "$t13/sans.sh"
+copie_morte "$t13/sans.sh" && ko "rule 13 BLIND: a dead copy waited for without end" || ok "rule 13 seen red: a dead copy waited for without end"
+appelle "$racine/tests/vm/lancer.sh" 'timeout .* sh "[$]gel" cloner' && ok "rule 13: starting a copy is bounded" || ko "rule 13: lancer.sh starts a copy without a bound"
+# Every gesture before the routes is bounded and leaves its evidence (executed: a command that never ends).
+{ echo 'moniteur() { echo "VM status: g162"; }; VM_MONITEUR=x; ssh=/dev/null'; sed -n '/^borner() {/,/^}/p' "$racine/tests/vm/lancer.sh"; echo 'borner 1 "gesture g162" tail -f /dev/null'; } > "$t13/borne.sh"
+timeout 5 sh "$t13/borne.sh" > "$t13/borne.out" 2>&1; c13=$?
+[ $c13 -eq 124 ] && grep -q '^ROUGE (VM): gesture g162: no end after 1 s' "$t13/borne.out" && grep -q '^evidence, QEMU: VM status: g162' "$t13/borne.out" && grep -q 'tail -f\|borne[.]sh' "$t13/borne.out" \
+  && ok "rule 13: a gesture that never ends is cut, named, with its evidence" || ko "rule 13: a gesture that never ends leaves nothing to read (code $c13)"
+sans_borne() { for g in 'preparation sh "[$]ssh"' '"state probe" sh "[$]ssh"' '"assay between" assay between vm -' '"VM freeze" sh "[$]gel" figer'; do
+  appelle "$1" "borner [0-9]+ $g" || echo "$g"; done; }
+v=$(sans_borne "$racine/tests/vm/lancer.sh")
+[ -z "$v" ] && ok "rule 13: every gesture before the routes is bounded" || ko "rule 13: a gesture before the routes without a bound: $v"
+sed 's/borner [0-9]* "VM freeze" //' "$racine/tests/vm/lancer.sh" > "$t13/nu.sh"
+[ -n "$(sans_borne "$t13/nu.sh")" ] && ok "rule 13 seen red: the freeze without its bound" || ko "rule 13 BLIND: the freeze without its bound"
+rm -rf "$t13"
 exit $rouge

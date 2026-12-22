@@ -171,6 +171,9 @@ if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ]; then
   #    scope's cgroup instead of wsl.exe's few MB, or it counts the VM twice (08/12: 7842 MB left refused a build that
   #    fitted, the VM « may still take 2592 MB » while it already sat in vmmemWSL). admit with --wsl-unit, guard 98.
   unite_porte() { echo "--wsl-unit $(wslpath -w / | cut -d'\' -f4)/$1-hote.scope"; }
+  # porte_passee <unit> <monitor>: the door let the QEMU of this unit start. Here its scope appears (hote_linux).
+  # 🛑 The scope exists under WSL ONLY: every other script asks THIS function, never `-hote.scope` (guard 162 rule 13).
+  porte_passee() { systemctl is-active --quiet "$1-hote.scope"; }
   # vers_linux: a command run BY WINDOWS' admit back in this distro, as root (a lease's release, bail_porte). `-e`:
   # no shell reparses the words (`--` would hand them to the default shell, doc wsl.exe).
   vers_linux() { echo "C:/Windows/System32/wsl.exe -d $(wslpath -w / | cut -d'\' -f4) -u root -e"; }
@@ -211,6 +214,9 @@ else
   porte_memoire() { command -v admit; }
   hote_linux() { :; }
   unite_porte() { :; }   # native: the job runs under admit's own ceiling, its use is measured directly
+  # Native: no scope, admit starts QEMU itself: its monitor answers. Paid on 22/12/2026 (GitHub run 51091289309): the
+  # WSL scope waited for on native Linux, a copy never started, the first route silent until the run was cancelled.
+  porte_passee() { [ -n "$(moniteur "$2" 'info status')" ]; }
   vers_linux() { :; }    # native: admit runs the release here directly
   arbre_travail() { arbre_linux "$1"; }
   programme_windows() { command -v "$1"; }   # native: no Windows; same name on both systems

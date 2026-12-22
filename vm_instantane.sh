@@ -60,7 +60,10 @@ figer)
   # Default migration speed is capped (128 MiB/s): uncapped, 866 MiB in 0.6 s from RAM to RAM (15/12).
   moniteur "$VM_MONITEUR" 'migrate_set_parameter max-bandwidth 100G' >/dev/null
   moniteur "$VM_MONITEUR" "migrate -d file:$VM_ETAT.neuf" | grep -a . && { moniteur "$VM_MONITEUR" cont >/dev/null; echo "ROUGE: VM not frozen (QEMU refused the save above)"; exit 1; }
-  until s=$(moniteur "$VM_MONITEUR" 'info migrate' | grep -a '^Status:'); case $s in *completed*|*failed*|*cancel*) true ;; *) false ;; esac; do sleep 0.05; done
+  until s=$(moniteur "$VM_MONITEUR" 'info migrate' | grep -a '^Status:'); case $s in *completed*|*failed*|*cancel*) true ;; *) false ;; esac; do
+    vivante || break   # QEMU gone during its save: no status will ever come, the red below says so
+    sleep 0.05
+  done
   case $s in *completed*) ;; *) moniteur "$VM_MONITEUR" cont >/dev/null; rm -f "$VM_ETAT.neuf"; echo "ROUGE: VM not frozen ($s)"; exit 1 ;; esac
   mv "$VM_ETAT.neuf" "$VM_ETAT"; machine > "$VM_ETAT.machine"
   # The VM stops: its memory goes to the copies; its state lives in the file (maitre brings it back).
@@ -84,9 +87,9 @@ cloner)
   : > "$c_p.porte"; PORTE_RAPPORT=$c_p.porte; export PORTE_RAPPORT
   vm_qemu "$c_u" "$c_s" "$c_m" "$c_p" "file=$c_o,if=virtio,cache=unsafe,discard=unmap" -incoming "file:$VM_ETAT" \
     || { echo "ROUGE: copy $2 refused (unit $c_u): $(journalctl -u "$c_u" -n 3 --no-pager -o cat 2>/dev/null | tr "\n" " ")"; exit 1; }
-  # The door lets the job start = its QEMU scope appears (admit runs wsl.exe only once the room fits): door wait and
+  # The door lets the job start (porte_passee, lieux.sh: each system has its own sign): door wait and
   # state load are told apart (17/12/2026, pass 1797512074: « door and state loaded 28,229 ms » on one copy).
-  until systemctl is-active --quiet "$c_u-hote.scope" || ! systemctl is-active --quiet "$c_u"; do sleep 0.05; done; _td=$(date +%s%N)
+  until porte_passee "$c_u" "$c_m" || ! systemctl is-active --quiet "$c_u"; do sleep 0.05; done; _td=$(date +%s%N)
   unset PORTE_RAPPORT
   attendre_etat "$c_m" "$c_u" || { sh "$0" jeter "$2"; exit 1; }; _t1=$(date +%s%N)
   reprendre "$c_m" "$c_c" || { sh "$0" jeter "$2"; exit 1; }

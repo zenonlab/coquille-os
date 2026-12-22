@@ -41,6 +41,22 @@ _etat=$(etat_git "$depot")   # the checkout's git state, even from a copy whose 
 # ~15 s, the rest unexplained): who holds it (vm-occupee.sh), then the « vm phases: » line below. Guard 65.
 _ph=$(date +%s%N); exec 9>"$VERROU_VM"; flock -n 9 || sh "$depot/tests/banc/vm-occupee.sh"; flock -w "$ATTENTE_MAX_S" 9 || abandon_verrou VM
 _ms() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }; _phases="lock $(_ms "$_ph") ms"
+# borner <seconds> <what> <command...>: a gesture before the routes ENDS, or leaves its evidence (stderr): QEMU's word on
+# the VM and its save, then the live processes of the host and of the VM with the kernel function they wait in.
+# 🛑 Paid on 22/12/2026 (GitHub run 51091289309): 12 min of silence after « desktop unlocked », nothing to read, the
+# cause unknown. Every gesture between the lock and the first route goes through it (guard 162 rule 13).
+borner() {
+  _bs=$1 _bq=$2; shift 2
+  timeout -k 5 "$_bs" "$@"; _bc=$?
+  case $_bc in 124|137)
+    { echo "ROUGE (VM): $_bq: no end after $_bs s (evidence below)"
+      echo "evidence, QEMU: $(moniteur "$VM_MONITEUR" 'info status' | tr '\n' ' ') save: $(moniteur "$VM_MONITEUR" 'info migrate' | head -4 | tr '\n' ' ')"
+      echo "evidence, host:"; ps -eo pid,ppid,etimes,stat,wchan:24,args --sort=start_time | tail -25 | cut -c1-200
+      echo "evidence, VM:"; timeout 15 sh "$ssh" 'ps -eo pid,ppid,etimes,stat,wchan:24,args --sort=start_time | tail -30 | cut -c1-200'
+    } >&2 ;;
+  esac
+  return $_bc
+}
 # 🛑 The state probe (contract C28 of assay): what a route leaves behind is ASKED, never guessed. `_sonde` prints the
 # state after a route (`assay-probe key=value`), `assay between` judges it against the state before (assay.conf
 # `findings`, `repairs`, `findings-allow`) and runs the declared repair ITSELF: no remedy in the launcher.
@@ -93,7 +109,8 @@ fi
 _t0=$(date +%s); _ages="$_etat/banc/vm-ages.tsv"
 _ph=$(date +%s%N)
 if ! sh "$gel" valide; then
-  sh "$ssh" "$(cat "$ici/ecran2.sh" "$ici/preparer.sh")"; c=$?
+  # Bounds: preparer.sh adds up its own waits (session restarted 30 s, desktop 30 s twice, screens); the others take seconds.
+  borner 240 preparation sh "$ssh" "$(cat "$ici/ecran2.sh" "$ici/preparer.sh")"; c=$?
   _phases="$_phases, preparation $(_ms "$_ph") ms"; _ph=$(date +%s%N)
   # 🛑 Code 4 = theme files missing (/tmp emptied) = VM RESTARTED since the last placement, whatever the cause
   # (vm_arreter.sh, shutdown after 10 min, WSL restarted): D: mount and placed program LOST. Never a route
@@ -105,11 +122,11 @@ if ! sh "$gel" valide; then
   fi
   [ $c -eq 0 ] || { echo "ROUGE (VM): preparation failed, no route played"; exit 1; }
   # Read TWICE, nothing between (assay C28 noise): a key that differs is chatter, assay refuses it by name, no route runs.
-  _s0=$(sh "$ssh" "$_sonde; $_sonde")
-  printf '%s\n' "$_s0" | (cd "$depot" && assay between vm -) || { echo "ROUGE (VM): the state before the first route could not be kept, or the probe reads noise (assay between says which key)"; exit 1; }
+  _s0=$(borner 60 "state probe" sh "$ssh" "$_sonde; $_sonde")
+  printf '%s\n' "$_s0" | (cd "$depot" && borner 120 "assay between" assay between vm -) || { echo "ROUGE (VM): the state before the first route could not be kept, or the probe reads noise (assay between says which key)"; exit 1; }
   # The probe, age and program travel WITH the frozen state: every copy starts from exactly this.
   printf '%s\n' "$_s0" > "$VM_ETAT.sonde.neuf"; printf '%s\n%s\n' "$_u" "$_p" > "$VM_ETAT.age.neuf"
-  sh "$gel" figer || { echo "ROUGE (VM): the prepared VM could not be frozen: no route played"; exit 1; }
+  borner 180 "VM freeze" sh "$gel" figer || { echo "ROUGE (VM): the prepared VM could not be frozen: no route played"; exit 1; }
   mv "$VM_ETAT.sonde.neuf" "$VM_ETAT.sonde"; mv "$VM_ETAT.age.neuf" "$VM_ETAT.age"
   _phases="$_phases, probe and freeze $(_ms "$_ph") ms"
 else _phases="$_phases, frozen state reused"; fi
@@ -154,8 +171,9 @@ _d=$(mktemp -d)
 # BEFORE every route (`between vm -`), then the route's probe is judged against it.
 essai() {
   p=$2; _k=$(date +%s%N)
-  _o=$(sh "$gel" cloner "$1"); c=$?; kms=$(( kms + $(_ms "$_k") ))
-  if [ $c -ne 0 ]; then echo "$_o"; echo "INCONNU  $2: copy $1 of the frozen VM not started"; c=3; ms=0; cb=0; return; fi
+  # Bounded: the door may hold a copy ATTENTE_MAX_S, a copy that takes longer never comes (22/12/2026). Guard 162 rule 13.
+  _o=$(timeout $((ATTENTE_MAX_S + 60)) sh "$gel" cloner "$1"); c=$?; kms=$(( kms + $(_ms "$_k") ))
+  if [ $c -ne 0 ]; then echo "$_o"; echo "INCONNU  $2: copy $1 of the frozen VM not started (code $c; 124 = nothing after $((ATTENTE_MAX_S + 60)) s)"; c=3; ms=0; cb=0; return; fi
   export VM_SSH_CONF; VM_SSH_CONF=$(echo "$_o" | tail -n 1)
   echo "$_o" | sed -n 's/^clone parts: //p' >> "$_d/$2.parts"
   s=$(date +%s%N); jouer "$2" "$3" > "$_d/$2.essai" 2>&1; c=$?; ms=$(( ($(date +%s%N) - s) / 1000000 ))
@@ -207,7 +225,9 @@ for p in "$@"; do
   f="$ici/$p.sh"
   [ -f "$f" ] || { echo "ROUGE  unknown route: $p"; rouge=1; continue; }
   # Results come back in the order asked, whichever copy finished first.
-  until [ -e "$_d/$p.fin" ]; do sleep 0.2; done
+  # 🛑 No copy left alive = this result will never come: UNKNOWN named, never a wait without end (guard 162 rule 13).
+  until [ -e "$_d/$p.fin" ] || [ -z "$(jobs -pr)" ]; do sleep 0.2; done
+  [ -e "$_d/$p.fin" ] || { echo "INCONNU  $p: its copy ended without a result" >> "$_d/$p.out"; echo "0 0 0 INCONNU 0 0 0" > "$_d/$p.fin"; }
   # Skip (C28): a route left a state the next ones must not run on: UNKNOWN, back in assay's queue, never green.
   if [ -n "$saute" ]; then echo "INCONNU  $p: not played, $saute left the state changed (findings: state=skip)"; echo "assay: $p unknown 0"; inconnu=1; continue; fi
   cat "$_d/$p.out"
