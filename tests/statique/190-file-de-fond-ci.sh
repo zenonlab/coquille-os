@@ -10,6 +10,7 @@
 # sabotage: a concurrency group with cancel-in-progress in the workflow
 # sabotage: a plain run value holding ": " (invalid YAML)
 # sabotage: a command that never ends, run by borne (it must end with its process tree, code 124)
+# sabotage: the runner without qemu-hw-display-virtio-gpu (QEMU crashes without a word, run 50953783411)
 # sabotage: image-banc.sh unmounts with the keyring's gpg-agent alive (code 32, run 50952712491)
 # sabotage: the container started with no machine id (systemd-firstboot waited on a console, run 50949391546)
 . "$(dirname "$0")/commun.sh"
@@ -86,5 +87,11 @@ grep -v 'gpgconf' "$s" > "$t/sans-gpg.sh"
 avant "$s" 'gpgconf --homedir .*--kill all' '^umount -R' && ! avant "$t/sans-gpg.sh" 'gpgconf --homedir .*--kill all' '^umount -R' \
   && ok "bench disk: the keyring's agents end before the root is unmounted" \
   || ko "bench disk: umount runs with the keyring's gpg-agent alive (target is busy), or this check is blind"
+# 22/12/2026 (run 50953783411): virtio-vga and virtio-gpu-pci need the module of a third package none of them names.
+gpu_pose() { awk '/pacman -Syu/ { l = 1 } l { print } l && !/\\$/ { exit }' "$1" | tr ' ' '\n' | grep -qx 'qemu-hw-display-virtio-gpu'; }
+sed 's/ qemu-hw-display-virtio-gpu / /' "$racine/tests/ci/file-de-fond.sh" > "$t/sans-gpu.sh"
+gpu_pose "$racine/tests/ci/file-de-fond.sh" && ! gpu_pose "$t/sans-gpu.sh" \
+  && ok "CI queue: the runner installs the module both display devices load" \
+  || ko "CI queue: qemu-hw-display-virtio-gpu not installed (QEMU crashes without a word), or this check is blind"
 rm -rf "$t"
 exit $rouge

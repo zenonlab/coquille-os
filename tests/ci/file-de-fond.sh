@@ -27,8 +27,10 @@ export XDG_CACHE_HOME=/var/cache/file-de-fond
 mkdir -p "$XDG_CACHE_HOME/coquille/paquets" && chown -R 1000 "$XDG_CACHE_HOME"
 case ${1:-} in
 outils)
-  pacman -Syu --noconfirm --needed base-devel git rust arch-install-scripts qemu-base qemu-hw-display-virtio-vga \
-    qemu-hw-display-virtio-gpu-pci openbsd-netcat sshpass e2fsprogs gnupg > /dev/null
+  # 🛑 qemu-hw-display-virtio-gpu is named by NO dependency (pacman -Si, 11.1.4) and both other display packages need
+  # its module: without it QEMU dies of a segmentation fault, not one word (run 50953783411). Guard 190.
+  pacman -Syu --noconfirm --needed base-devel git rust arch-install-scripts qemu-base qemu-hw-display-virtio-gpu \
+    qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu-pci openbsd-netcat sshpass e2fsprogs gnupg > /dev/null
   id -u 1000 > /dev/null 2>&1 || useradd -m -u 1000 constructeur
   git config --global --add safe.directory '*'
   rm -f outils/coquille-depot.asc

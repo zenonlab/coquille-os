@@ -12,7 +12,7 @@
 # `free-page-reporting` balloon (QEMU 11, virtio_balloon driver of the VM's kernel): each page FREED in the VM is
 # given back to WSL, never kept. 🛑 Do not remove the balloon and do not raise -m without a measurement (tests/statique/26-vm-memoire.sh).
 # TWO virtual cards, one screen each (like the workstation: 9060 + 7900): the 2nd output of ONE virtio card stays
-# unplugged without a display window (measured on 29/11). Packages: qemu-hw-display-virtio-vga and -virtio-gpu-pci.
+# unplugged without a display window (measured on 29/11). Packages: qemu-hw-display-virtio-vga, -virtio-gpu-pci and -virtio-gpu.
 # cache=none: WSL may cut the VM without warning (1 h without a command); nothing must sleep in a host cache.
 d=$(dirname "$0")
 . "$d/coquille/outils/lieux.sh"   # porte_memoire, hote_linux, rendre_memoire_hote
@@ -49,6 +49,10 @@ if ! { [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }; then
   # SSH through a UNIX SOCKET, never a TCP port (lieux.sh, VM_SSH_SOCKET: why). QEMU is not running here, so a socket
   # left by a killed QEMU is stale: removed before the bind. nc missing = named (package of the host: WSL's Arch or the OS).
   command -v nc >/dev/null || { echo "ROUGE: nc missing on this host (pacman -S openbsd-netcat): preview VM not started"; exit 1; }
+  # The display devices load a third module no package depends on: missing, QEMU dies of a segmentation fault without a
+  # word (22/12/2026, GitHub run 50953783411, replayed here with the module hidden: code 139). Named before the start.
+  gpu=${QEMU_MODULES:-/usr/lib/qemu}/hw-display-virtio-gpu.so
+  [ -f "$gpu" ] || { echo "ROUGE: $gpu missing (pacman -S qemu-hw-display-virtio-gpu): QEMU would crash without a word, preview VM not started"; exit 1; }
   rm -f "$VM_SSH_SOCKET"; vm_ssh_conf
   # 🛑 READY = AN EVENT FROM THE VM, never blind SSH tries (08/12/2026: « boot until SSH 20 s (3 SSH tries) » for a VM
   # whose systemd-analyze said 7.6 s: each try hung up to ConnectTimeout 5 s, then slept 3 s). The VM's vm-pret.service
