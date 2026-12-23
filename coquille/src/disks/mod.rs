@@ -42,7 +42,8 @@ enum Wait {
     Objects,
     Mount(String),
     Unmount { volume: String, reader: String },
-    TurnOff { volume: String },
+    /// The name is read BEFORE the power is cut: UDisks removes the volume from the bus before it answers (23/12).
+    TurnOff { volume: String, name: String },
     /// Notify sent: the returned identifier is attached to this volume (buttons) or to nothing.
     Notifier(Option<String>),
 }
@@ -119,16 +120,16 @@ impl PieceDisks {
 
     /// After the last unmount: cut the key's power (or eject it), otherwise it is over.
     fn turn_off(&mut self, ctx: &mut Context, volume: &str, reader: &str) {
+        let name = self.state.name(volume);
         let method = match self.state.readers.get(reader) {
             Some(l) if l.turn_off => "PowerOff",
             Some(l) if l.ejectable => "Eject",
-            _ => return self.ejected(ctx, volume),
+            _ => return self.ejected(ctx, volume, &name),
         };
-        self.udisks(ctx, reader, IFACE_READER, method, vec![dict_sv(vec![])], Wait::TurnOff { volume: volume.to_string() });
+        self.udisks(ctx, reader, IFACE_READER, method, vec![dict_sv(vec![])], Wait::TurnOff { volume: volume.to_string(), name });
     }
 
-    fn ejected(&mut self, ctx: &mut Context, volume: &str) {
-        let name = self.state.name(volume);
+    fn ejected(&mut self, ctx: &mut Context, volume: &str, name: &str) {
         self.notifier(ctx, &trf!("Stick “{}” ejected", name), tr!("You can remove it."), Some(volume), &[]);
         self.notif_of.remove(volume);
     }
@@ -164,7 +165,7 @@ impl PieceDisks {
                     self.ejections.insert(reader, rest);
                 }
             }
-            Wait::TurnOff { volume } => self.ejected(ctx, &volume),
+            Wait::TurnOff { volume, name } => self.ejected(ctx, &volume, &name),
             Wait::Notifier(link) => {
                 if let (Some(v), Some(Value::U32(id))) = (link, m.arguments().first()) {
                     self.notifs.insert(*id, v.clone());
@@ -190,7 +191,7 @@ impl PieceDisks {
                 self.notifier(ctx, &trf!("Cannot eject “{}”", n), phrase, Some(&volume), &[(ACTION_EJECT, tr!("Eject"))]);
             }
             // Unmounted but the power could not be cut: removing it is already safe.
-            Wait::TurnOff { volume } => self.ejected(ctx, &volume),
+            Wait::TurnOff { volume, name } => self.ejected(ctx, &volume, &name),
             Wait::Objects | Wait::Notifier(_) => {}
         }
     }

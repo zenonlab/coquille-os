@@ -5,8 +5,8 @@
 # couvre: tests/vm
 # sabotage: ydotool key 125:1 12:1 12:0 125:0
 . "$(dirname "$0")/commun.sh"
-# Escape, = , Backspace, Tab, O (24: same key in AZERTY and QWERTY), Enter, Ctrl, H, Shift, Alt, Space, F1-F10, AltGr, arrows and navigation pad, Super.
-SURS=" 1 13 14 15 24 28 29 35 42 54 56 57 59 60 61 62 63 64 65 66 67 68 97 100 102 103 104 105 106 107 108 109 110 111 125 126 "
+# Escape, = , Backspace, Tab, O (24: same key in AZERTY and QWERTY), Enter, Ctrl, H, L (38), Shift, Alt, Space, F1-F10, AltGr, arrows and navigation pad, Super.
+SURS=" 1 13 14 15 24 28 29 35 38 42 54 56 57 59 60 61 62 63 64 65 66 67 68 97 100 102 103 104 105 106 107 108 109 110 111 125 126 "
 fautes() {   # fautes <folder>: literal codes outside the list (comments excluded)
   grep -h 'ydotool key' "$1"/*.sh 2>/dev/null | grep -v '^[[:space:]]*#' | grep -o 'ydotool key [^>|&;]*' \
     | sed 's/ydotool key //' | tr ' ' '\n' | sed -n 's/^\([0-9][0-9]*\):.*/\1/p' | sort -u \
