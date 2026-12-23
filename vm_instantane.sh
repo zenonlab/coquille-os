@@ -131,17 +131,19 @@ jeter-toutes)
 maitre)   # needs-lock: vm exclusive
   [ -s "$VM_ETAT" ] && ! vivante || { echo "ROUGE: no frozen VM to resume"; exit 1; }
   # Consumed BEFORE the VM runs: from its first write on, the disk no longer matches the state.
-  mv "$VM_ETAT" "$VM_ETAT.maitre"
+  mv "$VM_ETAT" "$VM_ETAT.maitre"; m0=$(date +%s%3N)
   # 🛑 Under $VERROU_VM a live copy is an ORPHAN by construction (one player): thrown away BEFORE the VM opens its
   # disk for writing. Paid on 20/12 (pass 1797776891): the background queue gave way at 15:28:17, its copy started at
   # 15:28:11 lived on, `cont` was refused « Failed to get "write" lock », 10 profiles red. Guard 162 rule 12.
   sh "$0" jeter-toutes
+  m1=$(date +%s%3N)
   rm -f "$VM_SSH_SOCKET" "$VM_PRET.in" "$VM_PRET.out"; mkfifo "$VM_PRET.in" "$VM_PRET.out"; vm_ssh_conf
   vm_qemu arch-apercu "$VM_SSH_SOCKET" "$VM_MONITEUR" "$VM_PRET" "file=$VM_DISQUE,if=virtio,cache=none,discard=unmap" \
     -incoming "file:$VM_ETAT.maitre" -pidfile "$VM_PID" || { rm -f "$VM_ETAT.maitre"; echo "ROUGE: VM refused at its resume (unit arch-apercu)"; exit 1; }
-  attendre_etat "$VM_MONITEUR" arch-apercu && reprendre "$VM_MONITEUR" "$VM_SSH_CONF"; c=$?
+  m2=$(date +%s%3N); attendre_etat "$VM_MONITEUR" arch-apercu; c=$?; m3=$(date +%s%3N)
+  [ $c -eq 0 ] && { reprendre "$VM_MONITEUR" "$VM_SSH_CONF"; c=$?; }
   rm -f "$VM_ETAT.maitre"
-  [ $c -eq 0 ] && echo "VM resumed from its frozen state (placements kept)"; exit $c ;;
+  [ $c -eq 0 ] && echo "VM resumed from its frozen state (placements kept): orphan copies $((m1 - m0)) ms, unit asked $((m2 - m1)), door and state loaded $((m3 - m2)), SSH back $(($(date +%s%3N) - m3))"; exit $c ;;
 oublier)
   rm -f "$VM_ETAT" "$VM_ETAT.neuf" "$VM_ETAT.maitre" "$VM_ETAT.machine" ;;
 *) echo "usage: sh vm_instantane.sh figer|valide|cloner <n>|jeter <n>|maitre|oublier"; exit 2 ;;

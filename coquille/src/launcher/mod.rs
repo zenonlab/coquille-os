@@ -52,6 +52,7 @@ pub mod apps {
 pub mod computation;
 pub mod state;
 pub mod files;
+mod index;
 pub mod blur;
 pub mod ai;
 pub mod recent;
@@ -146,12 +147,6 @@ enum Goal {
     Files,
 }
 
-/// Index of the file names of the home folder (`search.rs`): `~/.cache/coquille/fichiers.db`.
-/// Space: one compressed name per file (plocate), bounded by the home folder; rewritten whole, never grown.
-fn index_files() -> Option<std::path::PathBuf> {
-    crate::xdg::cache().map(|c| c.join("coquille").join("fichiers.db"))
-}
-
 /// AI answer being read (stream, shown as it comes).
 /// Outputs read through the core door `output.rs` (never a copy of the reading here).
 struct ReadingAi {
@@ -173,6 +168,8 @@ pub struct PieceLauncher {
     timer: Option<slint::Timer>,
     reading: Option<Reading>,
     reading_ai: Option<ReadingAi>,
+    /// Index being built (`index.rs`): outlives the launcher's closing, never cut by a keystroke.
+    index_build: Option<crate::output::Output>,
     token: u64,
     /// Icons already decoded (emptied at closing; bounded by the number of applications).
     icons: HashMap<String, Option<slint::Image>>,
@@ -445,46 +442,6 @@ impl PieceLauncher {
             e.chosen = c.min(e.results.len().saturating_sub(1));
         }
         self.redraw();
-    }
-
-    /// File index absent or older than `search::AGE_MAX`: rebuilt IN THE BACKGROUND at idle CPU and disk priority
-    /// (updatedb is in `programs::BACKGROUND`: a full walk of a big home costs seconds of CPU; separate process that
-    /// ends on its own). Never at rest: only when the launcher opens.
-    fn indexer(&mut self, ctx: &mut Context) {
-        let (Some(index), Some(custom)) = (index_files(), std::env::var_os("HOME")) else { return };
-        let age = std::fs::metadata(&index).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-        if !search::index_stale(age) {
-            return;
-        }
-        if let Some(d) = index.parent()
-            && let Err(e) = std::fs::create_dir_all(d)
-        {
-            return eprintln!("coquille: launcher: {}: {e}", d.display());
-        }
-        let a = search::build(&custom.to_string_lossy(), &index.to_string_lossy());
-        let v: Vec<&str> = a.iter().map(String::as_str).collect();
-        match ctx.launch(&v) {
-            Ok(_) => eprintln!("coquille: launcher: file index rebuilt (age {age:?})"),
-            Err(e) => eprintln!("coquille: launcher: file index: {e}"),
-        }
-    }
-
-    /// Typed query (applications): files searched in the index (answer through the loop, never waited for).
-    fn find_files(&mut self, ctx: &mut Context) {
-        let Some(e) = self.state.as_ref().filter(|e| e.mode == Mode::Applications && !e.request.starts_with('/')) else { return };
-        let Some(index) = index_files().filter(|i| i.exists()) else { return };
-        match search::find(&index.to_string_lossy(), &e.request) {
-            Some(a) => {
-                let v: Vec<&str> = a.iter().map(String::as_str).collect();
-                if let Err(err) = self.read(ctx, &v, Goal::Files) {
-                    eprintln!("coquille: launcher: file search: {err}");
-                }
-            }
-            None => {
-                self.d.found.clear();
-                self.refilter();
-            }
-        }
     }
 
     /// Starts `argv` and reads its output through the loop (never a wait). Replaces the current reading (never that of
@@ -782,6 +739,7 @@ impl PieceLauncher {
                 }
             }
             Event::Fd { token } if self.reading_ai.as_ref().is_some_and(|l| l.output.token == *token) => self.ai_readable(ctx),
+            Event::Fd { token } if self.index_build.as_ref().is_some_and(|o| o.token == *token) => self.index_readable(ctx),
             Event::Fd { token } => self.readable(*token, ctx),
             Event::Hypr(EventHypr::WindowActive { class, .. }) if self.typing.is_some() && typing_ready(class) => {
                 let c = self.typing.take().unwrap_or_default();

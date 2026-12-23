@@ -29,6 +29,12 @@ pub fn index_stale(age: Option<Duration>) -> bool {
     age.is_none_or(|a| a > AGE_MAX)
 }
 
+/// An index build just ended: is the typed text searched again? Yes, unless files are already listed AND the user has
+/// moved the choice: the list must not shift under their hand (Return would open another file).
+pub fn again(found: usize, chosen: usize) -> bool {
+    found == 0 || chosen == 0
+}
+
 pub fn build(custom: &str, index: &str) -> Vec<String> {
     ["updatedb", "-l", "0", "-U", custom, "-o", index, "-n", PRUNED].map(String::from).to_vec()
 }
@@ -70,6 +76,14 @@ pub fn parse(output: &[u8], custom: &Path) -> Vec<Recent> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Red if text typed during the first build stayed unsearched, or if the list moved under a choice already made.
+    #[test]
+    fn a_finished_index_searches_again_unless_the_choice_moved() {
+        assert!(again(0, 0) && again(0, 2), "nothing found yet: the typed text was never searched");
+        assert!(again(5, 0), "a file created since the old index appears");
+        assert!(!again(5, 1), "the user already chose a line");
+    }
 
     #[test]
     fn commands() {

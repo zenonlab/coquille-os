@@ -63,7 +63,7 @@ file-size coquille/src/dashboard/ui.slint ceiling 1192 one coquille piece in one
 file-size coquille/src/settings/updates.rs ceiling 1189 one coquille piece in one file; split by section, its screens judged by the bench
 file-size coquille/src/dictation/mod.rs ceiling 1110 one coquille piece in one file; split by section, its screens judged by the bench
 file-size coquille/src/i18n.rs ceiling 1060 one coquille piece in one file; split by section, its screens judged by the bench
-file-size coquille/src/launcher/mod.rs ceiling 1035 one coquille piece in one file; split by section, its screens judged by the bench
+file-size coquille/src/launcher/mod.rs ceiling 993 one coquille piece in one file; split by section, its screens judged by the bench
 file-size coquille/src/settings/keys.rs ceiling 1029 one coquille piece in one file; split by section, its screens judged by the bench
 file-size coquille/src/notifications/mod.rs ceiling 999 one coquille piece in one file; split by section, its screens judged by the bench
 file-size coquille/src/bus/hypr.rs ceiling 907 one coquille piece in one file; split by section, its screens judged by the bench
