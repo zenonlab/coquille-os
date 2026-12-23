@@ -14,7 +14,7 @@
 #   less than it may touch, or a user's gesture (`@x`) whose red, or a program ended for lack of memory, is not the
 #   profile's red (23/12/2026: every profile had 2 GB and 4 processors, no other size was ever tried).
 # couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh vm_theme.sh
-# sabotage: program sent after the start ; program dropped under a running PC ; another program believed ; folder not given to QEMU ; mounted after the login screen ; PC size ignored ; guest under-counted ; gesture red ignored ; gesture red mute ; host peak ignored ; unread peak mute ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+# sabotage: program sent after the start ; program dropped under a running PC ; another program believed ; folder not given to QEMU ; mounted after the login screen ; PC size ignored ; guest under-counted ; gesture red ignored ; gesture red mute ; host peak ignored ; unread peak mute ; gesture's own red dropped ; peak read where WSL has none ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
 km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$racine/vm_theme.sh" "$0")
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
@@ -61,17 +61,25 @@ grep -v '^ *\[ [$]c -eq 0 \] ||' "$racine/tests/banc/assay/profil.sh" > "$d/sab.
 grep -v '^\[ "[$]{pic:-0}" -le' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
 [ "$(geste "$d/sab.sh")" != "/the_user/the_host/" ] && ok "seen red: host peak ignored" || ko "guard BLIND: host peak ignored"
 # A red never without its cause (23/12/2026, pass 1798049557): a gesture ended with no red line gives its code and its
-# last words; one that named its own red adds nothing; a host peak that could not be read says why.
+# last words; one that named its own red has it repeated in the verdict (pass 1798049859: named, and seen by nobody); a host peak that could not be read says why.
 muet() {   # muet <profil.sh>: what the profile says of a mute red, of a named one, of an unread peak
   geste "$1" >/dev/null
   for _g in 'echo "last words"; exit 7' 'echo "ROUGE  mine"; exit 1'; do echo "$_g" > "$d/g/vm_ssh.sh"; PIC=2000 sh "$d/g/joue.sh" 2>&1; done | grep '^<'
   echo 'exit 0' > "$d/g/vm_ssh.sh"; PIC="cat: memory.peak: missing" sh "$d/g/joue.sh" 2>&1 | grep 'not read'; }
-dit() { v=$(muet "$1"); has "$v" 'ended with code 7 and no red line; last said: last words' && has "$v" '@x>' && has "$v" 'not read: cat: memory.peak: missing'; }
+dit() { v=$(muet "$1"); has "$v" 'ended with code 7 and no red line; last said: last words' && has "$v" '@x: mine>' && has "$v" 'not read: cat: memory.peak: missing'; }
 dit "$racine/tests/banc/assay/profil.sh" && ok "a red gesture and an unread peak always say why" || ko "profil.sh: a mute red: « $v »"
 grep -v 'and no red line' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
 dit "$d/sab.sh" && ko "guard BLIND: gesture red mute" || ok "seen red: gesture red mute"
 grep -v 'of the host not read' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
 dit "$d/sab.sh" && ko "guard BLIND: unread peak mute" || ok "seen red: unread peak mute"
+grep -v 's/^ROUGE  /: /p' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+dit "$d/sab.sh" && ko "guard BLIND: gesture's own red dropped" || ok "seen red: gesture's own red dropped"
+# The peak is PLAYED on a job made of this very shell: a number, on every kernel (WSL's has no memory.peak).
+lu() { mkdir -p "$d/cg/x"; echo $$ > "$d/cg/x/cgroup.procs"
+  sh -c "systemctl() { echo /x; }; $(grep '^ *pic_porte() { sed' "$1" | sed "s#/sys/fs/cgroup#$d/cg#"); pic_porte x" 2>/dev/null | grep -cE '^[1-9][0-9]*$'; }
+[ "$(lu "$racine/coquille/outils/lieux.sh")" = 1 ] && ok "the memory a PC took of the host is read on this kernel" || ko "lieux.sh: pic_porte reads no number on this kernel"
+sed 's/VmHWM/memory.peak/' "$racine/coquille/outils/lieux.sh" > "$d/sab.sh"
+[ "$(lu "$d/sab.sh")" = 1 ] && ko "guard BLIND: peak read where WSL has none" || ok "seen red: peak read where WSL has none"
 tues() { ligne=$(grep '^\[ "[$]_tues" = 0 \]' "$1"); _tues=3 sh -c "ko() { echo \"RED \$1\"; }; $ligne"; }
 has "$(tues "$racine/tests/vm/profil-navigateur.sh")" "RED 3 program" && ok "a program ended for lack of memory is a red" || ko "profil-navigateur.sh: an oom_kill is not a red"
 grep -v '^\[ "[$]_tues" = 0' "$racine/tests/vm/profil-navigateur.sh" > "$d/sab.sh"
@@ -224,6 +232,18 @@ v=$(tag "$racine/vm_demarrer.sh" "$racine/vm_theme.sh"); [ -z "$v" ] && ok "the 
 grep -v 'mount_tag=programme' "$racine/vm_demarrer.sh" > "$d/sab.sh"; sed "s/'Before=greetd.service /'Before=/" "$racine/vm_theme.sh" > "$d/sab2.sh"
 [ -n "$(tag "$d/sab.sh" "$racine/vm_theme.sh")" ] && ok "seen red: folder not given to QEMU" || ko "guard BLIND: folder not given to QEMU"
 [ -n "$(tag "$racine/vm_demarrer.sh" "$d/sab2.sh")" ] && ok "seen red: mounted after the login screen" || ko "guard BLIND: mounted after the login screen"
+# The gesture's text reaches the PC with the session awaited BEFORE commun.sh reads Hyprland's instance (23/12/2026: read
+# empty on a PC whose SSH answers first, the whole gesture spoke to nobody). profil.sh's own lines PLAYED on a stand-in.
+ordre() {   # ordre <profil.sh>: « awaited read », in the order the PC meets them
+  mkdir -p "$d/o/tests/vm"; cp "$racine/tests/vm/commun.sh" "$d/o/tests/vm/"; : > "$d/o/tests/vm/profil-x.sh"
+  echo 'printf "%s\n" "$1" > "$(dirname "$0")/recu"' > "$d/o/vm_ssh.sh"; : > "$d/o/recu"
+  { echo "r=$d/o; geste=@x; mo=; coeurs=; n=x"; sed -n "/^session_la=/p; /^fait=''/,/^esac$/p" "$1"; } > "$d/o/joue.sh"
+  sh "$d/o/joue.sh" >/dev/null 2>&1
+  awk '/^i=0; until \[ -e \/tmp\/coquille-session-reached \]/ { printf "awaited " } /^export HYPRLAND_INSTANCE_SIGNATURE=/ { printf "read " }' "$d/o/recu"; }
+v=$(ordre "$racine/tests/banc/assay/profil.sh")
+[ "$v" = "awaited read " ] && ok "a gesture waits for the session before it reads Hyprland's instance" || ko "gesture sent: « $v », expected « awaited read »"
+sed 's/echo "\$session_la"; cat/cat/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ "$(ordre "$d/sab.sh")" = "read " ] && ok "seen red: gesture sent before the session" || ko "guard BLIND: gesture sent before the session"
 # The step ends in its limit (120 s) and always stops its VM: boot bounded, trap on the signals assay sends.
 borne() { grep -q '^VM_PROFIL=\$n timeout [0-9][0-9]* sh "\$r/vm_demarrer.sh"' "$1" || echo "profile boot unbounded"
   grep -q "^trap 'fin; exit 1' HUP INT TERM\$" "$1" || echo "no stop when the step is cut"

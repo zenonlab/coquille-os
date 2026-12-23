@@ -199,8 +199,10 @@ if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ]; then
   # porte_passee <unit> <monitor>: the door let the QEMU of this unit start. Here its scope appears (hote_linux).
   # 🛑 The scope exists under WSL ONLY: every other script asks THIS function, never `-hote.scope` (guard 162 rule 13).
   porte_passee() { systemctl is-active --quiet "$1-hote.scope"; }
-  # pic_porte <unit>: the most memory this unit's job ever held, in MB, read from the kernel (its scope's cgroup).
-  pic_porte() { echo $(( $(cat "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1-hote.scope")/memory.peak") / 1048576 )); }
+  # pic_porte <unit>: the most memory this unit's job ever held, in MB, read from the kernel: the high-water mark of each
+  # process of its scope. 🛑 Never the cgroup's `memory.peak`: the kernel of WSL (5.15) does not have it, and the peak
+  # was never read once (23/12/2026: « took unknown MB of the host »). Nothing read = no number, said by its caller.
+  pic_porte() { sed 's#.*#/proc/&/status#' "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1-hote.scope")/cgroup.procs" | xargs -r awk '/^VmHWM:/ { k += $2 } END { if (k) printf "%d\n", k / 1024 }'; }
   # vers_linux: a command run BY WINDOWS' admit back in this distro, as root (a lease's release, bail_porte). `-e`:
   # no shell reparses the words (`--` would hand them to the default shell, doc wsl.exe).
   vers_linux() { echo "C:/Windows/System32/wsl.exe -d $(wslpath -w / | cut -d'\' -f4) -u root -e"; }

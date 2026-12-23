@@ -7,7 +7,7 @@ _total=$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo)
 [ -z "$_coeurs" ] || [ "$(nproc)" = "$_coeurs" ] || ko "this PC has $(nproc) processors, the profile promised $_coeurs"
 # The kernel keeps a part for itself: a guest promised N MB shows a little less, never under 85 %, never over.
 [ -z "$_mo" ] || { [ "$_total" -le "$_mo" ] && [ "$_total" -ge $((_mo * 85 / 100)) ]; } || ko "this PC has $_total MB, the profile promised $_mo"
-attendre '[ -e /tmp/coquille-session-reached ]' 300 || ko "the session never came up"
+[ -e /tmp/coquille-session-reached ] || ko "the session never came up"   # awaited by profil.sh, BEFORE commun.sh
 _avant=$(_libre)
 prof=$(mktemp -d)
 hyprctl dispatch 'hl.dsp.exec_cmd("foot")' >/dev/null

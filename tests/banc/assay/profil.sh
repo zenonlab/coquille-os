@@ -123,15 +123,21 @@ if [ -z "$pose" ] || [ "$vu" != "9p $(stat -c '%s %Y' "$pose")" ]; then
 fi
 part placed
 # `@x`: a gesture of the user (tests/vm/profil-x.sh, commun.sh in front, like a route): its red is the profile's.
+# 🛑 Everything said to the session waits for it FIRST, commun.sh included: its first lines read Hyprland's instance. Paid on
+# 23/12/2026 (pc-2go-2coeurs, 3 passes): SSH answered before the session, the instance was read EMPTY once and for all,
+# every hyprctl of the gesture spoke to nobody (« terminal: no window »). One text, both callers. Guard 153.
+session_la='i=0; until [ -e /tmp/coquille-session-reached ] || [ $i -ge 300 ]; do i=$((i + 1)); sleep 0.1; done'
 fait=''; rate=''
 case $geste in
   '') ;;
   @*) g=$r/tests/vm/profil-${geste#@}.sh
-    fait=$(sh "$r/vm_ssh.sh" "$(cat "$r/tests/vm/commun.sh"; echo "_mo=$mo _coeurs=$coeurs"; cat "$g"; printf '\nexit $rouge\n')" 2>&1); c=$?
+    fait=$(sh "$r/vm_ssh.sh" "$(echo "$session_la"; cat "$r/tests/vm/commun.sh"; echo "_mo=$mo _coeurs=$coeurs"; cat "$g"; printf '\nexit $rouge\n')" 2>&1); c=$?
     echo "$fait"
     # 🛑 A red gesture always says its cause: its own `ROUGE  ` line, else its code and its last words (23/12/2026, pass
     # 1798049557: red with no line at all, the cause gone with the PC). Guard 153.
     [ $c -eq 0 ] || rate="the user's gesture $geste"
+    # Its own lines are repeated IN the verdict: `detacher.sh etat` shows the verdict, never the step's whole output.
+    [ $c -eq 0 ] || rate="$rate$(echo "$fait" | sed -n 's/^ROUGE  /: /p' | tr -d '\n' | cut -c1-600)"
     [ $c -eq 0 ] || echo "$fait" | grep -q '^ROUGE  ' || rate="$rate ended with code $c and no red line; last said: $(echo "$fait" | tail -4 | tr '\n' '|' | cut -c1-400)"
     ;;
   *) sh "$r/vm_ssh.sh" "$geste" || echo "profile $n: command before judging failed: $geste" ;;
@@ -145,7 +151,7 @@ if [ "$attendu" = text-login ]; then
   v=$(sh "$r/vm_ssh.sh" 'i=0; until pgrep -x tuigreet >/dev/null || [ $i -ge 120 ]; do i=$((i + 1)); sleep 0.5; done
     if pgrep -x tuigreet >/dev/null; then echo text-login; else echo "no text login: $(ps -eo pid=,comm= | grep -E " (greetd|Hyprland|tuigreet|accueil.sh)$" | tr -s " \n" " ") tuigreet $(command -v tuigreet || echo absent); $(sudo -n journalctl -u greetd -n 2 --no-pager -o cat 2>&1 | tr "\n" " ")"; fi' 2>&1)
 else
-  v=$(sh "$r/vm_ssh.sh" 'i=0; until [ -e /tmp/coquille-session-reached ] || [ $i -ge 60 ]; do i=$((i + 1)); sleep 0.5; done
+  v=$(sh "$r/vm_ssh.sh" "$session_la"'
     s=$(systemd-run --user --wait --quiet coquille sante --rapport 2>&1); c=$?
     cat ~/.local/state/coquille/sante-rapport 2>/dev/null || echo "no report: coquille sante --rapport code $c: $(echo "$s" | tail -2 | tr "\n" " ")"' 2>&1)
 fi
