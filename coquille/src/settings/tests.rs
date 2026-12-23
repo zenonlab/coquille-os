@@ -189,8 +189,24 @@ fn render_of_sections() {
 /// 🛑 GUARD (30/11): every clickable element of EACH section fits in the window's width. A text without
 /// line wrap (help of the Updates header) widened the page: buttons outside the window,
 /// unfindable for the user as for AT-SPI (« nothing under the point »). Collected through the REAL `Target`.
+/// Sections shared out between the processors, each lane its own panel (a Slint context lives on one thread): alone
+/// on one thread this test took 5.15 s of the 5.17 of the whole crate (23/12/2026).
 #[test]
 fn every_target_of_each_section_fits_in_the_window() {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let lanes = std::thread::available_parallelism().map_or(1, |n| n.get()).min(Section::ALL.len());
+    let judged: Vec<_> = std::thread::scope(|s| {
+        let running: Vec<_> = (0..lanes).map(|_| s.spawn(|| judge_sections(&next))).collect();
+        running.into_iter().flat_map(|l| l.join().expect("a lane of sections")).collect()
+    });
+    assert_eq!(judged.len(), Section::ALL.len(), "a section left unjudged");
+    // Every section judged, THEN one verdict: a fault stops nothing, the report names them all at once.
+    let all: Vec<_> = judged.into_iter().filter(|(_, faults)| !faults.is_empty()).collect();
+    assert!(all.is_empty(), "sections not square: {all:#?}");
+}
+
+/// Judges the sections `next` still hands out, on this thread's own panel.
+fn judge_sections(next: &std::sync::atomic::AtomicUsize) -> Vec<(&'static str, Vec<(String, crate::preview_memory::Fault)>)> {
     let (ui, windows) = shown_bare();
     let (l, h) = (spec().width, spec().height);
     let reading = Rc::new(std::cell::RefCell::new(Vec::<crate::preview_memory::Seen>::new()));
@@ -203,9 +219,8 @@ fn every_target_of_each_section_fits_in_the_window() {
     let ui = p.ui.as_ref().unwrap();
     // The status line filled with a message longer than the sidebar (23/12: centred on one line, cut on the left).
     ui.set_status(tr!("Ethernet unavailable: NetworkManager is not running.").into());
-    // Every section judged, THEN one verdict: a fault stops nothing, the report names them all at once.
-    let mut all = Vec::new();
-    for s in Section::ALL {
+    let mut judged = Vec::new();
+    while let Some(&s) = Section::ALL.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
         let window = &windows[PanelSettings::view_of(s.index())];
         ui.set_view_for_test(s.index());
         // `judge_window` renders FIRST (the elements of an `if` are born at layout), THEN `collect` asks the
@@ -221,9 +236,9 @@ fn every_target_of_each_section_fits_in_the_window() {
         // The ONE render test of every window (preview_memory::judge_window, 18/12/2026): real and pseudo
         // texts, 1x and 2x; inside the width (a page scrolls, its height is free), no overlap, no cut glyph or text.
         let faults = crate::preview_memory::judge_window(window, l, h, false, &["reglages-", s.text()].concat(), &collect);
-        all.extend(faults.into_iter().map(|f| (s.text(), f)));
+        judged.push((s.text(), faults));
     }
-    assert!(all.is_empty(), "sections not square: {all:#?}");
+    judged
 }
 
 fn share_active(p: &mut PieceSettings) {

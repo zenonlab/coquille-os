@@ -177,7 +177,21 @@ pub fn window_without_leak<C: slint::ComponentHandle>(name: &str, new: impl Fn()
 /// 1x and 2x) at `size`; 0 = the component's OWN preferred size on that axis (a layer surface takes what it asks).
 /// Any fault = RED with its variant. 🛑 Every component a piece creates MUST be judged here under its type name, or
 /// by `judge_window` with its targets (guard `pieces::tests::every_window_judged_square`).
-pub fn window_judged_square<C: slint::ComponentHandle>(name: &str, new: impl Fn() -> Result<C, slint::PlatformError>, fill: impl Fn(&C), size: [u32; 2]) {
+/// Each variant on its own thread, with its own window (a Slint context lives on one thread): the four drew one after
+/// the other, up to 1.9 s for one screen of 1920 by 1080 (23/12/2026).
+pub fn window_judged_square<C: slint::ComponentHandle>(name: &str, new: impl Fn() -> Result<C, slint::PlatformError> + Sync, fill: impl Fn(&C) + Sync, size: [u32; 2]) {
+    let faults: Vec<_> = std::thread::scope(|s| {
+        let running = VARIANTS.map(|v| s.spawn({
+            let (new, fill) = (&new, &fill);
+            move || variant_judged(name, new, fill, size, v)
+        }));
+        running.into_iter().flat_map(|r| r.join().expect("a variant judged")).collect()
+    });
+    assert!(faults.is_empty(), "{name} not square: {faults:#?}");
+}
+
+/// One variant of `window_judged_square`: created, shown, filled, sized, judged on this thread.
+fn variant_judged<C: slint::ComponentHandle>(name: &str, new: impl Fn() -> Result<C, slint::PlatformError>, fill: impl Fn(&C), size: [u32; 2], variant: (bool, u32)) -> Vec<(String, Fault)> {
     use i_slint_core::layout::Orientation;
     installer();
     let ui = new().unwrap();
@@ -197,9 +211,9 @@ pub fn window_judged_square<C: slint::ComponentHandle>(name: &str, new: impl Fn(
     f.set_size(PhysicalSize::new(first[0], first[1]));
     let _ = settled(&f, first[0], first[1]);
     let [l, h] = size_now();
-    let faults = judge_window(&f, l, h, true, name, &Vec::new);
-    assert!(faults.is_empty(), "{name} ({l}×{h}) not square: {faults:#?}");
+    let faults = judge_variants(&f, l, h, true, name, &Vec::new, &[variant]);
     ui.hide().unwrap();
+    faults
 }
 
 pub use coquille_files::repo;
@@ -471,8 +485,16 @@ pub fn pseudo(on: bool) {
 /// (the elements of an `if` are born at layout) and returns them. `APERCU=<folder>` ⇒ `<name>-<variant>.ppm`.
 /// Returns every fault with its variant; the window is left in English at 1x.
 pub fn judge_window(window: &MinimalSoftwareWindow, l: u32, h: u32, vertical: bool, name: &str, collect: &dyn Fn() -> Vec<Seen>) -> Vec<(String, Fault)> {
+    judge_variants(window, l, h, vertical, name, collect, &VARIANTS)
+}
+
+/// The four renders of `judge_window`: (pseudo-language, scale).
+const VARIANTS: [(bool, u32); 4] = [(false, 1), (true, 1), (false, 2), (true, 2)];
+
+/// `judge_window` on the `variants` named.
+fn judge_variants(window: &MinimalSoftwareWindow, l: u32, h: u32, vertical: bool, name: &str, collect: &dyn Fn() -> Vec<Seen>, variants: &[(bool, u32)]) -> Vec<(String, Fault)> {
     let mut faults = Vec::new();
-    for (long, scale) in [(false, 1), (true, 1), (false, 2), (true, 2)] {
+    for &(long, scale) in variants {
         pseudo(long);
         window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale as f32 });
         window.set_size(PhysicalSize::new(l * scale, h * scale));
@@ -722,6 +744,8 @@ mod tests {
         };
         window_judged_square("ClipProbe", coquille_probe_ui::ClipProbe::new, fill, [0, 0]);
         window_judged_square("ClipProbe", coquille_probe_ui::ClipProbe::new, fill, [100, 40]);
+        let cut = |ui: &coquille_probe_ui::ClipProbe| ui.set_label("Mouse and keyboard".into());
+        assert!(std::panic::catch_unwind(|| window_judged_square("ClipProbe", coquille_probe_ui::ClipProbe::new, cut, [100, 40])).is_err(), "a cut text judged square");
     }
 
     /// The pseudo-language session of the render tests: every text of the template, long and bracketed, the process's
