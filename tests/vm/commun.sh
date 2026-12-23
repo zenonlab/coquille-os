@@ -81,6 +81,13 @@ sans_fenetre() { hyprctl clients | grep -qi '^[[:space:]]*class: coquille-reglag
 palier_memoire() { [ $# -eq 10 ] || return 2
   _pm_a=$(printf '%s\n' "$5" "$6" "$7" | sort -n | sed -n 2p); _pm_b=$(printf '%s\n' "$8" "$9" "${10}" | sort -n | sed -n 2p)
   [ "$4" -le $(( $1 + 200 )) ] && [ "$_pm_b" -le $(( _pm_a + 60 )) ]; }
+# palier_confirme v1 … v20: a series palier_memoire REFUSED, ten openings later. 23/12/2026 (pass 1797988340): medians of 3
+# read +72 for 60 on a flat memory; 40 openings on a copy went 3,540-3,716 KiB from the 2nd to the 40th (a 177 KiB block
+# of the live heap comes and goes). Noise does not grow with the openings, a leak does: medians of TEN, ten openings apart,
+# +100 at most = 10 KiB per opening, STRICTER than the first judge (60 over 3 openings = 20). Never a margin raised there.
+palier_confirme() { [ $# -eq 20 ] || return 2
+  _pc_a=$(printf '%s\n' "$@" | head -n 10 | sort -n | sed -n 6p); _pc_b=$(printf '%s\n' "$@" | tail -n 10 | sort -n | sed -n 6p)
+  [ "$4" -le $(( $1 + 200 )) ] && [ "$_pc_b" -le $(( _pc_a + 100 )) ]; }
 # tas_sans_fuite <live heap after opening 1> … <after 10> (bytes, `Memoire` of the coquille, 15/12/2026): a LEAK is
 # held bytes that keep growing with the openings once the caches are warm. The live heap is the WHOLE process: the
 # clock, D-Bus and the other pieces move it too (measured 15/12 on a copy: ±150 bytes between openings, one jump of

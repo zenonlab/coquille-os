@@ -4,6 +4,7 @@
 # threshold raised. The simulated leaks MUST stay red.
 # couvre: tests/vm/commun.sh tests/vm/37-reglages-rendus.sh
 # sabotage: median replaced by the minimum ; openings 2-5 by their lower median ; then by the maximum ; route 37 that no longer goes through the judge ;
+# confirmation margin raised ; confirmation blind to the second half ;
 # live heap judge reading the lowest of openings 6-10 ; its margin raised to 2 KiB
 . "$(dirname "$0")/commun.sh"
 C="$racine/tests/vm/commun.sh"
@@ -26,11 +27,41 @@ juge() {   # juge <commun.sh>: empty if the judge holds on all the series, other
 }
 d=$(juge "$C")
 [ -z "$d" ] && ok "memory plateau: 7 real noise series green, 3 simulated leaks red" || ko "memory plateau: $(echo "$d" | tr '\n' ';')"
-grep -v '^[[:space:]]*#' "$racine/tests/vm/37-reglages-rendus.sh" | grep -q 'palier_memoire \$m && vert' \
-  && ok "route 37 judged by palier_memoire" || ko "route 37: criterion written in the route instead of palier_memoire"
+# A DOUBT (23/12/2026, pass 1797988340: flat memory, medians of 3 at +72 for 60) is settled by ten more openings.
+# CONFIRME_BRUIT: the 40 openings REALLY measured on a copy, in two halves. Leaks: 11, 15 (on that real noise) and
+# 25 KiB per opening, and the memory never given back (missing malloc_trim).
+DOUTE="3540 3568 3588 3636 3616 3512 3652 3688 3668 3688"
+CONFIRME_BRUIT="3388 3588 3588 3556 3544 3540 3568 3572 3652 3580 3572 3600 3588 3572 3684 3576 3584 3672 3596 3640
+3668 3700 3716 3604 3604 3592 3636 3576 3592 3580 3560 3576 3696 3700 3584 3584 3588 3700 3580 3704"
+pente() { awk -v p="$1" '{for (i = 1; i <= NF; i++) printf "%d ", $i + p * (i - 1); print ""}'; }
+plat=$(yes 4000 | head -n 20 | tr '\n' ' ')
+CONFIRME_FUITES="$(echo "$plat" | pente 11)
+$(echo "$CONFIRME_BRUIT" | pente 15)
+$(echo "$plat" | pente 25)
+4028 6368 6370 6372 6380 6380 6390 6385 6390 6395 6380 6390 6385 6390 6395 6380 6390 6385 6390 6395"
+confirme() {   # confirme <commun.sh>: empty if the doubt is asked again and palier_confirme holds on every series
+  f=$(mktemp); awk '/^palier_(memoire|confirme)\(\) \{/ {e = 1} e {print} e && /; \}$/ {e = 0}' "$1" > "$f"
+  grep -q '^palier_confirme' "$f" || { echo "palier_confirme absent"; rm -f "$f"; return; }
+  sh -c ". $f; palier_memoire $DOUTE" && echo "the doubtful series no longer asks for ten more openings"
+  echo "$CONFIRME_BRUIT" | while read -r l; do sh -c ". $f; palier_confirme $l" || echo "noise confirmed as a leak: $l"; done
+  echo "$CONFIRME_FUITES" | while read -r l; do sh -c ". $f; palier_confirme $l" && echo "leak confirmed as a plateau: $l"; done
+  rm -f "$f"
+}
+d=$(confirme "$C")
+[ -z "$d" ] && ok "doubt: 40 real openings confirmed flat, leaks of 11, 15 and 25 KiB per opening red" || ko "doubt: $(echo "$d" | tr '\n' ';')"
+# The route EXECUTED with a fake series: a plateau asks nothing more, a doubt asks openings 11 to 20 and is judged on 20.
+route=$(sed -n '/^if palier_memoire \$m; then/,/^fi$/p' "$racine/tests/vm/37-reglages-rendus.sh")
+jouee() { sh -c 'vert() { echo "GREEN $asked"; }; ko() { echo "RED $asked"; }; asked=; serie() { asked=$#; m="$m $suite"; }
+  palier_memoire() { [ "$*" = "$plateau" ]; }; palier_confirme() { [ $# -eq 20 ] && [ "${11}" = 1 ]; }
+  plateau="1 1 1 1 1 1 1 1 1 1"; m=$1; suite=$2; eval "$3"' _ "$1" "$2" "$route"; }
+un="1 1 1 1 1 1 1 1 1 1"; deux="2 2 2 2 2 2 2 2 2 2"
+r="$(jouee "$un" "$un")|$(jouee "$deux" "$un")|$(jouee "$deux" "$deux")"
+[ "$r" = "GREEN |GREEN 10|RED 10" ] && ok "route 37: plateau judged at once, a doubt by ten more openings" || ko "route 37: memory judge miswired ($r)"
 t=$(mktemp); a=""
 sed '/^palier_memoire()/,/; }$/ s/sed -n 2p/head -1/g' "$C" > "$t"; [ -n "$(juge "$t")" ] || a="$a [minimum]"
 sed '/^palier_memoire()/,/; }$/ s/sed -n 2p/tail -1/g' "$C" > "$t"; [ -n "$(juge "$t")" ] || a="$a [maximum]"
+sed '/^palier_confirme()/,/; }$/ s/_pc_a + 100/_pc_a + 400/' "$C" > "$t"; [ -n "$(confirme "$t")" ] || a="$a [confirmation margin raised]"
+sed '/^palier_confirme()/,/; }$/ s/tail -n 10/head -n 10/' "$C" > "$t"; [ -n "$(confirme "$t")" ] || a="$a [confirmation compares a half with itself]"
 rm -f "$t"
 [ -z "$a" ] && ok "plateau guard seen red on its sabotages" || ko "plateau guard BLIND:$a"
 # LEAK of the live heap (`tas_sans_fuite`, bytes from the coquille's `Memoire`, 15/12/2026). TAS_BRUIT = REAL series
