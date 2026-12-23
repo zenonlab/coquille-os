@@ -151,9 +151,15 @@ if [ "$attendu" = text-login ]; then
   v=$(sh "$r/vm_ssh.sh" 'i=0; until pgrep -x tuigreet >/dev/null || [ $i -ge 120 ]; do i=$((i + 1)); sleep 0.5; done
     if pgrep -x tuigreet >/dev/null; then echo text-login; else echo "no text login: $(ps -eo pid=,comm= | grep -E " (greetd|Hyprland|tuigreet|accueil.sh)$" | tr -s " \n" " ") tuigreet $(command -v tuigreet || echo absent); $(sudo -n journalctl -u greetd -n 2 --no-pager -o cat 2>&1 | tr "\n" " ")"; fi' 2>&1)
 else
+  # `timing:` = how long the session, then its report, were waited for; more than 4 s of session = the widest silences of the
+  # PC's own journal, read before its end (23/12/2026: 9,441 ms once where two replays took 2,700, cause gone with the PC).
   v=$(sh "$r/vm_ssh.sh" "$session_la"'
+    echo "timing: session waited $((i / 10)).$((i % 10)) s, reached $(cut -d" " -f1 /proc/uptime) s after the start"
+    [ $i -lt 40 ] || sudo -n journalctl -b -o short-monotonic --no-pager 2>/dev/null | awk '"'"'{ t = $0; sub(/^\[ */, "", t); sub(/\].*/, "", t)
+      if (t + 0 > 4 && t - p > 0.8) printf "timing: %.1f s of silence after: %s\n", t - p, q; p = t; q = substr($0, 1, 160) }'"'"' | sort -t" " -k2 -rn | sed -n 1,4p
     s=$(systemd-run --user --wait --quiet coquille sante --rapport 2>&1); c=$?
     cat ~/.local/state/coquille/sante-rapport 2>/dev/null || echo "no report: coquille sante --rapport code $c: $(echo "$s" | tail -2 | tr "\n" " ")"' 2>&1)
+  echo "$v" | sed -n "s/^timing: /profile $n timing: /p"; v=$(echo "$v" | grep -v '^timing: ')
 fi
 part judged
 # 🛑 What the PC really took from the host, read from the kernel before its end: more than the memory door counted = RED

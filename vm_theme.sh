@@ -111,7 +111,9 @@ avant=$(pacman -Q coquille 2>/dev/null; true)
 # that single block ($T/depot.conf); the install reads the normal config. Guard 63.
 printf '[options]\nArchitecture = auto\n' | cat - $T/depot.conf > /tmp/pacman-coquille.conf
 echo arch | sudo -S pacman --config /tmp/pacman-coquille.conf -Sy >/dev/null
-echo arch | sudo -S pacman -S --needed --noconfirm $orphelins coquille >/dev/null
+# SNAP_PAC_SKIP=y (snap-pac's own switch): no system snapshot before THIS placement, 1,028 ms of a 3,462 ms install (measured
+# 23/12/2026, pacman --debug). Bench VM only; the snapshots themselves are proven by routes 41 and 42. Guard 63.
+echo arch | sudo -S env SNAP_PAC_SKIP=y pacman -S --needed --noconfirm $orphelins coquille >/dev/null
 # Line READ by tests/banc.sh: only a package really (re)installed overwrites the development program and packaging.
 [ "$(pacman -Q coquille 2>/dev/null)" = "$avant" ] || echo paquet-coquille-change
 poste coquille

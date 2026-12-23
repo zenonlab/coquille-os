@@ -13,10 +13,10 @@
 # - a PC size (memory, processors) written in a profile and never given to QEMU, a guest counted at the memory door for
 #   less than it may touch, or a user's gesture (`@x`) whose red, or a program ended for lack of memory, is not the
 #   profile's red (23/12/2026: every profile had 2 GB and 4 processors, no other size was ever tried).
-# couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh vm_theme.sh
-# sabotage: program sent after the start ; program dropped under a running PC ; another program believed ; folder not given to QEMU ; mounted after the login screen ; PC size ignored ; guest under-counted ; gesture red ignored ; gesture red mute ; host peak ignored ; unread peak mute ; gesture's own red dropped ; peak read where WSL has none ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+# couvre: vm_arreter.sh tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh vm_theme.sh
+# sabotage: slow session unexplained ; VM end looked at once per second ; clean stop cut short ; program sent after the start ; program dropped under a running PC ; another program believed ; folder not given to QEMU ; mounted after the login screen ; PC size ignored ; guest under-counted ; gesture red ignored ; gesture red mute ; host peak ignored ; unread peak mute ; gesture's own red dropped ; peak read where WSL has none ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
-km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$racine/vm_theme.sh" "$0")
+km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$racine/vm_theme.sh" "$racine/vm_arreter.sh" "$0")
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
 forme() {   # forme <profils.txt>: faulty lines
   grep -vE '^[[:space:]]*(#|$)' "$1" | awk -F'|' 'NF != 8 || $1 == "" || $5 == "" || ($7 $8) !~ /^[0-9]*$/ || ($7 == "") != ($8 == "") { print "line « " $0 " »" }
@@ -119,6 +119,31 @@ sed 's/(k == "" || $2 != k) && !n/!n/' "$racine/tests/banc/assay/profil.sh" > "$
 [ "$(rejoue "$d/sab.sh")" = "b/b/b/b" ] && ok "seen red: green profile replayed on the same key" || ko "guard BLIND: green profile replayed on the same key"
 sed 's/a=$(g coquille && /a=$(/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
 [ "$(rejoue "$d/sab.sh")" = "//b/b" ] && ok "seen red: key ignoring the program" || ko "guard BLIND: key ignoring the program « $(rejoue "$d/sab.sh") »"
+# 23/12/2026: the end of the VM comes from the kernel, its own lines PLAYED: ended = nothing killed, no delay; silent for
+# 30 s (code 3) = cut off; the wait itself unusable = said, never a kill of a VM that is stopping cleanly.
+arret() {   # arret <vm_arreter.sh>: what is done for each answer of the wait
+  { echo 'waitpid() { return "$REP"; }; sleep() { echo slept; VU=1; }; kill() { case $1 in -0) [ -z "$VU" ] ;; *) echo killed ;; esac; }; p=1; VU='
+    sed -n '/^waitpid -e/,/^esac$/p' "$1"; } > "$d/arret.sh"
+  for _r in 0 3 127; do REP=$_r sh "$d/arret.sh" 2>&1 | grep -oE 'slept|killed|ROUGE' | tr '\n' ' '; printf '/'; done
+}
+v=$(arret "$racine/vm_arreter.sh")
+[ "$v" = "/killed /ROUGE /" ] && ok "the end of the VM is told by the kernel; only a silent one is cut off" || ko "vm_arreter.sh: end of the VM « $v », expected « /killed /ROUGE / »"
+sed 's/^waitpid -e.*/waitpid -e; while kill -0 "$p"; do sleep 1; done; true; case $? in/' "$racine/vm_arreter.sh" > "$d/sab.sh"
+has "$(arret "$d/sab.sh")" slept && ok "seen red: VM end looked at once per second" || ko "guard BLIND: VM end looked at once per second"
+sed 's/^  \*) ! kill.*/  *) kill "$p" ;;/' "$racine/vm_arreter.sh" > "$d/sab.sh"
+[ "$(arret "$d/sab.sh")" = "/killed /killed /" ] && ok "seen red: clean stop cut short" || ko "guard BLIND: clean stop cut short"
+# 23/12/2026: a session slow to come NAMES the silences of its PC's journal, and the verdict stays the first line. PLAYED.
+lente() {   # lente <profil.sh>: its own report lines on a PC whose session came after 5 s, with one 6 s hole in its journal
+  mkdir -p "$d/l/.local/state/coquille"; echo healthy > "$d/l/.local/state/coquille/sante-rapport"
+  printf '[    5.000000] pc before\n[    5.100000] pc last word\n[   11.200000] pc after\n' > "$d/l/journal"
+  printf 'HOME=%s; sudo() { cat %s; }; systemd-run() { :; }; eval "$1"\n' "$d/l" "$d/l/journal" > "$d/l/vm_ssh.sh"
+  { echo "r=$d/l; n=x; attendu=healthy; session_la='i=50'; part() { :; }"; sed -n '/^if \[ "[$]attendu" = text-login/,/^fi$/p' "$1"; echo 'echo "verdict <$v>"'; } > "$d/l/joue.sh"
+  sh "$d/l/joue.sh" 2>&1
+}
+nomme() { v=$(lente "$1"); has "$v" 'timing: 6.1 s of silence after: [    5.100000] pc last word' && has "$v" 'timing: session waited 5.0 s' && has "$v" 'verdict <healthy>'; }
+nomme "$racine/tests/banc/assay/profil.sh" && ok "a slow session names the silences of its PC, the verdict untouched" || ko "profil.sh: slow session unexplained: « $v »"
+sed 's/ -lt 40 / -lt 9999 /' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+nomme "$d/sab.sh" && ko "guard BLIND: slow session unexplained" || ok "seen red: slow session unexplained"
 instantane() {   # instantane <vm_demarrer.sh>: empty when a profile boot carries -snapshot
   grep -q '^    l=$(grep "^$VM_PROFIL|"' "$1" && grep -q 'extra="-snapshot ' "$1" && grep -q '^  vm_qemu arch-apercu .* \$extra ' "$1" \
     || echo "profile boot without -snapshot"

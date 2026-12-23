@@ -23,7 +23,12 @@ p=$(cat "$VM_PID" 2>/dev/null)
 # profile VM, after `part start`. Guard 153.
 if [ "${1:-}" = --jetable ]; then kill "$p"
 else sh "$(dirname "$0")/vm_ssh.sh" 'sudo -n systemctl poweroff' 2>/dev/null; fi
-# The stop shows at the end of the QEMU process (the kernel knows it); 30 s without an end = cut off.
-i=0; while kill -0 "$p" 2>/dev/null; do
-  i=$((i + 1)); [ $i -ge 30 ] && { kill "$p"; echo "preview VM cut off (clean stop silent for 30 s)"; break; }; sleep 1; done
+# 🛑 The end of QEMU is TOLD by the kernel (waitpid(1), util-linux), never looked at once per second (23/12/2026: about 1 s
+# lost at every profile, 1,097 ms for a PC ended by SIGTERM). 3 = still there after 30 s = cut off. Any other failure is
+# NOT a silent VM: it is said and nothing is killed (a clean stop cut short corrupts the bench disk). Guard 153 plays it.
+waitpid -e -t 30 "$p" 2>/dev/null; case $? in
+  0) ;;
+  3) kill "$p"; echo "preview VM cut off (clean stop silent for 30 s)" ;;
+  *) ! kill -0 "$p" 2>/dev/null || { echo "ROUGE: the end of the VM (pid $p) cannot be waited for (waitpid, util-linux)"; exit 1; } ;;
+esac
 rm -f "$VM_PID"
