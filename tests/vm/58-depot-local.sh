@@ -23,13 +23,17 @@ sudo -n touch "$d/essai" 2>/dev/null && { sudo -n rm -f "$d/essai"; ko "local re
   || vert "local repository: D: mounted read-only"
 # Package ALTERED by one byte on « D: »: copied by the same script, REFUSED by pacman (SigLevel = Required).
 cp -r "$d" $e/d; p=$(ls $e/d/coquille-*.pkg.tar.zst | sort -V | tail -1)
-printf 'X' | dd of="$p" bs=1 seek=5000 conv=notrunc 2>/dev/null
+# The byte is INVERTED and the change PROVEN: a fixed « X » changes nothing where the byte already is one, and a
+# read-only copy swallows the write (GitHub run 51197720096: « accepted », nothing said whether it had been altered).
+o=$(od -An -tu1 -j5000 -N1 "$p" | tr -d ' '); chmod u+w "$p"
+printf "\\$(printf '%03o' $((255 - o)))" | dd of="$p" bs=1 seek=5000 conv=notrunc 2>/dev/null
+cmp -s "$p" "$d/${p##*/}" && ko "local repository: the trial package was NOT altered (byte $o, $({ ls -l "$p"; } 2>&1 | extrait '' 1))"
 sh /tmp/theme/depot-local.sh $e/d $e/copie >/dev/null
 { sed '/^\[core\]/,$d' /etc/pacman.conf; sed "s#^Server = .*#Server = file://$e/copie#" /tmp/theme/depot.conf; } > $e/pacman.conf
 sudo -n pacman --config $e/pacman.conf --dbpath $e/db -Sy >/dev/null 2>&1
 r=$(sudo -n env LC_ALL=C pacman --config $e/pacman.conf --dbpath $e/db --cachedir $e/cache -Swdd --noconfirm coquille 2>&1)
 echo "$r" | grep -q "invalid or corrupted package" \
-  && vert "local repository: altered package REFUSED by pacman" || ko "local repository: altered package accepted ($({ echo "$r" | tail -1; } 2>&1 | extrait '' 3))"
+  && vert "local repository: altered package REFUSED by pacman" || ko "local repository: altered package accepted ($({ echo "$r"; } 2>&1 | extrait '' 8); $({ grep -i siglevel $e/pacman.conf; } 2>&1 | extrait '' 3))"
 # D: MISSING: copy kept, pacman -Sy without error (a missing file:// would block ALL pacman -Syu, measured 02/12).
 avant=$(md5sum "$DEPOT_LOCAL/coquille.db.tar.zst" | cut -c1-32)
 m=$(sudo -n sh /usr/lib/coquille/depot-local.sh /mnt/absent "$DEPOT_LOCAL")

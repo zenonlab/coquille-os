@@ -8,6 +8,7 @@ systemctl --user cat app-org.kde.kdeconnect.daemon@autostart.service 2>/dev/null
 # « phone » (2nd kdeconnectd, root account, its own bus, its OWN network namespace: telephone_lancer) is listed,
 # paired with a click then accepted on its side; Désactiver stops the daemon. Real phone: known, not proven.
 conf=$HOME/.config/coquille/telephone.conf
+nom_tel=$(uname -n)   # the simulated phone announces itself under the VM's own host name, which differs per VM
 # Start again from « off » THROUGH THE DOOR (an interrupted trial leaves it on): never by restarting the coquille.
 # 🛑 Paid on 29/11: restarted at each trial (2 s), it exceeded systemd's limit (5 starts in 10 s,
 # « start-limit-hit ») and stayed STOPPED: reds unrelated to the product.
@@ -32,7 +33,7 @@ T0="sudo -S busctl --timeout=1 --address=unix:path=/tmp/kc-tel-bus"
 attendre "echo arch | $T0 call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon selfId >/dev/null 2>&1"; ouvrir reglages telephone
 # NETWORK discovery (UDP 1716 broadcast + mDNS, `distant`): 3 s measured on 29/11, sometimes more (bench red at 5 s):
 # 15 s at most, the list arrives through the daemon's signal (deviceAdded), never by polling from the coquille.
-attendre "$J | grep -q 'phone: 1 device(s): archlinux (Found, not paired)'" 150 && vert "phone: simulated device listed « Found, not paired »" \
+attendre "$J | grep -q 'phone: 1 device(s): $nom_tel (Found, not paired)'" 150 && vert "phone: simulated device listed « Found, not paired »" \
   || ko "phone: list ($(journal_extrait 'device(s)' 1)); known to the desktop daemon: $({ busctl --user --timeout=1 call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon devices bb false false 2>&1 | cut -c1-120; } 2>&1 | extrait '' 3); desktop journal: $(journalctl --user --since -25s -o cat _COMM=kdeconnectd 2>/dev/null 2>&1 | extrait -i 'link\|discover\|reachable\|destroy\|identity' 8); coquille: $(journal_extrait 'phone' 5); ports 1716:$(ss -uanp 2>/dev/null | grep -c ':1716'); daemons: $({ pgrep -a kdeconnectd | tr '\n' ' '; } 2>&1 | extrait '' 3); simulated phone: $({ echo arch | sudo -S tail -8 /tmp/kc-tel.log 2>/dev/null | tr '\n' ' ' | cut -c1-900; } 2>&1 | extrait '' 3)"
 # The PHONE sees the computer reachable before the click (`devices bb true false` = reachable only). ⚠️ This does
 # NOT prove the links settled: « reachable » turns true at the first link and stays true when a later discovery
@@ -57,10 +58,10 @@ else
   # QUOTED here (links, reachable, pairing), so that the next red names the lost step without replaying.
   cote_tel="$cote_tel, request NEVER received (isPairRequestedByPeer: $(echo arch | $T get-property org.kde.kdeconnect /modules/kdeconnect/devices/$id org.kde.kdeconnect.device isPairRequestedByPeer 2>&1 | cut -c1-80)); phone journal: $(echo arch | sudo -S grep -ai 'pair\|reachable\|link\|ssl' /tmp/kc-tel.log 2>/dev/null | tail -6 | tr '\n' ' ' | cut -c1-600)"
 fi
-attendre "$J | grep -q 'device(s): archlinux (Linked'" && vert "phone: paired with a click, accepted by the phone: « Linked »" \
+attendre "$J | grep -q 'device(s): $nom_tel (Linked'" && vert "phone: paired with a click, accepted by the phone: « Linked »" \
   || ko "phone: pairing ($(journal_extrait 'phone' 2)); phone side: $cote_tel; « associer » click: $(journal_extrait 'phone: associer ' 1); surfaces at the click: $couches; seen by the phone: $({ echo arch | $T call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon devices bb true false 2>&1; } 2>&1 | extrait '' 3)"
 # --- 7/21: battery, notifications, files (KDE Connect's battery, sendnotifications, share plugins).
-attendre "$J | grep -q 'archlinux (Linked · battery 50%'" && vert "phone: phone battery shown (50 %)" \
+attendre "$J | grep -q '$nom_tel (Linked · battery 50%'" && vert "phone: phone battery shown (50 %)" \
   || ko "phone: battery missing ($(journal_extrait 'device(s)' 1); kernel batteries: $({ ls /sys/class/power_supply | tr '\n' ' '; } 2>&1 | extrait '' 3))"
 # Notification FROM the phone: its sending plugin (off by default in KDE Connect) is turned on on its side, then
 # a notification is emitted on ITS bus (the plugin listens as a monitor); it reaches us as a card.

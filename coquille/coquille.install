@@ -13,6 +13,18 @@ reglages_systeme() {
   if [ -e /usr/local/bin/grub-signer ] && [ ! -L /usr/local/bin/grub-signer ]; then ln -sf /usr/lib/coquille/grub-signer.sh /usr/local/bin/grub-signer; fi
 }
 
+# 🛑 SYSTEM SERVICES of the features the coquille shows (23/12/2026): the ONLY list, for the installed system AND the bench
+#    VM (guard 197). Before, only vm_theme.sh turned Bluetooth on and nothing turned on the automatic time or printing:
+#    green in the VM, absent on a real installation. First install, or an update from a version older than this list
+#    ($2 = old version, alpm install scripts); never later: a service the user turned off stays off.
+#    At rest: bluetoothd only runs with an adapter (its own condition), cupsd only starts when asked (cups.socket).
+services_systeme() {
+  for s in bluetooth.service systemd-timesyncd.service cups.socket avahi-daemon.service; do
+    systemctl -q enable "$s" || echo "coquille: $s NOT enabled (systemctl enable $s)"
+    systemd-detect-virt -q --chroot || systemctl -q --no-block start "$s" || echo "coquille: $s NOT started"
+  done
+}
+
 # 🛑 Firewall ACTIVE from the first install (worksite brief: « VPN installed BY DEFAULT + firewall »; seen off
 #    in the VM on 30/11). FIRST install ONLY: an update never turns back on a firewall that
 #    the user turned off in Settings. Guard: tests/statique/37-parefeu-defaut.sh.
@@ -20,6 +32,7 @@ post_install() {
   sh /usr/lib/coquille/instantanes.sh
   reglages_systeme
   sh /usr/lib/coquille/parefeu.sh activer
+  services_systeme
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
   systemctl -q enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
@@ -33,6 +46,7 @@ post_install() {
 post_upgrade() {
   sh /usr/lib/coquille/instantanes.sh
   reglages_systeme
+  if [ "$(vercmp "${2:-0}" 0.1.0.r909)" -lt 0 ]; then services_systeme; fi
   if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.

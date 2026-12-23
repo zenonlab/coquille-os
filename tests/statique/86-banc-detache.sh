@@ -2,7 +2,7 @@
 # `$?` evaluated by WSL's shell at launch, « FIN 1 » under a BENCH GREEN). The guard PLAYS `detacher.sh corps` on
 # a fake bench that exits with 0 then 3, and reads the FIN line; then `etat` on the journal obtained.
 # couvre: tests/banc/detacher.sh
-# sabotage: exit code hard-coded ; round time missing ; etat that hides the reds ; running bench answered with code 0 ; dead bench answered RUNNING ; dead bench answered code 3 ; deployed stages hidden ; vm phases hidden ; launch without its own read command ; stale id answered ; background red hidden ; attendre without waiting ; attendre of a stale id ; queue stop hidden ; long cause cut ; Rust failing test hidden
+# sabotage: exit code hard-coded ; round time missing ; etat that hides the reds ; running bench answered with code 0 ; dead bench answered RUNNING ; dead bench answered code 3 ; deployed stages hidden ; vm phases hidden ; background not started hidden ; launch without its own read command ; stale id answered ; background red hidden ; attendre without waiting ; attendre of a stale id ; queue stop hidden ; long cause cut ; Rust failing test hidden
 . "$(dirname "$0")/commun.sh"
 # 🛑 Kept result (memo_* of commun.sh, guard 108): every verdict below is a PURE function of detacher.sh (fake bench,
 # fake journals, fake assay and unit state, nothing of the machine read): same bytes = same verdict, never replayed
@@ -11,7 +11,7 @@ km=$(memo_cle "$racine/tests/banc/detacher.sh")
 if o=$(memo_lire detache "$km"); then echo "$o" | sed 's/$/ [kept: same inputs]/'; exit 0; fi
 mesurer() {
 juge() {   # juge <detacher.sh>: empty if compliant, otherwise what is wrong
-  d=$(mktemp -d); printf 'echo "ROUGE  essai rouge"; echo "ROUGE: preview VM not started: essai qemu"; echo "deployed (6999 ms: copy 1, vm_theme.sh 2: essai 5, outside-stages 3)"; echo "vm phases: lock 7 ms, frozen state reused"; echo "BENCH RED: VM"; echo "ORDER: fix"; exit "$1"\n' > "$d/faux.sh"
+  d=$(mktemp -d); printf 'echo "ROUGE  essai rouge"; echo "ROUGE: preview VM not started: essai qemu"; echo "deployed (6999 ms: copy 1, vm_theme.sh 2: essai 5, outside-stages 3)"; echo "vm phases: lock 7 ms, frozen state reused"; echo "BACKGROUND NOT STARTED: essai"; echo "BENCH RED: VM"; echo "ORDER: fix"; exit "$1"\n' > "$d/faux.sh"
   for c in 0 3; do
     BANC_SH="$d/faux.sh" sh "$1" corps "$d/j" "$c"
     tail -1 "$d/j" | grep -qx "FIN $c in [0-9][0-9]* s" || echo "fake bench exited with $c, journal (code and round time expected): $(tail -1 "$d/j")"
@@ -23,6 +23,8 @@ juge() {   # juge <detacher.sh>: empty if compliant, otherwise what is wrong
   grep -q "^deployed (6999 ms" "$d/e" || echo "etat hides the bureau's « deployed » stages"
   # 17/12/2026: vm foreground 284 s for ~15 s of routes, nothing said where the rest went.
   grep -q "^vm phases: lock 7 ms" "$d/e" || echo "etat hides the VM foreground's « vm phases » line"
+  # 23/12/2026: the background queue never left (89 routes), its refusal written in the journal and shown by nobody.
+  grep -q "^BACKGROUND NOT STARTED: essai" "$d/e" || echo "etat hides a background queue that did not start"
   # 13/12/2026: every launch read through the same `etat` = the harness refused the new bench's first read as a replay.
   # Each launch prints its OWN read command (`etat <id>`); an id that is not the last launch's is refused by name.
   grep -q 'read it with sh $0 etat $id"' "$1" || echo "lancer does not print its own read command (etat <id>)"
@@ -74,6 +76,7 @@ sed 's/^      exit 4$/      exit 3/' "$racine/tests/banc/detacher.sh" > "$t"; [ 
 sed 's/ROUGE: |//' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [VM start failure hidden]"
 sed 's/|deployed \[(\]//' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [deployed stages hidden]"
 sed 's/|vm phases: //' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [vm phases hidden]"
+sed 's/|BACKGROUND |/|/' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [background not started hidden]"
 sed 's/read it with sh \$0 etat \$id"/read it with sh $0 etat"/' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [launch without its own read command]"
 sed 's/|| \[ "\$2" = "\$dernier" \] ||/|| true ||/' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [stale id answered]"
 sed 's/grep -aq "^ROUGE  \$r " "\$JOURNAL" \&\& continue/continue/' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [background red hidden]"

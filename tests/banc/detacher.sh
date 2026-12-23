@@ -65,7 +65,7 @@ case ${1:-} in
       # Useful lines of the bench (assay writes SLOW, BENCH, ORDER; the RED routes; detacher.sh FIN). 🛑 A route red by
       # an assay finding (C28: state, contagion, mute) has NO `ROUGE  ` line: its `assay-finding:` line is its only cause
       # (14/12: ORDER named 71 and 72, etat showed nothing about them).
-      grep -aE '^(ROUGE  |ROUGE: |SLOW|BENCH |ORDER|FIN |MUTATION|INCONNU|REFUSED|UNKNOWN|VM start: |rust: build |statique: |deployed [(]|vm phases: |step .* despite the mutation|assay-finding: |RED |selection |LINE |LINES: |bench pass: |sabotage |profile |forge test of |cold static |clean rebuild: |full: |frozen copy: )' "$JOURNAL" | cut -c1-2000
+      grep -aE '^(ROUGE  |ROUGE: |SLOW|BENCH |ORDER|FIN |MUTATION|INCONNU|REFUSED|UNKNOWN|VM start: |rust: build |statique: |deployed [(]|vm phases: |step .* despite the mutation|assay-finding: |RED |BACKGROUND |selection |LINE |LINES: |bench pass: |sabotage |profile |forge test of |cold static |clean rebuild: |full: |frozen copy: )' "$JOURNAL" | cut -c1-2000
       # 🛑 A RUST red names its test (16/12/2026, pass 1797443112: « BENCH RED: rust (exit code 101) » alone, the failing
       # test unreadable without the forbidden journal): cargo's `test x ... FAILED`, `thread 'x' panicked at` with the
       # message line after it, and compile errors.

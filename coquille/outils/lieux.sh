@@ -337,9 +337,21 @@ sous_plafond_porte() {
   #    A name outside [A-Za-z0-9._-] or none (an older forge) = the former name: the build is counted whole, safe.
   _spp_unite=porte-plafond-$$
   case ${FORGE_WSL_SCOPE:-} in ''|*[!A-Za-z0-9._-]*) ;; *) _spp_unite=$FORGE_WSL_SCOPE ;; esac
-  systemd-run --scope --quiet --unit="$_spp_unite" --property="MemoryMax=${ADMIT_CEILING_MB}M" --property=MemorySwapMax=0 -- "$@"
+  # 🛑 THE KERNEL'S OWN COUNT (memory.events of the scope), read by the job's parent INSIDE the scope, before it goes
+  #    (23/12/2026: cargo killed at 3 858 MB, its scope « Deactivated successfully »: systemd saw the scope empty before
+  #    it handled the kill, Result said success, forge read an ordinary 137 and never started again with more room).
+  #    `trap : TERM`: systemd ends a scope hit by a kill, the parent still writes the count; its children, not trapped, end.
+  #    systemd's Result stays the witness when the kernel picks the parent itself. NEVER Result alone. Guard 114 plays it.
+  # 🛑 PLAFOND_SHMEM_MB = the RAM disk pages the kernel charged to THIS job (memory.stat, empty = not said): a file
+  #    rewritten in a tmpfs is new memory for the job and frees an older job's, so the disk's own growth reads 0
+  #    (23/12/2026: a build that wrote « 0 MB » killed at 1 324 MB with 2 jobs of 417). compiler.sh reports it to forge.
+  _spp_noyau=$(mktemp) PLAFOND_SHMEM_MB=
+  systemd-run --scope --quiet --unit="$_spp_unite" --property="MemoryMax=${ADMIT_CEILING_MB}M" --property=MemorySwapMax=0 -- \
+    sh -c 'trap : TERM; t=$1; shift; "$@"; c=$?; g=/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup); cat "$g/memory.events" "$g/memory.stat" > "$t"; exit $c' plafond "$_spp_noyau" "$@"
   _spp_code=$?
-  if [ "$(systemctl show -P Result "$_spp_unite.scope" 2>/dev/null)" = oom-kill ]; then
+  _spp_tues=$(awk '$1 == "oom_kill" { print $2 }' "$_spp_noyau")
+  PLAFOND_SHMEM_MB=$(awk '$1 == "shmem" { print int(($2 + 1048575) / 1048576) }' "$_spp_noyau"); rm -f "$_spp_noyau"
+  if [ "${_spp_tues:-0}" -gt 0 ] || [ "$(systemctl show -P Result "$_spp_unite.scope" 2>/dev/null)" = oom-kill ]; then
     echo "OVER ITS MEMORY CEILING: $1 killed at the $ADMIT_CEILING_MB MB the door gave it (code $CODE_PLAFOND)."; _spp_code=$CODE_PLAFOND
   fi
   # 🛑 `|| true`: after a SUCCESS the scope can already be gone, and reset-failed of an absent unit returns 1: a `set -e`

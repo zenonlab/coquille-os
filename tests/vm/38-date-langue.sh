@@ -17,9 +17,12 @@ cliquer_nom coquille-reglages "Paris (Europe)" \
   && vert "date: /etc/localtime follows ($(readlink /etc/localtime))" || ko "date: /etc/localtime « $({ readlink /etc/localtime; } 2>&1 | extrait '' 3) »"
 cliquer_nom coquille-reglages "Chercher un fuseau"; wtype "$z0"
 cliquer_nom coquille-reglages "$z0"; attendre "[ \"\$(timedatectl show -p Timezone --value)\" = $z0 ]" || ko "date: time zone not put back ($({ td Timezone; } 2>&1 | extrait '' 3))"
+journal_repere
 cliquer_nom coquille-reglages "Régler l'heure automatiquement"
 attendre "[ \"\$(timedatectl show -p NTP --value)\" != $n0 ]" && vert "date: automatic time toggled by its name ($n0 ⇒ $(td NTP))" \
   || ko "date: automatic time unchanged ($({ td NTP; } 2>&1 | extrait '' 3))"
+# The 2nd click only counts once the coquille has reread the 1st: before, it asks for the value already set.
+attendre "$J | grep -q 'settings: Automatic time changed'" || ko "date: the coquille never acknowledged the 1st toggle ($(journal_extrait 'settings' 3))"
 # The coquille's OWN acknowledgement, never timedatectl: timedated answers before the coquille handles the SetNTP reply,
 # whose reread came after « Langue suivante » and lost the pending choice (15/12, pass 1797346837, journal 15:01:20).
 journal_repere

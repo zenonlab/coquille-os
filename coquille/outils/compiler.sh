@@ -133,11 +133,18 @@ sh outils/chantier.sh graphe "$zone"
 #    `parse_report`): the biggest rustc (GNU time %M = the largest waited descendant, KiB) and the zone's growth
 #    under this build (tmpfs pages charged to the build's own ceiling). Guard 12.
 # 🛑 `rebuilt-units` = the units cargo wrote under this build (a FILE of its `.fingerprint` folder newer than the mark
-#    laid just before cargo; forge's own rule, `forge_os::rebuilt_units`). 0 lets the next build with nothing to do ask
+#    laid just before cargo; forge's own rule, `forge_os::rebuilt_units`), in EITHER of cargo's layouts: `.fingerprint/<unit>`
+#    or, since cargo 1.100, `build/<package>/<hash>/fingerprint` (23/12/2026: only the first was read, every build said
+#    « nothing », the need was never measured: 1 job on 12 cores). No record at all = said by nobody, NEVER 0. 0 lets the next build with nothing to do ask
 #    what it takes, not a whole compilation: 22/12/2026, 0 units to rebuild asked 3.6 GB, this zone was written out and
 #    read back twice in one bench (53 s for a 20 s step). Only after a success. Guard 12.
 pic=$(mktemp); depart=$(mktemp)
-refaites() { find "$zone" -path '*/.fingerprint/*' -type f -newer "$depart" 2>/dev/null | awk '{ sub(/\/[^\/]*$/, "") } !vu[$0]++ { n++ } END { print n + 0 }'; }
+# What this build put on the zone's RAM disk, UNDER ITS CEILING: its restore plus the pages the kernel charged to cargo
+# (PLAFOND_SHMEM_MB, lieux.sh); where no scope says it (native: the zone's own growth). NEVER the growth alone.
+# A SUCCESS leaves the restore out: the zone is full now, the next build does not load it again (23/12/2026: « 4 218 MB
+# written » for 680 of cargo, the next build would have set aside every free page and kept ONE job). Guard 12.
+ecrit_mb() { r=$recharge; [ "$code" -ne 0 ] || r=0; if [ -n "${PLAFOND_SHMEM_MB:-}" ]; then echo $((r + PLAFOND_SHMEM_MB)); else e=$((apres - avant - recharge + r)); echo $((e > 0 ? e : 0)); fi; }
+refaites() { find "$zone" \( -path '*/.fingerprint/*' -o -path '*/build/*/*/fingerprint/*' \) -type f \( -newer "$depart" -printf 'N %h\n' -o -printf 'O %h\n' \) 2>/dev/null | awk '/^N/ && !vu[$0]++ { n++ } END { if (NR) print n + 0 }'; }
 # shellcheck disable=SC2086 # the cargo command is split into words, on purpose (like $Commande.Split(' ') of compiler.ps1)
 sous_plafond_porte env "$@" /usr/bin/time -q -f %M -o "$pic" cargo $commande
 code=$?
@@ -154,7 +161,7 @@ sh outils/chantier.sh evincer
 #    build can write there. forge bounds the next admission's disk by it (forge_decide::bounded_by_disk): without it
 #    a `cargo test` right after a full build asked the 2 644 MB biggest growth again for a zone with 2 543 MB left
 #    (09/12/2026). `ram-disk-mb` counts the restore too: it lived under the same ceiling. Guard 12.
-if [ "$code" -eq 0 ] || [ "$code" -eq "$CODE_PLAFOND" ]; then rapporter "$pic_mb" "$(( apres > avant ? apres - avant : 0 ))" "$unites"; fi
+if [ "$code" -eq 0 ] || [ "$code" -eq "$CODE_PLAFOND" ]; then rapporter "$pic_mb" "$(ecrit_mb)" "$unites"; fi
 plafond=$(sed -n 's/.*"plafond_mio"[^0-9]*\([0-9]*\).*/\1/p' outils/chantier.json)
 taille=$(sh outils/chantier.sh taille)
 echo "build zone: $taille MiB (ceiling $plafond)"

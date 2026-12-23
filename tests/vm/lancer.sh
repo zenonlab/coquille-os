@@ -166,6 +166,9 @@ jouer() {   # jouer <route> <ceiling>: live output, code of the route (124 = cut
   [ $_c -eq 124 ] && echo "ROUGE  $1 cut: no end after $(($2 + 30)) s (VM frozen or unbounded wait)"
   return $_c
 }
+# 🛑 A shell error in a route (tool missing, unbound variable) = a step NOT played: never green (23/12/2026, GitHub run
+# 51197720096: 34 green while `mkfs.vfat: command not found`). A job notice (`line 3:  4567 Killed`) is not one. Guard 198.
+erreur_shell() { grep -m1 -E '^(bash|sh|dash): (ligne |line )?[0-9]+ ?: [^0-9 ]' "$1"; }
 _d=$(mktemp -d)
 # essai <copy> <route> <ceiling>: ONE try on a fresh copy, then its state judged by assay ON THAT COPY (a declared repair
 # acts on it), its counters fetched, the copy thrown away. Sets c (code), ms, cb (code of assay between).
@@ -180,6 +183,7 @@ essai() {
   echo "$_o" | sed -n 's/^clone parts: //p' >> "$_d/$2.parts"
   s=$(date +%s%N); jouer "$2" "$3" > "$_d/$2.essai" 2>&1; c=$?; ms=$(( ($(date +%s%N) - s) / 1000000 ))
   cat "$_d/$2.essai"
+  if [ $c -eq 0 ] && _e=$(erreur_shell "$_d/$2.essai"); then c=1; echo "ROUGE  $2: a step of the route did not run: $_e"; fi
   # The state it left, judged (and repaired) by assay: OUTSIDE the route's time, never charged to its ceiling.
   _k=$(date +%s%N)
   { flock -w "$ATTENTE_MAX_S" 7 || abandon_verrou "assay judge"

@@ -67,17 +67,33 @@ t=$(mktemp); sed 's/ram-disk-mb/disk/' "$c" > "$t"
 sed 's/df -Pm "\$zone"/du -sm "$zone"/' "$c" > "$t"
 [ -n "$(rapport "$t")" ] && ok "forge report guard seen red on du" || ko "forge report guard BLIND to du"; rm -f "$t"
 # 22/12/2026: 0 units to rebuild, and forge asked a whole compilation's 3.6 GB: compiler.sh COUNTS what cargo wrote,
-# `refaites` EXECUTED on a small zone: a unit whose FILE is newer than the mark counts once, an old one never.
+# `refaites` EXECUTED on a small zone: a unit whose FILE is newer than the mark counts once, an old one never, in both of
+# cargo's layouts (23/12/2026: cargo 1.100 moved its records, every build said 0); a zone with no record says nothing.
 unites_dites() { l=$(grep '^refaites() {' "$1"); [ -n "$l" ] || { echo "refaites gone from compiler.sh"; return; }
-  z=$(mktemp -d); mkdir -p "$z/debug/.fingerprint/a-1" "$z/debug/.fingerprint/b-2" "$z/debug/deps"
+  z=$(mktemp -d); mkdir -p "$z/debug/deps"; touch "$z/mark"; vide=$(zone=$z depart=$z/mark sh -c "$l"'; refaites')
+  mkdir -p "$z/debug/.fingerprint/a-1" "$z/debug/.fingerprint/b-2" "$z/debug/build/c/3/fingerprint" "$z/debug/build/c/4/fingerprint"
+  touch -d '1 hour ago' "$z/debug/build/c/3/fingerprint/x" "$z/debug/build/c/4/fingerprint/x"
   touch -d '1 hour ago' "$z/debug/.fingerprint/a-1/x" "$z/debug/.fingerprint/b-2/x"; touch -d '1 minute ago' "$z/mark"
   n0=$(zone=$z depart=$z/mark sh -c "$l"'; refaites'); touch "$z/debug/.fingerprint/a-1/x" "$z/debug/.fingerprint/a-1/y" "$z/debug/deps/lib"
-  n1=$(zone=$z depart=$z/mark sh -c "$l"'; refaites'); rm -rf "$z"
-  [ "$n0/$n1" = 0/1 ] || echo "compiler.sh counts $n0/$n1 rebuilt units, expected 0/1"
+  n1=$(zone=$z depart=$z/mark sh -c "$l"'; refaites')
+  touch "$z/debug/build/c/3/fingerprint/x" "$z/debug/build/c/3/fingerprint/y"; n2=$(zone=$z depart=$z/mark sh -c "$l"'; refaites'); rm -rf "$z"
+  [ "$n0/$n1/$n2/$vide" = 0/1/2/ ] || echo "compiler.sh counts $n0/$n1/$n2/$vide rebuilt units, expected 0/1/2/ (none said without a record)"
   avant "$1" 'depart=[$][(]mktemp[)]' 'unites=[$][(]refaites[)]' || echo "compiler.sh counts its units without a mark laid before cargo"; }
+# 23/12/2026: what a build writes to the zone is what the kernel charged to it, `ecrit_mb` EXECUTED: charged pages when
+# the scope says them, the zone's growth otherwise; the restore counted when stopped at the ceiling, never on a success.
+ecrit_dit() { l=$(grep '^ecrit_mb() {' "$1"); [ -n "$l" ] || { echo "ecrit_mb gone from compiler.sh"; return; }
+  e=$(sh -c "$l"'; recharge=10 avant=500 apres=510 code=12 PLAFOND_SHMEM_MB=300; ecrit_mb; code=0; ecrit_mb; PLAFOND_SHMEM_MB=; ecrit_mb; apres=540; ecrit_mb; code=12; ecrit_mb' | tr '\n' ' ')
+  [ "$e" = "310 300 0 30 40 " ] && grep -q '^[^#]*rapporter "$pic_mb" "$(ecrit_mb)"' "$1" || echo "compiler.sh reports a disk of « $e », expected « 310 300 0 30 40 »"; }
+d=$(ecrit_dit "$c"); [ -z "$d" ] && ok "coquille: compiler.sh reports the RAM disk pages charged to its build" || ko "coquille: $d"
+t=$(mktemp); sed 's/if \[ -n "\${PLAFOND_SHMEM_MB:-}" \]/if false/' "$c" > "$t"
+[ -n "$(ecrit_dit "$t")" ] && ok "written disk guard seen red on the zone's growth alone" || ko "written disk guard BLIND"
+sed 's/; \[ "\$code" -ne 0 \] || r=0;/;/' "$c" > "$t"
+[ -n "$(ecrit_dit "$t")" ] && ok "written disk guard seen red on a restore counted as written" || ko "written disk guard BLIND to a counted restore"; rm -f "$t"
 d=$(unites_dites "$c"); [ -z "$d" ] && ok "coquille: compiler.sh says how many units it rebuilt" || ko "coquille: $d"
 t=$(mktemp); sed 's/ -newer "\$depart"//' "$c" > "$t"
-unites_dites "$t" | grep -q 'expected 0/1' && ok "rebuilt units guard seen red on a count of every unit" || ko "rebuilt units guard BLIND"; rm -f "$t"
+unites_dites "$t" | grep -q 'expected 0/1' && ok "rebuilt units guard seen red on a count of every unit" || ko "rebuilt units guard BLIND"
+sed "s| -o -path '[*]/build/[*]/[*]/fingerprint/[*]'||" "$c" > "$t"
+unites_dites "$t" | grep -q 'expected 0/1' && ok "rebuilt units guard seen red on cargo's new layout unread" || ko "rebuilt units guard BLIND to cargo's new layout"; rm -f "$t"
 # Zone on a disk file (Windows): direct access (otherwise double cache), no lazy initialisation (otherwise ext4
 # fills R: with zeros in the background), and the place comes from lieux.sh (OS: empty = tmpfs).
 zone_image() { s=$(grep -v '^[[:space:]]*#' "$1")

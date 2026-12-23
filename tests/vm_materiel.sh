@@ -5,6 +5,7 @@
 # only uses networkmanager and bluez (already in paquets.txt).
 #  - ydotool: real keys and real pointer (wtype does not trigger Hyprland's shortcuts, measured on 28/11).
 #  - hostapd + iw + dnsmasq: WPA2 test access point on a radio simulated by the kernel (mac80211_hwsim).
+#  - dosfstools: the FAT image of the simulated USB stick (routes 14, 34).
 #  - dhcpcd: DHCP client of the simulated phone of connection sharing (route 65).
 #  - python-dbus: the simulated phone of route 91 HOLDS its Bluetooth network server (BlueZ NetworkServer1.Register lives as
 #    long as the D-Bus connection that called it, BlueZ network-api; busctl would drop it at once).
@@ -14,7 +15,7 @@
 # Space: only the btvirt binary stays (~1 MB, ~/.cache/vm-essai); the sources are erased after the compilation.
 set -e
 echo arch | sudo -S true 2>/dev/null
-sudo -n pacman -S --noconfirm --needed ydotool hostapd iw dnsmasq dhcpcd tigervnc gcc make pkgconf python-dbus >/tmp/materiel-pacman.txt 2>&1 \
+sudo -n pacman -S --noconfirm --needed ydotool hostapd iw dnsmasq dhcpcd dosfstools tigervnc gcc make pkgconf python-dbus >/tmp/materiel-pacman.txt 2>&1 \
   || { tail -n 8 /tmp/materiel-pacman.txt; echo "ROUGE: test tools not installed (pacman)"; exit 1; }
 
 # NetworkManager manages the ONLY simulated client radio (wlan0). 🛑 eth0 stays with systemd-networkd: managed by NetworkManager,

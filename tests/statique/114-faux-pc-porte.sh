@@ -8,7 +8,7 @@
 #  3. installer-trouver.sh runs installer.sh ONLY under sous_plafond_porte (systemd scope MemoryMax = ADMIT_CEILING_MB
 #     inside WSL, where Windows' job never reaches; no ceiling = refused).
 # couvre: outils/installer-linux.ps1 outils/essai-faux-pc.ps1 outils/installer-trouver.sh coquille/outils/lieux.sh
-# sabotage: the scope not named to the door, the refusal removed, the door launched without --beside, the door asked before rendre-cache.sh, installer.sh started outside the ceiling, the ceiling cleanup without || true (live)
+# sabotage: the scope not named to the door, the refusal removed, the door launched without --beside, the door asked before rendre-cache.sh, installer.sh started outside the ceiling, the ceiling cleanup without || true (live), a kill at the ceiling read from systemd's Result alone (live)
 . "$(dirname "$0")/commun.sh"
 juge() {
   i=$(awk '/File Backed Virtual/ && /ADMIT_CEILING_MB/ && /Refus/ && !/^[[:space:]]*#/' "$1/outils/installer-linux.ps1")
@@ -47,6 +47,16 @@ if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ] && [ "$(id -u)"
   sed '/reset-failed "\$_spp_unite\.scope"/s/ || true$//' "$racine/coquille/outils/lieux.sh" > "$t/lieux-sab.sh"
   # Applied = the copy differs (no cmp: diffutils is not in the checks' environment, the test was always « applied »).
   [ "$(cat "$racine/coquille/outils/lieux.sh")" != "$(cat "$t/lieux-sab.sh")" ] && [ "$(vivant "$t/lieux-sab.sh")" != after ] && ok "live ceiling guard seen red on the cleanup without || true" || ko "live ceiling guard BLIND (or sabotage not applied)"
+  # 5. LIVE (23/12/2026): a job killed at the ceiling is said so (CODE_PLAFOND) even when systemd's Result says success
+  #    (its race, forced here): the kernel's own count decides. A job that fails by itself keeps its code.
+  tue() { sh -c '. "$1"; ADMIT_CEILING_MB=40; systemctl() { [ "$1" = show ] && { echo success; return; }; command systemctl "$@"; }
+    sous_plafond_porte awk "BEGIN { s = 1111111111; while (length(s) < 300000000) s = s s }" > /dev/null 2>&1; a=$?; sous_plafond_porte sh -c "exit 7"; echo "$((a == CODE_PLAFOND)) $?"' _ "$1" 2>/dev/null; }
+  [ "$(tue "$racine/coquille/outils/lieux.sh")" = "1 7" ] && ok "a job killed at the ceiling is named so by the kernel's count (played live)" || ko "a job killed at the ceiling reads as an ordinary failure: $(tue "$racine/coquille/outils/lieux.sh")"
+  # 6. LIVE: the RAM disk pages a job wrote are given to its caller, a REWRITTEN file counted (its growth reads 0).
+  ecrit() { sh -c '. "$1"; f=/dev/shm/essai-shmem-$$; head -c 30M /dev/zero > "$f"; ADMIT_CEILING_MB=200; sous_plafond_porte sh -c "head -c 30M /dev/zero > $f"; rm -f "$f"; echo "$PLAFOND_SHMEM_MB"' _ "$1" 2>/dev/null; }
+  [ "$(ecrit "$racine/coquille/outils/lieux.sh")" = 30 ] && ok "sous_plafond_porte says the RAM disk its job wrote (played live)" || ko "RAM disk written by a job unsaid: « $(ecrit "$racine/coquille/outils/lieux.sh") » MB for 30"
+  sed 's/\[ "\${_spp_tues:-0}" -gt 0 \] || //' "$racine/coquille/outils/lieux.sh" > "$t/lieux-sab.sh"
+  [ "$(tue "$t/lieux-sab.sh")" = "0 7" ] && ok "live kill guard seen red on systemd's Result alone" || ko "live kill guard BLIND (or sabotage not applied)"
 fi
 rm -rf "$t"
 exit $rouge

@@ -100,7 +100,6 @@ grep -q '^fr_FR.UTF-8' /etc/locale.gen || { echo arch | sudo -S sh -c "echo 'fr_
 # Hyprland itself reads it at its next start (the bench reboots the VM every 2 h 30).
 [ "$(cat /etc/locale.conf 2>/dev/null)" = "LANG=fr_FR.UTF-8" ] || {
   echo arch | sudo -S sh -c 'echo LANG=fr_FR.UTF-8 > /etc/locale.conf'; systemctl --user set-environment LANG=fr_FR.UTF-8; }
-echo arch | sudo -S systemctl enable --now bluetooth >/dev/null 2>&1 || true
 # Sound: PipeWire sockets enabled by the package but not started in the ALREADY open session (measured 28/11); a real login starts them by itself.
 systemctl --user start pipewire.socket pipewire-pulse.socket
 # 🛑 VM ONLY (no sound card in arch-apercu): a PipeWire « null » output (documented module
