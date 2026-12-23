@@ -10,7 +10,7 @@ ici=$(cd "$(dirname "$0")" && pwd); . "$ici/coquille/outils/lieux.sh"; src=$ici
 #    assay.conf, forge.conf, stack.conf and publication-privee.txt, added later: a bench setting touched = the desktop
 #    installed again, 6.2 s, bench RED). Guard 17 judges both ways: copied and read by nobody, read and not copied = RED.
 COPIES_RACINE='hypr*.lua hypr*.conf mpv*.conf qt6ct*.conf *.ini *.css paquets.txt emojis-*.txt *.list *.xml *.svg gtk3.sh poser-bureau.sh fond.sh fond-livre.jpg'
-COPIES_AUTRES='tests/donnees/fond-anime.gif tests/donnees/phrase-dictee.wav tests/donnees/faux-ia.py coquille/outils/lieux.sh coquille/depot-local.sh outils/coquille-depot.asc tests/vm/initcpio-si-change.sh'
+COPIES_AUTRES='tests/donnees/fond-anime.gif tests/donnees/phrase-dictee.wav tests/donnees/faux-ia.py tests/donnees/paquets-essai.txt coquille/outils/lieux.sh coquille/depot-local.sh outils/coquille-depot.asc tests/vm/initcpio-si-change.sh'
 # Never copied, but they decide what is placed (this script, the installer played in the VM, the pacman block).
 COPIES_LOGIQUE='vm_copier_theme.sh vm_theme.sh outils/depot-paquets.sh'
 set -f

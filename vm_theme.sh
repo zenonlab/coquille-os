@@ -50,6 +50,27 @@ until pacman_s; do
   for f in $_f; do reprendre "$f"; done
 done
 poste paquets
+# The packages the VM routes install (tests/donnees/paquets-essai.txt, the only list), placed HERE with retries, never
+# fetched by a route: on 23/12/2026 (GitHub run 51283704887) one failed fetch of the archive made route 41 red for the
+# OS. `.liste` holds what is placed: same archive and same list = nothing asked, nothing read. Guard 149 EXECUTES this.
+_res=/var/lib/banc-paquets
+_voulu="$ARCHIVE $(grep -v '^#' $T/paquets-essai.txt | tr '\n' ' ')"
+essai_pris() {   # essai_pris <name|URL>: in the reserve, or its failure in /tmp/vm-theme-essai.txt
+  case $1 in
+    http*) [ -f "$_res/${1##*/}" ] || { curl -sSf --connect-timeout 10 -o /tmp/essai-paquet "$1" 2>/tmp/vm-theme-essai.txt && echo arch | sudo -S mv /tmp/essai-paquet "$_res/${1##*/}"; } ;;
+    *) echo arch | sudo -S pacman -Sw --noconfirm --cachedir "$_res" "$1" >/tmp/vm-theme-essai.txt 2>&1 ;;
+  esac
+}
+[ "$(cat "$_res/.liste" 2>/dev/null)" = "$_voulu" ] || {
+  echo arch | sudo -S mkdir -p "$_res"
+  for p in $(grep -v '^#' $T/paquets-essai.txt); do
+    _n=1; until essai_pris "$p"; do
+      _n=$((_n + 1)); [ "$_n" -le 5 ] || { echo "ERROR: test package $p not fetched in 5 tries: $(tail -n 1 /tmp/vm-theme-essai.txt)"; exit 1; }
+    done
+  done
+  echo "$_voulu" > /tmp/essai-liste; echo arch | sudo -S mv /tmp/essai-liste "$_res/.liste"
+}
+poste reserve
 # Packages REPLACED by the coquille (« -package » lines of paquets.txt): uninstalled if present (mako installed = the
 # coquille leaves the notification server to mako; a 2nd bar, a 2nd dock).
 # ⚠️ `; true` MANDATORY: pacman -Qq of a missing package returns 1, and under `set -e` the assignment stopped the script

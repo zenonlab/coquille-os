@@ -183,13 +183,16 @@ _d=$(mktemp -d)
 # 🛑 `assay between` runs under ONE lock for all copies (one state file): the frozen VM's probe is the state
 # BEFORE every route (`between vm -`), then the route's probe is judged against it.
 essai() {
-  p=$2; _k=$(date +%s%N)
+  p=$2; _k=$(date +%s%N); [ -z "$_pre" ] || { wait "$_pre"; _pre=""; }
   # Bounded: the door may hold a copy ATTENTE_MAX_S, a copy that takes longer never comes (22/12/2026). Guard 162 rule 13.
   _o=$(timeout $((ATTENTE_MAX_S + 60)) sh "$gel" cloner "$1"); c=$?; kms=$(( kms + $(_ms "$_k") ))
   if [ $c -ne 0 ]; then echo "$_o"; echo "INCONNU  $2: copy $1 of the frozen VM not started (code $c; 124 = nothing after $((ATTENTE_MAX_S + 60)) s)"; c=3; ms=0; cb=0; return; fi
   export VM_SSH_CONF; VM_SSH_CONF=$(echo "$_o" | tail -n 1)
   echo "$_o" | sed -n 's/^clone parts: //p' >> "$_d/$2.parts"
   s=$(date +%s%N); jouer "$2" "$3" > "$_d/$2.essai" 2>&1; c=$?; ms=$(( ($(date +%s%N) - s) / 1000000 ))
+  # The next route's copy loads while this one is judged and thrown away, paused (vm_instantane.sh avancer: only if there
+  # is room). 🛑 NEVER beside a route that plays (23/12/2026, measured): the playing copy froze 2 to 3 s. Guard 208.
+  if [ "$(cat "$_d/i")" -lt "$(wc -l < "$_d/liste")" ]; then sh "$gel" avancer "$_c2" > "$_d/avance.$_c2" 2>&1 & _pre=$!; fi
   creux "$_d/$2.essai" "$2" "$c"; c=$?
   cat "$_d/$2.essai"
   # The state it left, judged (and repaired) by assay: OUTSIDE the route's time, never charged to its ceiling.
@@ -209,25 +212,30 @@ _jeter() { _k=$(date +%s%N); sh "$gel" jeter "$1"; tms=$(( tms + $(_ms "$_k") ))
 attente_copies() { sed -n 's/.*ms, waited \([0-9][0-9]*\) ms).*/\1/p' "$1" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
 # A copy takes the next route of the list (the order asked: assay puts the shortest and the reds first).
 prendre() { ( flock -w "$ATTENTE_MAX_S" 8 || abandon_verrou "route list"; k=$(cat "$_d/i"); echo $((k + 1)) > "$_d/i"; sed -n "$((k + 1))p" "$_d/liste" ) 8>"$_d/i.lock"; }
-copie() {   # copie <n>: copy slot n plays routes until the list is empty; each route's output and result in $_d
+copie() {   # copie <n>: lane n plays routes until the list is empty; each route's output and result in $_d
+  # Two copy numbers per lane, taken in turn: the one that plays (_c1), the one started ahead for the next route (_c2).
+  _c1=$1; _c2=$(($1 + _n)); _pre=""
   while p=$(prendre) && [ -n "$p" ]; do
     plafond=$(sed -n 's/^# plafond: *\([0-9]*\).*/\1/p' "$ici/$p.sh"); etat=""; kms=0; jms=0; tms=0
     # The kernel journal is read on the copy BEFORE it is thrown away.
-    { echo "-- $p"; essai "$1" "$p" "$plafond"; gele=""
+    { echo "-- $p"; essai "$_c1" "$p" "$plafond"; gele=""
       if fige "$c" "$ms" "$((plafond * 1000))"; then gele=1; fi
-      disque=$(du -m "/dev/shm/arch-copie-$1.qcow2" 2>/dev/null | cut -f1)
-      _jeter "$1"
+      disque=$(du -m "/dev/shm/arch-copie-$_c1.qcow2" 2>/dev/null | cut -f1)
+      _jeter "$_c1"
       if [ -n "$gele" ]; then
         echo "INCONNU  $p: the VM froze during the route (soft lockup in the kernel journal): replayed once on a fresh copy"
-        echo "-- $p (2nd try)"; essai "$1" "$p" "$plafond"
+        echo "-- $p (2nd try)"; essai "$_c1" "$p" "$plafond"
         if fige "$c" "$ms" "$((plafond * 1000))"; then c=0; etat=INCONNU; fi
-        _jeter "$1"
+        _jeter "$_c1"
       fi
       [ $c -eq 3 ] && { c=0; etat=INCONNU; }
-      echo "copy $1 for $p: clone $kms ms, judge $jms ms, throw $tms ms, overlay ${disque:-?} MB"
+      echo "copy $_c1 for $p: clone $kms ms, judge $jms ms, throw $tms ms, overlay ${disque:-?} MB"
     } > "$_d/$p.out" 2>&1
     echo "$c $ms $cb ${etat:--} $kms $jms $tms" > "$_d/$p.fin"
+    _c=$_c1; _c1=$_c2; _c2=$_c
   done
+  # Another lane took the route this one had a copy ready for: thrown away.
+  [ -z "$_pre" ] || { wait "$_pre"; sh "$gel" jeter "$_c1"; }
 }
 rouge=0; inconnu=0; bilan=""; saute=""
 : > "$_d/liste"; echo 0 > "$_d/i"
@@ -235,7 +243,7 @@ for p in "$@"; do [ -f "$ici/$p.sh" ] && echo "$p" >> "$_d/liste"; done
 # Copies at once = assay's (`assay lane count`, C35): the lanes asked by ASSAY_LANES ALONE (the pass plans in wall time
 # on them, guard 162), at least 1, never more than the routes.
 _n=$(assay lane count "${ASSAY_LANES:-1}" "$(wc -l < "$_d/liste")") || { echo "ROUGE (VM): copies not counted by assay lane: $_n"; rm -rf "$_d"; exit 1; }
-trap 's=$?; kill $(jobs -p) 2>/dev/null; i=1; while [ $i -le $_n ]; do sh "$gel" jeter $i; i=$((i + 1)); done; rm -rf "$_d"; exit $s' EXIT
+trap 's=$?; kill $(jobs -p) 2>/dev/null; i=1; while [ $i -le $((2 * _n)) ]; do sh "$gel" jeter $i; i=$((i + 1)); done; rm -rf "$_d"; exit $s' EXIT
 i=1; while [ $i -le "$_n" ]; do copie $i & i=$((i + 1)); done
 for p in "$@"; do
   f="$ici/$p.sh"

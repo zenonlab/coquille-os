@@ -256,7 +256,9 @@ fi
 #    would otherwise be released as idle the moment the VM waits for room: admit DESIGN.md section 12).
 #  - <cores> = the processors the job keeps busy (a VM's -smp: the caller writes ONE variable in both places). The
 #    same door counts them (admit DESIGN.md section 10, `--cores`): rank 0 waits while jobs as important hold them.
-#    🛑 Required, a whole number ≥ 1 (guard 98): an undeclared job is counted as no core at all.
+#    🛑 Required, a whole number (guard 98). 0 = it keeps NO core busy (a declaration, a request for memory alone):
+#    the door is then asked no core. 23/12/2026: the declaration « fake PC user » held 1 core of 12 for the life of
+#    the chain whose trial VM asks all 12: the two could never fit, 600 s waited, chain RED before its first check.
 #  - PORTE_RANG = the job's rank at the door (admit `--priority`): 0 background (default: the background queue, a
 #    trial VM by hand), 2 = what is AWAITED (the foreground bench: detacher.sh `corps` sets it for its whole pass).
 #    18/12/2026: a copy of the foreground bench, rank 0, waited 2 899 ms behind rank-1 fleet builds (09-volume 5 319
@@ -266,6 +268,15 @@ fi
 # names a file (`wait|done <id> <unix ms>`, FROZEN format, admit_decide::wait_line): closed waits added up, open ones
 # up to now. THE ONE copy (tout-verifier.sh's timed builds, vm_instantane.sh's copies; guard 179 executes it).
 porte_ms() { awk -v now="$(date +%s%3N)" '$1=="wait"{o[$2]=$3} $1=="done"&&($2 in o){t+=$3-o[$2]; delete o[$2]} END{for(i in o)t+=now-o[i]; print t+0}' "$1" 2>/dev/null || echo 0; }
+# place_porte: « <MB> <cores> » the memory door has to spare NOW, read from `admit status`: memory left, minus the floor,
+# minus what each job may still take; usable cores minus the cores held. Unreadable = code 1, never a number. For a
+# job that is only a head start (vm_instantane.sh avancer): it asks FIRST and does without, so it never waits at the door
+# nor makes a running job give way. Guard 208 plays it.
+place_porte() {
+  "$(porte_memoire)" status 2>/dev/null | tr -d '\r' | awk '/^memory left [0-9]+ MB, floor [0-9]+ MB/ { m = $3 - $6; ok++ }
+    / may still take [0-9]+ MB$/ { m -= $(NF - 1) } /^cores: [0-9]+ usable/ { c = $2; ok++ } /^  .*\) cores [0-9]+$/ { c -= $NF }
+    END { if (ok < 2) exit 1; print m, c }'
+}
 # garder_programme <zone>: the programme just built (and cargo's input list) copied OUT of the build zone, dates kept.
 # 🛑 Called by compiler.sh (COQUILLE_GARDER) while it HOLDS the zone. 23/12/2026 (pass 1797981653): the VM's start asked
 # for room, the door had the zone given back, and the programme built 15 s earlier was gone before its placement:
@@ -328,10 +339,11 @@ place_hote() {
 }
 lancer_par_porte() {
   _lpp_unite=$1 _lpp_nom=$2 _lpp_max=$3 _lpp_coeurs=$4 _lpp_rang=${PORTE_RANG:-0}; shift 4
-  case $_lpp_coeurs in ''|*[!0-9]*|0) echo "ROUGE: $_lpp_nom: no core count for the door (« $_lpp_coeurs »): not started"; return 1;; esac
+  case $_lpp_coeurs in ''|*[!0-9]*) echo "ROUGE: $_lpp_nom: no core count for the door (« $_lpp_coeurs »): not started"; return 1;; esac
   case $_lpp_rang in 0|1|2) ;; *) echo "ROUGE: $_lpp_nom: rank « $_lpp_rang » unknown to the door (PORTE_RANG = 0, 1 or 2): not started"; return 1;; esac
   # PORTE_CEDE=1: the job YIELDS (stopped when a higher rank waits, started again by admit): a build's shape.
   case ${PORTE_CEDE:-} in ''|1) ;; *) echo "ROUGE: $_lpp_nom: PORTE_CEDE « $PORTE_CEDE » (empty or 1): not started"; return 1;; esac
+  _lpp_cpu="--cores $_lpp_coeurs"; [ "$_lpp_coeurs" -gt 0 ] || _lpp_cpu=
   _lpp_porte=$(porte_memoire)
   [ -n "$_lpp_porte" ] && [ -x "$_lpp_porte" ] || { echo "ROUGE: memory door (admit) missing at ${_lpp_porte:-?}: $_lpp_nom not started"; return 1; }
   alleger_memoire_hote 2>/dev/null || true
@@ -345,11 +357,18 @@ lancer_par_porte() {
   _lpp_rapport=${PORTE_RAPPORT:-${ADMIT_WAIT_REPORT:-}}
   _lpp_env=; [ -z "$_lpp_rapport" ] || _lpp_env="--setenv=ADMIT_WAIT_REPORT=$_lpp_rapport"
   [ -z "$_lpp_env" ] || [ "$ATELIER" != wsl ] || _lpp_env="$_lpp_env --setenv=WSLENV=ADMIT_WAIT_REPORT/p"
-  # shellcheck disable=SC2086 # _lpp_env is a word list on purpose (empty without a report)
+  # shellcheck disable=SC2086 # _lpp_env and _lpp_cpu are word lists on purpose (empty: no report, no core kept busy)
   systemd-run --quiet --collect --unit="$_lpp_unite" --description="$_lpp_nom" --working-directory=/ $_lpp_env \
-    "$_lpp_porte" run --name "$_lpp_nom" --max "$_lpp_max" --cores "$_lpp_coeurs" --priority "$_lpp_rang" --no-window $(unite_porte "$_lpp_unite") \
+    "$_lpp_porte" run --name "$_lpp_nom" --max "$_lpp_max" $_lpp_cpu --priority "$_lpp_rang" --no-window $(unite_porte "$_lpp_unite") \
     ${PORTE_BESOIN:+--needs "$PORTE_BESOIN"} ${PORTE_CEDE:+--yields} \
     -- $(hote_linux "$_lpp_unite") "$@"
+}
+# declarer_besoin <unit> <name> <needed job>: THE ONE way a script says to the door « I use this job until I end »
+# (admit `--needs`: the door tells a used job from an abandoned one by that fact, never by an exemption). The
+# declaration ends with the calling script, killed included (`tail --pid=$$`), and WORKS on nothing: 0 core (above),
+# 512 MB = the smallest measured ceiling under which WSL's interop still starts. Guard 98 refuses another copy.
+declarer_besoin() {
+  PORTE_BESOIN=$3 lancer_par_porte "$1" "$2" 512 0 tail --pid=$$ -f /dev/null
 }
 # bail_porte <unit> <name> <MB> <release command...>: memory held OUTSIDE any process (a tmpfs zone) declared to the
 # door as a LEASE (admit DESIGN.md section 12, `admit hold --stops-when-idle`), THE ONE copy (guard 12). Operator,

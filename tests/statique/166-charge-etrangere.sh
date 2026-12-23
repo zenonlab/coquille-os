@@ -20,8 +20,9 @@ juge() {   # juge <charge.sh>: names every case that differs; empty = compliant
   CHARGE_PORTE="$t/absente" sh "$1" > /dev/null 2>&1; [ $? = 2 ] || echo "a missing door excused something"
   CHARGE_PORTE="$t/echec" sh "$1" > /dev/null 2>&1; [ $? = 2 ] || echo "a failing door excused something"
   CHARGE_PORTE="$t/casse" sh "$1" > /dev/null 2>&1; [ $? = 2 ] || echo "an unreadable ledger line was ignored"
+  # (« $2 » = declarer_besoin handing its caller's name on: every caller is read here by its own name.)
   # Every name lancer_par_porte is given in the repository is known to charge.sh (the line « bench VM » of lieux.sh too).
-  git -C "$racine" grep -h -o 'lancer_par_porte [^ ]* "[^"]*"' -- '*.sh' ':!tests/statique/*' | sed 's/.*"\(.*\)"/\1/' | sort -u | while IFS= read -r n; do
+  git -C "$racine" grep -h -o -E '(lancer_par_porte|declarer_besoin) [^ ]* "[^"]*"' -- '*.sh' ':!tests/statique/*' | sed 's/.*"\(.*\)"/\1/' | grep -vxF '$2' | sort -u | while IFS= read -r n; do
     grep -qF "\"$n\"" "$1" || grep -qF "« $n »" "$1" || echo "job « $n » of the repository unknown to charge.sh (excluded or named foreign)"
   done
 }

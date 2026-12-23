@@ -6,11 +6,11 @@
 # sandbox (Landlock, measured on 30/11): the route would break the tool it tests.
 # Annuler ⇒ nothing installed, no snapshot; « arch » ⇒ installed, pair of before/after snapshots taken by
 # snap-pac, list back to zero.
-ANCIEN=https://archive.archlinux.org/packages/f/ffmpegthumbnailer/ffmpegthumbnailer-2.3.0-2-x86_64.pkg.tar.zst
+ANCIEN=ffmpegthumbnailer-2.3.0-2-x86_64.pkg.tar.zst
 version() { pacman -Q ffmpegthumbnailer | cut -d' ' -f2; }
-# Both versions from the route reserve (paquet_reserve): no download once the VM disk has them (guard 149).
+# Both versions from the route reserve (placed by the bureau step): no download during the route (guard 149).
 paquet_reserve ffmpegthumbnailer "$ANCIEN" || ko "updates: ffmpegthumbnailer not put in the route reserve"
-sudo -n pacman -U --noconfirm "$_RESERVE/${ANCIEN##*/}" >/dev/null 2>&1
+sudo -n pacman -U --noconfirm "$_RESERVE/$ANCIEN" >/dev/null 2>&1
 [ "$(version)" = 2.3.0-2 ] || ko "updates: downgrade of ffmpegthumbnailer impossible ($({ version; } 2>&1 | extrait '' 3))"
 # NO network for the databases: checkupdates and pacman -Syu sync core/extra from a local frozen copy (guard 149).
 archive_locale on || ko "updates: local copy of the frozen databases not set (archive_locale)"

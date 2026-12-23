@@ -5,6 +5,7 @@
 #   sh vm_instantane.sh figer        the running VM (prepared, probed) is saved to RAM ($VM_ETAT) then stopped
 #   sh vm_instantane.sh valide       code 0 = a frozen state exists and the VM has not written its disk since
 #   sh vm_instantane.sh cloner <n>   copy n started from the frozen state on its own overlay; prints its ssh config
+#   sh vm_instantane.sh avancer <n>  copy n started ahead, left PAUSED for the next `cloner <n>`, only if there is room for it
 #   sh vm_instantane.sh jeter <n>    copy n stopped, its overlay and files removed
 #   sh vm_instantane.sh jeter-toutes every live copy thrown away (vm_arreter.sh: the VM's memory given back WHOLE)
 #   sh vm_instantane.sh maitre       the VM itself comes back from the frozen state (vm_demarrer.sh), state consumed
@@ -50,6 +51,33 @@ reprendre() {
 #    and vm_qemu's own text (lieux.sh), written beside it by figer; `valide` forgets a state of another machine (cold
 #    start), never hands it to QEMU. Guard 162.
 machine() { { echo "$VM_COEURS $VM_PLACE_MB"; sed -n '/^vm_qemu()/,/^}/p' "$d/coquille/outils/lieux.sh"; } | sha256sum | cut -c1-16; }
+# demarrer_copie <n>: copy n asked of the door, its state loading; it stays paused until `reprendre`. Sets _t0, _h0.
+demarrer_copie() {
+  # The QEMU scope (lancer_par_porte, `<unit>-hote.scope`, WSL only) dies AFTER its unit: both are stopped and waited
+  # for (arreter_unites), here and in jeter, or a copy cloned again under this number finds a name still taken.
+  arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_o" "$c_p.in" "$c_p.out" "$c_p.avance"
+  qemu-img create -q -f qcow2 -F qcow2 -b "$VM_DISQUE" "$c_o" || { echo "ROUGE: overlay of copy $1 not created"; return 1; }
+  mkfifo "$c_p.in" "$c_p.out"; vm_ssh_conf "$c_s" "$c_c"; _t0=$(date +%s%N); _h0=$(head -n 1 /proc/stat)
+  # 🛑 The door's OWN wait (its report), told apart from starting admit and wsl.exe (20/12/2026: « door 767 ms » judged
+  #    as a wait; 415 and 612 ms measured by hand with nothing to wait for). Guard 65.
+  : > "$c_p.porte"; PORTE_RAPPORT=$c_p.porte; export PORTE_RAPPORT
+  vm_qemu "$c_u" "$c_s" "$c_m" "$c_p" "file=$c_o,if=virtio,cache=unsafe,discard=unmap" -incoming "file:$VM_ETAT" \
+    || { echo "ROUGE: copy $1 refused (unit $c_u): $(journalctl -u "$c_u" -n 3 --no-pager -o cat 2>/dev/null | tr "\n" " ")"; return 1; }
+  unset PORTE_RAPPORT
+}
+# sans_place: why a copy more does NOT fit beside what runs (code 0), or nothing (code 1: it fits). Two rooms, both asked:
+# the door's (memory AND cores of the PC) and this Linux's own (WSL's limit, which no door reads), once every live
+# copy has grown to its declared size. 🛑 A head start never waits nor makes anything give way: no room = no head start.
+sans_place() {
+  _sp=$(place_porte) || { echo "the door does not answer"; return 0; }
+  [ "${_sp% *}" -ge "$VM_PLACE_MB" ] && [ "${_sp#* }" -ge "$VM_COEURS" ] || { echo "the door has ${_sp% *} MB and ${_sp#* } cores to spare"; return 0; }
+  _sl=$( { systemctl show -p MemoryCurrent --value 'arch-copie-*-hote.scope' 2>/dev/null; grep '^MemAvailable:' "${MEMINFO:-/proc/meminfo}"; } \
+    | awk -v p="$VM_PLACE_MB" '/^[0-9]+$/ { r = p - $1 / 1048576; if (r > 0) g += r } /^MemAvailable:/ { l = $2 / 1024 } END { printf "%d", l - g }')
+  [ "$_sl" -ge "$VM_PLACE_MB" ] || { echo "this Linux has $_sl MB to spare"; return 0; }
+  return 1
+}
+# en_avance: copy (its places set by `copie`) was started ahead and still lives.
+en_avance() { [ "$(cat "$c_p.avance" 2>/dev/null)" = started ] && systemctl is-active --quiet "$c_u"; }
 case ${1:-} in
 figer)
   vivante || { echo "ROUGE: no running VM to freeze"; exit 1; }
@@ -91,20 +119,15 @@ valide)
 cloner)
   copie "${2:?copy number}"
   [ -s "$VM_ETAT" ] || { echo "ROUGE: no frozen VM to copy"; exit 1; }
-  # The QEMU scope (lancer_par_porte, `<unit>-hote.scope`, WSL only) dies AFTER its unit: both are stopped and waited
-  # for (arreter_unites), here and in jeter, or a copy cloned again under this number finds a name still taken.
-  arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_o" "$c_p.in" "$c_p.out"
-  qemu-img create -q -f qcow2 -F qcow2 -b "$VM_DISQUE" "$c_o" || { echo "ROUGE: overlay of copy $2 not created"; exit 1; }
-  mkfifo "$c_p.in" "$c_p.out"; vm_ssh_conf "$c_s" "$c_c"; _t0=$(date +%s%N); _h0=$(head -n 1 /proc/stat)
-  # 🛑 The door's OWN wait (its report), told apart from starting admit and wsl.exe (20/12/2026: « door 767 ms » judged
-  #    as a wait; 415 and 612 ms measured by hand with nothing to wait for). Guard 65.
-  : > "$c_p.porte"; PORTE_RAPPORT=$c_p.porte; export PORTE_RAPPORT
-  vm_qemu "$c_u" "$c_s" "$c_m" "$c_p" "file=$c_o,if=virtio,cache=unsafe,discard=unmap" -incoming "file:$VM_ETAT" \
-    || { echo "ROUGE: copy $2 refused (unit $c_u): $(journalctl -u "$c_u" -n 3 --no-pager -o cat 2>/dev/null | tr "\n" " ")"; exit 1; }
+  # Started ahead (avancer) and alive: only what is left of its start is waited for, and only the door's wait from now on
+  # is this copy's (_p0). Dead or never started: started here, exactly as without a head start.
+  _p0=0
+  if en_avance; then _av="started ahead"; _t0=$(date +%s%N); _h0=$(head -n 1 /proc/stat); _p0=$(porte_ms "$c_p.porte"); rm -f "$c_p.avance"
+  else _av=$(cat "$c_p.avance" 2>/dev/null); [ "$_av" = started ] && _av="its head start died"; _av="not started ahead${_av:+ ($_av)}"
+    demarrer_copie "$2" || exit 1; fi
   # The door lets the job start (porte_passee, lieux.sh: each system has its own sign): door wait and
   # state load are told apart (17/12/2026, pass 1797512074: « door and state loaded 28,229 ms » on one copy).
   until porte_passee "$c_u" "$c_m" || ! systemctl is-active --quiet "$c_u"; do sleep 0.05; done; _td=$(date +%s%N)
-  unset PORTE_RAPPORT
   attendre_etat "$c_m" "$c_u" || { sh "$0" jeter "$2"; exit 1; }; _t1=$(date +%s%N)
   reprendre "$c_m" "$c_c" || { sh "$0" jeter "$2"; exit 1; }
   # 🛑 The copy's own time, by part (17/12/2026, pass 1797511507: one copy took ~24 s, the others ~2): read by lancer.sh,
@@ -122,11 +145,19 @@ cloner)
   # copies in a row), resume just under 2 s, so nothing named what held the machine. Guard 65.
   _h=$(printf '%s\n' "$_h0" "$(head -n 1 /proc/stat)" | awk -v c="$(nproc)" '{ i = $5 + $6; s = $9; t = 0; for (k = 2; k <= 9; k++) t += $k }
     NR == 1 { i0 = i; s0 = s; t0 = t } END { d = t - t0; if (d < 1) d = 1; printf "%.1f of %d cores busy, steal %d %%", (d - i + i0 - s + s0) * c / d, c, (s - s0) * 100 / d }')
-  echo "clone parts: door and state loaded $(( (_t1 - _t0) / 1000000 )) ms (door $(( (_td - _t0) / 1000000 )) ms, waited $(porte_ms "$c_p.porte") ms), resumed with SSH back $_r ms after $((i + 1)) tries, host $_h$_l"
+  echo "clone parts: door and state loaded $(( (_t1 - _t0) / 1000000 )) ms (door $(( (_td - _t0) / 1000000 )) ms, waited $(( $(porte_ms "$c_p.porte") - _p0 )) ms), resumed with SSH back $_r ms after $((i + 1)) tries, host $_h, $_av$_l"
   echo "$c_c" ;;
+avancer)
+  # 23/12/2026 (32 s of the 43 s of 10 routes were copies): the NEXT copy loads while the route that ended is judged and
+  # thrown away, then waits PAUSED (measured between two routes: 1.4 to 1.5 s instead of 1.9 to 2.8). Its reason for not
+  # starting is kept for `cloner`, which says it. Guard 208.
+  copie "${2:?copy number}"
+  [ -s "$VM_ETAT" ] || { echo "ROUGE: no frozen VM to copy"; exit 1; }
+  en_avance && exit 0
+  if _w=$(sans_place); then echo "$_w" > "$c_p.avance"; else demarrer_copie "$2" && echo started > "$c_p.avance"; fi ;;
 jeter)
   copie "${2:?copy number}"
-  arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_c" "$c_o" "$c_p.in" "$c_p.out" "$c_p.porte" ;;
+  arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_c" "$c_o" "$c_p.in" "$c_p.out" "$c_p.porte" "$c_p.avance" ;;
 jeter-toutes)
   # 🛑 Every copy STILL ALIVE, its unit or only its QEMU scope (vm_arreter.sh). Paid on 17/12: banc-fond stopped by
   # hand left arch-copie-1-hote.scope alive, 983 MB held at the memory door, the fake PC install waited for it. The
@@ -151,6 +182,6 @@ maitre)   # needs-lock: vm exclusive
   [ $c -eq 0 ] && echo "VM resumed from its frozen state (placements kept): orphan copies $((m1 - m0)) ms, unit asked $((m2 - m1)), door and state loaded $((m3 - m2)), SSH back $(($(date +%s%3N) - m3))"; exit $c ;;
 oublier)
   rm -f "$VM_ETAT" "$VM_ETAT.neuf" "$VM_ETAT.maitre" "$VM_ETAT.machine" ;;
-*) echo "usage: sh vm_instantane.sh figer|valide|cloner <n>|jeter <n>|maitre|oublier"; exit 2 ;;
+*) echo "usage: sh vm_instantane.sh figer|valide|cloner <n>|avancer <n>|jeter <n>|maitre|oublier"; exit 2 ;;
 esac
 }

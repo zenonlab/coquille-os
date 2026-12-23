@@ -63,32 +63,39 @@ job() {   # job <switch> [<while>]: one admin job running essai-faux-pc.ps1 <swi
   echo "fake PC: $1 ended, code $c"; return $c
 }
 
-# SMART MEMORY DOOR (a-faire.txt), played WHILE the chain holds `--needs "fake PC disk"`: a probe LEASE takes the
-# door's spare room (bail_porte, the workshop's ONE lease door), then a request bigger than what is left WAITS
-# (lancer_par_porte). The door must release the idle probe lease by itself (its release writes a mark) and must KEEP
+# SMART MEMORY DOOR (a-faire.txt), played WHILE the chain holds `--needs "fake PC disk"`: a probe LEASE is declared
+# (bail_porte, the workshop's ONE lease door), then a request bigger than the room left WAITS (lancer_par_porte).
+# 🛑 The request is sized on the ROOM LEFT, never on the lease: a lease is memory ALREADY taken, it takes nothing from
+#    « memory left » (admit, 20/12/2026). 23/12/2026: asked « lease + 200 », it fitted, never waited, and the probe was
+#    accused of not being released. `large` MB above the room, and a lease far bigger: the trial VM that starts meanwhile
+#    moves the room by its 2,600 MB without changing the answer. Admitted without waiting = said so, at once. Guard 176. The door must release the idle probe lease by itself (its release writes a mark) and must KEEP
 # « fake PC disk », needed by the running chain (its release would destroy the disk mid-chain: the chain turns red).
 # 🛑 Played only while the chain runs: after it, nothing needs the disk and such a request would destroy it.
 # Lines « lease: ... » read by tout-verifier.sh. The ledger and the mark give no event to a shell: bounded polls, DECLARED.
 bail_verif() {
-  p=$(porte_memoire); marque=/dev/shm/faux-pc-porte-bail-rendu; rm -f "$marque"
+  p=$(porte_memoire); marque=${BAIL_MARQUE:-/dev/shm/faux-pc-porte-bail-rendu}; rm -f "$marque"
   i=0; until "$p" status 2>/dev/null | tr -d '\r' | grep -q 'fake-pc-chain'; do
     i=$((i + 1)); [ $i -le 600 ] || { echo "lease: not played: the chain never showed at the door (fake-pc-chain)"; return; }
     sleep 0.2   # DECLARED time: the ledger has no event a shell can wait on
   done
   s=$("$p" status | tr -d '\r' | sed -n 's/^memory left \([0-9]*\) MB, floor \([0-9]*\) MB.*/\1 \2/p')
-  mo=$(( ${s% *} - ${s#* } - 300 ))
-  [ "$mo" -ge 256 ] || { echo "lease: not played: no spare room at the door ($s MB left/floor)"; return; }
+  mo=8000; large=1000   # MB
+  case $s in [0-9]*' '[0-9]*) demande=$(( ${s% *} - ${s#* } + large )) ;; *) echo "lease: not played: the door's room is unreadable ($s)"; return ;; esac
+  [ "$demande" -ge "$large" ] || demande=$large   # already under the floor: any request waits
   bail_porte banc-bail-sonde "lease probe" "$mo" sh -c ": > $marque" || { echo "lease: probe lease not declared"; return; }
-  t0=$(date +%s%3N)
-  lancer_par_porte banc-bail-demande "lease asker" $((mo + 200)) 1 true || { echo "lease: asker not started"; systemctl stop banc-bail-sonde 2>/dev/null; return; }
+  t0=$(date +%s%3N)   # 0 core: it asks MEMORY only, the trial VM of the same rank keeps every core until the chain ends
+  lancer_par_porte banc-bail-demande "lease asker" "$demande" 0 true || { echo "lease: asker not started"; systemctl stop banc-bail-sonde 2>/dev/null; return; }
   i=0; until [ -e "$marque" ]; do
     i=$((i + 1)); [ $i -le 900 ] || break
+    systemctl is-active -q banc-bail-demande || break   # ended: admitted, nobody waits any more
     sleep 0.2   # DECLARED time: the release's mark is written by admit's child, no event reaches this shell
   done
+  attend=$(systemctl is-active banc-bail-demande)
   garde=$("$p" status 2>/dev/null | tr -d '\r' | grep -c 'fake PC disk')
   arreter_unites banc-bail-demande banc-bail-sonde
   if [ -e "$marque" ] && [ "$garde" -gt 0 ]; then echo "lease: probe released by the door in $(( $(date +%s%3N) - t0 )) ms for a waiting request, « fake PC disk » kept (needed by the chain)"
   elif [ -e "$marque" ]; then echo "lease: ROUGE « fake PC disk » gone while the chain needed it"
+  elif [ "$attend" != active ]; then echo "lease: ROUGE the request ($demande MB) was admitted without waiting: nothing proven about the probe lease (room read: $s MB left/floor)"
   else echo "lease: ROUGE the idle probe lease was not released in 180 s for a waiting request"; fi
   rm -f "$marque"
 }
@@ -98,6 +105,6 @@ bail_verif() {
 #    the same FACT the bench pass gives for its VM (detacher.sh corps), never an exemption. It holds next to nothing,
 #    so the door's strict-minimum plan never stops it: a request that needs the disk's room waits (wait-limit-s).
 #    After this script nothing needs the disk: the door may take it back (bail_verif relies on that order).
-PORTE_BESOIN="fake PC disk" lancer_par_porte banc-faux-pc-usage "fake PC user" 512 1 tail --pid=$$ -f /dev/null
+declarer_besoin banc-faux-pc-usage "fake PC user" "fake PC disk"
 job -Preparer || exit $?
 job -Chaine bail_verif

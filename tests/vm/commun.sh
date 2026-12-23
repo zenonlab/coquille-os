@@ -176,16 +176,16 @@ awww_arret() { awww kill >/dev/null 2>&1; attendre '! pgrep -x awww-daemon >/dev
 # lists », network fine the next morning). The file:// server goes FIRST in the mirrorlist and also serves every
 # package of the route reserve (paquet_reserve); a package in neither still falls back to the archive. `off` gives the
 # delivered mirrorlist back. Every route that syncs the databases OR installs a package MUST call it (guard 149).
-# paquet_reserve <name|URL>...: each package a route installs (with its missing dependencies) kept in $_RESERVE, a store
-# pacman's cache cleaning never touches (route 43 empties /var/cache/pacman/pkg: 41 and 42 then downloaded again).
-# Fetched ONCE per VM disk, then served with no network. Routes 41, 42, 43 (guard 149: an install needs it before).
+# paquet_reserve <name|package file>...: these packages (with their missing dependencies) ARE in $_RESERVE, a store
+# pacman's cache cleaning never touches (route 43 empties /var/cache/pacman/pkg); the absent file is NAMED. It only CHECKS:
+# vm_theme.sh places them (bureau step) from tests/donnees/paquets-essai.txt, a route never downloads (23/12/2026, GitHub
+# run 51283704887: 41 red on one failed fetch of the archive). Routes 41, 42, 43 (guard 149: an install needs it before).
 _RESERVE=/var/lib/banc-paquets
-paquet_reserve() { sudo -n mkdir -p $_RESERVE || return 1
-  for _p; do case $_p in
-    http*) [ -f "$_RESERVE/${_p##*/}" ] || sudo -n curl -sfo "$_RESERVE/${_p##*/}" "$_p" || return 1 ;;
-    *) for _f in $(LC_ALL=C pacman -Sp --print-format %f "$_p" 2>/dev/null) -; do [ "$_f" = - ] || [ -f "$_RESERVE/$_f" ] || break; done
-       [ "$_f" = - ] || sudo -n pacman -Sw --noconfirm --cachedir $_RESERVE "$_p" >/dev/null 2>&1 || return 1 ;;
-  esac; done; }
+paquet_reserve() { for _res_p; do
+    case $_res_p in *.pkg.tar.*) _res_l=$_res_p ;; *) _res_l=$(LC_ALL=C pacman -Sp --print-format %f "$_res_p" 2>/dev/null) ;; esac
+    [ -n "$_res_l" ] || { ko "route reserve: $_res_p unknown to pacman"; return 1; }
+    for _res_f in $_res_l; do [ -f "$_RESERVE/$_res_f" ] || { ko "route reserve: $_res_f not placed by the bureau step (tests/donnees/paquets-essai.txt)"; return 1; }; done
+  done; }
 archive_locale() {
   if [ "$1" = on ]; then
     sudo -n mkdir -p /tmp/archive-locale/core /tmp/archive-locale/extra \

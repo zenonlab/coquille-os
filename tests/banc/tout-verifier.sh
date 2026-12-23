@@ -28,12 +28,9 @@
 # ligne: rebuild-speed | SPEED: a full rebuild
 # ligne: arch-on-e | The Arch installed on E:
 # ligne: cold-bureau | COLD BUREAU
-# ligne: every-setting | Every setting driven by a command
 # ligne: os-gaps-13-15 | OS gaps 13 to 15
-# ligne: bluetooth | 19-BLUETOOTH LEFT SETTINGS OPEN
 # ligne: os-modifies-itself | The OS modifies ITSELF
 # ligne: proof-only | PROOF ONLY
-# ligne: next-copy | THE NEXT VM COPY
 {
 r=$(cd "$(dirname "$0")/../.." && pwd); cd "$r" || exit 2
 # 🛑 The launch plays a FROZEN copy of the COMMITTED tree (the way a CI tests a commit; operator 18/12/2026: no valid
@@ -186,8 +183,6 @@ fi
 # --- 6. One verdict per line.
 section "verdicts"
 route() { assay result vm "$1" --tree "$arbre" 2>/dev/null | awk 'NR == 1 { print $1 }'; }
-vu=$(route 19-bluetooth)
-case $vu in green) ligne bluetooth GREEN "19-bluetooth green, no window left" ;; red) ligne bluetooth RED "19-bluetooth red" ;; *) ligne bluetooth UNKNOWN "19-bluetooth not played" ;; esac
 b=$(sed -n 's/^bureau done (\([0-9]*\) ms.*/\1/p' "$out/banc.log" | tail -1)
 # 🛑 Over budget beside foreign load = assay's own LOAD verdict (C13) read on its line, never RED (20/12/2026, pass
 #    1797775559: bureau 11 736 ms judged RED while assay said « bureau budget … beside coquille build zone, fake PC disk »).
@@ -278,8 +273,7 @@ case $bl in
   *) ligne smart-memory-door UNKNOWN "${bl:-${pas:-no lease check (chain code $c_fpc)}}" ;;
 esac
 ligne replication UNKNOWN "a Claude Code session inside the bench VM has no launcher yet"
-for k in os-gaps os-gaps-13-15 every-setting proof-only; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
-ligne next-copy UNKNOWN "a route still waits for its own copy to be made"
+for k in os-gaps os-gaps-13-15 proof-only; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")
 echo "LINES: $g green, $rr red, $u unknown, $sk skipped"

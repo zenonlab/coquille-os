@@ -28,7 +28,7 @@ case ${1:-} in
     #    operator: « no exception, ever »); it ends with this shell (`tail --pid`), killed pass included. 512 MB =
     #    the smallest measured ceiling under which WSL's interop still starts (doc admit-learn.md). Guard 86 plays this
     #    body with a fake bench (BANC_SH): no door job then.
-    [ -n "${BANC_SH:-}" ] || ( PORTE_RANG=2 PORTE_BESOIN="bench VM" lancer_par_porte banc-usage "bench pass" 512 1 tail --pid=$$ -f /dev/null )
+    [ -n "${BANC_SH:-}" ] || ( PORTE_RANG=2 declarer_besoin banc-usage "bench pass" "bench VM" )
     PORTE_RANG=2 sh "${BANC_SH:-$racine/tests/banc.sh}" "$@" > "$j" 2>&1
     c=$?; rm -rf "$PROGRAMME_GARDE"   # set aside but never placed (step not needed, pass cut short)
     echo "FIN $c in $(( $(date +%s) - debut )) s" >> "$j" ;;
@@ -68,7 +68,9 @@ case ${1:-} in
     [ -n "${2:-}" ] && [ "$2" = "$dernier" ] || { echo "STALE: bench ${2:-?} is not the last one launched ($dernier): sh $0 attendre $dernier"; exit 2; }
     p=$(${BANC_PID_UNITE:-systemctl show -p MainPID --value banc-vm} 2>/dev/null)
     if [ -n "$p" ] && [ "$p" != 0 ]; then tail --pid="$p" -f /dev/null; fi
-    exec sh "$0" etat "$2" ;;
+    # The bench's OWN code (its FIN), never 0 under a red: whoever waits reads the code first (23/12/2026). Guard 86.
+    sh "$0" etat "$2"; c=$?; [ $c -eq 0 ] || exit $c
+    exit "$(sed -n 's/^FIN \([0-9][0-9]*\) .*/\1/p' "$JOURNAL" | tail -n 1)" ;;
   etat)
     [ -f "$JOURNAL" ] || { echo "no bench (journal $JOURNAL missing)"; exit 3; }
     # 🛑 An id that is not the last launch's = the verdict of ANOTHER bench: refused by name, never shown as this one.

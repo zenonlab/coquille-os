@@ -1,0 +1,7 @@
+# THE PACKAGES THE VM ROUTES INSTALL, the only list (23/12/2026). Placed in the VM's route reserve by vm_theme.sh (bureau
+# step, on the PC as on GitHub), never fetched by a route: tests/vm/commun.sh `paquet_reserve` only checks they are there.
+# One per line: a package name (the frozen archive's version and its missing dependencies) or the URL of an older one.
+# A route that installs a new package adds its line HERE. Guard 149 (used and not listed, listed and not used = RED).
+l3afpad
+ffmpegthumbnailer
+https://archive.archlinux.org/packages/f/ffmpegthumbnailer/ffmpegthumbnailer-2.3.0-2-x86_64.pkg.tar.zst

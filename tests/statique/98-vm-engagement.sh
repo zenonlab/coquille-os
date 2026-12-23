@@ -9,7 +9,7 @@
 # Replaces the 04/12 hand-made 5,120 MB commit check (a second door nobody counted) and the 07/12 vm_demarrer.sh-only form.
 # Its inputs are the shell scripts it scans, not « tout » (19/12/2026: 1.6 s of CPU replayed by every commit).
 # couvre: *.sh
-# sabotage: wait report of the step lost ; daemonised under the door ; door missing accepted ; --no-wait put back ; door wait read as QEMU dead ; door called outside lieux.sh ; refusal said late ; door missing natively ; WSL unit not handed ; WSL unit empty ; job outside its scope ; fixed rank ; unknown rank accepted ; foreground bench without its rank ; pass build without the pass rank ; fake PC without the pass rank
+# sabotage: declaration that holds a core ; declaration written by hand ; wait report of the step lost ; daemonised under the door ; door missing accepted ; --no-wait put back ; door wait read as QEMU dead ; door called outside lieux.sh ; refusal said late ; door missing natively ; WSL unit not handed ; WSL unit empty ; job outside its scope ; fixed rank ; unknown rank accepted ; foreground bench without its rank ; pass build without the pass rank ; fake PC without the pass rank
 . "$(dirname "$0")/commun.sh"
 VM='qemu-system'   # not a list of heavy programs: the -daemonize rule is about the VM alone
 L="$racine/coquille/outils/lieux.sh"
@@ -24,6 +24,7 @@ juge() {   # juge <root>: empty if compliant
       {
         f = FILENAME; if (index(f, r) == 1) f = substr(f, length(r) + 1)
         if ($0 ~ vm && $0 ~ /-daemonize/) print f ":" FNR ": daemonised under the door (admit would give the room back at once)"
+        if (FILENAME != l && $0 ~ /lancer_par_porte .*tail --pid=/) print f ":" FNR ": a declaration of use written by hand (declarer_besoin of lieux.sh: it keeps no core busy)"
         if (FILENAME != l && $0 ~ /[ "]run --name /) print f ":" FNR ": memory door called outside lancer_par_porte (second copy)"
         prev = $0
       }'
@@ -32,8 +33,8 @@ juge() {   # juge <root>: empty if compliant
   has "$_f" '[ -x "$_lpp_porte" ] || {' || echo "lancer_par_porte: a missing door is not refused"
   echo "$_f" | grep -q '"\$_lpp_porte" run --name .*--max "\$_lpp_max"' || echo "lancer_par_porte: door asked without --max"
   # 15/12/2026: the same door counts cores (admit DESIGN.md section 10); an undeclared job is counted as none.
-  has "$_f" '--cores "$_lpp_coeurs"' || echo "lancer_par_porte: door asked without --cores (the job's processors counted as none)"
-  has "$_f" "case \$_lpp_coeurs in ''|*[!0-9]*|0) echo \"ROUGE:" || echo "lancer_par_porte: a missing core count is not refused"
+  has "$_f" '_lpp_cpu="--cores $_lpp_coeurs"' && has "$_f" '--max "$_lpp_max" $_lpp_cpu ' || echo "lancer_par_porte: door asked without --cores (the job's processors counted as none)"
+  has "$_f" "case \$_lpp_coeurs in ''|*[!0-9]*) echo \"ROUGE:" || echo "lancer_par_porte: a missing core count is not refused"
   # 13/12/2026: `--no-wait` refused the bench VM while a build of the door held the room for a minute (a hunk INCONNU):
   # the door waits, and refuses on its own only what can never fit the machine.
   has "$_f" '--no-wait' && echo "lancer_par_porte: --no-wait (refused at once instead of waiting for the room)"
@@ -61,13 +62,18 @@ juge() {   # juge <root>: empty if compliant
 # bench step reaches the job, a caller's own report wins, no report hands none. Empty if compliant.
 rapport() {
   _b=$(mktemp -d); printf '#!/bin/sh\necho "$@"\n' > "$_b/systemd-run"; printf '#!/bin/sh\n' > "$_b/systemctl"; chmod +x "$_b/systemd-run" "$_b/systemctl"
-  awk '/^lancer_par_porte\(\) \{/,/^\}/' "$1" > "$_b/f"
+  awk '/^(lancer_par_porte|declarer_besoin)\(\) \{/,/^\}/' "$1" > "$_b/f"
   joue() ( PATH="$_b:$PATH"; ATELIER=wsl; PORTE_RANG=0; ADMIT_WAIT_REPORT=$1; PORTE_RAPPORT=$2
     porte_memoire() { echo /bin/true; }; alleger_memoire_hote() { :; }; place_hote() { :; }; unite_porte() { :; }; hote_linux() { :; }
-    . "$_b/f"; lancer_par_porte u n 9 1 x 2>&1 )
+    . "$_b/f"; if [ -n "${3-}" ]; then declarer_besoin u n "$3"; else lancer_par_porte u n 9 1 x; fi 2>&1 )
   has "$(joue /r/step '')" '--setenv=ADMIT_WAIT_REPORT=/r/step ' || echo "lancer_par_porte: the wait report of the bench step is lost (a door wait judged as the step's own time)"
   has "$(joue /r/step /r/own)" '--setenv=ADMIT_WAIT_REPORT=/r/own ' || echo "lancer_par_porte: the caller's own wait report does not win"
   has "$(joue '' '')" 'ADMIT_WAIT_REPORT' && echo "lancer_par_porte: a report handed that nobody named"
+  # 23/12/2026: a declaration held 1 core of 12 while the VM it exists for asked all 12: blocked by construction.
+  has "$(joue '' '')" ' --cores 1 ' || echo "lancer_par_porte: the job's processors not handed to the door"
+  _o=$(joue '' '' 'some job')
+  has "$_o" '--cores' && echo "declarer_besoin: a declaration of use holds a core (a job that asks them all never starts beside it)"
+  has "$_o" '--needs some job ' && has "$_o" "tail --pid=$$ " || echo "declarer_besoin: the job used is not named to the door for the caller's life"
   rm -rf "$_b"
 }
 r=$(juge "$racine"; rapport "$L")
@@ -76,7 +82,7 @@ r=$(juge "$racine"; rapport "$L")
 d=$(mktemp -d); a=""
 copie() { rm -rf "$d/c"; mkdir -p "$d/c/coquille/outils" "$d/c/outils" "$d/c/tests/banc/assay"; cp "$L" "$d/c/coquille/outils/"; cp "$V" "$d/c/"; cp "$racine/outils/essai-disque.sh" "$d/c/outils/"; cp "$racine/tests/banc/detacher.sh" "$d/c/tests/banc/"; cp "$racine/tests/banc/assay/commun.sh" "$d/c/tests/banc/assay/"; cp "$racine/tests/banc/faux-pc-porte.sh" "$d/c/tests/banc/"; }
 copie; sed -i 's/-smp "\$(nproc)" -display none/-smp 2 -daemonize -display none/' "$d/c/outils/essai-disque.sh"; [ -n "$(juge "$d/c")" ] || a="$a [daemonised]"
-copie; sed -i 's/ --cores "\$_lpp_coeurs"//' "$d/c/coquille/outils/lieux.sh"; [ -n "$(juge "$d/c")" ] || a="$a [cores not declared]"
+copie; sed -i 's/ \$_lpp_cpu / /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(juge "$d/c")" ] || a="$a [cores not declared]"
 copie; sed -i "s/case \$_lpp_coeurs in ''|/case \$_lpp_coeurs in x|/" "$d/c/coquille/outils/lieux.sh"; [ -n "$(juge "$d/c")" ] || a="$a [missing core count accepted]"
 copie; sed -i 's/\[ -x "\$_lpp_porte" \] || {/true || {/' "$d/c/coquille/outils/lieux.sh"; [ -n "$(juge "$d/c")" ] || a="$a [missing door accepted]"
 copie; sed -i 's/--priority "\$_lpp_rang" /--priority "$_lpp_rang" --no-wait /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(juge "$d/c")" ] || a="$a [--no-wait put back]"
@@ -90,6 +96,8 @@ copie; sed -i 's/^    PORTE_RANG=2 sh /    sh /' "$d/c/tests/banc/detacher.sh"; 
 copie; sed -i 's/FORGE_PRIORITY=\$PORTE_RANG; //' "$d/c/tests/banc/assay/commun.sh"; [ -n "$(juge "$d/c")" ] || a="$a [pass build without the pass rank]"
 copie; sed -i 's/ "${PORTE_RANG:-0}" > / 0 > /' "$d/c/tests/banc/faux-pc-porte.sh"; [ -n "$(juge "$d/c")" ] || a="$a [fake PC without the pass rank]"
 copie; sed -i 's/{PORTE_RAPPORT:-\${ADMIT_WAIT_REPORT:-}}/{PORTE_RAPPORT:-}/' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [wait report of the step lost]"
+copie; sed -i 's/ 512 0 tail / 512 1 tail /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [declaration that holds a core]"
+copie; printf 'PORTE_BESOIN=x lancer_par_porte u "n" 512 1 tail --pid=$$ -f /dev/null\n' >> "$d/c/vm_demarrer.sh"; [ -n "$(juge "$d/c")" ] || a="$a [declaration written by hand]"
 rm -rf "$d"
-[ -z "$a" ] && ok "heavy-job guard seen red on its fifteen sabotages" || ko "heavy-job guard BLIND:$a"
+[ -z "$a" ] && ok "heavy-job guard seen red on its seventeen sabotages" || ko "heavy-job guard BLIND:$a"
 exit $rouge

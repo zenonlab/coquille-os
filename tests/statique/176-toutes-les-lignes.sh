@@ -85,7 +85,7 @@ chaine() {   # chaine <launcher> <faux-pc-porte.sh> <essai-banc.sh> [<essai-faux
     FILENAME == P && !/^[[:space:]]*#/ && /@moi -Installer / && index($0, "-TailleGo $tailleGo") { sized = 1 }
     FILENAME == F && !/^[[:space:]]*#/ && /rev-parse HEAD/ && index($0, "= \"$commit\"") { pinned = 1 }
     FILENAME == F && !/^[[:space:]]*#/ && !prep && index($0, "sh \"$r/outils/paquet-frais.sh\"") && /\|\| \{/ { fresh = 1 }
-    FILENAME == F && !/^[[:space:]]*#/ && !prep && index($0, "PORTE_BESOIN=\"fake PC disk\" lancer_par_porte") && index($0, "tail --pid=$$") { diskuse = 1 }
+    FILENAME == F && !/^[[:space:]]*#/ && !prep && /^declarer_besoin [^ ]+ "[^"]+" "fake PC disk"$/ { diskuse = 1 }
     FILENAME == E && !/^[[:space:]]*#/ && /systemctl start forge-evict-idle\.service/ { evict = 1 }
     FILENAME == E && !/^[[:space:]]*#/ && /lancer_par_porte banc-os-porte/ { door = 1 }
     END {
@@ -108,12 +108,26 @@ sed 's|^sh "\$r/tests/banc/faux-pc-porte.sh".*|true|' "$tv" > "$t/j"; chaine "$t
 sed 's|^\(sh "\$r/tests/banc/faux-pc-porte.sh".*faux-pc.log" 2>&1\); c_fpc=\$?|\1 \&|' "$tv" > "$t/j2"; chaine "$t/j2" "$fp" "$eb" | grep -q 'does not play the fake PC' && ok "chain started beside the bench again: seen red" || ko "guard BLIND to the chain started beside the bench"
 { cat "$tv"; echo 'ligne smart-memory-door UNKNOWN "fake PC chain is played from Windows, not in this launch"'; } > "$t/k"; chaine "$t/k" "$fp" "$eb" | grep -q 'still says' && ok "« not in this launch » back: seen red" || ko "guard BLIND to the old UNKNOWN"
 sed 's/^job -Chaine bail_verif/job -Chaine/' "$fp" > "$t/l"; chaine "$tv" "$t/l" "$eb" | grep -q 'lease check' && ok "lease check dropped: seen red" || ko "guard BLIND to the lease check dropped"
+# The lease check itself, PLAYED on a door that answers 10000 MB left, floor 3000 (23/12/2026: it asked less than the
+# room, was admitted at once, and the probe lease was accused): the request must exceed the room, the lease alone must
+# make up for it with the trial VM started meanwhile (2,600 MB), and a request that did not wait is said by its name.
+bail_joue() {   # bail_joue <faux-pc-porte.sh> <1: the door releases the probe>
+  { echo "porte_memoire() { echo $t/porte; }; bail_porte() { echo \"L \$3\"; [ $2 = 0 ] || : > $t/rendu; }"
+    echo 'lancer_par_porte() { echo "A $3"; }; arreter_unites() { :; }; systemctl() { [ "$2" = -q ] || echo inactive; return 3; }'
+    awk '/^bail_verif\(\) \{/ { p = 1 } p { print } p && /^}/ { exit }' "$1"; echo bail_verif; } > "$t/b.sh"
+  BAIL_MARQUE=$t/rendu sh "$t/b.sh" 2>&1 | awk '$1 == "L" { l = $2 } $1 == "A" { a = $2 } /admitted without waiting/ { v = "named" } /probe released/ { v = "released" }
+    END { print (a > 7000 && l - (a - 7000) > 2600) ? "waits" : "fits", v }'
+}
+printf '#!/bin/sh\necho "memory left 10000 MB, floor 3000 MB (x)"; echo "  fake-pc-chain"; echo "  fake PC disk"\n' > "$t/porte"; chmod +x "$t/porte"
+v="$(bail_joue "$fp" 1), $(bail_joue "$fp" 0)"; sed 's/ large=1000 / large=-500 /' "$fp" > "$t/l"; b=$(bail_joue "$t/l" 0)
+[ "$v" = "waits released, waits named" ] && ok "lease check: its request exceeds the room left, a request that never waited is named" || ko "lease check of faux-pc-porte.sh: « $v »"
+[ "$b" = "fits named" ] && ok "request smaller than the room: seen red" || ko "guard BLIND to a request that never waits (« $b »)"
 sed 's/systemctl start forge-evict-idle\.service/true/' "$eb" > "$t/m"; chaine "$tv" "$fp" "$t/m" | grep -q 'prove the door' && ok "evict-idle pass dropped: seen red" || ko "guard BLIND to the door unproven on the Arch"
 sed 's/(Test-Path \$Fichier) -and -not (\$mdpLa -and \$installe)/\$false/' "$racine/outils/essai-faux-pc.ps1" > "$t/m2"; chaine "$tv" "$fp" "$eb" "$t/m2" | grep -q 'password is missing' && ok "unusable disk kept: seen red" || ko "guard BLIND to a fake PC kept without its password"
 sed 's/ -and -not (\$mdpLa -and \$installe)/ -and -not ($mdpLa)/' "$racine/outils/essai-faux-pc.ps1" > "$t/m7"; chaine "$tv" "$fp" "$eb" "$t/m7" | grep -q 'never finished' && ok "empty disk kept READY: seen red" || ko "guard BLIND to a fake PC kept with its installation unfinished"
 sed 's/ -TailleGo \$tailleGo//' "$racine/outils/essai-faux-pc.ps1" > "$t/m3"; chaine "$tv" "$fp" "$eb" "$t/m3" | grep -q 'free size read' && ok "install size left to the default: seen red" || ko "guard BLIND to the fake disk's size not passed"
 sed 's|^p=\$(sh "\$r/outils/paquet-frais.sh".*|p=|' "$fp" > "$t/m4"; chaine "$tv" "$t/m4" "$eb" | grep -q 'older than the code' && ok "fresh package not asked before the fake PC: seen red" || ko "guard BLIND to the package left stale"
-sed '/^PORTE_BESOIN="fake PC disk" lancer_par_porte/d' "$fp" > "$t/m6"; chaine "$tv" "$t/m6" "$eb" | grep -q 'uses the fake PC disk' && ok "fake PC disk left undeclared between the jobs: seen red" || ko "guard BLIND to the fake PC disk left undeclared"
+sed '/^declarer_besoin .*"fake PC disk"$/d' "$fp" > "$t/m6"; chaine "$tv" "$t/m6" "$eb" | grep -q 'uses the fake PC disk' && ok "fake PC disk left undeclared between the jobs: seen red" || ko "guard BLIND to the fake PC disk left undeclared"
 # The tool of the REAL installation (never a bench script: guard 19) builds ONLY on that refusal, publishes, checks again.
 # Two stale refusals (coquille, tools: zenonlab-outils, 20/12/2026), each building ITS profile and publishing ITS name.
 frais() { awk '!/^[[:space:]]*#/ && index($0, "*\"tools package is older than what it ships\"*)") && index($0, "profil=outils nom=zenonlab-outils") { o = 1 }
@@ -129,9 +143,9 @@ sed 's/ -Paquet -Profil / -Profil /' "$pf" > "$t/m5"; [ -n "$(frais "$t/m5")" ] 
 sed '/tools package is older than what it ships/d' "$pf" > "$t/m5b"; frais "$t/m5b" | grep -q 'tools package' && ok "stale tools package left unbuilt: seen red" || ko "guard BLIND to a stale tools package nobody builds"
 # 20/12/2026, pass 1797766363: the bench VM, idle while the pass built, was stopped by the door for the fake PC.
 # The pass DECLARES it uses its VM: a live door job that needs « bench VM », ending with the pass (never an exemption).
-usage() { awk '/^  corps\)/ { a = 1 } a && !/^[[:space:]]*#/ && index($0, "PORTE_BESOIN=\"bench VM\" lancer_par_porte") && index($0, "tail --pid=$$") { f = 1 } a && /;;/ { exit } END { exit !f }' "$1"; }
+usage() { awk '/^  corps\)/ { a = 1 } a && !/^[[:space:]]*#/ && /declarer_besoin [^ ]+ "[^"]+" "bench VM"/ { f = 1 } a && /;;/ { exit } END { exit !f }' "$1"; }
 usage "$racine/tests/banc/detacher.sh" && ok "a pass declares the bench VM it uses" || ko "detacher.sh corps does not declare the bench VM its pass uses (the door stops it as idle)"
-sed 's/PORTE_BESOIN="bench VM" //' "$racine/tests/banc/detacher.sh" > "$t/u"; usage "$t/u" && ko "guard BLIND to a pass that does not declare its VM" || ok "VM not declared by the pass: seen red"
+sed 's/declarer_besoin .*"bench VM"/true/' "$racine/tests/banc/detacher.sh" > "$t/u"; usage "$t/u" && ko "guard BLIND to a pass that does not declare its VM" || ok "VM not declared by the pass: seen red"
 # 20/12/2026, pass 1797771226: the cold checks were timed beside the fake PC install and judged RED. A time beside
 # foreign load is not judged (assay C13): charge.sh read before AND after, a named load = UNKNOWN, never RED.
 froid() { awk '!/^[[:space:]]*#/ && /^cv=\$\(charge_vu\)/ { b = 1 } !/^[[:space:]]*#/ && b && index($0, "MEMO=$froid sh tests/verifier.sh") { m = 1 }

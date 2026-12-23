@@ -24,7 +24,7 @@ defauts() {   # defauts <parcours.sh> <vm_run.sh> <vm_capture.sh> <lancer.sh> <v
   grep -v '^[[:space:]]*#' "$4" | grep -q '^  echo "assay: \$p .* \$((kms + jms + tms - pms))"$' || echo "lancer.sh does not give assay the copy's part of the time (a slow copy accuses its route)"
   grep -v '^[[:space:]]*#' "$5" | grep -q '^  echo "clone parts: door and state loaded .* (door \$(( (_td - _t0)' || echo "vm_instantane.sh does not say where a copy's time went (clone parts, door apart)"
   # 20/12/2026: a first copy answered in ~6.7 s in two passes, 0.2 s by hand: a slow resume names the host and guest load.
-  grep -v '^[[:space:]]*#' "$5" | grep -q 'ms, waited \$(porte_ms "\$c_p.porte") ms)' || echo "vm_instantane.sh does not say the door's own wait (admit's report) apart from starting it"
+  grep -v '^[[:space:]]*#' "$5" | grep -q 'ms, waited \$(( \$(porte_ms "\$c_p.porte") - _p0 )) ms)' || echo "vm_instantane.sh does not say the door's own wait (admit's report) apart from starting it"
   # 23/12/2026: every part 3 times slower in a pass than by hand, nothing named it: each copy says the host's load.
   charge "$5" | grep -q '^3.0 of 4 cores busy, steal 10 %$' || echo "vm_instantane.sh does not say how busy the host was while a copy was made"
   grep -v '^[[:space:]]*#' "$5" | grep -q '_l="; slow resume, host: .* guest: ' || echo "vm_instantane.sh does not name what held the machine during a slow resume"
@@ -40,7 +40,7 @@ d=$(defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$I")
 sed 's/print "assay-red: " p/print "x " p/' "$P" > "$t/b"
 sed 's/flock -n 9 || sh [^;]*;//' "$racine/vm_run.sh" > "$t/c"
 sed 's/flock -n 9 || sh [^;]*;//' "$L" > "$t/l"; sed '/^echo "vm phases: /d' "$L" > "$t/p"; sed '/^echo "vm phases: after/d' "$L" > "$t/q"
-sed 's/\$((ms + kms + jms + tms - pms)) /$ms /' "$L" > "$t/a"; sed 's/ \$((kms + jms + tms - pms))"$/"/' "$L" > "$t/s"; sed '/^  echo "clone parts: /d' "$I" > "$t/i"; sed 's/ (door \$(( (_td - _t0) \/ 1000000 )) ms, waited [^)]*) ms)//' "$I" > "$t/j"; sed 's/_l="; slow resume, host: .*/_l=/' "$I" > "$t/r"; sed 's/, waited \$(porte_ms "\$c_p.porte") ms//' "$I" > "$t/w"
+sed 's/\$((ms + kms + jms + tms - pms)) /$ms /' "$L" > "$t/a"; sed 's/ \$((kms + jms + tms - pms))"$/"/' "$L" > "$t/s"; sed '/^  echo "clone parts: /d' "$I" > "$t/i"; sed 's/ (door \$(( (_td - _t0) \/ 1000000 )) ms, waited .* - _p0 )) ms)//' "$I" > "$t/j"; sed 's/_l="; slow resume, host: .*/_l=/' "$I" > "$t/r"; sed 's/, waited \$(( \$(porte_ms "\$c_p.porte") - _p0 )) ms//' "$I" > "$t/w"
 n=0
 defauts "$t/b" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$I" | grep -q 'recall' && n=$((n+1))
 defauts "$P" "$t/c" "$racine/vm_capture.sh" "$L" "$I" | grep -q 'who holds it' && n=$((n+1))
