@@ -1,4 +1,4 @@
-# couvre: coquille/src/notifications/rules.rs coquille/src/notifications/state.rs coquille/src/notifications/mod.rs coquille/src/settings/nightlight.rs coquille/src/settings/nightlight_piece.rs coquille/src/settings/people coquille/src/settings/display coquille/src/settings/common.slint
+# couvre: coquille/src/notifications/rules.rs coquille/src/notifications/state.rs coquille/src/notifications/mod.rs coquille/src/notifications/images.rs coquille/src/settings/nightlight.rs coquille/src/settings/nightlight_piece.rs coquille/src/settings/people coquille/src/settings/display coquille/src/settings/common.slint
 # plafond: 30
 # --- Feature 16, like a user, BY NAME. Notifications per app: the trial app notifies (card);
 # « Bannières » off ⇒ no more card (centre only); « Autoriser » off ⇒ thrown away; rule written by the notifications

@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/updates.rs coquille/src/settings/updates_piece.rs coquille/src/output.rs coquille/instantanes.sh coquille/fr.coquille.paquets.policy coquille/coquille.install coquille/coquille.service vm_theme.sh coquille/src/settings/system coquille/src/settings/common.slint
+# couvre: coquille/src/settings/updates.rs coquille/src/settings/updates/health.rs coquille/src/settings/updates_piece.rs coquille/src/output.rs coquille/instantanes.sh coquille/fr.coquille.paquets.policy coquille/coquille.install coquille/coquille.service vm_theme.sh coquille/src/settings/system coquille/src/settings/common.slint
 # plafond: 45
 # --- Settings > Updates (feature 5), like a user, BY NAME. VM repositories frozen on the official
 # archive (vm_theme.sh); ONE known update made up: ffmpegthumbnailer (leaf, no process)

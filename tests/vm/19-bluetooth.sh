@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/bluetooth.rs coquille/src/settings/mod.rs coquille/src/settings/radios_piece.rs coquille/src/settings/view.rs tests/vm_materiel.sh coquille/src/settings/audio coquille/src/settings/common.slint
+# couvre: coquille/src/settings/bluetooth.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/radios_piece.rs coquille/src/settings/view.rs tests/vm_materiel.sh coquille/src/settings/audio coquille/src/settings/common.slint
 # plafond: 35
 # --- Route 16: Bluetooth (replaces blueman) on 2 linked VIRTUAL controllers (bluez's btvirt -l2, through
 # /dev/vhci; built by tests/vm_materiel.sh, not in Arch's packages): hci0 = the computer, hci1 = the DEVICE

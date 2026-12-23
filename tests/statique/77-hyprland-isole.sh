@@ -14,7 +14,7 @@ EXCEPTIONS="programs.rs:closed list of started programmes (hyprctl, started by b
 # + Hyprland JSON field read (`field("activeWorkspace")`…: screens, windows, desktops arrive TYPED through the Context).
 motif='hyprctl|[.]socket2?[.]sock|"j/|hl[.][a-z_]+[.(]|"(input|cursor|animations|general|decoration|misc|binds|gestures):|field[(]"(address|workspace|activeWorkspace|specialWorkspace|mapped|focusHistoryID|availableModes|mirrorOf|stableId|refreshRate|currentFormat)"'   # [.] and not \. : awk -v eats the backslash
 fuites() {   # fuites <src folder>
-  for f in $(grep -rlE "$motif" "$1" --include='*.rs'); do
+  for f in $(grep -rlE "$motif" "$1" --include='*.rs' | sans_tests "$1"); do
     r=${f#"$1"/}
     case " $PERMIS " in *" $r "*) continue ;; esac
     l=$(awk -v m="$motif" 'pend && /[^[:space:]]/ { pend = 0; if ($0 ~ /^[[:space:]]*(pub(\([a-z]+\))? )?mod [a-z_0-9]+ *\{/) tests = 1 } /^[[:space:]]*#\[cfg\(test\)\][[:space:]]*$/ { pend = 1 } tests {exit} /^[[:space:]]*\/\// {next} { x = $0; sub(/\/\/.*/, "", x) } x ~ m {print NR; exit}' "$f")

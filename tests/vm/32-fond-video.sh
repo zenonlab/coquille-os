@@ -1,4 +1,4 @@
-# couvre: fond.sh coquille/src/settings/background.rs coquille/src/settings/mod.rs coquille/src/settings/background_piece.rs coquille/src/programs.rs
+# couvre: fond.sh coquille/src/settings/background.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/background_piece.rs coquille/src/programs.rs
 # plafond: 10
 # --- VIDEO wallpaper: a video dropped in ~/Images/fonds has its thumbnail (1st frame by ffmpegthumbnailer, no
 # file written); chosen in Settings, fond.sh converts it ONCE (ffmpeg) then awww places it as an animated wallpaper.

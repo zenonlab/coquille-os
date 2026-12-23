@@ -13,14 +13,14 @@ settings/access_piece.rs:accessibility magnifier, passing zoom like Windows'"
 defauts() {   # defauts <src folder>
   # Files that apply Lua WITHOUT keeping it (`transient_hypr`, `argv_eval`), outside comments and tests; door and dialect excepted.
   motif='transient_hypr[(]|argv_eval[(]|"eval"'   # [(] and not \( : awk -v eats the backslash
-  for f in $(grep -rlE "$motif" "$1" --include='*.rs'); do
+  for f in $(grep -rlE "$motif" "$1" --include='*.rs' | sans_tests "$1"); do
     r=${f#"$1"/}; case $r in piece.rs|bus/hypr.rs) continue ;; esac
     awk -v m="$motif" 'pend && /[^[:space:]]/ { pend = 0; if ($0 ~ /^[[:space:]]*(pub(\([a-z]+\))? )?mod [a-z_0-9]+ *\{/) tests = 1 } /^[[:space:]]*#\[cfg\(test\)\][[:space:]]*$/ { pend = 1 } tests {exit} /^[[:space:]]*\/\// {next} $0 ~ m {t = 1} END {exit !t}' "$f" || continue
     echo "$PASSAGERS" | cut -d: -f1 | grep -qx "$r" || echo "$r: Lua applied OUTSIDE the door (Context::set_hypr: keeps then applies)"
   done
   echo "$PASSAGERS" | cut -d: -f1 | while read -r r; do grep -qE "$motif" "$1/$r" 2>/dev/null || echo "dead exception: $r"; done
   # A TRIAL (attempt_hypr, 01/12) MUST end: the file that opens it also calls `.keep(` AND `.cancel(`.
-  for f in $(grep -rl 'attempt_hypr(' "$1" --include='*.rs'); do
+  for f in $(grep -rl 'attempt_hypr(' "$1" --include='*.rs' | sans_tests "$1"); do
     r=${f#"$1"/}; [ "$r" = piece.rs ] && continue
     grep -q '\.keep(' "$f" && grep -q '\.cancel(' "$f" || echo "$r: setting trial never kept or never cancelled"
   done

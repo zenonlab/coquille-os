@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/updates.rs coquille/src/settings/updates_auto.rs coquille/src/bus/hypr.rs coquille/coquille-maj-auto.timer
+# couvre: coquille/src/settings/updates.rs coquille/src/settings/updates/health.rs coquille/src/settings/updates_auto.rs coquille/src/bus/hypr.rs coquille/coquille-maj-auto.timer
 # plafond: 30
 # --- AUTOMATIC UPDATE NEVER DISTURBS running work (doc coquille-maj-auto.md): switch on, a pass due, a FULL-SCREEN
 # window ⇒ `coquille maj-auto` stops BEFORE any network access, writes « postponed » (tried again at the next hourly

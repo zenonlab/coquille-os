@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/wifi.rs coquille/src/settings/mod.rs coquille/src/settings/radios_piece.rs coquille/src/settings/view.rs tests/vm_materiel.sh coquille/src/settings/wifi coquille/src/settings/common.slint
+# couvre: coquille/src/settings/wifi.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/radios_piece.rs coquille/src/settings/view.rs tests/vm_materiel.sh coquille/src/settings/wifi coquille/src/settings/common.slint
 # plafond: 35
 # --- Wi-Fi 1/2 (replaces nm-applet + nm-connection-editor) on the SIMULATED radio of commun.sh (wifi_essai): bar
 # (left half = turn off/on), Wi-Fi Settings: the network appears, password typed, eye, « Se connecter ».

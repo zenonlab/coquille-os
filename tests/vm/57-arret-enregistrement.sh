@@ -1,4 +1,4 @@
-# couvre: coquille/coquille.service coquille/src/core.rs coquille/src/dashboard/mod.rs
+# couvre: coquille/coquille.service coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs coquille/src/dashboard/mod.rs coquille/src/dashboard/recording.rs
 # plafond: 15
 # --- BOUNDED stop during a recording (02/12: wf-recorder blocked the stop 90 s, no coquille during that
 # time): KillMode=mixed + SIGTERM read by the coquille (signalfd), which closes the video then exits. Still screen on purpose.

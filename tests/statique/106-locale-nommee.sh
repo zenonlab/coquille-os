@@ -14,7 +14,7 @@ juger() {   # juger <files...> : one line per fault; comments and the final test
     /"[^"]*[a-z][a-z]_[A-Z][A-Z]([.@][^"]*)?"/ { print FILENAME ":" FNR ": named locale in the code: " $0 }
   ' "$@"
 }
-f=$(find "$racine/coquille/src" -name '*.rs' ! -name 'i18n*.rs')
+f=$(find "$racine/coquille/src" -name '*.rs' ! -name 'i18n*.rs' | sans_tests "$racine/coquille/src")
 r=$(juger $f)
 [ -z "$r" ] && ok "no named locale in the coquille's code (C.UTF-8 or the session's language)" || ko "$r"
 d=$(mktemp -d)

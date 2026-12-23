@@ -1,4 +1,4 @@
-# couvre: coquille/src/dnd_schedule.rs coquille/src/notifications/mod.rs coquille/src/switches.rs coquille/src/settings/keys.rs coquille/src/settings/mod.rs coquille/src/settings/switches_piece.rs
+# couvre: coquille/src/dnd_schedule.rs coquille/src/notifications/mod.rs coquille/src/notifications/images.rs coquille/src/switches.rs coquille/src/settings/keys.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/switches_piece.rs
 # plafond: 25
 # --- SCHEDULED Do not disturb (OS gap, code of 07/12, doc coquille-ne-pas-deranger-horaire.md): the switch turned on
 # by its key with a window around now ⇒ do not disturb ON at once (first look inside the window); window moved away

@@ -1,4 +1,4 @@
-# couvre: coquille/src/i18n.rs coquille/src/i18n_build.rs coquille/src/slint_tr.rs coquille/src/bridge/mod.rs coquille/translations hyprland.lua coquille/src/settings/date.rs coquille/src/piece.rs
+# couvre: coquille/src/i18n.rs coquille/src/i18n_plural.rs coquille/src/i18n_build.rs coquille/src/slint_tr.rs coquille/src/bridge/mod.rs coquille/src/bridge/drawing.rs coquille/translations hyprland.lua coquille/src/settings/date.rs coquille/src/piece.rs
 # plafond: 30
 # --- Interface language (goal of 05/12/2026, step 3; LIVE since 07/12/2026), read by name (AT-SPI) like a user. The
 # delivered VM session is French (the operator's machine): Settings wholly in French, no English label left. The

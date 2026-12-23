@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/ethernet.rs coquille/src/settings/mod.rs coquille/src/settings/radios_piece.rs tests/vm_materiel.sh
+# couvre: coquille/src/settings/ethernet.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/radios_piece.rs tests/vm_materiel.sh
 # plafond: 45
 # --- A PHONE SHARING ITS CONNECTION BY BLUETOOTH (PAN/NAP, 14/12/2026, doc coquille-modem-usb.md; USB: route 83).
 # Two linked simulated controllers (bt_virtuel): hci1 = the PHONE, which offers a network access point (BlueZ

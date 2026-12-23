@@ -3,7 +3,7 @@
 # coquille survives the session and can be restarted with an OUTDATED signature (7 min on the dead instance on 02/12).
 # `WantedBy=` the target is FORBIDDEN: Hyprland starts the import and the target in parallel, the coquille would leave without the
 # variables qu'importe hyprland.lua (AQ_DRM_DEVICES, GSK_RENDERER…).
-# couvre: coquille/coquille.service coquille/src/core.rs coquille/src/dashboard/mod.rs tests/vm/54-session-relancee.sh
+# couvre: coquille/coquille.service coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs coquille/src/dashboard/mod.rs coquille/src/dashboard/recording.rs tests/vm/54-session-relancee.sh
 # sabotage: PartOf removed ; WantedBy=graphical-session.target added ; judgement by the pidfd removed ; judgement without waiting (delay 0) put back ; KillMode=mixed removed ; route 54's wait without the current pid
 . "$(dirname "$0")/commun.sh"
 juge() {   # juge <service>
@@ -36,15 +36,15 @@ noyau "$t" && ko "compositor wait guard BLIND" || ok "compositor wait guard seen
 rm -f "$t"
 # BOUNDED stop and video file closed (02/12: wf-recorder blocked the stop 90 s): SIGTERM to the coquille only
 # (KillMode=mixed), which it reads through signalfd and broadcasts (Event::Stop); the dashboard closes the recording.
-arret() {   # arret <service> <noyau.rs> <dashboard/mod.rs>
+arret() {   # arret <service> <noyau.rs> <dashboard/mod.rs> <dashboard/recording.rs>
   grep -qx 'KillMode=mixed' "$1" && grep -q 'libc::signalfd(' "$2" && grep -A5 '^pub fn start' "$2" | grep -q 'let fd_stop = signal_stop();' && grep -q 'Event::Stop' "$2" \
-    && grep -q 'Event::Stop =>' "$3" && grep -q 'ctx.keep_output(false);' "$3"
+    && grep -q 'Event::Stop =>' "$3" && grep -q 'ctx.keep_output(false);' "$4"
 }
-ta="$racine/coquille/src/dashboard/mod.rs"
-arret "$s" "$n" "$ta" && ok "stop: SIGTERM to the coquille only, recording closed before exit" \
+ta="$racine/coquille/src/dashboard/mod.rs"; tr="$racine/coquille/src/dashboard/recording.rs"
+arret "$s" "$n" "$ta" "$tr" && ok "stop: SIGTERM to the coquille only, recording closed before exit" \
   || ko "stop: KillMode=mixed, signalfd or end of recording at stop missing (wf-recorder will block 90 s)"
 t=$(mktemp); grep -v '^KillMode=' "$s" > "$t"
-arret "$t" "$n" "$ta" && ko "stop guard BLIND" || ok "stop guard seen red without KillMode=mixed"
+arret "$t" "$n" "$ta" "$tr" && ko "stop guard BLIND" || ok "stop guard seen red without KillMode=mixed"
 rm -f "$t"
 # ROUTE 54 (02/12): the expected registration is the one of the CURRENT coquille (`_PID=` of MainPID) up to « agent
 # polkit enregistré »; a coquille stopped in the same second also writes « enregistrement pour la session N ».

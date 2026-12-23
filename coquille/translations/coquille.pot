@@ -98,6 +98,10 @@ msgctxt "Dashboard"
 msgid "AT STARTUP"
 msgstr ""
 
+msgctxt "ServicesCard"
+msgid "AT STARTUP"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "AUTOMATIC CLEANUP"
 msgstr ""
@@ -319,7 +323,7 @@ msgstr ""
 msgid "At least 8 characters."
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "At startup"
 msgstr ""
 
@@ -3107,11 +3111,11 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "Home"
 msgid "Restart"
 msgstr ""
 
-msgctxt "Home"
+msgctxt "ServicesCard"
 msgid "Restart"
 msgstr ""
 
@@ -3180,11 +3184,11 @@ msgctxt "PanelSettings"
 msgid "SCHEDULED DO NOT DISTURB"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "SCOPE"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "SERVICE"
 msgstr ""
 
@@ -3216,7 +3220,7 @@ msgctxt "PanelSettings"
 msgid "STARTUP APPS"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "STATUS"
 msgstr ""
 
@@ -3335,7 +3339,7 @@ msgctxt "PanelSettings"
 msgid "Search for a city or a region"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "Search for a service"
 msgstr ""
 
@@ -3577,11 +3581,11 @@ msgstr ""
 msgid "Speak…"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "PanelSettings"
 msgid "Start"
 msgstr ""
 
-msgctxt "PanelSettings"
+msgctxt "ServicesCard"
 msgid "Start"
 msgstr ""
 
@@ -3600,7 +3604,7 @@ msgstr ""
 msgid "Start or stop screen recording"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "Start the service at boot"
 msgstr ""
 
@@ -3633,7 +3637,7 @@ msgstr ""
 msgid "Stick “{}” removed without being ejected"
 msgstr ""
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "Stop"
 msgstr ""
 

@@ -1,0 +1,300 @@
+// Pieces of the dashboard: the data its lists show, and the small components its sections share.
+import { Theme } from "../../theme/theme.slint";
+import { Target, Cursor, Glyph, Fit, Label } from "../../theme/components.slint";
+
+export struct Track {
+    id: int,
+    title: string,
+    detail: string,
+    volume: float,
+    mute: bool,
+}
+
+export struct DeviceUi {
+    title: string,
+    summary: string,
+    curve: [float],
+    chosen: bool,
+}
+
+export struct StartupUi {
+    name: string,
+    command: string,
+    origin: string,
+    active: bool,
+}
+
+export struct ServiceUi {
+    name: string,
+    unit: string,
+    state: string,
+    failure: bool,
+    in-progress: bool,
+    startup: string,
+    place: string,
+    chosen: bool,
+}
+
+
+export struct Stat {
+    name: string,
+    value: string,
+}
+
+// Activity curve in solid BARS (one per second, 60): safe software rendering, no transparency.
+export component Curve inherits Rectangle {
+    in property <[float]> points;
+    in property <color> trait: Theme.neon;
+    background: Theme.background-deep;
+    border-radius: Theme.radius-small;
+    clip: true;
+    for v[i] in root.points : Rectangle {
+        x: root.width * i / 60;
+        width: root.width / 60 + Theme.dim-1;
+        y: root.height - self.height;
+        height: root.height * clamp(v, 0, 1);
+        background: root.trait;
+    }
+}
+
+export struct Proc {
+    pid: int,
+    name: string,
+    cpu: string,
+    memory: string,
+    disk: string,
+    card: string,
+    chosen: bool,
+}
+
+// Round glyph button (mute, music).
+export component Round inherits Rectangle {
+    in property <string> glyph;
+    // AT-SPI name (reachable by name, guard 130): given by each caller.
+    in property <string> name;
+    in property <bool> bright;
+    callback click();
+    width: Theme.dim-32;
+    height: Theme.dim-32;
+    border-radius: Theme.radius-large;
+    background: zone.has-hover ? Theme.highlight : transparent;
+    Glyph {
+        text: root.glyph;
+        font-size: Theme.size-text-large;
+        color: root.bright ? Theme.text : Theme.text-soft;
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.name; }
+}
+
+// Volume row: glyph, title, detail, slider, mute.
+export component LineTrack inherits Rectangle {
+    in property <string> glyph;
+    in property <Track> track;
+    callback volume(float);
+    callback mute();
+    height: Theme.dim-52;
+    Glyph {
+        x: 0;
+        y: Theme.dim-4;
+        width: Theme.dim-24;
+        height: Theme.dim-24;
+        text: root.glyph;
+    }
+    Label {
+        fit: Fit.elide;
+        x: Theme.dim-34;
+        y: Theme.dim-2;
+        width: parent.width - Theme.dim-34 - Theme.dim-140;
+        height: Theme.dim-18;
+        text: root.track.title;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-body;
+        color: Theme.text;
+    }
+    Label {
+        fit: Fit.elide;
+        x: parent.width - Theme.dim-132;
+        y: Theme.dim-2;
+        width: Theme.dim-92;
+        height: Theme.dim-18;
+        horizontal-alignment: right;
+        text: root.track.mute ? @tr("Muted") : round(root.track.volume * 100) + " %";
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+        color: Theme.gray;
+    }
+    Cursor {
+        x: Theme.dim-34;
+        y: Theme.dim-24;
+        width: parent.width - Theme.dim-34 - Theme.dim-44;
+        value: root.track.volume;
+        off: root.track.mute;
+        change(v) => { root.volume(v); }
+    }
+    Round {
+        x: parent.width - Theme.dim-32;
+        y: Theme.dim-18;
+        glyph: root.track.mute ? "\u{F0581}" : "\u{F057E}";
+        name: root.track.mute ? @tr("Unmute {}", root.track.title) : @tr("Mute {}", root.track.title);
+        click => { root.mute(); }
+    }
+}
+
+// Large button of the Capture card.
+export component Action inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <bool> alert;
+    callback click();
+    height: Theme.dim-72;
+    border-radius: Theme.radius-medium;
+    background: zone.has-hover ? Theme.highlight : Theme.background;
+    border-width: Theme.size-stroke;
+    border-color: root.alert ? Theme.red : Theme.border;
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-small;
+        Glyph {
+            text: root.glyph;
+            font-size: Theme.size-text-title-large;
+            color: root.alert ? Theme.red : Theme.text;
+        }
+        Label {
+            fit: Fit.line;
+            horizontal-alignment: center;
+            text: root.text;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: root.alert ? Theme.red : Theme.text-soft;
+        }
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.text; }
+}
+
+export component GaugeSystem inherits Rectangle {
+    in property <string> glyph;
+    in property <string> name;
+    in property <string> value;
+    in property <float> part;
+    height: Theme.dim-36;
+    // 🛑 24 px box, centred on the 20 px row (18/12/2026): a 16 px icon needs a 22 px line, a 20 px box cut it
+    // (preview_memory::judge_window, TextCut).
+    Glyph {
+        x: 0;
+        y: -Theme.dim-2;
+        width: Theme.dim-24;
+        height: Theme.dim-24;
+        text: root.glyph;
+        font-size: Theme.size-text-large;
+    }
+    Label {
+        fit: Fit.line;
+        x: Theme.dim-32;
+        y: 0;
+        height: Theme.dim-20;
+        vertical-alignment: center;
+        text: root.name;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-body;
+        color: Theme.text;
+    }
+    Label {
+        fit: Fit.elide;
+        x: parent.width - Theme.dim-200;
+        width: Theme.dim-200;
+        y: 0;
+        height: Theme.dim-20;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        text: root.value;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+        color: Theme.text-soft;
+    }
+    Rectangle {
+        x: Theme.dim-32;
+        y: Theme.dim-26;
+        width: parent.width - Theme.dim-32;
+        height: Theme.dim-4;
+        border-radius: Theme.radius-hair;
+        background: Theme.border;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(root.part, 0, 1);
+            border-radius: Theme.radius-hair;
+            background: root.part > 0.9 ? Theme.yellow : Theme.text-soft;
+        }
+    }
+}
+
+export component Link inherits Label {
+    fit: Fit.line;
+    // AT-SPI name: the text without its « › » arrow, given by the caller.
+    in property <string> name;
+    callback click();
+    font-family: Theme.font-interface;
+    font-size: Theme.size-text-footnote;
+    color: zone.has-hover ? Theme.text : Theme.gray;
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.name; }
+}
+
+export component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback click();
+    width: t.preferred-width + Theme.dim-8;
+    height: Theme.dim-32;
+    t := Label {
+        fit: Fit.line;
+        x: Theme.dim-4;
+        y: Theme.dim-4;
+        text: root.text;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? Theme.text : Theme.text-soft;
+    }
+    Rectangle {
+        x: Theme.dim-4;
+        y: Theme.dim-28;
+        width: t.preferred-width;
+        height: Theme.dim-2;
+        border-radius: Theme.radius-hair;
+        background: root.active ? Theme.neon : transparent;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.text; }
+}
+
+export component EnHeadColumn inherits Label {
+    fit: Fit.line;
+    in property <bool> active;
+    // AT-SPI name of a SORTABLE column (« Sort by CPU »); empty = not sortable, not exposed (its click does nothing).
+    in property <string> name;
+    callback click();
+    font-family: Theme.font-interface;
+    font-size: Theme.size-text-small;
+    font-weight: 600;
+    letter-spacing: Theme.size-tracking-tight;
+    color: root.active ? Theme.text : Theme.gray;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(); }
+    }
+    Target { name: root.name; }
+}

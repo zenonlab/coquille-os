@@ -145,16 +145,6 @@ francais_rs() {
   ' "$po" "$@"
 }
 
-# tests_seuls: the files of a `#[cfg(test)] mod x;` under src (test-only modules: previews, proofs).
-tests_seuls() {
-  grep -rn -A1 '^[[:space:]]*#\[cfg(test)\][[:space:]]*$' src --include='*.rs' \
-    | sed -n 's/^\(.*\.rs\)-[0-9]*-[[:space:]]*\(pub([a-z]*) \)\{0,1\}mod \([a-z_0-9]*\);.*/\1 \3/p' \
-    | while read -r f m; do
-        case $f in */mod.rs) d=${f%/*} ;; *) d=${f%.rs} ;; esac
-        echo "$d/$m.rs"; echo "$d/$m/mod.rs"
-      done
-}
-
 # francais_hors_exceptions <exceptions> <hits>: a hit listed as `<type>|<file>|<literal>` (closed types) is accepted;
 # an exception of another type, or that matches nothing (dead), is RED.
 francais_hors_exceptions() {
@@ -172,7 +162,7 @@ francais_hors_exceptions() {
 # + Slint reader 0.19 s in series became 5.6 s under the bench's load: the longest check, the static step RED over its
 # 5 s budget). Each writes its own file; the verdict below reads them in the same order as before.
 ( cd "$c" && litteraux $(find src -name '*.slint' | sort) theme/components.slint | sed 's/$/ shown outside @tr/' > "$w/litteraux" ) &
-( cd "$c" && tests_seuls | sort -u > "$w/tests-seuls"
+( cd "$c" && tests_seuls src | sort -u > "$w/tests-seuls"
   rs=$(find src -name '*.rs' ! -name 'i18n*.rs' | sort | grep -vxFf "$w/tests-seuls")
   # The Rust reader judges each file ALONE (state reset per file): CONTIGUOUS slices on every core, joined in slice
   # order = the same output byte for byte (2026-12-06: 524 ms in one awk, the check's critical path).
@@ -274,10 +264,11 @@ echo "$r" > "$s/hits"; r=$(francais_hors_exceptions "$s/exc" "$s/hits")
 has "$r" 'unknown type' && has "$r" 'dead exception' && has "$r" ':2:Disponible (French' \
   && ! has "$r" 'Libre (French' && ok "translations: typed exception honoured, unknown type and dead exception seen RED" \
   || ko "translations: exception reader wrong ($r)"
-mkdir -p "$s/src/p"; printf '#[cfg(test)]\nmod apercu;\n' > "$s/src/p/mod.rs"; printf '#[cfg(test)]\npub(crate) mod preuve;\n' > "$s/src/q.rs"
-r=$(cd "$s" && tests_seuls | sort | tr '\n' ' ')
-[ "$r" = "src/p/apercu.rs src/p/apercu/mod.rs src/q/preuve.rs src/q/preuve/mod.rs " ] \
-  && ok "translations: test-only module files found" || ko "translations: test-only module files wrong ($r)"
+mkdir -p "$s/src/p" "$s/src/q/preuve"; printf '#[cfg(test)]\nmod apercu;\nmod vrai;\n' > "$s/src/p/mod.rs"; printf '#[cfg(test)]\npub(crate) mod preuve;\n' > "$s/src/q.rs"
+printf '#[cfg(test)]\nmod racine_tests;\n' > "$s/src/racine.rs"; touch "$s/src/p/apercu.rs" "$s/src/p/vrai.rs" "$s/src/q/preuve/mod.rs" "$s/src/racine_tests.rs"
+r=$(cd "$s" && find src -name '*.rs' | sans_tests src | sort | tr '\n' ' ')
+[ "$r" = "src/p/mod.rs src/p/vrai.rs src/q.rs src/racine.rs " ] \
+  && ok "translations: test-only module files left out, every shipped file kept" || ko "translations: test-only module files wrong ($r)"
 printf 'pub const B: &str = n_!("Send");\nfn f() { let a = crate::i18n::translate(B); let b = B.into(); }\nfn g() { h(B) }\nfn t() { assert_eq!(x, B); let c = crate::i18n::translate(B); }\n' > "$s/n.rs"
 r=$(n_bruts "$s/n.rs")
 [ "$(echo "$r" | grep -c .)" = 2 ] && has "$r" ':2: B shown' && has "$r" ':3: B shown' \

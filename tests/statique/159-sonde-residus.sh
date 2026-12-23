@@ -2,7 +2,7 @@
 # default output and input volume. A key removed = the next residue makes a LATER route red, on a false cause, and
 # whole passes are spent finding the culprit. Paid on 15/12/2026: 94 and 54 left units failed, a Thunar window stayed
 # open; 98, 23 and 45 were red behind them. The probe already said it: the culprit is read, never replayed.
-# couvre: tests/vm assay.conf coquille/src/settings/mod.rs
+# couvre: tests/vm assay.conf coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs
 # sabotage: the probe without its windows key ; sound repair silent on its cause ; volume read failure read as empty ; route stops bluetooth itself ; bt_fin without the defaults back ; route starts its own default agent ; device agent before the coquille's ; device agent killed before bluetoothd
 . "$(dirname "$0")/commun.sh"
 CLES="hyprland failed windows sound mic"
@@ -62,7 +62,7 @@ grep -v 'attendre .wpctl inspect @DEFAULT_AUDIO_SINK@' "$racine/tests/vm/commun.
 ag() { grep -n '^[^#]*default-agent' "$@" | grep -v '^[^:]*commun.sh:' | cut -d: -f1,2 | tr '\n' ' '
   awk '/^agent_appareil\(\) \{/ { a = 1 } a && /bluetooth default agent set/ { w = 1 } a && /setsid/ { s = w; exit } END { exit !s }' "$1" \
     || echo "agent_appareil does not wait for the coquille's default agent before starting bluetoothctl"
-  grep -q '^[^/]*eprintln!("coquille: settings: bluetooth default agent set")' "$racine/coquille/src/settings/mod.rs" \
+  grep -q '^[^/]*eprintln!("coquille: settings: bluetooth default agent set")' "$racine/coquille/src/settings/replies.rs" \
     || echo "the coquille never journals its default agent set"; }
 v=$(ag "$racine/tests/vm/commun.sh" "$racine"/tests/vm/[0-9]*.sh)
 [ -z "$v" ] && ok "the device's default agent starts after the coquille's, through agent_appareil" || ko "Bluetooth default agent by order or by hand: $v"

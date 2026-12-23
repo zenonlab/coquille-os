@@ -290,9 +290,12 @@ lancer_par_porte() {
   rendre_memoire_hote 2>/dev/null || true
   systemctl reset-failed "$_lpp_unite.service" 2>/dev/null || true
   # shellcheck disable=SC2046 # hote_linux and unite_porte are word lists on purpose (empty under native Linux)
-  # PORTE_RAPPORT=<file>: admit writes its door waits there (porte_ms reads them). The unit gets no environment from
-  # here, so it is set on the unit; WSL hands it to Windows' admit translated (`/p`), like chemin_vers_windows.
-  _lpp_env=; [ -z "${PORTE_RAPPORT:-}" ] || _lpp_env="--setenv=ADMIT_WAIT_REPORT=$PORTE_RAPPORT"
+  # PORTE_RAPPORT=<file>: admit writes its door waits there (porte_ms reads them); without one, the report of the bench
+  # step that waits for this job (ADMIT_WAIT_REPORT, set by assay). The unit gets no environment from here, so it is
+  # set on the unit; WSL hands it to Windows' admit translated (`/p`), like chemin_vers_windows.
+  # 🛑 23/12/2026 (pass 1797986914): the step's report stopped here; 49 s waited at the door judged as VM start. Guard 98.
+  _lpp_rapport=${PORTE_RAPPORT:-${ADMIT_WAIT_REPORT:-}}
+  _lpp_env=; [ -z "$_lpp_rapport" ] || _lpp_env="--setenv=ADMIT_WAIT_REPORT=$_lpp_rapport"
   [ -z "$_lpp_env" ] || [ "$ATELIER" != wsl ] || _lpp_env="$_lpp_env --setenv=WSLENV=ADMIT_WAIT_REPORT/p"
   # shellcheck disable=SC2086 # _lpp_env is a word list on purpose (empty without a report)
   systemd-run --quiet --collect --unit="$_lpp_unite" --description="$_lpp_nom" --working-directory=/ $_lpp_env \

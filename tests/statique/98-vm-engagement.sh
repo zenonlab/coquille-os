@@ -9,7 +9,7 @@
 # Replaces the 04/12 hand-made 5,120 MB commit check (a second door nobody counted) and the 07/12 vm_demarrer.sh-only form.
 # Its inputs are the shell scripts it scans, not « tout » (19/12/2026: 1.6 s of CPU replayed by every commit).
 # couvre: *.sh
-# sabotage: daemonised under the door ; door missing accepted ; --no-wait put back ; door wait read as QEMU dead ; door called outside lieux.sh ; refusal said late ; door missing natively ; WSL unit not handed ; WSL unit empty ; job outside its scope ; fixed rank ; unknown rank accepted ; foreground bench without its rank ; pass build without the pass rank ; fake PC without the pass rank
+# sabotage: wait report of the step lost ; daemonised under the door ; door missing accepted ; --no-wait put back ; door wait read as QEMU dead ; door called outside lieux.sh ; refusal said late ; door missing natively ; WSL unit not handed ; WSL unit empty ; job outside its scope ; fixed rank ; unknown rank accepted ; foreground bench without its rank ; pass build without the pass rank ; fake PC without the pass rank
 . "$(dirname "$0")/commun.sh"
 VM='qemu-system'   # not a list of heavy programs: the -daemonize rule is about the VM alone
 L="$racine/coquille/outils/lieux.sh"
@@ -57,7 +57,20 @@ juge() {   # juge <root>: empty if compliant
   grep -q 'systemctl is-active --quiet arch-apercu ||' "$_r/vm_demarrer.sh" || echo "vm_demarrer.sh: a refusal is said only after 90 s"
   grep -q 'if \[ ! -s \$pid \]; then' "$_r/vm_demarrer.sh" || echo "vm_demarrer.sh: the door's wait (unit alive, no QEMU yet) not told apart from a dead QEMU"
 }
-r=$(juge "$racine")
+# rapport <lieux.sh>: lancer_par_porte PLAYED with a fake systemd-run that prints its words: the report of the waiting
+# bench step reaches the job, a caller's own report wins, no report hands none. Empty if compliant.
+rapport() {
+  _b=$(mktemp -d); printf '#!/bin/sh\necho "$@"\n' > "$_b/systemd-run"; printf '#!/bin/sh\n' > "$_b/systemctl"; chmod +x "$_b/systemd-run" "$_b/systemctl"
+  awk '/^lancer_par_porte\(\) \{/,/^\}/' "$1" > "$_b/f"
+  joue() ( PATH="$_b:$PATH"; ATELIER=wsl; PORTE_RANG=0; ADMIT_WAIT_REPORT=$1; PORTE_RAPPORT=$2
+    porte_memoire() { echo /bin/true; }; rendre_memoire_hote() { :; }; unite_porte() { :; }; hote_linux() { :; }
+    . "$_b/f"; lancer_par_porte u n 9 1 x 2>&1 )
+  has "$(joue /r/step '')" '--setenv=ADMIT_WAIT_REPORT=/r/step ' || echo "lancer_par_porte: the wait report of the bench step is lost (a door wait judged as the step's own time)"
+  has "$(joue /r/step /r/own)" '--setenv=ADMIT_WAIT_REPORT=/r/own ' || echo "lancer_par_porte: the caller's own wait report does not win"
+  has "$(joue '' '')" 'ADMIT_WAIT_REPORT' && echo "lancer_par_porte: a report handed that nobody named"
+  rm -rf "$_b"
+}
+r=$(juge "$racine"; rapport "$L")
 [ -z "$r" ] && ok "heavy jobs: the door through lancer_par_porte only (admit, waits for the room, own unit), never daemonised" || ko "heavy jobs: $(echo "$r" | tr '\n' ';')"
 # Sabotages on a copy of the scripts the rules read (lieux.sh, the two launchers, one new launcher).
 d=$(mktemp -d); a=""
@@ -76,6 +89,7 @@ copie; sed -i 's/case \$_lpp_rang in 0|1|2) ;; \*)/case $_lpp_rang in *) ;; x)/'
 copie; sed -i 's/^    PORTE_RANG=2 sh /    sh /' "$d/c/tests/banc/detacher.sh"; [ -n "$(juge "$d/c")" ] || a="$a [foreground bench without its rank]"
 copie; sed -i 's/FORGE_PRIORITY=\$PORTE_RANG; //' "$d/c/tests/banc/assay/commun.sh"; [ -n "$(juge "$d/c")" ] || a="$a [pass build without the pass rank]"
 copie; sed -i 's/ "${PORTE_RANG:-0}" > / 0 > /' "$d/c/tests/banc/faux-pc-porte.sh"; [ -n "$(juge "$d/c")" ] || a="$a [fake PC without the pass rank]"
+copie; sed -i 's/{PORTE_RAPPORT:-\${ADMIT_WAIT_REPORT:-}}/{PORTE_RAPPORT:-}/' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [wait report of the step lost]"
 rm -rf "$d"
-[ -z "$a" ] && ok "heavy-job guard seen red on its fourteen sabotages" || ko "heavy-job guard BLIND:$a"
+[ -z "$a" ] && ok "heavy-job guard seen red on its fifteen sabotages" || ko "heavy-job guard BLIND:$a"
 exit $rouge

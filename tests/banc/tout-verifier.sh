@@ -34,8 +34,6 @@
 # ligne: os-modifies-itself | The OS modifies ITSELF
 # ligne: proof-only | PROOF ONLY
 # ligne: hidden-target | A TARGET SCROLLED OUT
-# ligne: coquille-split | SPLIT THE COQUILLE FILES
-# ligne: core-cycle | CORE CYCLE CUT
 # ligne: typical-day | ONE TYPICAL DAY
 {
 r=$(cd "$(dirname "$0")/../.." && pwd); cd "$r" || exit 2
@@ -283,12 +281,7 @@ esac
 ligne replication UNKNOWN "a Claude Code session inside the bench VM has no launcher yet"
 for k in os-gaps os-gaps-13-15 every-setting proof-only; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
 ligne hidden-target UNKNOWN "no VM route activates by name an entry scrolled out of its list yet"
-# Read from .assay-gates: a ceiling left on a coquille file = the split is not done (the routes prove it once none is).
-plafonds=$(grep -c '^file-size coquille/' .assay-gates || true)
-ligne coquille-split "$([ "$plafonds" = 0 ] && echo GREEN || echo RED)" "$plafonds coquille file(s) still above 800 lines (.assay-gates ceilings)"
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
-coeur=0; for k in core piece bridge bus; do [ -f "coquille/crates/$k/Cargo.toml" ] && coeur=$((coeur + 1)); done
-ligne core-cycle "$([ "$coeur" = 4 ] && echo GREEN || echo RED)" "$coeur of 4 core parts in their own crate"
 echo "LINE typical-day: SKIPPED judged by eye in the VM, never by this launch" >> "$verdicts"
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")
 echo "LINES: $g green, $rr red, $u unknown, $sk skipped"

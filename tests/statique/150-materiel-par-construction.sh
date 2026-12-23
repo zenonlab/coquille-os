@@ -30,7 +30,7 @@ exception_couvre() {   # exception_couvre <fault line>: 0 if a declared exceptio
     case "$1" in "$racine/$f:"*"$p"*) exit 0 ;; esac
   done
 }
-fichiers=$(cd "$racine" && { git ls-files 'coquille/src/*.rs'; ls coquille/*.sh outils/*.sh; } | sed "s|^|$racine/|")
+fichiers=$(cd "$racine" && { git ls-files 'coquille/src/*.rs'; ls coquille/*.sh outils/*.sh; } | sed "s|^|$racine/|" | sans_tests "$racine/coquille/src")
 toutes=$(fautes $fichiers)
 d=$(echo "$toutes" | while IFS= read -r l; do [ -z "$l" ] || exception_couvre "$l" || echo "$l"; done)
 [ -z "$d" ] && ok "no vendor, model, PCI/USB id, connector or card name in shipped code (asked to the OS)" \

@@ -1,4 +1,4 @@
-# couvre: coquille/src/core.rs coquille/src/bus/dbus.rs coquille/coquille.service
+# couvre: coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs coquille/src/bus/dbus.rs coquille/coquille.service
 # plafond: 40
 # --- Live update (13/12/2026): an app opened from the launcher lives in ITS OWN scope (app-coquille-…scope), so a
 # restart of the coquille never kills it (KillMode=mixed kills what stays in the service); and when the coquille's

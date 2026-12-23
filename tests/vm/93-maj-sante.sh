@@ -1,4 +1,4 @@
-# couvre: coquille/maj-auto.sh coquille/maj-hyprland.sh coquille/maj-auto-retour.sh coquille/src/settings/updates.rs coquille/src/settings/updates_auto.rs coquille/50-coquille-maj-auto.rules coquille/fr.coquille.maj-auto-retour.policy outils/revenir.sh vm_theme.sh
+# couvre: coquille/maj-auto.sh coquille/maj-hyprland.sh coquille/maj-auto-retour.sh coquille/src/settings/updates.rs coquille/src/settings/updates/health.rs coquille/src/settings/updates_auto.rs coquille/50-coquille-maj-auto.rules coquille/fr.coquille.maj-auto-retour.policy outils/revenir.sh vm_theme.sh
 # plafond: 60
 # --- AUTOMATIC UPDATE, HEALTH CHECK then RETURN (« sûr et certain », doc coquille-maj-auto.md). A SABOTAGED package:
 # version 1 installed, version 2 in a local test repository; its post_upgrade starts a unit that FAILS. The fixed root

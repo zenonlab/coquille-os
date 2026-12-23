@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings coquille/src/bridge coquille/src/piece.rs coquille/src/memory.rs coquille/src/main.rs coquille/src/core.rs
+# couvre: coquille/src/settings coquille/src/bridge coquille/src/piece.rs coquille/src/memory.rs coquille/src/main.rs coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs
 # plafond: 15
 # --- Settings: window CREATED on opening, DESTROYED on closing, memory GIVEN BACK (29/11: kept hidden for life,
 # 130 KiB at rest; then destroyed without malloc_trim: 4,028 ⇒ 6,368 KiB after the 2nd closing). Measure = KiB WRITTEN

@@ -7,6 +7,6 @@
 contrat|src/atspi.rs|Locale
 contrat|src/atspi.rs|Version
 contrat|src/password/polkit.rs|mot de passe
-contrat|src/core.rs|Ouvrir
-contrat|src/settings/mod.rs|Locale
+contrat|src/core_app.rs|Ouvrir
+contrat|src/settings/replies.rs|Locale
 contrat|src/settings/share_connection.rs|Partage de connexion

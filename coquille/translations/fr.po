@@ -110,6 +110,10 @@ msgctxt "Dashboard"
 msgid "AT STARTUP"
 msgstr "AU DÉMARRAGE"
 
+msgctxt "ServicesCard"
+msgid "AT STARTUP"
+msgstr "AU DÉMARRAGE"
+
 msgctxt "PanelSettings"
 msgid "AUTOMATIC CLEANUP"
 msgstr "NETTOYAGE AUTOMATIQUE"
@@ -335,7 +339,7 @@ msgstr "Pose ta question à l'IA locale"
 msgid "At least 8 characters."
 msgstr "8 caractères au moins."
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "At startup"
 msgstr "Au démarrage"
 
@@ -3190,11 +3194,11 @@ msgstr ""
 msgid "Restart"
 msgstr "Redémarrer"
 
-msgctxt "Dashboard"
+msgctxt "Home"
 msgid "Restart"
 msgstr "Redémarrer"
 
-msgctxt "Home"
+msgctxt "ServicesCard"
 msgid "Restart"
 msgstr "Redémarrer"
 
@@ -3265,11 +3269,11 @@ msgctxt "PanelSettings"
 msgid "SCHEDULED DO NOT DISTURB"
 msgstr "NE PAS DÉRANGER PROGRAMMÉ"
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "SCOPE"
 msgstr "LIEU"
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "SERVICE"
 msgstr "SERVICE"
 
@@ -3301,7 +3305,7 @@ msgctxt "PanelSettings"
 msgid "STARTUP APPS"
 msgstr "APPLICATIONS AU DÉMARRAGE"
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "STATUS"
 msgstr "ÉTAT"
 
@@ -3420,7 +3424,7 @@ msgctxt "PanelSettings"
 msgid "Search for a city or a region"
 msgstr "Chercher une ville ou une région"
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "Search for a service"
 msgstr "Rechercher un service"
 
@@ -3666,13 +3670,13 @@ msgstr "Haut-parleurs"
 msgid "Speak…"
 msgstr "Parlez…"
 
-msgctxt "Dashboard"
-msgid "Start"
-msgstr "Démarrer"
-
 msgctxt "PanelSettings"
 msgid "Start"
 msgstr "Début"
+
+msgctxt "ServicesCard"
+msgid "Start"
+msgstr "Démarrer"
 
 msgctxt "Dashboard"
 msgid "Start at login: {}"
@@ -3689,7 +3693,7 @@ msgstr "Début plus tard"
 msgid "Start or stop screen recording"
 msgstr "Démarrer ou arrêter l'enregistrement de l'écran"
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "Start the service at boot"
 msgstr "Lancer le service au démarrage"
 
@@ -3722,7 +3726,7 @@ msgstr "Clé « {} » montée"
 msgid "Stick “{}” removed without being ejected"
 msgstr "Clé « {} » retirée sans être éjectée"
 
-msgctxt "Dashboard"
+msgctxt "ServicesCard"
 msgid "Stop"
 msgstr "Arrêter"
 
@@ -5550,6 +5554,42 @@ msgstr "↑ ↓ : parcourir   ·   Échap : fermer"
 #, rust-format
 msgid "↓ {}  ↑ {}"
 msgstr "↓ {}  ↑ {}"
+
+#~ msgctxt "Dashboard"
+#~ msgid "At startup"
+#~ msgstr "Au démarrage"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Restart"
+#~ msgstr "Redémarrer"
+
+#~ msgctxt "Dashboard"
+#~ msgid "SCOPE"
+#~ msgstr "LIEU"
+
+#~ msgctxt "Dashboard"
+#~ msgid "SERVICE"
+#~ msgstr "SERVICE"
+
+#~ msgctxt "Dashboard"
+#~ msgid "STATUS"
+#~ msgstr "ÉTAT"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Search for a service"
+#~ msgstr "Rechercher un service"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Start"
+#~ msgstr "Démarrer"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Start the service at boot"
+#~ msgstr "Lancer le service au démarrage"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Stop"
+#~ msgstr "Arrêter"
 
 #~ msgid "default Bluetooth agent"
 #~ msgstr "agent Bluetooth par défaut"

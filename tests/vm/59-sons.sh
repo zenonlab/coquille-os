@@ -1,4 +1,4 @@
-# couvre: coquille/src/sounds.rs coquille/src/switches.rs coquille/src/settings/mod.rs coquille/src/settings/switches_piece.rs coquille/src/notifications/mod.rs coquille/src/disks/mod.rs coquille/src/bar/mod.rs coquille/src/programs.rs paquets.txt coquille/src/settings/audio coquille/src/settings/common.slint
+# couvre: coquille/src/sounds.rs coquille/src/switches.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/switches_piece.rs coquille/src/notifications/mod.rs coquille/src/notifications/images.rs coquille/src/disks/mod.rs coquille/src/bar/mod.rs coquille/src/programs.rs paquets.txt coquille/src/settings/audio coquille/src/settings/common.slint
 # plafond: 25
 # --- System sounds (OS gap 1/21, doc coquille-sons.md): OFF by default, 0 processes at rest; turned on in
 # Settings > Sound, an alert (critical notification) or a mounted USB stick starts ONE pw-play that ends by itself.

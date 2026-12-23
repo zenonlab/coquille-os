@@ -57,7 +57,8 @@ nouveau() {
 d=$(cas)
 [ -z "$d" ] && ok "map: only the routes that execute the line; constant = everything; comment, tests = nothing; not measured = always" || ko "map: $(echo "$d" | tr '\n' ';')"
 grep -v '(fic " " L) in run' "$racine/tests/banc/carte.sh" > "$t/tests/banc/carte.sh"
-[ -n "$(cas)" ] && ok "map guard seen red on a map that ignores the executed lines" || ko "map guard BLIND"
+# The FIRST case alone decides (it asks which route executed a changed line): the 7 others would replay the same red.
+[ "$(impact 4 '    un_autre();')" != "01-a 03-c" ] && ok "map guard seen red on a map that ignores the executed lines" || ko "map guard BLIND"
 sed 's/saute = neuf/saute = 0/' "$racine/tests/banc/carte.sh" > "$t/tests/banc/carte.sh"
 [ "$(nouveau 'mod y;')" = "tout" ] && ok "new file guard seen red on a map that judges a new file" || ko "new file guard BLIND"
 # Build programme: MISSING ⇒ map not updated, code 0 (03/12); PRESENT without counters ⇒ RED (29/11).

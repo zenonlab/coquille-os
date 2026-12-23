@@ -1,4 +1,4 @@
-# couvre: coquille/src/bus/gpu.rs coquille/src/settings coquille/src/core.rs coquille/src/launcher
+# couvre: coquille/src/bus/gpu.rs coquille/src/settings coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs coquille/src/launcher
 # plafond: 15
 # --- Graphics card per app (Settings > Graphics cards). VM: TWO virtio cards. Settings READS the machine's
 # cards (none hard-coded); the choice written in gpu.conf is applied at the app's LAUNCH (process

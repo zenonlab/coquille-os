@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/updates.rs coquille/src/settings/updates_piece.rs coquille/src/switches.rs coquille/fr.coquille.revenir.policy outils/revenir.sh coquille/coquille.install coquille/src/settings/system coquille/src/settings/common.slint
+# couvre: coquille/src/settings/updates.rs coquille/src/settings/updates/health.rs coquille/src/settings/updates_piece.rs coquille/src/switches.rs coquille/fr.coquille.revenir.policy outils/revenir.sh coquille/coquille.install coquille/src/settings/system coquille/src/settings/common.slint
 # plafond: 40
 # --- Back to a snapshot from Settings > Updates (OS gap 5/21, doc coquille-retour-instantane.md).
 # OFF by default: no « Revenir » button. On: « Revenir » opens a 10 s countdown (Annuler

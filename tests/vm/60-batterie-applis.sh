@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/battery_apps.rs coquille/src/process.rs coquille/src/switches.rs coquille/src/settings/mod.rs coquille/src/dashboard/system.rs coquille/src/settings/system coquille/src/settings/common.slint
+# couvre: coquille/src/settings/battery_apps.rs coquille/src/process.rs coquille/src/switches.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/dashboard/system.rs coquille/src/settings/system coquille/src/settings/common.slint
 # plafond: 45
 # --- Battery usage per app (OS gap 2/21, doc coquille-batterie-applis.md): OFF by default; turned on in
 # Settings > Power, measured ONLY on battery (kernel test_power module: mains cut, discharging) and

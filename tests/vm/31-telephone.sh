@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/phone.rs coquille/src/settings/mod.rs paquets.txt coquille/kdeconnect-autostart.conf coquille/src/settings/audio coquille/src/settings/common.slint
+# couvre: coquille/src/settings/phone.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs paquets.txt coquille/kdeconnect-autostart.conf coquille/src/settings/audio coquille/src/settings/common.slint
 # plafond: 15
 # Nothing at rest (01/12): kdeconnect's XDG autostart started the daemon at EACH session; blocked by the drop-in of
 # the packaging (kdeconnect-autostart.conf). Unit read as systemd sees it, never the file alone.

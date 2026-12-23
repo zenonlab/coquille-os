@@ -118,6 +118,49 @@ mod tests {
         v
     }
 
+    /// Files their parent declares for tests only (`#[cfg(test)]` then `mod NAME;`): the compiler never puts them in the
+    /// program. `NAME` of `a/mod.rs` is `a/NAME.rs`; of `a.rs`, `a/NAME.rs`, or `NAME.rs` beside a crate root. PURE.
+    fn tests_only(v: &[(String, String)]) -> std::collections::BTreeSet<String> {
+        let exists = |f: &String| v.iter().any(|(g, _)| g == f);
+        v.iter()
+            .flat_map(|(f, t)| {
+                let beside = f.rsplit_once('/').map_or(String::new(), |(d, _)| format!("{d}/"));
+                let under = if f.ends_with("mod.rs") { beside.clone() } else { format!("{}/", f.trim_end_matches(".rs")) };
+                let lines: Vec<&str> = t.lines().map(str::trim).collect();
+                lines
+                    .windows(2)
+                    .filter(|w| w[0] == "#[cfg(test)]")
+                    .filter_map(|w| w[1].trim_start_matches("pub(crate) ").strip_prefix("mod ")?.strip_suffix(';').map(str::to_string))
+                    .filter_map(|m| [format!("{under}{m}.rs"), format!("{under}{m}/mod.rs"), format!("{beside}{m}.rs")].into_iter().find(&exists))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    /// The sources that go into the program: every file but the ones declared for tests only.
+    fn shipped() -> Vec<(String, String)> {
+        let v = sources();
+        let tests = tests_only(&v);
+        assert!(tests.contains("dock/preview.rs") && tests.contains("core_tests.rs"), "blind guard: test-only files no longer seen ({tests:?})");
+        v.into_iter().filter(|(f, _)| !tests.contains(f)).collect()
+    }
+
+    #[test]
+    fn only_a_file_declared_for_tests_leaves_the_shipped_code() {
+        let f = |n: &str, t: &str| (n.to_string(), t.to_string());
+        let v = [
+            f("a/mod.rs", "#[cfg(test)]\nmod tests;\nmod real;\n"),
+            f("a/tests.rs", ""),
+            f("a/real.rs", "#[cfg(test)]\nmod deep;\n"),
+            f("a/real/deep.rs", ""),
+            f("a/deep.rs", ""),
+            f("root.rs", "#[cfg(test)]\npub(crate) mod root_tests;\n#[cfg(test)]\nmod inline {\n}\n"),
+            f("root_tests.rs", ""),
+            f("inline.rs", ""),
+        ];
+        assert_eq!(tests_only(&v).into_iter().collect::<Vec<_>>(), ["a/real/deep.rs", "a/tests.rs", "root_tests.rs"]);
+    }
+
     /// Does the text write a string that is EXACTLY an XDG variable name (quote, `XDG_`, capitals, quote)?
     /// `"XDG_PICTURES_DIR="` (key read in user-dirs.dirs) and `$XDG_…` of comments do not count.
     fn names_an_xdg_variable(t: &str) -> bool {
@@ -153,7 +196,7 @@ mod tests {
     fn dbus_call_declares_its_bus() {
         let v = sources();
         let (call, bus) = (concat!("fn call_", "dbus(&mut self"), concat!("calls: &[", "WhichBus::"));
-        let muted: Vec<&str> = v.iter().filter(|(c, t)| !["piece.rs", "core.rs"].contains(&c.as_str()) && t.contains(call) && !t.contains(bus)).map(|(c, _)| c.as_str()).collect();
+        let muted: Vec<&str> = v.iter().filter(|(c, t)| !["piece.rs", "core_app.rs"].contains(&c.as_str()) && t.contains(call) && !t.contains(bus)).map(|(c, _)| c.as_str()).collect();
         assert!(muted.is_empty(), "call_dbus without Subscriptions::calls (no call would reach it): {muted:?}");
         assert!(v.iter().filter(|(_, t)| t.contains(call)).count() >= 5, "blind guard: the pieces' appel_dbus are no longer seen");
         let filter = concat!("if bus != ", "WhichBus::");
@@ -192,15 +235,14 @@ mod tests {
         let doors = [concat!("release_", "memory("), concat!("release_", "now("), concat!("release_", "if_due("), concat!("malloc_", "trim")];
         // (file, door, type): `core` = the loop and the end of the start; `close` = the bridge's destroy ASKS;
         // `onnx-thread` = the dictation's model is released on ITS thread, whose arena only a trim there gives back
-        // (measured 28/11: 870 MiB kept without it); `test-module` = a file declared inside a test module.
-        let allowed: [(&str, &str, &str); 5] = [
+        // (measured 28/11: 870 MiB kept without it).
+        let allowed: [(&str, &str, &str); 4] = [
             ("core.rs", doors[0], "core"),
             ("core.rs", doors[2], "core"),
             ("bridge/mod.rs", doors[0], "close"),
             ("dictation/thread.rs", doors[3], "onnx-thread"),
-            ("capture/preview.rs", doors[1], "test-module"),
         ];
-        let v = sources();
+        let v = shipped();
         let mut found: Vec<(String, &str)> = Vec::new();
         for (file, text) in &v {
             if file == "memory.rs" {
@@ -217,8 +259,6 @@ mod tests {
         for (f, d, kind) in allowed {
             assert!(found.iter().any(|(ff, dd)| ff == f && *dd == d), "dead exception `{kind}`: {f} no longer calls {d}");
         }
-        let capture = &v.iter().find(|(f, _)| f == "capture/mod.rs").expect("capture/mod.rs").1;
-        assert!(capture.contains("#[cfg(test)]\npub(crate) mod preview;"), "capture/preview.rs is no longer declared for tests only: exception `test-module` false");
         // The splitter itself: a single-item `#[cfg(test)]` never ends the production part.
         assert_eq!(production("a\n#[cfg(test)]\nfn b() {}\nc\n#[cfg(test)]\nmod tests {\n}\n"), "a\n#[cfg(test)]\nfn b() {}\nc\n");
     }
@@ -269,9 +309,9 @@ mod tests {
     /// the named file (overlap and round buttons need them); that file without `judge_window(` = RED (dead).
     #[test]
     fn every_window_judged_square() {
-        const TARGETS: [(&str, &str); 3] = [("Home", "home/mod.rs"), ("Password", "password/mod.rs"), ("PanelSettings", "settings/mod.rs")];
+        const TARGETS: [(&str, &str); 3] = [("Home", "home/mod.rs"), ("Password", "password/mod.rs"), ("PanelSettings", "settings/tests.rs")];
         let v = sources();
-        let mut created: Vec<String> = v.iter().flat_map(|(_, t)| windows_created(t)).collect();
+        let mut created: Vec<String> = shipped().iter().flat_map(|(_, t)| windows_created(t)).collect();
         created.sort();
         created.dedup();
         assert!(created.len() >= 17, "blind guard: only {created:?} seen created");
@@ -347,7 +387,7 @@ mod tests {
     #[test]
     fn every_window_judged_without_leak() {
         let v = sources();
-        let mut created: Vec<String> = v.iter().flat_map(|(_, t)| windows_created(t)).collect();
+        let mut created: Vec<String> = shipped().iter().flat_map(|(_, t)| windows_created(t)).collect();
         let judged: Vec<String> = v.iter().flat_map(|(_, t)| windows_judged(t)).collect();
         created.sort();
         created.dedup();
@@ -358,24 +398,8 @@ mod tests {
         assert!(dead.is_empty(), "leak judge of a window nobody creates (dead): {dead:?}");
         // A component exists ONLY through the bridge (`Win`/`View`: its drop destroys it). Called by hand in production
         // code, it would have no surface and no owner that gives it back ⇒ RED.
-        // Files declared for tests only by their parent (`#[cfg(test)]` then `mod NAME;`) hold no production code.
-        let tests_only: Vec<String> = v
+        let by_hand: Vec<(String, &String)> = shipped()
             .iter()
-            .flat_map(|(f, t)| {
-                let dir = f.rsplit_once('/').map_or("", |(d, _)| d).to_string();
-                let lines: Vec<&str> = t.lines().map(str::trim).collect();
-                lines
-                    .windows(2)
-                    .filter(|w| w[0] == "#[cfg(test)]")
-                    .filter_map(|w| w[1].trim_start_matches("pub(crate) ").strip_prefix("mod ")?.strip_suffix(';').map(str::to_string))
-                    .map(move |m| if dir.is_empty() { format!("{m}.rs") } else { format!("{dir}/{m}.rs") })
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        assert!(tests_only.iter().any(|f| f == "dock/preview.rs"), "blind guard: test-only files no longer seen ({tests_only:?})");
-        let by_hand: Vec<(String, &String)> = v
-            .iter()
-            .filter(|(f, _)| !tests_only.contains(f))
             .flat_map(|(f, t)| created.iter().filter(|c| production(t).contains(&format!("{c}::new()"))).map(move |c| (f.clone(), c)))
             .collect();
         assert!(by_hand.is_empty(), "component created by hand, outside the bridge's Win (no owner gives it back): {by_hand:?}");
@@ -406,7 +430,7 @@ mod tests {
         // i18n.rs: one Session per language ever chosen (`kept`), bounded by the shipped languages + English, so that a
         // `&'static str` handed out stays valid after a live switch.
         let allowed: [(&str, &str, &str); 1] = [("i18n.rs", primitives[0], "bounded-static")];
-        let v = sources();
+        let v = shipped();
         let mut found: Vec<(String, &str)> = Vec::new();
         for (file, text) in &v {
             let code: String = production(text).lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
@@ -444,13 +468,13 @@ mod tests {
         let so = concat!("Sound::", "open("); // split, same reason
         let mut openers: Vec<&str> = v.iter().filter(|(_, t)| t.contains(so)).map(|(c, _)| c.as_str()).collect();
         openers.sort();
-        assert_eq!(openers, ["core.rs"], "sound connection opened outside the core (go through Context::sound_connect)");
+        assert_eq!(openers, ["core_engine.rs"], "sound connection opened outside the core (go through Context::sound_connect)");
         // Reading a program's output = the core's `output.rs` ALONE (30/11: the 7 copies from before migrated).
-        // `core.rs` and `piece.rs` = the plumbing the door calls.
+        // `core_engine.rs` and `piece.rs` = the plumbing the door calls.
         let ll = concat!("launch_", "reading("); // split, same reason
         let mut readers: Vec<&str> = v.iter().filter(|(_, t)| t.contains(ll)).map(|(c, _)| c.as_str()).collect();
         readers.sort();
-        assert_eq!(readers, ["core.rs", "output.rs", "piece.rs"], "program output read outside the core's output.rs (go through crate::output::Output)");
+        assert_eq!(readers, ["core_engine.rs", "output.rs", "piece.rs"], "program output read outside the core's output.rs (go through crate::output::Output)");
         // cliphist binary preview = the core's `cliphist.rs` (30/11: launcher in raw English, dashboard with its copy).
         let bin = concat!("(\"[[ bin", "ary"); // split, same reason
         let translators: Vec<&str> = v.iter().filter(|(_, t)| t.contains(bin)).map(|(c, _)| c.as_str()).collect();
@@ -514,7 +538,7 @@ mod tests {
     /// copied CODE, never a copied NAME: 38 names were written in 2 to 8 files.
     #[test]
     fn a_system_name_is_written_once() {
-        let v = sources();
+        let v = shipped();
         let twice = written_twice(&v);
         assert!(twice.is_empty(), "system name written in several files (import it from crate::bus::names): {twice:#?}");
         let f = |n: &str, t: &str| (n.to_string(), t.to_string());
@@ -535,7 +559,7 @@ mod tests {
     /// leaf crate `coquille-ids`, so its constructor became visible): a forged one would aim at somebody else's window.
     #[test]
     fn a_surface_id_comes_from_the_bridge() {
-        let forged = sources();
+        let forged = shipped();
         let forged = surface_ids_forged(&forged);
         assert!(forged.is_empty(), "surface identifier made outside the bridge: {forged:?}");
         let f = |n: &str| (n.to_string(), "let id = IdSurface::new(0, 1);".to_string());
@@ -606,7 +630,7 @@ mod tests {
             ("dock/mod.rs", "unknown", "checked"),
             ("png_written.rs", "o", "consumed"),
         ];
-        let v = sources();
+        let v = shipped();
         let mut caps: Vec<(String, String)> = Vec::new();
         let mut growing: Vec<(String, String)> = Vec::new();
         for (file, text) in v.iter().filter(|(f, _)| f != "capped.rs" && f != "pieces.rs") {

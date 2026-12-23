@@ -1,4 +1,4 @@
-# couvre: coquille/src/i18n.rs coquille/src/i18n_build.rs coquille/src/slint_tr.rs coquille/translations coquille/src/settings
+# couvre: coquille/src/i18n.rs coquille/src/i18n_plural.rs coquille/src/i18n_build.rs coquille/src/slint_tr.rs coquille/translations coquille/src/settings
 # plafond: 40
 # --- Pseudo-language (qps-ploc, Windows ships the same; catalogue generated at build since 07/12/2026). The coquille
 # restarted under LANGUAGE=qps-ploc shows EVERY text accented and bracketed: a text in plain French or English escaped

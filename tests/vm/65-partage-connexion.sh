@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/share_connection.rs coquille/src/settings/share_connection_piece.rs coquille/src/settings/mod.rs coquille/parefeu.sh tests/vm_materiel.sh coquille/src/settings/wifi coquille/src/settings/common.slint
+# couvre: coquille/src/settings/share_connection.rs coquille/src/settings/share_connection_piece.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/parefeu.sh tests/vm_materiel.sh coquille/src/settings/wifi coquille/src/settings/common.slint
 # plafond: 45
 # --- Connection sharing (OS gap 8/21, doc coquille-partage-connexion.md) on the SIMULATED radio of commun.sh
 # (wifi_essai). Here the roles are reversed: the COMPUTER (wlan0, NetworkManager) becomes the access point, and the radio

@@ -1,4 +1,4 @@
-# couvre: coquille/src/remote_desktop.rs coquille/src/main.rs coquille/src/switches.rs coquille/src/settings/network_private_piece.rs coquille/src/settings/mod.rs coquille/coquille-bureau-distance.service coquille/parefeu.sh coquille/src/settings/vpn coquille/src/settings/common.slint
+# couvre: coquille/src/remote_desktop.rs coquille/src/main.rs coquille/src/switches.rs coquille/src/settings/network_private_piece.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/coquille-bureau-distance.service coquille/parefeu.sh coquille/src/settings/vpn coquille/src/settings/common.slint
 # plafond: 30
 # --- Remote desktop (OS gap 4/21, doc coquille-bureau-distance.md): OFF by default; turned on in Settings >
 # VPN and firewall, wayvnc listens on the Tailscale address ONLY, the account's user name and password (PAM, RSA-AES).

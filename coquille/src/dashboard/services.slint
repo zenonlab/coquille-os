@@ -1,0 +1,166 @@
+// Services section of the dashboard: search, list, and what can be done to the chosen service.
+import { Theme } from "../../theme/theme.slint";
+import { Button, Card, Target, Switch, Fit, Label } from "../../theme/components.slint";
+import { ServiceUi, EnHeadColumn } from "parts.slint";
+
+export component ServicesCard inherits Card {
+    in property <[ServiceUi]> services;
+    in property <string> summary;
+    in property <bool> a-chosen;
+    in property <bool> in-progress;
+    in property <bool> toggleable;
+    in property <bool> auto;
+    callback chosen(int);
+    callback search(string);
+    // 0 start, 1 stop, 2 restart, 3 at startup, 4 no longer at startup.
+    callback act(int);
+    clip: true;
+    // Search (name or description).
+    Rectangle {
+        x: Theme.dim-20;
+        y: Theme.dim-12;
+        width: Theme.dim-280;
+        height: Theme.dim-30;
+        border-radius: Theme.radius-small;
+        background: Theme.background;
+        border-width: Theme.size-stroke;
+        border-color: field.has-focus ? Theme.neon : Theme.border;
+        field := TextInput {
+            x: Theme.dim-10;
+            width: parent.width - Theme.dim-20;
+            height: parent.height;
+            vertical-alignment: center;
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-body;
+            color: Theme.text;
+            edited => { root.search(self.text); }
+        }
+        if field.text == "" : Label {
+            fit: Fit.line;
+            x: Theme.dim-10;
+            height: parent.height;
+            vertical-alignment: center;
+            text: @tr("Search for a service");
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-body;
+            color: Theme.gray;
+        }
+        Target { name: @tr("Search for a service"); genre: 1; }
+    }
+    EnHeadColumn { x: Theme.dim-20; y: Theme.dim-54; text: @tr("SERVICE"); }
+    EnHeadColumn { x: parent.width - Theme.dim-420; y: Theme.dim-54; text: @tr("STATUS"); }
+    EnHeadColumn { x: parent.width - Theme.dim-290; y: Theme.dim-54; text: @tr("AT STARTUP"); }
+    EnHeadColumn { x: parent.width - Theme.dim-140; y: Theme.dim-54; text: @tr("SCOPE"); }
+    Flickable {
+        x: Theme.dim-10;
+        y: Theme.dim-74;
+        width: parent.width - Theme.dim-20;
+        height: parent.height - Theme.dim-74 - Theme.dim-56;
+        content-height: root.services.length * Theme.dim-40;
+        for s[i] in root.services : Rectangle {
+            y: i * Theme.dim-40;
+            width: parent.width;
+            height: Theme.dim-38;
+            border-radius: Theme.radius-small;
+            background: s.chosen ? Theme.highlight : zs.has-hover ? Theme.background : transparent;
+            zs := TouchArea { clicked => { root.chosen(i); } }
+            Target { name: s.name; }
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-10;
+                y: Theme.dim-4;
+                width: parent.width - Theme.dim-440;
+                text: s.name;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-body;
+                color: s.chosen ? Theme.text : Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: Theme.dim-10;
+                y: Theme.dim-20;
+                width: parent.width - Theme.dim-440;
+                text: s.unit;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-text-small;
+                color: Theme.gray;
+            }
+            Label {
+                fit: Fit.elide;
+                x: parent.width - Theme.dim-410;
+                width: Theme.dim-120;
+                vertical-alignment: center;
+                text: s.state;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-footnote;
+                color: s.failure ? Theme.red : s.in-progress ? Theme.green : Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: parent.width - Theme.dim-280;
+                width: Theme.dim-140;
+                vertical-alignment: center;
+                text: s.startup;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-footnote;
+                color: Theme.text-soft;
+            }
+            Label {
+                fit: Fit.elide;
+                x: parent.width - Theme.dim-130;
+                width: Theme.dim-110;
+                vertical-alignment: center;
+                text: s.place;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text-footnote;
+                color: Theme.text-soft;
+            }
+        }
+    }
+    Rectangle {
+        x: Theme.dim-10;
+        y: parent.height - Theme.dim-56;
+        width: parent.width - Theme.dim-20;
+        height: Theme.dim-1;
+        background: Theme.border;
+    }
+    Label {
+        fit: Fit.elide;
+        x: Theme.dim-20;
+        y: parent.height - Theme.dim-44;
+        height: Theme.dim-30;
+        width: parent.width - Theme.dim-520;
+        vertical-alignment: center;
+        text: root.summary;
+        font-family: Theme.font-interface;
+        font-size: Theme.size-text-footnote;
+        color: Theme.text-soft;
+    }
+    HorizontalLayout {
+        x: parent.width - Theme.dim-20 - self.width;
+        y: parent.height - Theme.dim-44;
+        width: self.preferred-width;
+        height: Theme.dim-30;
+        spacing: Theme.space-compact;
+        Button { text: @tr("Start"); active: root.a-chosen && !root.in-progress; click => { root.act(0); } }
+        Button { text: @tr("Stop"); active: root.a-chosen && root.in-progress; click => { root.act(1); } }
+        Button { text: @tr("Restart"); active: root.a-chosen && root.in-progress; click => { root.act(2); } }
+        Rectangle { width: Theme.dim-8; }
+        Label {
+            fit: Fit.line;
+            vertical-alignment: center;
+            text: @tr("At startup");
+            font-family: Theme.font-interface;
+            font-size: Theme.size-text-footnote;
+            color: root.toggleable ? Theme.text-soft : Theme.gray;
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                name: @tr("Start the service at boot");
+                active: root.auto;
+                toggle => { if (root.toggleable) { root.act(root.auto ? 4 : 3); } }
+            }
+        }
+    }
+}

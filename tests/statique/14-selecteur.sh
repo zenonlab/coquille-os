@@ -52,13 +52,21 @@ cas_statique() {
     NR == 5 && (" " $0 " ") !~ / 03-icones / { print ".md without the icons check: " $0 }
     END { if (NR != 5) print "static: " NR " lines for 5 cases" }'
 }
+# 🛑 The five questions (three selections, two sabotages) are independent: asked SIDE BY SIDE, judged once all are back
+# (23/12/2026, pass 1797986914: one after the other, 5.5 s of the static step's 4.5 s budget). A question that never
+# answered leaves no `.fini` file: named, never read as « no fault found ».
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+poser() { _n=$1; shift; { "$@" > "$d/$_n" 2>&1; : > "$d/$_n.fini"; } & }
+lire() { if [ -e "$d/$1.fini" ]; then cat "$d/$1"; else echo "$1: no answer"; fi; }
 cas() {
-  cas_rust "$T"; cas_vm "$T"; cas_statique "$T"
+  lire rust; lire vm; lire statique
   # Zero test counted = RED: assay does it (`count-word`, SETTINGS.md), provided the rust step declares it.
   awk '/^step rust/ {r = 1; next} /^step / {r = 0} r && /^count-word passed;/ {t = 1} END {exit !t}' "$racine/assay.conf" \
     || echo "assay.conf: the rust step without « count-word passed; » (a selection that runs no test would be green)"
 }
-c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 22 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
+saboter() {  # <case function> <file> <sed>: what the cases say of the sabotaged tree, or « not placed »
+  s=$(arbre_avec "$2" "$3"); if [ -n "$s" ]; then "$1" "$s"; else echo "not placed"; fi
+}
 # Sabotages: the SAME cases asked of a tree whose rules file is rewritten (throwaway index: the real one is shared
 # with the mirror, never touched). A rule that moves no case leaves the guard blind.
 arbre_avec() {  # <file> <sed>: the judged tree with <file> rewritten by <sed>; nothing if <sed> changed nothing
@@ -68,10 +76,19 @@ arbre_avec() {  # <file> <sed>: the judged tree with <file> rewritten by <sed>; 
     && GIT_INDEX_FILE=$i git -C "$racine" update-index --cacheinfo "100644,$h,$1" && GIT_INDEX_FILE=$i git -C "$racine" write-tree
   rm -f "$i"
 }
-s=$(arbre_avec tests/banc/assay/regles-rust.txt '/^path coquille\/src\/{unit}\/\* unit$/d')
-[ -n "$s" ] || ko "sabotage « piece rule removed » not placed (regles-rust.txt changed shape)"
-[ -n "$s" ] && [ -n "$(cas_rust "$s" 2>&1)" ] && ok "selector guard seen red on a sabotage (piece rule removed)" || ko "selector guard BLIND to a piece taken for the socle"
-s=$(arbre_avec tests/banc/assay/regles-vm.txt 's/^path vm_\*\.sh smoke$/path vm_*.sh all/')
-[ -n "$s" ] || ko "sabotage « infrastructure replays all » not placed (regles-vm.txt changed shape)"
-[ -n "$s" ] && [ -n "$(cas_vm "$s" 2>&1)" ] && ok "selector guard seen red on a sabotage (infrastructure replays all)" || ko "selector guard BLIND to infrastructure replaying all"
+poser rust cas_rust "$T"; poser vm cas_vm "$T"; poser statique cas_statique "$T"
+poser sab-piece saboter cas_rust tests/banc/assay/regles-rust.txt '/^path coquille\/src\/{unit}\/\* unit$/d'
+poser sab-infra saboter cas_vm tests/banc/assay/regles-vm.txt 's/^path vm_\*\.sh smoke$/path vm_*.sh all/'
+wait
+c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 22 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
+vu() {  # <answer> <sabotage> <what the guard would miss>
+  case $(lire "$1") in
+    'not placed'*) ko "sabotage « $2 » not placed (its rules file changed shape)" ;;
+    *': no answer') ko "sabotage « $2 »: no answer" ;;
+    '') ko "selector guard BLIND to $3" ;;
+    *) ok "selector guard seen red on a sabotage ($2)" ;;
+  esac
+}
+vu sab-piece "piece rule removed" "a piece taken for the socle"
+vu sab-infra "infrastructure replays all" "infrastructure replaying all"
 exit $rouge

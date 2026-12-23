@@ -1,4 +1,4 @@
-# couvre: coquille/src/tor.rs coquille/torrc coquille/coquille-tor.service coquille/src/switches.rs coquille/src/settings/network_private_piece.rs coquille/src/settings/mod.rs coquille/src/settings/vpn coquille/src/settings/common.slint
+# couvre: coquille/src/tor.rs coquille/torrc coquille/coquille-tor.service coquille/src/switches.rs coquille/src/settings/network_private_piece.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/vpn coquille/src/settings/common.slint
 # plafond: 60
 # --- Tor (goal 2026-12-05, doc coquille-tor.md): OFF by default; on in Settings > Private network, the C tor client
 # runs as a user service with SOCKS on 127.0.0.1:9050 ONLY. Proof of a real exit: check.torproject.org says IsTor

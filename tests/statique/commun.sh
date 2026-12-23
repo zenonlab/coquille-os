@@ -59,6 +59,20 @@ has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 appelle() { awk -v a="$2" '/^[[:space:]]*#/ { next } $0 ~ a { f = 1; exit } END { exit !f }' "$1"; }
 avant() { awk -v a="$2" -v b="$3" '/^[[:space:]]*#/ { next } !x && $0 ~ a { x = NR } !y && $0 ~ b { y = NR }
   END { exit !(x && y && x < y) }' "$1"; }
+# tests_seuls <src>: the files declared by a `#[cfg(test)] mod x;` (test-only modules: tests, previews, proofs). The text
+# guards judge SHIPPED code: they skip these the way they skip a final inline test module, by the compiler's own mark, never
+# by a file name. `mod x;` of `a/mod.rs` = `a/x.rs`; of `a.rs` = `a/x.rs`, or `x.rs` beside it when `a.rs` is a crate root.
+# sans_tests <src>: filter, the file names on stdin without those. Seen red: guard 100 (declared file skipped, others kept).
+tests_seuls() {
+  grep -rn -A1 '^[[:space:]]*#\[cfg(test)\][[:space:]]*$' "$1" --include='*.rs' \
+    | sed -n 's/^\(.*\.rs\)-[0-9]*-[[:space:]]*\(pub([a-z]*) \)\{0,1\}mod \([a-z_0-9]*\);.*/\1 \3/p' \
+    | while read -r f m; do
+        case $f in */mod.rs) d=${f%/*} ;; *) d=${f%.rs} ;; esac
+        if [ -f "$d/$m.rs" ]; then echo "$d/$m.rs"; elif [ -f "$d/$m/mod.rs" ]; then echo "$d/$m/mod.rs"
+        elif [ -f "${f%/*}/$m.rs" ]; then echo "${f%/*}/$m.rs"; fi
+      done
+}
+sans_tests() { _ts=$(tests_seuls "$1"); grep -vxF "$_ts" || true; }
 # TYPED EXCEPTIONS of a check that judges files (guards 187, 188), one copy. exceptions_typees <dir> <lines> "<types>"
 # <judge-function>: each line « file|type|reason » ⇒ « EXCL <dir>/<file> » (live: the judge still finds something in
 # it) or « KO <why> » (unknown type, no reason, dead). ko_exceptions "<that output>" reports the KO lines (call it in

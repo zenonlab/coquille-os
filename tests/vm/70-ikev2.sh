@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/network_private.rs coquille/src/settings/network_private_piece.rs coquille/src/settings/mod.rs coquille/src/bus/values.rs paquets.txt coquille/strongswan-nm.conf coquille/src/settings/vpn coquille/src/settings/common.slint
+# couvre: coquille/src/settings/network_private.rs coquille/src/settings/network_private_piece.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/bus/values.rs paquets.txt coquille/strongswan-nm.conf coquille/src/settings/vpn coquille/src/settings/common.slint
 # plafond: 40
 # --- Post-quantum IKEv2 VPN (doc coquille-ikev2.md), as a user, BY NAME. REAL strongSwan server in the network
 # namespace `essai-ike` (veth ik0/ik1, P-384 certificates made here, EAP-MSCHAPv2 checked BY THE SERVER, which offers

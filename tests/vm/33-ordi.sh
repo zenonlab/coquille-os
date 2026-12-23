@@ -1,4 +1,4 @@
-# couvre: coquille/src/atspi.rs coquille/src/computer.rs coquille/src/targets.rs coquille/src/core.rs coquille/src/bridge coquille/theme/components.slint
+# couvre: coquille/src/atspi.rs coquille/src/computer.rs coquille/src/targets.rs coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs coquille/src/bridge coquille/theme/components.slint
 # plafond: 15
 # --- Route 33: using the computer BY NAME, through the AT-SPI standard (`coquille ordi`), WITHOUT the mouse ---
 # The coquille AND a GTK app (Thunar) through the same door; the user's pointer never moves; the coquille

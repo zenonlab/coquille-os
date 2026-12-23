@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/proxy.rs coquille/src/settings/proxy_piece.rs coquille/src/settings/mod.rs coquille/src/core.rs coquille/src/piece.rs coquille/src/bus/hypr.rs hyprland.lua coquille/src/settings/vpn coquille/src/settings/common.slint
+# couvre: coquille/src/settings/proxy.rs coquille/src/settings/proxy_piece.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/core.rs coquille/src/core_app.rs coquille/src/core_engine.rs coquille/src/piece.rs coquille/src/bus/hypr.rs hyprland.lua coquille/src/settings/vpn coquille/src/settings/common.slint
 # plafond: 30
 # --- Proxy (OS gap 9/21, doc coquille-proxy.md). Fake proxy = socat on 127.0.0.1:3128 that keeps what it receives.
 # Off by default; address and port TYPED; « Serveur proxy » on ⇒ dconf in manual mode (GLib apps), curl started

@@ -1,4 +1,4 @@
-# couvre: fond.sh coquille/src/gamemode coquille/src/settings/background.rs coquille/src/settings/mod.rs coquille/src/settings/background_piece.rs hyprland.lua
+# couvre: fond.sh coquille/src/gamemode coquille/src/settings/background.rs coquille/src/settings/mod.rs coquille/src/settings/display.rs coquille/src/settings/pages.rs coquille/src/settings/replies.rs coquille/src/settings/actions.rs coquille/src/settings/callbacks.rs coquille/src/settings/background_piece.rs hyprland.lua
 # plafond: 30
 # --- ANIMATED wallpaper (opt-in): a GIF chosen in Settings > Wallpaper = awww (daemon started at that moment ONLY, swaybg
 # stopped), kept for startup (fond.sh without argument places it again); back to a still image = swaybg and daemon

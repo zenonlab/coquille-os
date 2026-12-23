@@ -25,8 +25,7 @@
 . "$(dirname "$0")/commun.sh"
 EXCEPTIONS='src/switches.rs|# {}: written by Settings.|fichier
 src/settings/background.rs|# Wallpaper slideshow: written by|fichier
-src/dictation/proof.rs|heap: used|journal
-src/core.rs|{} hidden character(s)|journal
+src/core_app.rs|{} hidden character(s)|journal
 src/computer.rs|'"'"'{target}'"'"' activated under|agent
 src/computer.rs|'"'"'{target}'"'"' written under|agent
 src/settings/screens_piece.rs|self.say(&refusal);|traduit
@@ -40,12 +39,12 @@ src/dnd_schedule.rs|# Scheduled do not disturb: written by Settings|fichier
 src/settings/updates.rs|# Updates paused: written by Settings|fichier
 src/settings/privacy_piece.rs|cliphist wipe: code|journal
 src/settings/access_piece.rs|path refused by the Lua dialect|journal
-src/settings/updates.rs|pacman code|journal
-src/settings/updates.rs|failed units|journal
+src/settings/updates/health.rs|pacman code|journal
+src/settings/updates/health.rs|failed units|journal
 src/settings/boot_health.rs|connected screens unknown to Hyprland|journal
 src/settings/boot_health.rs|Hyprland holds cards outside|journal
 src/settings/boot_health.rs|failed units:|journal
-src/settings/mod.rs|Err(r) => self.say(r.text())|traduit
+src/settings/actions.rs|Err(r) => self.say(r.text())|traduit
 src/launcher/mod.rs|Err(err) => err,|traduit
 src/settings/updates_piece.rs|note_back = r.unwrap_or_else(|traduit
 src/settings/updates_piece.rs|Err(p) => p.clone(),|traduit'
@@ -101,12 +100,12 @@ juger() {   # juger <exceptions> <files...> : one line per fault; comments and t
   ' "$@"
   rm -f "${TMPDIR:-/tmp}/107-ex.$$"
 }
-f=$(find "$racine/coquille/src" -name '*.rs' ! -name 'i18n*.rs')
+f=$(find "$racine/coquille/src" -name '*.rs' ! -name 'i18n*.rs' | sans_tests "$racine/coquille/src")
 r=$(MORTES=1 juger "$EXCEPTIONS" $f)
 [ -z "$r" ] && ok "every sentence shown by the coquille goes through the catalogue (typed exceptions all used)" || ko "$r"
 d=$(mktemp -d)
 sed 's/trn!("{} program open", "{} programs open", self\.all\.len())/format!("{} programmes ouverts", self.all.len())/' \
-  "$racine/coquille/src/dashboard/mod.rs" > "$d/a.rs"
+  "$racine/coquille/src/dashboard/display.rs" > "$d/a.rs"
 printf 'fn f(&mut self, e: &str) {\n    self.px.message = format!("Proxy : {e}.");\n    u.set_x(format!("{} px", 3).into());\n}\n' > "$d/b.rs"
 [ -n "$(juger "" "$d/a.rs")" ] && [ "$(juger "" "$d/b.rs" | wc -l)" -eq 1 ] \
   && [ -n "$(juger 'x|y|libre' "$d/b.rs" | grep 'unknown exception type')" ] \
