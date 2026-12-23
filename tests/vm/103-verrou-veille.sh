@@ -6,21 +6,25 @@
 # Seen red with the old hyprlock.conf: 2.4 s with the desktop in view before the lock.
 case "$($HOPT input:kb_layout)" in fr*) lettre_a=16 ;; *) lettre_a=30 ;; esac
 mdp() { for touche in $lettre_a 19 46 35 28; do ydotool key $touche:1 $touche:0 >/dev/null; done; }   # « arch » then Enter, by KEY
-ecrans() { hyprctl monitors all | grep -c "dpmsStatus: $1"; }
-etat() { echo "hyprlock $(pgrep -x hyprlock || echo none), screens on $(ecrans 1)"; journalctl --user -b -n 400 --no-pager -o cat | grep -E 'ession got|Got Prep|gathered|timed out' | tail -4; }
-verrous() { journalctl --user -b --no-pager -o cat | grep -c 'Wayland session got locked'; }
+ecrans() { hyprctl monitors | grep -c "dpmsStatus: $1"; }
+etat() { echo "locked $(hyprctl locked), hyprlock $(pgrep -x hyprlock || echo none), screens on $(ecrans 1)"; journalctl --user -b -n 400 --no-pager -o cat | grep -E 'ession got|Got Prep|gathered|timed out' | tail -4; }
 coq=$(systemctl --user show -P MainPID coquille.service)
-avant=$(verrous); debut=$(date +%s%N)
+# Hyprland says « locked » once EVERY screen has drawn the lock, or after 5 s (SessionLockManager.cpp, 0.57.2). The VM's 2nd
+# screen draws nothing (no renderer for its copies, ecran2.sh): off for this route, on again at its end (23/12: 5,275 ms with it,
+# 167 ms without). « Desktop hidden » is asked of Hyprland itself (`hyprctl locked`), never of a journal.
+hyprctl eval 'hl.monitor({ output = "Virtual-2", mode = "preferred", position = "auto", disabled = true })' >/dev/null
+attendre '! hyprctl monitors | grep -q "^Monitor Virtual-2"' || ko "lock: the 2nd screen stayed on ($(hyprctl monitors 2>&1 | extrait '^Monitor' 3))"
+debut=$(date +%s%N)
 ydotool key 125:1 38:1 38:0 125:0 >/dev/null   # Super+L
-attendre "[ \"\$(journalctl --user -b --no-pager -o cat | grep -c 'Wayland session got locked')\" -gt $avant ]" 60 || ko "lock: Super+L never locked ($(etat 2>&1 | extrait '' 6))"
+attendre 'hyprctl locked | grep -qi true' 60 || ko "lock: Super+L never locked ($(etat 2>&1 | extrait '' 6))"
 delai=$(( ($(date +%s%N) - debut) / 1000000 ))
 [ "$delai" -le 1500 ] && vert "lock: locked $delai ms after Super+L" || ko "lock: desktop in view $delai ms before the lock ($(etat 2>&1 | extrait '' 6))"
 mdp; attendre '! pgrep -x hyprlock' && vert "lock: the password opens" || ko "lock: the password typed does not open ($(etat 2>&1 | extrait '' 6))"
 # Absence: the delivered delays (10 and 15 min) shortened in a copy, played by a hypridle of this route.
 absence=$(mktemp); sed -e 's/timeout = 600/timeout = 1/' -e 's/timeout = 900/timeout = 3/' ~/.config/hypr/hypridle.conf > "$absence"
 systemctl --user stop hypridle.service; systemd-run --user --quiet --collect --unit=essai-absence hypridle -c "$absence"
-attendre 'pgrep -x hyprlock && ! hyprctl monitors all | grep -q "dpmsStatus: 1"' 120 && vert "absence: locked, screens off" || ko "absence: not locked or screens left on ($(etat 2>&1 | extrait '' 6))"
-mdp; attendre '! pgrep -x hyprlock && ! hyprctl monitors all | grep -q "dpmsStatus: 0"' && vert "absence: screens lit by the first key, which counts in the password" \
+attendre 'hyprctl locked | grep -qi true && ! hyprctl monitors | grep -q "dpmsStatus: 1"' 120 && vert "absence: locked, screens off" || ko "absence: not locked or screens left on ($(etat 2>&1 | extrait '' 6))"
+mdp; attendre '! pgrep -x hyprlock && ! hyprctl monitors | grep -q "dpmsStatus: 0"' && vert "absence: screens lit by the first key, which counts in the password" \
   || ko "absence: screens dark or password refused ($(etat 2>&1 | extrait '' 6))"
 systemctl --user stop essai-absence.service; rm -f "$absence"; systemctl --user start hypridle.service
 attendre 'systemd-inhibit --list --no-pager | grep -q hypridle' || ko "sleep: hypridle does not hold sleep back ($(systemd-inhibit --list --no-pager 2>&1 | extrait '' 5))"
@@ -34,8 +38,10 @@ sudo -n systemd-run --quiet --collect systemctl suspend
 attendre "journalctl -b --after-cursor='$curseur' --no-pager -o cat | grep -q 'PM: suspend exit'" 200 || ko "sleep: never asleep then awake ($(journalctl -b --after-cursor="$curseur" --no-pager -o cat 2>&1 | extrait -E 'PM:|suspend' 5))"
 ordre=$(journalctl -b --after-cursor="$curseur" --no-pager -o cat | awk '/Wayland session got locked/ { v = 1 } /PM: suspend entry/ { print (v ? "locked first" : "asleep first"); exit }')
 [ "$ordre" = "locked first" ] && vert "sleep: asleep only once locked" || ko "sleep: $ordre, the desktop shows at wake-up ($(etat 2>&1 | extrait '' 6))"
-pgrep -x hyprlock >/dev/null || ko "sleep: awake without a lock ($(etat 2>&1 | extrait '' 6))"
+hyprctl locked | grep -qi true || ko "sleep: awake without a lock ($(etat 2>&1 | extrait '' 6))"
 mdp; attendre '! pgrep -x hyprlock' && vert "sleep: awake, the password opens" || ko "sleep: the password does not open after waking ($(etat 2>&1 | extrait '' 6))"
 [ "$(systemctl --user show -P MainPID coquille.service)" = "$coq" ] && attendre 'hyprctl layers | grep -q "namespace: coquille-barre," && hyprctl layers | grep -q "namespace: coquille-dock,"' \
   && vert "sleep: desktop still there, coquille never restarted" || ko "sleep: bar or dock lost ($(hyprctl layers 2>&1 | extrait namespace 6))"
 sudo -n rm -rf /run/systemd/system/systemd-suspend.service.d; sudo -n systemctl daemon-reload
+hyprctl eval 'hl.monitor({ output = "Virtual-2", mode = "preferred", position = "auto", scale = 1, disabled = false })' >/dev/null
+attendre 'hyprctl monitors | grep -q "^Monitor Virtual-2"' || ko "sleep: the 2nd screen did not come back ($(hyprctl monitors 2>&1 | extrait '^Monitor' 3))"
