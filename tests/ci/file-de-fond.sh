@@ -122,10 +122,20 @@ jouer)
   # The bench line sent by tests/ci/distant.sh (workflow input, passed in the environment, never pasted into a
   # shell by the workflow). Its output between the two markers and its code are what distant.sh hands to assay.
   [ -n "${LIGNE:-}" ] || refus "no bench line (LIGNE)"
+  # Its output is also kept in a file: the coverage maps are made from it, HERE, where the counters are (23/12/2026).
+  s=$(mktemp -d)
   echo assay-remote-begin
-  c=0; sh -c "$LIGNE" || c=$?   # set -e: a red line must still reach its exit marker
+  # The code goes through a file (a pipe returns tee's); never written = 1, never a green by default.
+  { c=0; sh -c "$LIGNE" || c=$?; echo $c > "$s/code"; } 2>&1 | tee "$s/sortie"
+  c=$(cat "$s/code" 2>/dev/null || echo 1)
   echo "assay-remote-exit: $c"
-  exit $c ;;
+  # After the exit marker: a map is never a verdict. The workflow hands carte.tar.gz to distant.sh (artifact coverage-map).
+  . coquille/outils/lieux.sh
+  carte=$(etat_git "$PWD")/banc/carte
+  if sh tests/banc/carte.sh enregistrer "$PWD" "$(git rev-parse 'HEAD^{tree}')" "$s/sortie" && ls "$carte"/instr-* > /dev/null 2>&1; then
+    mkdir -p "$XDG_CACHE_HOME/carte"; tar -C "$carte" -czf "$XDG_CACHE_HOME/carte/carte.tar.gz" .
+  else echo "map: none made by this run"; fi
+  exit "$c" ;;
 chantier)
   . coquille/outils/lieux.sh
   # 🛑 The kept tree is named by the COMMIT's tree: the one just built carries this run's throw-away public key, so its

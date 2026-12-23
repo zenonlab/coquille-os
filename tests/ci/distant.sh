@@ -52,6 +52,12 @@ appel "$api/actions/jobs/$job/logs" | sed 's/^[0-9TZ:.-]* //' | tr -d '\r' > "$m
 grep -q '^assay-remote-begin$' "$m" || inconnu "run $run ended before the line ran: $(grep -m1 '##\[error\]' "$m")"
 grep -qx "assay-remote-commit: $sha" "$m" || inconnu "run $run did not play the published commit $sha"
 sed -n '/^assay-remote-begin$/,/^assay-remote-exit: /p' "$m" | sed '1d;$d'
+# The coverage maps this run made (file-de-fond.sh jouer), for tests/banc/carte.sh. Never a verdict: without them the
+# maps known here are kept, and it is said.
+d=$VM_COUVERTURE/distant-$run
+url=$(appel --max-time 30 "$api/actions/runs/$run/artifacts?name=coverage-map" | jq -r '.artifacts[0].archive_download_url // empty')
+if [ -n "$url" ] && mkdir -p "$d" && appel --max-time 120 -o "$d/zip" "$url" && bsdtar -xOf "$d/zip" carte.tar.gz | tar -xz -C "$d" \
+   && mv "$d"/instr-* "$d/instr"; then rm -f "$d/zip"; else rm -rf "$d"; echo "map: none brought back from run $run"; fi
 code=$(sed -n 's/^assay-remote-exit: \([0-9]*\)$/\1/p' "$m")
 [ -n "$code" ] || inconnu "run $run: no exit code of the line"
 exit "$code"

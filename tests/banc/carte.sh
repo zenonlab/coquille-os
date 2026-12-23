@@ -32,6 +32,34 @@ lignes() { awk -F'[:,]' '/^SF:/ {f=$0; sub(/^SF:/, "", f); sub(/.*\/coquille\/(c
 
 if [ "$action" = enregistrer ]; then
   sortie=$4
+  joues() { sed -n 's/^-- \([0-9][0-9]-[a-z0-9-]*\).*/\1/p' "$sortie" | sort -u; }   # routes PLAYED
+  # Ceiling: only the instr-<tree> still cited remain.
+  menage() {
+    for f in "$carte"/instr-*; do
+      [ -f "$f" ] || continue
+      a=${f##*/instr-}; grep -qlx "$a" "$carte"/[0-9][0-9]-* 2>/dev/null || rm -f "$f"
+    done
+  }
+  # 🛑 Played on ANOTHER machine (tests/ci/distant.sh says « remote: GitHub run N »): the counters stayed there, THIS
+  # machine's say nothing about it. 23/12/2026: they were looked for here, not found, and 82 maps were deleted at the
+  # queue's return: every later change of the socle would have replayed 83 routes. The run makes its maps with this same
+  # script and distant.sh brings them into $VM_COUVERTURE/distant-N; none came = the maps known here are KEPT (each one
+  # is judged from its own tree). Guard 22.
+  run=$(sed -n 's/^remote: GitHub run \([0-9][0-9]*\)$/\1/p' "$sortie" | head -1)
+  if [ -n "$run" ]; then
+    d=$VM_COUVERTURE/distant-$run
+    [ -s "$d/instr" ] || { echo "map: run $run brought no map back, the maps known here are kept"; exit 0; }
+    n=0
+    for p in $(joues); do
+      if [ -s "$d/$p" ]; then
+        # Its first line named the PUBLIC copy's tree: the same sources, named here by this repository's tree.
+        { echo "$arbre"; sed 1d "$d/$p"; } > "$carte/$p.neuf" && mv "$carte/$p.neuf" "$carte/$p" && n=$((n + 1))
+      else rm -f "$carte/$p"; fi
+    done
+    mv "$d/instr" "$carte/instr-$arbre"; rm -rf "$d"; menage
+    echo "map: $n routes measured by run $run"
+    exit 0
+  fi
   # Build programme MISSING (zone emptied, recreated at the next compilation: 03/12, « WITHOUT counters » announced
   # wrongly, bench RED on 10 green routes): same case as « VM programme different », the map is not updated,
   # so nothing is skipped (route without a map = replayed). Never a red for a missing file.
@@ -70,7 +98,7 @@ if [ "$action" = enregistrer ]; then
   np=$(nproc 2>/dev/null || echo 4)
   mkfifo "$t/jetons"; exec 3<>"$t/jetons"
   k=0; while [ $k -lt "$np" ]; do echo >&3; k=$((k + 1)); done
-  for p in $(sed -n 's/^-- \([0-9][0-9]-[a-z0-9-]*\).*/\1/p' "$sortie" | sort -u); do   # routes PLAYED
+  for p in $(joues); do
     read -r _ <&3
     { un "$p"; echo >&3; } &
   done
@@ -79,59 +107,74 @@ if [ "$action" = enregistrer ]; then
   l=$(ls "$t"/*.l 2>/dev/null | head -1)
   [ -f "$instr" ] || { [ -n "$l" ] && awk '{print $1, $2}' "$l" | sort -u > "$instr"; }
   n=$(ls "$t"/*.l 2>/dev/null | wc -l)
-  rm -rf "$t"
-  # Ceiling: only the instr-<tree> still cited remain.
-  for f in "$carte"/instr-*; do
-    [ -f "$f" ] || continue
-    a=${f##*/instr-}; grep -qlx "$a" "$carte"/[0-9][0-9]-* 2>/dev/null || rm -f "$f"
-  done
+  rm -rf "$t"; menage
   echo "map: $n routes measured"
   exit 0
 fi
 
 [ "$action" = impact ] || { echo "unknown action: $action"; exit 2; }
 # Output: « tout », or one route per line (nothing = no route goes through the changed lines).
-for v in "$racine"/tests/vm/[0-9][0-9]-*.sh; do
-  p=$(basename "$v" .sh); f="$carte/$p"
-  [ -f "$f" ] || { echo "$p"; continue; }
-  a=$(head -1 "$f"); instr="$carte/instr-$a"
-  { [ -f "$instr" ] && g cat-file -e "$a" 2>/dev/null; } || { echo "$p"; continue; }
-  d="/tmp/banc-carte-diff-$a"
-  [ -f "$d" ] || g diff -U0 "$a" "$arbre" -- coquille/src > "$d"
-  # Start of the final tests module of each changed file, in the measured version.
-  tm="/tmp/banc-carte-tests-$a"
-  [ -f "$tm" ] || for x in $(grep '^+++ b/' "$d" | cut -c7- | sort -u); do
-    n=$(g show "$a:$x" 2>/dev/null | grep -n '^#\[cfg(test)\]' | tail -1 | cut -d: -f1); echo "$x ${n:-0}"; done > "$tm"
-  awk -v p="$p" -v tm="$tm" -v instr="$instr" -v exe="$f" '
-    BEGIN { while ((getline l < tm) > 0) { split(l, z, " "); test[z[1]] = z[2] }
-            while ((getline l < instr) > 0) has[l] = 1
-            getline l < exe; while ((getline l < exe) > 0) run[l] = 1 }
+# 🛑 ONE reading per file and two git per VERSION OF THE SOURCES (25 measured trees held a few), never a git nor an awk per ROUTE (23/12/2026, pass 1797995399:
+# 2 git + 1 awk for each of 100 routes, on Windows' disk, asked for each of 12 bases = 17 min before the first route).
+# A route is REPLAYED unless a verdict says otherwise: no map, empty map, tree or counters gone, git failing.
+# Guard 22 counts the git calls: the same for 3 routes and for 30.
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+: > "$t/avec"; : > "$t/juges"
+for v in "$racine"/tests/vm/[0-9][0-9]-*.sh; do p=${v##*/}; echo "${p%.sh}"; done > "$t/parcours"
+while read -r p; do [ -s "$carte/$p" ] && echo "$p"; done < "$t/parcours" > "$t/avec"
+# « tree route » of every measured route (1st line of its map), read in one go.
+[ -s "$t/avec" ] && (cd "$carte" && awk 'FNR == 1 { if ($1 ~ /^[0-9a-f]+$/) print $1, FILENAME; nextfile }' $(cat "$t/avec")) > "$t/arbres"
+cut -d' ' -f1 "$t/arbres" 2>/dev/null | sort -u > "$t/mesures"
+# The sources of each measured tree, in one git: trees with the same sources share one diff (a missing tree: no line).
+sed 's|$|:coquille/src|' "$t/mesures" | g cat-file --batch-check='%(objectname)' 2>/dev/null | paste -d' ' "$t/mesures" - | awk 'NF == 2' > "$t/sources"
+while read -r a src; do
+  instr="$carte/instr-$a"; [ -f "$instr" ] || continue
+  d="$t/diff-$src"; m="$t/tests-$src"
+  if [ ! -f "$m" ]; then
+    g diff -U0 "$a" "$arbre" -- coquille/src > "$d" 2>/dev/null < /dev/null || continue
+    # Start of the final tests module of each changed file, in the measured version: « path line », the last one wins.
+    sed -n 's/^+++ b\///p' "$d" | sort -u > "$t/fichiers"
+    { [ -s "$t/fichiers" ] && g grep -n '^#\[cfg(test)\]' "$a" -- $(cat "$t/fichiers") 2>/dev/null < /dev/null; } | awk -F: '{ print $2, $3 }' > "$m"
+  fi
+  awk -v a="$a" '$1 == a { print $2 }' "$t/arbres" > "$t/groupe"
+  (cd "$carte" && awk -v tm="$m" -v instr="$instr" -v diff="$d" '
     function vide(s) { return s ~ /^[[:space:]]*(\/\/.*)?$/ }
-    function juger(   i, k, L, nl) {
+    # The lines a hunk changes, in order: the counters decide below, once for every route.
+    function juger(   i) {
       if (!h) return
-      if (seul_commentaires || seul_mod || saute) { h = 0; return }
-      if (test[fic] > 0 && a >= test[fic]) { h = 0; return }
-      nl = 0
-      if (b > 0) { for (i = 0; i < b; i++) { L = a + i; if (vide(moins[i])) continue; cles[nl++] = L } }
-      else { cles[nl++] = a; cles[nl++] = a + 1 }
-      for (k = 0; k < nl; k++) {
-        L = cles[k]
-        if (!((fic " " L) in has)) { print "tout"; fini = 1; exit }
-        if ((fic " " L) in run) { print p; fini = 1; exit }
-      }
       h = 0
+      if (seul_commentaires || seul_mod || saute) return
+      if (test[fic] > 0 && a >= test[fic]) return
+      if (b > 0) { for (i = 0; i < b; i++) if (!vide(moins[i])) cles[nl++] = fic " " (a + i) }
+      else { cles[nl++] = fic " " a; cles[nl++] = fic " " (a + 1) }
     }
     # 🛑 A NEW file (`--- /dev/null`) and a hunk that only ADDS `mod x;` lines run nothing by themselves: Rust has no
     # code before main, new code is reached only through a CHANGED call site, judged by its own counters (16/12: one
     # new socle file replayed every route). `use` and every other declaration stay « tout ». Guard 22.
-    /^\+\+\+ / { juger(); fic = substr($0, 7); saute = neuf; next }
-    /^--- / { neuf = ($0 == "--- /dev/null"); next }
-    /^@@ / { juger(); split($2, o, ","); a = substr(o[1], 2) + 0; b = (2 in o) ? o[2] + 0 : 1
-             h = 1; seul_commentaires = 1; seul_mod = 1; m = 0; delete moins; next }
-    /^-/ { moins[m++] = substr($0, 2); if (!vide(substr($0, 2))) { seul_commentaires = 0; seul_mod = 0 }; next }
-    /^\+/ { s = substr($0, 2); if (!vide(s)) seul_commentaires = 0
-            if (!vide(s) && s !~ /^[[:space:]]*(pub(\([a-z]+\))?[[:space:]]+)?mod[[:space:]]+[a-z_0-9]+;[[:space:]]*$/) seul_mod = 0; next }
-    END { if (!fini) juger() }
-  ' "$d"
-done | awk '$0 == "tout" {t = 1} {l[NR] = $0} END { if (t) print "tout"; else for (i = 1; i <= NR; i++) print l[i] }'
-rm -f /tmp/banc-carte-diff-* /tmp/banc-carte-tests-*
+    function lire(l,   o, s) {
+      if (l ~ /^\+\+\+ /) { juger(); fic = substr(l, 7); saute = neuf }
+      else if (l ~ /^--- /) neuf = (l == "--- /dev/null")
+      else if (l ~ /^@@ /) { juger(); split(l, s, " "); b = split(s[2], o, ",") > 1 ? o[2] + 0 : 1; a = substr(o[1], 2) + 0
+        h = 1; seul_commentaires = 1; seul_mod = 1; m = 0; delete moins }
+      else if (l ~ /^-/) { moins[m++] = substr(l, 2); if (!vide(substr(l, 2))) { seul_commentaires = 0; seul_mod = 0 } }
+      else if (l ~ /^\+/) { l = substr(l, 2); if (!vide(l)) seul_commentaires = 0
+        if (!vide(l) && l !~ /^[[:space:]]*(pub(\([a-z]+\))?[[:space:]]+)?mod[[:space:]]+[a-z_0-9]+;[[:space:]]*$/) seul_mod = 0 }
+    }
+    BEGIN {
+      while ((getline l < tm) > 0) { split(l, z, " "); test[z[1]] = z[2] }
+      while ((getline l < diff) > 0) lire(l)
+      juger()
+      for (i = 0; i < nl; i++) voulu[cles[i]] = 1
+      while ((getline l < instr) > 0) if (l in voulu) has[l] = 1
+      # `avant`: the changed lines met BEFORE the first one without a counter. A route that runs one of them is replayed
+      # alone; a route that runs none meets the line without a counter: everything.
+      for (i = 0; i < nl && !sans; i++) if (cles[i] in has) avant[cles[i]] = 1; else sans = 1
+    }
+    function rendre() { if (route != "") print route, (touche ? "joue" : sans ? "tout" : "rien") }
+    FNR == 1 { rendre(); route = FILENAME; touche = 0; next }
+    ($0 in avant) { touche = 1 }
+    END { rendre() }
+  ' $(cat "$t/groupe")) >> "$t/juges" || { echo tout; exit 0; }
+  grep -q ' tout$' "$t/juges" && break   # everything is replayed: the other trees cannot change it
+done < "$t/sources"
+awk 'FILENAME == ARGV[1] { v[$1] = $2; if ($2 == "tout") tout = 1; next } tout { exit } v[$1] != "rien" { print } END { if (tout) print "tout" }' "$t/juges" "$t/parcours"

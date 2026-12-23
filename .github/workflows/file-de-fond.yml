@@ -135,6 +135,15 @@ jobs:
         env:
           LIGNE: ${{ inputs.run }}
         run: docker exec -e GITHUB_ACTIONS=true -e LIGNE arch sh /depot/tests/ci/file-de-fond.sh jouer
+      # The lines each route ran, made where the counters are; tests/ci/distant.sh fetches them after the verdicts.
+      - name: coverage maps handed back
+        if: always() && inputs.run != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — pinned 2026-12-23
+        with:
+          name: coverage-map
+          path: ~/garde/carte/carte.tar.gz
+          if-no-files-found: ignore
+          retention-days: 1
       # After a red line too: the zone holds what was built, whatever the routes said.
       - name: build zone kept
         id: zone

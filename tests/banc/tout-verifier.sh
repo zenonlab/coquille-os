@@ -34,7 +34,7 @@
 # ligne: os-modifies-itself | The OS modifies ITSELF
 # ligne: proof-only | PROOF ONLY
 # ligne: typical-day | ONE TYPICAL DAY
-# ligne: shared-copy | A VM COPY SHARES
+# ligne: next-copy | THE NEXT VM COPY
 {
 r=$(cd "$(dirname "$0")/../.." && pwd); cd "$r" || exit 2
 # 🛑 The launch plays a FROZEN copy of the COMMITTED tree (the way a CI tests a commit; operator 18/12/2026: no valid
@@ -280,7 +280,7 @@ case $bl in
 esac
 ligne replication UNKNOWN "a Claude Code session inside the bench VM has no launcher yet"
 for k in os-gaps os-gaps-13-15 every-setting proof-only; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
-ligne shared-copy UNKNOWN "a VM copy still loads the whole frozen memory"
+ligne next-copy UNKNOWN "a route still waits for its own copy to be made"
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
 echo "LINE typical-day: SKIPPED judged by eye in the VM, never by this launch" >> "$verdicts"
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")
