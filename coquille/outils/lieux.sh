@@ -92,7 +92,7 @@ vm_ssh_conf() {
 # configuration »). Empty = the bench's own. 🛑 The door counts what the guest may TOUCH, never what it is told it has:
 # a page nobody touched costs nothing (free page reporting gives the others back), so a guest told 16 GB is counted
 # PROFIL_TOUCHE_MB plus QEMU's own part. A profile that takes more is RED (profil.sh reads the kernel's peak, pic_porte).
-PROFIL_TOUCHE_MB=3072
+: "${PROFIL_TOUCHE_MB:=3072}"   # a trial that compiles in the guest says how much more it touches
 machine_profil() {
   _mp=$((VM_PLACE_MB - VM_GUEST_MB)); VM_GUEST_MB=${1:-$VM_GUEST_MB}; VM_COEURS=${2:-$VM_COEURS}
   if [ "$VM_GUEST_MB" -gt "$PROFIL_TOUCHE_MB" ]; then VM_PLACE_MB=$((PROFIL_TOUCHE_MB + _mp)); else VM_PLACE_MB=$((VM_GUEST_MB + _mp)); fi

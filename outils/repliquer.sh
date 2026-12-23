@@ -3,6 +3,7 @@
 # Usage (user, never root): sh outils/repliquer.sh [--avec-secrets] <mounted Windows home> [written Windows home] [WIN=LINUX…]
 #   ex. sh outils/repliquer.sh /mnt/windows/Users/<you> C:/Users/<you> D:/Screenshots=$HOME/Captures
 # Copies: ~/.claude (rules, memory, skills, hooks, docs), ~/.mcp.json, ~/.codex, Desktop/ctxroute{,-release,-policies,-rs};
+# every git project of Desktop and Apps (outils/repliquer-projets.sh, 23/12/2026);
 # rewrites the paths (outils/repliquer-chemins.mjs); compiles ctxroute; installs Claude Code; starts it at session
 # startup (XDG entry, can be turned off in Settings > Startup). REPLAYABLE: running again = updating.
 # 🛑 NO CONVERSATION copied (operator, 01/12: « they are useless, ctxroute has everything »): ~/.claude/projects excluded.
@@ -22,6 +23,24 @@ ici=$(cd "$(dirname "$0")" && pwd)
 . "$ici/copie-incrementale.sh"   # copier: rsync, replaying = only copying what changed
 command -v node >/dev/null || { echo "REFUSED: node missing (paquets.txt: nodejs)"; exit 2; }
 
+echo "0/6 projects (every git repository of Desktop and Apps, through git)"
+# A project that fails is said and does not stop the environment: the code comes out at the end.
+projets=0; sh "$ici/repliquer-projets.sh" ${secrets:+--avec-secrets} "$src" "$win" || projets=$?
+# 🛑 A repository is NEVER copied as files any more: replaying laid Windows' `.git` over this one, and a commit made here
+#    disappeared (read on 23/12, before anyone paid it). Git brought it above; only what git ignores is added, and only
+#    where nothing is there yet (configs and data its server reads). A folder without git is copied as before.
+apporter() {   # apporter <paths relative to the Windows home…>
+  for _p in "$@"; do
+    if [ -d "$src/$_p/.git" ] && [ -d "$HOME/$_p/.git" ]; then
+      # shellcheck disable=SC2086
+      git -c safe.directory='*' -C "$src/$_p" ls-files -oi --exclude-standard --directory -z |
+        rsync -ar --from0 --files-from=- --ignore-existing $sessions $excl "$src/$_p/" "$HOME/$_p/"
+    else
+      # shellcheck disable=SC2086
+      copier "$src" "$HOME" $sessions $excl "$_p"
+    fi
+  done
+}
 echo "1/6 copy (without conversations, secrets, node_modules, target)"
 # specs/tla/states = states of the TLC checker (6,450 generated files, ignored by git, seen on 01/12).
 # .stryker-tmp = sandboxes of the mutation tests (whole copies of the repository, seen on 01/12), throwaway like target.
@@ -32,7 +51,7 @@ excl="--exclude=node_modules --exclude=target --exclude=.stryker-tmp --exclude=*
 cd "$src"
 # ⚠️ NEVER `set --` here: "$@" carries the WIN=LINUX matches of step 2 (seen on 01/12: overwritten, code 2).
 # Desktop/ctxroute-release = SERVED folder (src/hooks, wiring.json read by the binary; seen on 01/12: doctor broken without it).
-presents=""; for p in .claude .mcp.json .codex Desktop/ctxroute Desktop/ctxroute-release Desktop/ctxroute-policies Desktop/ctxroute-rs Desktop/safe-growth; do [ -e "$p" ] && presents="$presents $p"; done
+presents=""; for p in .claude .mcp.json .codex; do [ -e "$p" ] && presents="$presents $p"; done
 # 🛑 Everything kept PER SESSION = conversation ⇒ never copied (operator, 01/12). Claude: projects, file-history
 # (copies of the files touched by each conversation, 200 MB, the copy spent minutes there), history.jsonl (your
 # messages), sessions, todos, worktrees (throwaway copies of the subagents). Codex: thread_history (150 MB), sessions,
@@ -42,9 +61,10 @@ sessions="--exclude=.claude/projects --exclude=.claude/file-history --exclude=.c
   --exclude=.claude/sessions --exclude=.claude/worktrees --exclude=.claude/debug --exclude=.codex/sessions
   --exclude=.codex/history.jsonl --exclude=.codex/session_index.jsonl --exclude=.codex/thread_history_*.sqlite*
   --exclude=.codex/logs_*.sqlite* --exclude=.codex/log --exclude=.codex/.tmp --exclude=.codex/tmp --exclude=.codex/cache
-  --exclude=.codex/.sandbox --exclude=.codex/.sandbox-bin --exclude=Desktop/ctxroute/specs/tla/states"
+  --exclude=.codex/.sandbox --exclude=.codex/.sandbox-bin --exclude=specs/tla/states"
 # shellcheck disable=SC2086
 copier "$src" "$HOME" $sessions --exclude=.claude/secrets --exclude=.credentials.json $excl $presents
+for p in Desktop/ctxroute Desktop/ctxroute-release Desktop/ctxroute-policies Desktop/ctxroute-rs Desktop/safe-growth; do [ ! -e "$p" ] || apporter "$p"; done
 # 🛑 MEMORY (Claude Code's auto-memory): it lives in ~/.claude/projects/<encoded folder>/memory, UNDER the folder excluded
 # above (conversations). Seen on 01/12 in the VM: no memory replicated. Only memory/ goes, never the .jsonl; the
 # encoded folder (C:/Users/x → C--Users-x, every non-alphanumeric becomes « - », measured: /home/arch/essai-reprise →
@@ -88,7 +108,7 @@ sw="$src/AppData/Roaming/mcp-switchboard/switchboard.json"
 if [ -f "$sw" ]; then
   depots=$(node "$ici/repliquer-mcp.mjs" depots "$sw" "$src")
   # shellcheck disable=SC2086
-  copier "$src" "$HOME" $excl Desktop/mcp-switchboard $depots
+  apporter Desktop/mcp-switchboard $depots
   swc="${XDG_CONFIG_HOME:-$HOME/.config}/mcp-switchboard"; mkdir -p "$swc"; cp "$sw" "$swc/switchboard.json"
   node "$ici/repliquer-chemins.mjs" "$swc/switchboard.json" "$win" "$HOME" "$@"
   for d in Desktop/mcp-switchboard $depots; do
@@ -116,10 +136,17 @@ if [ -f "$sw" ]; then
 else echo "  no MCP standard on this Windows: step skipped"; fi
 
 echo "4/6 ctxroute compiled for Linux"
-command -v cargo >/dev/null || { echo "REFUSED: cargo missing (paquets.txt: rust)"; exit 2; }
-CARGO_TARGET_DIR="${XDG_RUNTIME_DIR:-/tmp}/ctxroute-cible" cargo build --release --manifest-path "$HOME/Desktop/ctxroute-rs/Cargo.toml"
-mkdir -p "$HOME/Desktop/ctxroute-release/bin"
-install -m 755 "${XDG_RUNTIME_DIR:-/tmp}/ctxroute-cible/release/ctxroute" "$HOME/Desktop/ctxroute-release/bin/ctxroute"
+# 🛑 Through forge ONLY, like every build of the machine (23/12/2026): the memory door counts it and sizes its jobs. A
+# bare cargo here took every core and filled the session's small tmpfs (a tenth of the RAM) with release artifacts.
+# A first release build is long by nature: its budget is the one of this step, never the 40 s of a retouch.
+command -v forge >/dev/null || { echo "REFUSED: forge missing (package zenonlab-outils)"; exit 2; }
+# 🛑 CARGO_BUILD_WARNINGS=warn: INSTALLING a program never fails on a warning. The OS's cargo is newer than Windows' and
+# brings new ones (23/12: 1.100 names a dependency used by the Windows half only, no ctxroute at all on the OS). The
+# project's own `warnings = "deny"` still judges every DEVELOPMENT build, here as there.
+batir() {   # batir <repository> <binary> <folder>: its release binary, built and installed by forge
+  mkdir -p "$3" && (cd "$HOME/$1" && CARGO_BUILD_WARNINGS=warn FORGE_BUDGET_S=900 forge build --release -q && forge --install "$2" "$3")
+}
+batir Desktop/ctxroute-rs ctxroute "$HOME/Desktop/ctxroute-release/bin"
 # Daemon: USER systemd units of the RUST binary, through ctxroute-rs's installer (only written procedure; never
 # that of ctxroute-release/service, which starts the old Node daemon). 78 = « measurement impossible here » (no user bus).
 rc=0; CTXROUTE_BIN="$HOME/Desktop/ctxroute-release/bin/ctxroute" sh "$HOME/Desktop/ctxroute-rs/service/install-linux.sh" install || rc=$?
@@ -130,12 +157,10 @@ case $rc in 0) echo "  ctxroute daemon: user systemd socket placed";; 78) echo "
 # data files from there. stack is shipped by zenonlab-outils (/usr/bin/stack): ~/.cargo/bin/stack points to it.
 # 12/12/2026: mcp-switchboard (copied above when the config starts it) carries a hook binary of its own; the odoo and
 # browser hooks live in ctxroute-policies (a public repository never carries them: they name private tools).
-for d in ctxroute-policies/rs:ctxroute-policies:ctxroute-policies safe-growth:safe-growth:safe-growth \
-  mcp-switchboard/rs:mcp-switchboard:switchboard; do
-  m=${d%%:*}; b=${d##*:}; r=${d#*:}; r=${r%%:*}
-  [ -f "$HOME/Desktop/$m/Cargo.toml" ] || { echo "  $b: source missing (Desktop/$m), not built"; continue; }
-  CARGO_TARGET_DIR="${XDG_RUNTIME_DIR:-/tmp}/$b-cible" cargo build --release -q -p "$b" --manifest-path "$HOME/Desktop/$m/Cargo.toml"
-  mkdir -p "$HOME/Desktop/$r/release" && install -m 755 "${XDG_RUNTIME_DIR:-/tmp}/$b-cible/release/$b" "$HOME/Desktop/$r/release/$b"
+for d in ctxroute-policies:ctxroute-policies safe-growth:safe-growth mcp-switchboard:switchboard; do
+  r=${d%%:*}; b=${d##*:}
+  [ -f "$HOME/Desktop/$r/forge.conf" ] || { echo "  $b: source missing (Desktop/$r), not built"; continue; }
+  batir "Desktop/$r" "$b" "$HOME/Desktop/$r/release"
 done
 [ -x /usr/bin/stack ] && mkdir -p "$HOME/.cargo/bin" && ln -sf /usr/bin/stack "$HOME/.cargo/bin/stack"
 
@@ -151,3 +176,4 @@ printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Code' 'Comment=T
   "Exec=foot --working-directory=$HOME $HOME/.local/bin/claude-demarrage" 'Terminal=false' > "$HOME/.config/autostart/claude-code.desktop"
 node "$ici/repliquer-hooks.mjs" "$HOME/.claude/settings.json" || exit 4
 echo "REPLICATED: ctxroute $("$HOME/Desktop/ctxroute-release/bin/ctxroute" doctor --quiet --settings "$HOME/.claude/settings.json" >/dev/null 2>&1 && echo healthy || echo 'to diagnose (ctxroute doctor --settings)')"
+[ "$projets" = 0 ] || { echo "PROJECTS: some did not follow (named above, step 0): play this again"; exit "$projets"; }

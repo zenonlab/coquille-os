@@ -63,6 +63,10 @@ if [ "$(id -u)" = 0 ]; then set -- runuser -u "$u" --; else set --; fi
 # The package lands in $PAQUETS written by $u: under root on a native system it is root's cache, which $u cannot enter
 # (CI run 50850211444: makepkg « Failed to create the directory $PKGDEST »). Named BEFORE the build, never mid-way.
 "$@" test -w "$PAQUETS" || { echo "ROUGE: $PAQUETS is not writable by $u, who builds the package"; exit 1; }
+# The cores of this build are tokens in a fifo made by forge for its own account (mode 600): makepkg's account could not
+# open it, cargo then took EVERY core, uncounted (seen on 23/12/2026: « failed to connect to jobserver »).
+jetons=$(printf '%s' "${CARGO_MAKEFLAGS:-}" | sed -n 's/.*fifo:\([^ ]*\).*/\1/p')
+if [ "$(id -u)" = 0 ] && [ -p "$jetons" ]; then chown "$u" "$jetons"; fi
 PLAFOND_SURVEILLE=1
 sous_plafond_porte "$@" sh -c \
   "mkdir -p $M/build $M/tmp $M/cible && cd $M && COQUILLE_PROFIL=$profil COQUILLE_DEPOT='$ici' OUTILS_FORGE='${OUTILS_FORGE:-}' OUTILS_ASSAY='${OUTILS_ASSAY:-}' OUTILS_ADMIT='${OUTILS_ADMIT:-}' OUTILS_DEPOT='${OUTILS_DEPOT:-}' BUILDDIR=$M/build SRCDEST=$M/build PKGDEST=$PAQUETS TMPDIR=$M/tmp CARGO_TARGET_DIR=$M/cible makepkg -f -d --noconfirm"

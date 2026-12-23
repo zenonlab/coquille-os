@@ -97,7 +97,10 @@ mkfs.fat -F 32 -n LINUXESP "$esp" >/dev/null
 #    5.15 kernel of WSL refuses to write (seen on 01/12: « unsupported optional features (0x8) », installation stopped).
 #    List DERIVED from `mkfs.btrfs -O list-all` (compat=X.Y = first kernel that reads it): every feature beyond the running
 #    kernel is turned off (^name). No --compat option in btrfs-progs 7.3 (measured).
+#    Installed from the USB key, the running kernel is new, but the hand-over from Windows (passage-linux.sh) mounts this
+#    disk from WSL's kernel, 5.15 there: never beyond it, whoever installs (23/12/2026).
 k=$(uname -r | awk -F. '{print $1 * 1000 + $2}')
+[ "$k" -le 5015 ] || k=5015
 trop=$(mkfs.btrfs -O list-all 2>&1 | awk -v k="$k" 'match($0, /compat=[0-9]+\.[0-9]+/) { split(substr($0, RSTART + 7, RLENGTH - 7), v, "."); if (v[1] * 1000 + v[2] > k) printf ",^%s", $1 }')
 mkfs.btrfs -f -L arch ${trop:+-O "${trop#,}"} "$racine" >/dev/null
 m=/mnt/arch-installation; mkdir -p "$m"

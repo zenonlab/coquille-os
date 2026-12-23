@@ -111,7 +111,12 @@ if ! { [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }; then
       continue
     fi
     [ -z "$porte" ] || { t1=$(date +%s); porte=; }
-    j=$((j + 1)); if [ $j -ge 5 ]; then break; fi
+    j=$((j + 1)); if [ $j -ge 5 ]; then
+      # Named while it lasts (23/12: 105 s once for a VM that boots in 9, 69 MB held and one processor at 100 % for 70 s,
+      # unmeasurable after the fact): under ~100 MB the VM is still in its BIOS or GRUB, above it Linux runs.
+      q=$(cat $pid); echo "assay-note VM slow boot: after 15 s QEMU used $(ps -o time= -p "$q" | tr -d ' ') of processor and holds $(($(ps -o rss= -p "$q") / 1024)) MB, host load $(cut -d' ' -f1 /proc/loadavg)"
+      break
+    fi
   done
   exec 3<&-
 fi

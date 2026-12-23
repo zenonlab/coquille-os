@@ -42,7 +42,7 @@ v=$(taille "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh")
 [ "$v" = "$juste" ] && ok "a profile's memory and processors reach QEMU and the memory door" || ko "PC size: « $v », expected « $juste »"
 grep -v '^    machine_profil ' "$racine/vm_demarrer.sh" > "$d/sab.sh"
 [ "$(taille "$d/sab.sh" "$racine/coquille/outils/lieux.sh")" != "$juste" ] && ok "seen red: PC size ignored" || ko "guard BLIND: PC size ignored"
-sed 's/^PROFIL_TOUCHE_MB=3072/PROFIL_TOUCHE_MB=1024/' "$racine/coquille/outils/lieux.sh" > "$d/sab.sh"
+sed 's/PROFIL_TOUCHE_MB:=3072/PROFIL_TOUCHE_MB:=1024/' "$racine/coquille/outils/lieux.sh" > "$d/sab.sh"
 [ "$(taille "$racine/vm_demarrer.sh" "$d/sab.sh")" != "$juste" ] && ok "seen red: guest under-counted" || ko "guard BLIND: guest under-counted"
 promise() { l=$(grep -v '^ *#' "$1"); has "$l" 'accel=kvm,memory-backend=ram ' && has "$l" 'id=ram,size=${VM_GUEST_MB}M,reserve=off'; }
 promise "$racine/coquille/outils/lieux.sh" && ok "a guest bigger than this machine starts" || ko "lieux.sh: the guest's memory is set aside, a PC bigger than this machine never starts"

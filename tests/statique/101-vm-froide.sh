@@ -48,4 +48,15 @@ r=$(phases "$racine/vm_demarrer.sh" "$racine/tests/banc/detacher.sh")
 [ -z "$r" ] && ok "cold VM start: its phases said and read by etat" || ko "cold VM start: $r"
 d=$(mktemp -d); sed 's/|VM start: |/|/' "$racine/tests/banc/detacher.sh" > "$d/x"; sed '/assay-note VM start: door/d' "$racine/vm_demarrer.sh" > "$d/v"
 [ -n "$(phases "$racine/vm_demarrer.sh" "$d/x")" ] && [ -n "$(phases "$d/v" "$racine/tests/banc/detacher.sh")" ] && ok "phase guard seen red on its two sabotages" || ko "phase guard BLIND"; rm -rf "$d"
+# A boot that drags says WHERE it is while it lasts, played on a fake QEMU (23/12: 105 s once, nothing said why).
+lent() {   # lent <vm_demarrer.sh>: the words said after 15 s without the ready line
+  corps=$(sed -n '/^    j=\$((j + 1)); if \[ \$j -ge 5 \]; then$/,/^    fi$/p' "$1")
+  ( t=$(mktemp -d); echo $$ > "$t/pid"; pid="$t/pid"; j=4; for _ in 1; do eval "$corps"; done; rm -rf "$t" ) 2>&1
+}
+dit_lent() { lent "$1" | grep -Eq '^assay-note VM slow boot: after 15 s QEMU used [0-9:-]+ of processor and holds [0-9]+ MB, host load [0-9.]+$' && grep -q '|VM slow boot: |' "$2"; }
+B="$racine/tests/banc/detacher.sh"; V="$racine/vm_demarrer.sh"
+dit_lent "$V" "$B" && ok "a slow cold boot names its processor time, memory and host load" || ko "a slow cold boot says nothing readable: $(lent "$V")"
+d=$(mktemp -d); sed 's/ps -o rss=/ps -o nope=/' "$V" > "$d/v"; sed 's/|VM slow boot: |/|/' "$B" > "$d/x"; a=
+dit_lent "$d/v" "$B" && a="$a [memory held not read]"; dit_lent "$V" "$d/x" && a="$a [line dropped by etat]"; rm -rf "$d"
+[ -z "$a" ] && ok "slow boot guard seen red on its two sabotages" || ko "slow boot guard BLIND:$a"
 exit $rouge

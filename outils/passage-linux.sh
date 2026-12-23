@@ -21,7 +21,7 @@ racine=$(sh "$(dirname "$0")/disque-gpt.sh" partitions "$disque" | awk -F'\t' '$
 m=$(mktemp -d /mnt/passage.XXXXXX)
 # 🛑 The trap runs with `set +e` (under set -e a failed umount stopped it before rmdir) and a failed umount is a
 #    REFUSAL (code 3): the disk is about to go back to Windows, it must never leave WSL still mounted.
-trap 's=$?; set +e; if umount "$m"; then rmdir "$m"; exit $s; fi; echo "REFUSED: $m still mounted"; exit 3' EXIT
+trap 's=$?; set +e; if ! mountpoint -q "$m" || umount "$m"; then rmdir "$m"; exit $s; fi; echo "REFUSED: $m still mounted"; exit 3' EXIT
 mount -o subvol=@home "$racine" "$m" || refus "@home of $racine not mountable"
 clone=""; for c in "$m"/*/Desktop/arch-config; do [ -d "$c/.git" ] && { clone=$c; break; }; done
 [ -n "$clone" ] || refus "no Desktop/arch-config in a home of $racine"
@@ -41,6 +41,13 @@ if ! g merge -q --ff-only FETCH_HEAD 2>/dev/null; then
   exit 5
 fi
 chown -R "$proprio" "$clone"
+# THE OTHER PROJECTS (23/12/2026): the commits made under Linux go back to Windows' repositories (linux/<branch>), then
+# the ones already on the Linux disk move forward. As the user of that home: nothing written as root. A project that
+# fails is said and never holds the hand-over back: its commits stay where they are, on both sides.
+fenetres=$(dirname "$(dirname "$depot")"); lettre=$(printf %s "$fenetres" | sed -n 's|^/mnt/\([a-z]\)/.*|\1|p' | tr a-z A-Z)
+projets() { setpriv --reuid="${proprio%:*}" --regid="${proprio#*:}" --clear-groups env HOME="$maison" sh "$(dirname "$0")/repliquer-projets.sh" "$@" || echo "PROJECTS: some did not follow (named above)"; }
+projets --retour "$maison" "$fenetres"
+projets --existants "$fenetres" "$lettre:${fenetres#/mnt/?}"
 etat="$maison/.local/state"; mkdir -p "$etat"
 printf '%s\n' "$invite" > "$etat/claude-passage"; chmod 600 "$etat/claude-passage"
 chown "$proprio" "$maison/.local" "$etat" "$etat/claude-passage"

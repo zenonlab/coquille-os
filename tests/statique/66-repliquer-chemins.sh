@@ -12,7 +12,7 @@ command -v node >/dev/null || { ko "node missing: replication cannot be judged (
 # (measured: 1.3 s alone, ~2.3 s inside the parallel run, ~20 node starts; the static step over its 5 s budget).
 # 🛑 Any new tool this guard runs MUST enter the key below, or its change would be judged by an old verdict.
 # Versions by CONTENT (memo_cle also hashes file NAMES: a temporary file would move the key at every run).
-k=$(memo_cle "$racine/outils/copie-incrementale.sh" "$racine/outils/repliquer-chemins.mjs" "$racine/outils/repliquer.sh"   "$racine/outils/repliquer-mcp.mjs" "$racine/outils/repliquer-claude-json.mjs" "$racine/outils/repliquer-navigateur.mjs" "$racine/outils/repliquer-hooks.mjs")-$(   { node --version; rsync --version 2>/dev/null | head -n 1; } | sha256sum | cut -c1-16)
+k=$(memo_cle "$racine"/outils/*.sh "$racine/outils/repliquer-chemins.mjs" "$racine/outils/repliquer.sh"   "$racine/outils/repliquer-mcp.mjs" "$racine/outils/repliquer-claude-json.mjs" "$racine/outils/repliquer-navigateur.mjs" "$racine/outils/repliquer-hooks.mjs")-$(   { node --version; rsync --version 2>/dev/null | head -n 1; } | sha256sum | cut -c1-16)
 if memo_lire 66-repliquer "$k" > /dev/null; then ok "replication: kept verdict (same tools, node and rsync)"; exit $rouge; fi
 juger() {   # juger <script.mjs>: shows each defect
   d=$(mktemp -d)
@@ -91,14 +91,16 @@ t=$(mktemp --suffix=.mjs); sed 's/^if (!lo.executablePath) lo.executablePath = c
 [ -z "$d" ] && [ -n "$a" ] && ok "MCP browser: Chromium designated, explicit choice kept (seen red on sabotage)" || ko "browser: ${d:-blind guard}"
 fdep() {   # fdep <repliquer-mcp.mjs>: shows the defect (`file:` dependency of a sub-package followed up to the neighbour repository)
   d=$(mktemp -d); mkdir -p "$d/h/A/sous" "$d/h/B"
-  printf '%s' '{"serveurs":{"a":{"args":["C:/Users/w/A/s.js"]}}}' > "$d/c.json"
+  printf '%s' '{"serveurs":{"a":{"args":["C:/Users/w/A/s.js"]},"g":{"args":["C:/Users/w/gone/s.js"]}}}' > "$d/c.json"
   printf '%s' '{}' > "$d/h/A/package.json"; : > "$d/h/A/s.js"; printf '%s' '{}' > "$d/h/B/package.json"
   printf '%s' '{"dependencies":{"b":"file:../../B"}}' > "$d/h/A/sous/package.json"
   node "$1" depots "$d/c.json" "$d/h" 2>/dev/null | grep -qx B || echo "local dependency of a sub-package not copied"
+  e=$(node "$1" depots "$d/c.json" "$d/h" 2>&1 >/dev/null) && has "$e" 'server folder missing on this Windows, its server will not start here: gone' || echo "a missing server folder stops the replication, or is silent"
   rm -rf "$d"
 }
 m="$racine/outils/repliquer-mcp.mjs"; d=$(fdep "$m")
 t=$(mktemp --suffix=.mjs); sed 's/if (!couvert(rel)) { sortie.add(rel); change = true; }//' "$m" > "$t"; a=$(fdep "$t"); rm -f "$t"
+t=$(mktemp --suffix=.mjs); sed 's/^      if (!fs.existsSync(path.posix.join(home, d))) {/      if (false) {/' "$m" > "$t"; b=$(fdep "$t"); rm -f "$t"; has "$b" 'missing server folder' || a=
 [ -z "$d" ] && [ -n "$a" ] && ok "MCP: file: dependencies of the sub-packages copied (seen red on sabotage)" || ko "MCP file:: ${d:-blind guard}"
 cjson() {   # cjson <repliquer-claude-json.mjs>: shows the defect
   d=$(mktemp -d)
@@ -130,6 +132,21 @@ m="$racine/outils/copie-incrementale.sh"; d=$(incr "$m")
 t=$(mktemp); sed 's/rsync -aR/rsync -aR --ignore-times/' "$m" > "$t"; a=$(incr "$t"); rm -f "$t"
 grep -q 'tar -cf - \$sessions\|tar -cf - \$excl' "$racine/outils/repliquer.sh" && d="$d repliquer.sh still copies through tar (everything copied again)"
 [ -z "$d" ] && [ -n "$a" ] && ok "incremental replication: 2nd pass = 0 file, exclusions kept (seen red on sabotage)" || ko "incremental copy: ${d:-blind guard}"
+# Every build of a script delivered in outils/ goes through forge (23/12/2026): a bare cargo escapes the memory door,
+# takes every core and fills the session's small tmpfs (a tenth of the RAM) on a small PC.
+nu() { grep -nE '(^|[^-[:alnum:]])cargo +(build|install|test|run)|CARGO_TARGET_DIR=' "$@" | grep -vE '^([^:]*:)?[0-9]+:[[:space:]]*#'; }
+d=$(nu "$racine"/outils/*.sh); has "$(cat "$racine/outils/repliquer.sh")" 'forge build --release' || d="$d repliquer.sh builds nothing through forge"
+t=$(mktemp); sed 's/forge build --release/cargo build --release/' "$racine/outils/repliquer.sh" > "$t"; a=$(nu "$t"); rm -f "$t"
+[ -z "$d" ] && [ -n "$a" ] && ok "scripts of outils/: every build through forge (seen red on sabotage)" || ko "bare cargo in outils/: ${d:-blind guard}"
+# `batir` PLAYED with a fake forge: installing never fails on a warning brought by a newer cargo (23/12/2026).
+pose() {   # pose <repliquer.sh>: says so when a build would stop on a warning
+  d=$(mktemp -d); mkdir "$d/x" "$d/bin"; printf '%s\n' '#!/bin/sh' '[ "$1" != build ] || [ "${CARGO_BUILD_WARNINGS:-}" = warn ]' > "$d/bin/forge"; chmod +x "$d/bin/forge"
+  sed -n '/^batir() {/,/^}/p' "$1" > "$d/f.sh"
+  HOME="$d" PATH="$d/bin:$PATH" sh -c '. "$1"; batir x y "$2"' sh "$d/f.sh" "$d/out" || echo "an installed program stops on a build warning"
+  rm -rf "$d"
+}
+m="$racine/outils/repliquer.sh"; d=$(pose "$m"); t=$(mktemp); sed 's/CARGO_BUILD_WARNINGS=warn //' "$m" > "$t"; a=$(pose "$t"); rm -f "$t"
+[ -z "$d" ] && [ -n "$a" ] && ok "replication: a build warning never stops the installation (seen red on sabotage)" || ko "batir: ${d:-blind guard}"
 hk() {   # hk <repliquer-hooks.mjs>: a missing hook program is refused (4), a present one passes (0)
   d=$(mktemp -d)
   printf '%s' '{"hooks":{"PreToolUse":[{"hooks":[{"command":"/nonexistent/guard --x"}]}]}}' > "$d/m.json"

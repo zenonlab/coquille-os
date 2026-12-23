@@ -65,6 +65,13 @@ if (mode === 'depots') {
     for (const d of [...sortie]) {
       if (vus.has(d)) continue;
       vus.add(d);
+      // A server of the config whose folder is gone from this Windows is NAMED and left out: it stopped the whole
+      // replication on a bare ENOENT (23/12/2026).
+      if (!fs.existsSync(path.posix.join(home, d))) {
+        console.error(`  server folder missing on this Windows, its server will not start here: ${d}`);
+        sortie.delete(d);
+        continue;
+      }
       for (const pj of lots(path.posix.join(home, d))) {
         const j = JSON.parse(fs.readFileSync(pj, 'utf8'));
         for (const spec of Object.values({ ...j.dependencies, ...j.optionalDependencies })) {

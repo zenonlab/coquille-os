@@ -3,9 +3,9 @@
 # - Windows: confirmation by the disk's model, existing partitions checked intact, NEVER a command that
 #   erases/recreates the table (sgdisk -o/-Z/-z/-d, wipefs, parted mklabel), NEVER the boot order (--no-nvram --removable);
 # - safety nets: btrfs + separate @home, snapper + snap-pac + grub-btrfs, linux AND linux-lts, IgnorePkg hyprland, paccache.timer;
-# - btrfs: features DERIVED from the running kernel (`-O list-all`), never a list written by hand.
+# - btrfs: features DERIVED from the running kernel (`-O list-all`), never a list written by hand, never beyond WSL's kernel.
 # couvre: outils/installer.sh poser-bureau.sh outils/essai-disque.sh outils/essai-preuve.sh outils/premier-demarrage.sh outils/revenir.sh outils/grub-signer.sh
-# sabotage: sbat.csv read in the host ; pacstrap with the host's hooks ; coquille step conf without the target's hooks ; --no-nvram removed ; an sgdisk -o added ; linux-lts removed ; exit cleanup (gpg-agent, unmount) removed ; fstab check removed ; default kernel (GRUB_TOP_LEVEL) removed ; desktop files not placed before the 1st session ; poser-bureau --fichiers removed ; greetd automatic login outside --essai ; grub-signer skips every gpg failure
+# sabotage: sbat.csv read in the host ; pacstrap with the host's hooks ; coquille step conf without the target's hooks ; --no-nvram removed ; an sgdisk -o added ; linux-lts removed ; exit cleanup (gpg-agent, unmount) removed ; fstab check removed ; default kernel (GRUB_TOP_LEVEL) removed ; desktop files not placed before the 1st session ; poser-bureau --fichiers removed ; greetd automatic login outside --essai ; grub-signer skips every gpg failure ; disk formatted from the USB key that WSL cannot mount
 . "$(dirname "$0")/commun.sh"
 juger() {   # juger <installer.sh>: shows each defect
   s=$(grep -v '^[[:space:]]*#' "$1")
@@ -38,6 +38,13 @@ t=$(mktemp); sed 's/\[ -e "$f" \] && exit 2/true/' "$racine/outils/grub-signer.s
 arret() { awk '/^[[:space:]]*#/ {next} /--fichiers/ && /exit 0/ {print "f"; exit} /gsettings|xfconf-query|DBUS_SESSION_BUS_ADDRESS/ {print "b"; exit}' "$1"; }
 [ "$(arret "$racine/poser-bureau.sh")" = f ] || d="$d poser-bureau.sh: --fichiers does not stop before the session bus"
 t=$(mktemp); sed '/--fichiers/d' "$racine/poser-bureau.sh" > "$t"; [ "$(arret "$t")" = f ] && a="$a [poser-bureau --fichiers removed: blind]"; rm -f "$t"
+# The feature choice is PLAYED: whatever kernel installs, the disk stays readable by the 5.15 one of WSL.
+btrfs_pour() {   # btrfs_pour <installer.sh> <running kernel>: features turned off
+  ( noyau=$2; uname() { echo "$noyau"; }; mkfs.btrfs() { printf 'fst - x (compat=4.5, safe=4.9)\nzoned - y (compat=5.12)\nblock-group-tree - z (compat=6.1, safe=6.6)\n'; }
+    eval "$(grep -E '^(k=|trop=|\[ "[$]k" )' "$1")"; echo "$trop" )
+}
+for n in 5.15.167 6.18.2-arch1-1; do [ "$(btrfs_pour "$m" "$n")" = ',^block-group-tree' ] || d="$d btrfs: a disk formatted under $n is not readable by WSL's kernel"; done
+t=$(mktemp); sed '/^\[ "[$]k" -le 5015 \]/d' "$m" > "$t"; [ -z "$(btrfs_pour "$t" 6.18.2-arch1-1)" ] || a="$a [btrfs beyond WSL's kernel: blind]"; rm -f "$t"
 [ -z "$d" ] && ok "installer: Windows protected, safety nets present" || ko "installer: $d"
 [ -z "$a" ] && ok "installer guard seen red on its thirteen sabotages" || ko "installer guard BLIND:$a"
 exit $rouge
