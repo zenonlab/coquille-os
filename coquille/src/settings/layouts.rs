@@ -58,6 +58,19 @@ pub fn id_of(layout: &str, variant: &str) -> String {
     }
 }
 
+/// XKB's values ⇒ GNOME's `input-sources`, the ONLY place squeekboard reads its layout from (24/12/2026: empty, so it
+/// showed QWERTY to a French PC). The user's own layout (the LAST of the list) first, US beside it reached by the globe key.
+/// `None` = nothing said: whatever is there stays.
+pub fn sources(layout: &str, variant: &str) -> Option<String> {
+    let variants: Vec<&str> = variant.split(',').collect();
+    let mut all: Vec<String> = layout.split(',').enumerate().filter(|(_, l)| word(l)).map(|(i, l)| match variants.get(i) {
+        Some(v) if word(v) => format!("('xkb', '{l}+{v}')"),
+        _ => format!("('xkb', '{l}')"),
+    }).collect();
+    all.reverse();
+    (!all.is_empty()).then(|| format!("[{}]", all.join(", ")))
+}
+
 /// Layout the login screen has (`/usr/lib/coquille/pc.lua` reads the same facts): XKB values, else the first word of the
 /// console keymap (`fr-latin1` ⇒ `fr`).
 pub fn login(layout: &str, variant: &str, keymap: &str) -> String {
@@ -156,6 +169,16 @@ mod tests {
     use super::*;
 
     const LST: &str = "! model\n  pc86            Generic 86-key PC\n\n! layout\n  fr              French\n  us              English (US)\n  ru              Russian\n\n! variant\n  bepo            fr: French (BEPO)\n  dvorak          us: English (Dvorak)\n  bad;name        us: Never offered\n\n! option\n  grp             Switching to another layout\n";
+
+    #[test]
+    fn the_on_screen_keyboard_gets_the_pcs_layout() {
+        let s = |l, v| sources(l, v).unwrap_or_default();
+        assert_eq!(s("fr", ""), "[('xkb', 'fr')]");
+        assert_eq!(s("fr", "bepo"), "[('xkb', 'fr+bepo')]");
+        assert_eq!(s("us,ru", ",phonetic"), "[('xkb', 'ru+phonetic'), ('xkb', 'us')]", "the user's own layout first");
+        assert_eq!(sources("", ""), None, "nothing said, nothing written");
+        assert_eq!(s("fr')", "x"), "", "never a quote slipped into the value");
+    }
 
     #[test]
     fn every_layout_and_variant_is_offered_and_found() {

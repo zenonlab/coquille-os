@@ -198,9 +198,22 @@ impl PieceSettings {
         self.acc.state.reader = on;
     }
 
+    /// The on-screen keyboard follows the PC's layout (`layouts::sources`): written when it opens and when Settings
+    /// changes the layout; squeekboard listens to the key, an open one changes at once.
+    pub(super) fn acc_keyboard_layout(&mut self, layout: &str, variant: &str, ctx: &mut Context) {
+        if let Some(v) = super::layouts::sources(layout, variant) {
+            self.acc_launch(&a::gsettings("org.gnome.desktop.input-sources", "sources", &v), ctx);
+        }
+    }
+
     /// On-screen keyboard (gap 19/21): on ⇒ squeekboard started SHOWN (`access::command_keyboard`), its pid kept;
     /// off ⇒ ended by pkill (its end, `acc_finished`, confirms). Nothing kept across a reboot (Windows neither).
     fn acc_keyboard(&mut self, on: bool, ctx: &mut Context) {
+        if on {
+            let text = |o| ctx.option_hypr(o).and_then(|v| v.text().map(str::to_string)).unwrap_or_default();
+            let (layout, variant) = (text(crate::bus::hypr::OptionHypr::Layout), text(crate::bus::hypr::OptionHypr::Variant));
+            self.acc_keyboard_layout(&layout, &variant, ctx);
+        }
         let argv = a::command_keyboard(on);
         let v: Vec<&str> = argv.iter().map(String::as_str).collect();
         match ctx.launch(&v) {

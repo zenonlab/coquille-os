@@ -7,8 +7,7 @@
 # a built crate, clean rebuild, cold static checks). Then ONE verdict per line of the list, keyed by its first words.
 # 🛑 « Every line checked » means the tests THAT ARE NEEDED (operator 20/12/2026: « all the tests means all the tests
 # that are needed »), never every test there is: 45 min a launch were spent replaying proofs already green.
-#  - The full suite is assay's own automatism (C12, alone in the background queue): the launch READS its record,
-#    NEVER waits for the queue to drain nor asks for it (that wait was the 45 min).
+#  - The full suite is assay's own automatism (C12, alone in the background queue): the launch NEVER waits for the queue to drain nor asks for it (that wait was the 45 min).
 #  - A proof seen GREEN once is written to .git/banc/lignes-prouvees (key, tree, date; sabotage:<route> and
 #    profil:<name> per item) and NEVER replayed: its line is done, its regression rides with the bench's own tests
 #    (routes, guards, step budgets, mutation). The launch then orders its line retired from a-faire.txt.
@@ -23,8 +22,6 @@
 # ligne: flaky-routes | FLAKY ROUTES FIRST
 # ligne: slow-boot | SLOW COLD BOOT NAMED
 # ligne: replay-round | REPLAY ROUND
-# ligne: full-suite | Full suite green
-# ligne: os-gaps | OS gaps decided
 # ligne: arch-on-e | The Arch installed on E:
 # ligne: cold-bureau | COLD BUREAU
 # ligne: os-modifies-itself | The OS modifies ITSELF
@@ -77,9 +74,8 @@ section() { echo "== $1 ($(date +%H:%M:%S))"; }
 section "bench pass --vm"
 # 🛑 A verdict is made ONLY of what THIS pass wrote (20/12/2026: 19-bluetooth judged RED on a journal line of days ago,
 #    the full suite RED on an old « mixed », while neither ran in the pass). Like a CI run, never the history: the
-#    route verdict is ASKED of assay by test AND tree (C30 `assay result`, a result of another tree never answers),
-#    the full-suite record compared with its value here. Never a verdict grepped in a log.
-full_avant=$(cat "$etat/assay/full" 2>/dev/null)
+#    route verdict is ASKED of assay by test AND tree (C30 `assay result`, a result of another tree never answers).
+#    Never a verdict grepped in a log.
 # 19/12: the door deadlock (4 h at vm:09-volume) is read here: every door wait of the pass, reported by admit.
 ADMIT_WAIT_REPORT=$out/porte-banc; : > "$ADMIT_WAIT_REPORT"; chemin_vers_windows ADMIT_WAIT_REPORT
 t0=$(ms); sh "$r/tests/banc.sh" --vm > "$out/banc.log" 2>&1; code_banc=$?; tour=$(( ($(ms) - t0) / 1000 ))
@@ -88,7 +84,7 @@ grep -E '^(BENCH|SLOW|LOAD|ROUGE|assay: |bureau done|== )' "$out/banc.log"
 echo "bench pass: exit $code_banc in $tour s"
 
 # --- 2. The full suite is NOT waited for (operator 20/12/2026): assay plays it alone in its background queue (C12);
-# its record is read at the verdicts, as it stands then.
+# its answer is `assay proven`, asked by publier.sh before `main` moves.
 
 # --- 3. One sabotage per route 42 to 54: RED expected (the route sees its defect), code put back by the bench.
 # A route already seen red is never sabotaged again (sabotage:<route> in lignes-prouvees).
@@ -199,10 +195,6 @@ if [ "$code_banc" -ne 0 ]; then ligne replay-round UNKNOWN "bench pass not green
 elif [ "$tour" -le "$EXIGE_TOUR_S" ]; then ligne replay-round GREEN "bench pass $tour s, $froide"
 elif grep -q '^== demarrer' "$out/banc.log"; then ligne replay-round UNKNOWN "bench pass $tour s, $froide: judged on a warm VM only"
 else ligne replay-round RED "bench pass $tour s on a warm VM ($EXIGE_TOUR_S max)"; fi
-full=$(cat "$etat/assay/full" 2>/dev/null); reste=$(grep -c . "$etat/assay/queued" 2>/dev/null || true)
-case $full in "green $arbre"*) ligne full-suite GREEN "full suite green on $arbre" ;;
-  *) if [ "$full" = "$full_avant" ]; then ligne full-suite UNKNOWN "full suite still played alone by assay's background queue, never waited for (last record: ${full:-none})"
-     else ligne full-suite RED "full: ${full:-none}, queued left ${reste:-0}"; fi ;; esac
 ok=$(awk '$2 == 1' "$out/sabotages" | wc -l); tous=$(wc -l < "$out/sabotages")
 aveugles=$(awk '$2 != 1 { printf "%s(%s) ", $1, $2 }' "$out/sabotages")
 [ "$ok" -eq "$tous" ] && ligne sabotages-42-54 GREEN "$ok of $tous seen red" || ligne sabotages-42-54 RED "$ok of $tous red; not red: $aveugles"
@@ -272,7 +264,6 @@ case $bl in
   "lease: ROUGE"*) ligne smart-memory-door RED "${bl#lease: ROUGE }" ;;
   *) ligne smart-memory-door UNKNOWN "${bl:-${pas:-no lease check (chain code $c_fpc)}}" ;;
 esac
-for k in os-gaps; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
 ligne slow-boot UNKNOWN "judged on ten benches in a row, never on one launch"
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")

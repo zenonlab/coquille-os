@@ -8,7 +8,7 @@
 #   with its own `exit` still prints its probe and keeps its code (10/12: 76 printed none, a false « Hyprland gone »
 #   and a repair run for nothing). The epilogue line is PLAYED, with a route that exits by itself.
 # couvre: assay.conf tests/banc/assay/frais.sh tests/vm/lancer.sh
-# sabotage: a kind turned off; a kind only warned; a stale-check that never compares; the epilogue after the route; no trap
+# sabotage: a kind turned off; a kind only warned; a stale-check that never compares; the epilogue after the route; no trap; the launcher's own time unsaid
 . "$(dirname "$0")/commun.sh"
 constats() {   # constats <assay.conf>
   a=$(grep -v '^[[:space:]]*#' "$1")
@@ -73,10 +73,18 @@ epilogue() {   # epilogue <launcher>: its epilogue line played with a route that
     *"assay-probe k=v"*"code 3") ;;
     *) echo "launcher: a route that exits by itself prints no probe or loses its code ($(echo "$r" | tr '\n' ' '))" ;;
   esac
+  # 24/12/2026: 1.9 s of the launcher's own work charged to 01-coquille, said nowhere: the epilogue times its parts, the
+  # line the launcher prints is EXECUTED on what the epilogue really wrote (a wording changed on one side only = red).
+  echo "$r" > "$t/ep"; dite=$(sh -c "$(grep '^epilogue_dit() {' "$1")"'; epilogue_dit "$1" 5000' x "$t/ep" 2>&1)
+  case "$dite" in
+    "way in "[0-9]*" ms, epilogue "[0-9]*" ms (probe "[0-9]*", cpu "[0-9]*", coverage "[0-9]*")") ;;
+    *) echo "launcher: its own part of a route's time is not said ($dite)" ;;
+  esac
 }
 l="$racine/tests/vm/lancer.sh"
 d=$(epilogue "$l"); [ -z "$d" ] && ok "launcher: probe printed from an exit trap, even after a route's own exit" || ko "$d"
 sed 's/echo "\$_ecrire"; cat "\$ici\/\$1.sh"/cat "$ici\/$1.sh"; echo "$_ecrire"/' "$l" > "$t/l1"; [ -n "$(epilogue "$t/l1")" ] && ok "seen red: the epilogue after the route" || ko "guard BLIND (epilogue after the route)"
 sed "s/; trap '_s=.*EXIT//" "$l" > "$t/l2"; [ -n "$(epilogue "$t/l2")" ] && ok "seen red: an epilogue without its trap" || ko "guard BLIND (no trap)"
+sed 's/ (probe / (state /' "$l" > "$t/l3"; case "$(epilogue "$t/l3")" in *"not said"*) ok "seen red: the launcher's own time unsaid" ;; *) ko "guard BLIND (launcher's own time)" ;; esac
 rm -rf "$t"
 exit $rouge

@@ -64,6 +64,10 @@ impl PieceSettings {
             return;
         }
         eprintln!("coquille: settings: mouse and keyboard kept: {}", lua.text());
+        if let Some(c) = s.layout.as_ref().filter(|_| s.layout != self.input.layout) {
+            let (layout, variant, _) = c.xkb();
+            self.acc_keyboard_layout(&layout, &variant, ctx);
+        }
         self.input = s;
         self.display();
     }

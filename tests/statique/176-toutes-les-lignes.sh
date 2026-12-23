@@ -168,20 +168,14 @@ sed 's/ && sh "\$racine\/tests\/banc\/charge-sonde\.sh" arreter//' "$dt" > "$t/n
 # pass, forge test RED on a timed build, rust killed with « no output »). Like a CI run, never the history.
 juste() {   # juste <tout-verifier.sh> <rust.sh>: one line per rule broken
   awk -v V="$1" -v R="$2" '
-    FILENAME == V && !/^[[:space:]]*#/ && /^full_avant=/ { start = 1 }
     FILENAME == V && /^route\(\)/ { route = index($0, "assay result vm \"$1\" --tree \"$arbre\"") > 0 && index($0, "journal") == 0 }
-    FILENAME == V && !/^[[:space:]]*#/ && /^case \$full in/ && /green\*\)/ { anygreen = 1 }
-    FILENAME == V && !/^[[:space:]]*#/ && /"\$full" = "\$full_avant"/ { notrun = 1 }
     FILENAME == V && !/^[[:space:]]*#/ && /code_banc" -ne 0 \]; then ligne replay-round UNKNOWN/ { tourok = 1 }
     FILENAME == V && !/^[[:space:]]*#/ && /^tour=\$\(\( tour - \$\(porte_ms/ { tourporte = 1 }
     FILENAME == V && !/^[[:space:]]*#/ && /ligne forge-test UNKNOWN .*compiled inside the timed test/ { ftok = 1 }
     FILENAME == R && !/^[[:space:]]*#/ && /tee \/tmp\/banc-rust-construction\.txt \| grep --line-buffered/ { live = 1 }
     FILENAME == R && !/^[[:space:]]*#/ && index($0, "[ \"$c_rust\" = 3 ] && exit 3") { gaveup = 1 }
     END {
-      if (!start) print "the pass does not note the full record at its start"
       if (!route) print "a route verdict is not asked of assay by test and tree (read from its beginning or a log: old lines judged)"
-      if (anygreen) print "the full suite is green on any tree (green*)"
-      if (!notrun) print "a full suite not run in the pass is not UNKNOWN"
       if (!(tourok && tourporte)) print "the replay round is timed on a failed pass or with its door waits"
       if (!ftok) print "forge test judges a timed run that compiled"
       if (!live) print "the rust build output is not streamed: a kill says « no output »"
@@ -192,7 +186,6 @@ rs=$racine/tests/banc/assay/rust.sh
 d=$(juste "$tv" "$rs")
 [ -z "$d" ] && ok "every verdict is made of this pass alone, every time of what it times" || ko "$(echo "$d" | tr '\n' ';')"
 sed 's/^route() { .*/route() { grep -h "assay: $1 " "$etat\/assay\/background.journal" | tail -1; }/' "$tv" > "$t/o"; juste "$t/o" "$rs" | grep -q 'from its beginning' && ok "verdict grepped in a log: seen red" || ko "guard BLIND to a verdict read in a log"
-sed 's/^case \$full in "green \$arbre"\*)/case $full in "green $arbre"*|green*)/' "$tv" > "$t/p"; juste "$t/p" "$rs" | grep -q 'any tree' && ok "green on any tree: seen red" || ko "guard BLIND to a green of another tree"
 sed 's/code_banc" -ne 0 \]; then ligne replay-round UNKNOWN/code_banc" -ne 99 ]; then ligne replay-round UNKNOWN/' "$tv" > "$t/q"; juste "$t/q" "$rs" | grep -q 'failed pass' && ok "round timed on a failed pass: seen red" || ko "guard BLIND to a failed pass timed"
 sed '/ligne forge-test UNKNOWN/d' "$tv" > "$t/r"; juste "$t/r" "$rs" | grep -q 'timed run that compiled' && ok "timed build judged: seen red" || ko "guard BLIND to a timed build"
 sed 's/\[ "\$c_rust" = 3 \] && exit 3; //' "$rs" > "$t/u"; juste "$tv" "$t/u" | grep -q 'gave up waiting' && ok "a door give-up turned RED: seen red" || ko "guard BLIND to a door give-up judged RED"

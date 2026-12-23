@@ -161,7 +161,7 @@ jouer() {   # jouer <route> <ceiling>: live output, code of the route (124 = cut
   # run for nothing, coverage of 76 never written. Guard 140.
   # 🛑 The failed-password counter is reset there too (pam_faillock): a route that typed wrong passwords must never
   # lock the account the NEXT route's SSH logs in with (12/12/2026, sshpass code 5; commun.sh, guard 145).
-  _ecrire="$(printf '\n%s\n' "_epilogue() { sudo -n faillock --user \"\$(id -un)\" --reset; $_sonde; cpu_bilan \"\$_cpu0\" $1; [ \"\$(pgrep -x coquille)\" = \"\$_cpid\" ] && busctl --user call $_cq Couverture s /tmp/couverture/$1.profraw >/dev/null 2>&1; }; trap '_s=\$?; set +e; _epilogue; exit \$_s' EXIT")"
+  _ecrire="$(printf '\n%s\n' "_epilogue() { _x0=\$(date +%s%N); sudo -n faillock --user \"\$(id -un)\" --reset; $_sonde; _x1=\$(date +%s%N); cpu_bilan \"\$_cpu0\" $1; _x2=\$(date +%s%N); [ \"\$(pgrep -x coquille)\" = \"\$_cpid\" ] && busctl --user call $_cq Couverture s /tmp/couverture/$1.profraw >/dev/null 2>&1; _x3=\$(date +%s%N); echo \"epilogue: \$(( (_x3 - _x0) / 1000000 )) ms (probe \$(( (_x1 - _x0) / 1000000 )), cpu \$(( (_x2 - _x1) / 1000000 )), coverage \$(( (_x3 - _x2) / 1000000 ))), route clock \$(( (_x3 - \${_t0:-\$_x0}) / 1000000 )) ms\"; }; trap '_s=\$?; set +e; _epilogue; exit \$_s' EXIT")"
   timeout -k 5 $(($2 + 30)) sh "$ssh" "$(echo "$_mem"; cat "$ici/commun.sh"; echo "$_zero"; echo "$_ecrire"; cat "$ici/$1.sh"; printf '\nexit $rouge\n')" 2>&1; _c=$?
   [ $_c -eq 124 ] && echo "ROUGE  $1 cut: no end after $(($2 + 30)) s (VM frozen or unbounded wait)"
   return $_c
@@ -209,6 +209,9 @@ essai() {
 # ~146 s said nowhere): clone (state loaded, SSH back), judge (assay between, counters fetched), throw. Summed per route
 # in its .fin, printed as the 2nd « vm phases: » line after the routes (detacher.sh etat relays it). Guard 65.
 _jeter() { _k=$(date +%s%N); sh "$gel" jeter "$1"; tms=$(( tms + $(_ms "$_k") )); }
+# What the launcher itself adds to a route's time: the way in (SSH, helpers read) and the epilogue, part by part
+# (24/12/2026: 01-coquille 2 679 ms for 774 ms of checks, 1.9 s said nowhere).
+epilogue_dit() { sed -n 's/^epilogue: \(.*\), route clock \([0-9]*\) ms$/\2 \1/p' "$1" 2>/dev/null | tail -n 1 | awk -v t="$2" '{ c = $1; $1 = ""; print "way in " t - c " ms, epilogue" $0; n = 1 } END { if (!n) print "epilogue not said" }'; }
 attente_copies() { sed -n 's/.*ms, waited \([0-9][0-9]*\) ms).*/\1/p' "$1" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
 # A copy takes the next route of the list (the order asked: assay puts the shortest and the reds first).
 prendre() { ( flock -w "$ATTENTE_MAX_S" 8 || abandon_verrou "route list"; k=$(cat "$_d/i"); echo $((k + 1)) > "$_d/i"; sed -n "$((k + 1))p" "$_d/liste" ) 8>"$_d/i.lock"; }
@@ -229,6 +232,7 @@ copie() {   # copie <n>: lane n plays routes until the list is empty; each route
         _jeter "$_c1"
       fi
       [ $c -eq 3 ] && { c=0; etat=INCONNU; }
+      echo "own time of $p: $ms ms, $(epilogue_dit "$_d/$p.essai" "$ms")"
       echo "copy $_c1 for $p: clone $kms ms, judge $jms ms, throw $tms ms, overlay ${disque:-?} MB"
     } > "$_d/$p.out" 2>&1
     echo "$c $ms $cb ${etat:--} $kms $jms $tms" > "$_d/$p.fin"

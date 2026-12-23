@@ -15,6 +15,12 @@ cliquer_nom coquille-reglages "Clavier visuel"
 attendre 'pgrep -x squeekboard >/dev/null' 50 && attendre "$couche_osk" 50 \
   && vert "keyboard: opened by name, squeekboard running and its layer on screen" \
   || ko "keyboard: not shown after the click (process: $({ pgrep -x squeekboard || echo none; } 2>&1 | extrait '' 3); journal: $(journal_extrait -i 'keyboard' 2))"
+# It types what the PC's own keyboard types: squeekboard reads GNOME's input-sources alone (24/12/2026: empty ⇒ QWERTY
+# on a French PC). The value is the PC's layout, asked to Hyprland.
+posee=$($HOPT input:kb_layout)
+attendre "gsettings get org.gnome.desktop.input-sources sources | grep -q \"('xkb', '$posee')\"" \
+  && vert "keyboard: the layout of the PC ($posee), never QWERTY for everyone" \
+  || ko "keyboard: layout $posee not given to squeekboard ($({ gsettings get org.gnome.desktop.input-sources sources; } 2>&1 | extrait '' 3))"
 cliquer_nom coquille-reglages "Clavier visuel"
 attendre '! pgrep -x squeekboard >/dev/null' 50 && attendre "! $couche_osk" \
   && vert "keyboard: closed by name, no process left (0 at rest)" \
@@ -27,4 +33,5 @@ ydotool key 125:1 29:1 24:1 24:0 29:0 125:0 >/dev/null
 attendre '! pgrep -x squeekboard >/dev/null' 50 && vert "keyboard: Ctrl+Super+O closes it" || ko "keyboard: Ctrl+Super+O did not close it"
 # Delivered state: no keyboard running.
 arreter squeekboard
+gsettings reset org.gnome.desktop.input-sources sources
 exit $rouge
