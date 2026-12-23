@@ -127,8 +127,13 @@ fait=''; rate=''
 case $geste in
   '') ;;
   @*) g=$r/tests/vm/profil-${geste#@}.sh
-    fait=$(sh "$r/vm_ssh.sh" "$(cat "$r/tests/vm/commun.sh"; echo "_mo=$mo _coeurs=$coeurs"; cat "$g"; printf '\nexit $rouge\n')" 2>&1) || rate="the user's gesture $geste"
-    echo "$fait" ;;
+    fait=$(sh "$r/vm_ssh.sh" "$(cat "$r/tests/vm/commun.sh"; echo "_mo=$mo _coeurs=$coeurs"; cat "$g"; printf '\nexit $rouge\n')" 2>&1); c=$?
+    echo "$fait"
+    # 🛑 A red gesture always says its cause: its own `ROUGE  ` line, else its code and its last words (23/12/2026, pass
+    # 1798049557: red with no line at all, the cause gone with the PC). Guard 153.
+    [ $c -eq 0 ] || rate="the user's gesture $geste"
+    [ $c -eq 0 ] || echo "$fait" | grep -q '^ROUGE  ' || rate="$rate ended with code $c and no red line; last said: $(echo "$fait" | tail -4 | tr '\n' '|' | cut -c1-400)"
+    ;;
   *) sh "$r/vm_ssh.sh" "$geste" || echo "profile $n: command before judging failed: $geste" ;;
 esac
 part gesture
@@ -147,7 +152,8 @@ fi
 part judged
 # 🛑 What the PC really took from the host, read from the kernel before its end: more than the memory door counted = RED
 # (machine_profil, lieux.sh: a guest is told more than it is counted for).
-machine_profil "$mo" "$coeurs"; pic=$(pic_porte arch-apercu 2>/dev/null)
+machine_profil "$mo" "$coeurs"; pic=$(pic_porte arch-apercu 2>&1)
+case $pic in ''|*[!0-9]*) echo "profile $n: memory taken of the host not read: $(echo "$pic" | tail -1 | cut -c1-200)"; pic= ;; esac
 echo "profile $n: took ${pic:-unknown} MB of the host, $VM_PLACE_MB counted at the memory door"
 [ "${pic:-0}" -le "$VM_PLACE_MB" ] || rate="${rate:+$rate, }the host gave $pic MB for $VM_PLACE_MB counted at the memory door"
 sh "$r/vm_arreter.sh" --jetable >/dev/null 2>&1   # the profile VM: -snapshot, nothing to save
