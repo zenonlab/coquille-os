@@ -121,6 +121,17 @@ demi_tot() { awk '!/^[[:space:]]*#/ && index($0, "recharge=$(( $(occupe") { r = 
 [ -z "$(demi_tot "$c")" ] && ok "coquille: a failed restore gives its memory back at once" || ko "coquille: $(demi_tot "$c")"
 t=$(mktemp); sed '/sh outils\/chantier.sh demi/d' "$c" > "$t"
 [ -n "$(demi_tot "$t")" ] && ok "half restore guard seen red on compiler.sh keeping the half zone" || ko "half restore guard BLIND to a half zone left unleased"; rm -f "$t"
+# 23/12 (pass 1797994906): 3 906 MB given, 3 872 restored, cargo killed at the 34 left. compiler.sh says so BEFORE the
+# restore. Its block EXECUTED with a stand-in chantier.sh: too small = code 12 and the weight reported, enough = goes on.
+serre() { d=$(mktemp -d); mkdir "$d/outils"; echo 'echo 3872' > "$d/outils/chantier.sh"
+  bloc=$(sed -n '/^RESTE_MB=/,/^sous_plafond_porte env/p' "$1" | sed '$d')
+  (cd "$d" && ADMIT_CEILING_MB=$2 CODE_PLAFOND=12 sh -c "rapporter() { echo \"disk \$2\"; }
+$bloc
+echo went-on-7c2" | grep -o -e '^disk 3872' -e '^went-on-7c2'); rm -rf "$d"; }
+[ "$(serre "$c" 3906)" = "disk 3872" ] && [ "$(serre "$c" 13438)" = went-on-7c2 ] && ok "coquille: a ceiling the restore alone would fill is said before the restore" \
+  || ko "coquille: small ceiling « $(serre "$c" 3906) », big one « $(serre "$c" 13438) » (want « disk 3872 », « went-on-7c2 »)"
+t=$(mktemp); sed 's/^RESTE_MB=.*/RESTE_MB=0/' "$c" > "$t"
+[ "$(serre "$t" 3906)" = "disk 3872" ] && ko "small ceiling guard BLIND" || ok "small ceiling guard seen red when cargo's room is not counted"; rm -f "$t"
 # 20/12 (pass 1797799739): rendre emptied the zone between monter (« full ») and the build's shared lock: 82 crates
 # rebuilt. compiler.sh asks the restore rule AGAIN once it holds the lock, inside its loop; the rule has ONE copy.
 reprise() { awk '!/^[[:space:]]*#/ && /^while :; do$/ { w = NR }
@@ -313,7 +324,7 @@ t=$(mktemp); grep -v '> "\$H[.]tmp"' "$c" > "$t"
 chaud "$t" "$cs" && ko "hot copy guard BLIND (copy removed)" || ok "hot copy guard seen red without the copy"
 sed 's/env "BIBLIOTHEQUES=\$D" sh/sh/' "$c" > "$t"
 chaud "$t" "$cs" && ko "hot copy guard BLIND (timer without D:)" || ok "hot copy guard seen red when the timer loses D:"
-sed 's/tar -cf - \$(ls -A/tar -cf - --exclude=debug\/incremental $(ls -A/' "$c" > "$t"
+sed 's/tar -cf - --format=posix \$(ls -A/tar -cf - --exclude=debug\/incremental $(ls -A/' "$c" > "$t"
 chaud "$t" "$cs" && ko "hot copy guard BLIND (incremental excluded)" || ok "hot copy guard seen red when it drops the incremental cache"; rm -f "$t"
 # The copies' folder has ONE source, lieux.sh (both systems); compiler.sh falls back on it; no caller holds a default
 # (07/12/2026: only compiler.ps1 knew it, a forge build run alone rebuilt everything, 1 min 15).

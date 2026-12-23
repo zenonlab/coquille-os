@@ -12,7 +12,7 @@ attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-lanceur"
 echap_si coquille-lanceur
 attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"'
 # Bottom-right of Virtual-2: this screen's workspace empties (windows to the special workspace), then comes back on the 2nd pass.
-pkill -x foot; coin 3000 900 0 0
+arreter foot; coin 3000 900 0 0
 hyprctl dispatch 'hl.dsp.exec_cmd("foot -T coin-essai sh -c \"sleep 60\"")' >/dev/null
 attendre 'hyprctl activewindow | grep -q "title: coin-essai"'
 coin 3190 1070 40 40
@@ -21,4 +21,4 @@ attendre 'hyprctl clients | awk -v RS= "/title: coin-essai/" | grep -q "workspac
 coin 3000 900 0 0; coin 3190 1070 40 40
 attendre '! hyprctl clients | awk -v RS= "/title: coin-essai/" | grep -q "special:bureau-cache"' \
   && vert "bottom-right corner: 2nd pass, the window comes back" || ko "bottom-right corner: the window does not come back"
-pkill -x foot; loin
+arreter foot; loin

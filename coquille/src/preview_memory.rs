@@ -7,6 +7,7 @@
 //! 🛑 The background desktop is SYNTHETIC (computed gradients): never an image of the operator.
 //! ⚠️ Not to be confused with `bridge/preview.rs` (PPM image of a component, the bridge's platform, no measurement).
 
+use crate::bridge::clip::{clip_of, visible_box, visible_items};
 use crate::bus::names::SMAPS_ROLLUP;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -358,44 +359,16 @@ pub fn texts(window: &slint::Window) -> Vec<Written> {
     out
 }
 
-/// Every item of the window with its own box, the box [left, top, right, bottom] its clipping ancestors leave visible
-/// (window coordinates) and whether Slint SHOWS it (`is_visible`, which also answers false for an item clipped away
-/// entirely: 21/12/2026, the side entries of Settings scrolled under its title were never found, so judged whole).
-/// ONE walk for the drawn leaves (`content`: shown items only) and the targets (`clipped_targets`: all of them).
-/// 🛑 Reads i-slint-core INTERNALS of the pinned 1.19.1 (`ItemRc`, `clips_children`): to re-read at every Slint upgrade.
-fn visible_items(window: &slint::Window) -> Vec<(i_slint_core::item_tree::ItemRc, [f32; 4], [f32; 4], bool)> {
-    use i_slint_core::item_tree::ItemRc;
-    let Some(tree) = i_slint_core::window::WindowInner::from_pub(window).try_component() else { return Vec::new() };
-    let mut out = Vec::new();
-    let mut stack = vec![(ItemRc::new(tree, 0), [f32::MIN, f32::MIN, f32::MAX, f32::MAX], true)];
-    while let Some((item, clip, parent_shown)) = stack.pop() {
-        let shown = parent_shown && item.is_visible();
-        let g = item.geometry();
-        let o = item.map_to_window(g.origin);
-        let own = [o.x, o.y, o.x + g.width(), o.y + g.height()];
-        let inner = if item.borrow().as_ref().clips_children() { visible_box(clip, own) } else { clip };
-        let mut child = item.first_child();
-        while let Some(c) = child {
-            child = c.next_sibling();
-            stack.push((c, inner, shown));
-        }
-        out.push((item, own, clip, shown));
-    }
-    out
-}
-
 /// The targets of a window cut to what their clipping ancestors leave VISIBLE, same order; a target clipped away entirely
 /// (an entry scrolled out of its list) gets an empty box at its place. A `Target` notes its absolute box whatever clips it: the
 /// judge saw « Sound », scrolled above Settings' side list, over the « Settings » title it hides under (21/12/2026).
-/// A target is found by its element: the visible item whose own box IS the noted box.
+/// A target is found by its element (`bridge::clip`, the walk the click by name reads too).
 pub fn clipped_targets(window: &slint::Window, seen: &[Seen]) -> Vec<Seen> {
     let items = visible_items(window);
-    let near = |a: f32, b: f32| (a - b).abs() < 0.5;
     seen.iter()
         .map(|(name, x, y, w, h)| {
             let own = [*x, *y, x + w, y + h];
-            let clip = items.iter().find(|(_, o, _, _)| (0..4).all(|i| near(o[i], own[i]))).map_or([f32::MIN, f32::MIN, f32::MAX, f32::MAX], |i| i.2);
-            let [l, t, r, b] = visible_box(clip, own);
+            let [l, t, r, b] = visible_box(clip_of(&items, own), own);
             if r - l > 0.0 && b - t > 0.0 { (name.clone(), l, t, r - l, b - t) } else { (name.clone(), l, t, 0.0, 0.0) }
         })
         .collect()
@@ -461,11 +434,6 @@ pub fn line_box(own: [f32; 4], need: [f32; 2], h: i_slint_core::items::TextHoriz
         _ => own[1],
     };
     [x, y, x + nw, y + nh]
-}
-
-/// The part of `own` that `clip` leaves visible (both [left, top, right, bottom]); empty = right <= left.
-pub fn visible_box(clip: [f32; 4], own: [f32; 4]) -> [f32; 4] {
-    [clip[0].max(own[0]), clip[1].max(own[1]), clip[2].min(own[2]), clip[3].min(own[3])]
 }
 
 /// The render of the SETTLED window: every running animation ends first, the user sees the window at rest, never the

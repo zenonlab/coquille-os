@@ -23,7 +23,7 @@ attendre 'grep -q "GET http://exemple.invalid/essai-proxy" /tmp/proxy-recu 2>/de
 kill "$faux" 2>/dev/null
 e=$(lancer_foot); echo "$e" | grep -qx "http_proxy=$U" && echo "$e" | grep -qx "NO_PROXY=localhost,127.0.0.0/8,::1" \
   && vert "Proxy: app started by the coquille receives http_proxy and NO_PROXY" || ko "Proxy: foot without proxy ($(echo "$e" 2>&1 | extrait -i proxy 5))"
-pkill -x foot
+arreter foot
 systemctl --user show-environment | grep -qx "https_proxy=$U" && vert "Proxy: systemd gives it to the services started afterwards" || ko "Proxy: systemd ($(systemctl --user show-environment 2>&1 | extrait -i proxy 5))"
 grep -q 'hl.env("http_proxy", "http://127.0.0.1:3128/")' "$G" && config_hypr_ok && vert "Proxy: kept for the next startup, Hyprland config valid" || ko "Proxy: kept line missing or config refused"
 jalon "switch off"; cliquer_nom coquille-reglages "$ID"

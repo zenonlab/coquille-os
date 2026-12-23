@@ -62,7 +62,7 @@ if attendre "$pastille" && attendre "$echap_seul"; then
   attendre "! $pastille" && vert "dictation: Escape stops" || ko "dictation: Escape does not stop"
   attendre "! $echap_seul" && vert "dictation: Escape shortcut removed when stopped" || ko "dictation: Escape stays captured by Hyprland"
 else ko "dictation: Super+H did not restart listening, stop by Escape NOT proven"; fi
-pkill -x foot
+arreter foot
 # Crash DURING listening: the restarted coquille MUST remove the Escape left placed (otherwise captured in every app).
 ouvrir dictee ''; attendre "$echap_seul" || ko "dictation: Escape never placed, crash during listening NOT proven"
 # Bench map (tests/banc/carte.sh): the coquille killed on purpose loses its counters ⇒ written BEFORE the crash, then

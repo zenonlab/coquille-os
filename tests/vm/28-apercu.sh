@@ -9,7 +9,7 @@ journal_repere; J="$J | grep 'coquille: preview'"
 printf 'Bonjour depuis l aperçu rapide\nligne deux\n' > "$d/zznote.txt"
 grim -g "0,0 400x300" "$d/photo.png"
 rm -rf "$HOME/.cache/thumbnails/xx-large"
-pkill -x thunar
+arreter thunar
 ouvrir apercu "$d/zznote.txt"
 attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-apercu"' && attendre "$J | grep -q 'zznote.txt (text)'" \
   && vert "preview: a text is shown as is" || ko "text preview: $(journal_extrait '' 1)"
@@ -35,7 +35,7 @@ if attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: thunar"' 50; t
   echap_si coquille-apercu
   attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-apercu"'
 else ko "preview: Thunar does not open"; fi
-fermer_fenetre thunar; pkill -x thunar
+fermer_fenetre thunar; arreter thunar
 # Launcher: recent file, Tab.
 xbel=$HOME/.local/share/recently-used.xbel; mkdir -p "$HOME/.local/share"; [ -f "$xbel" ] && cp "$xbel" /tmp/xbel-avant-apercu
 printf '<?xml version="1.0" encoding="UTF-8"?>\n<xbel version="1.0"><bookmark href="file://%s/zznote.txt" added="2026-11-29T10:00:00Z" modified="2026-11-29T10:00:00Z"></bookmark></xbel>\n' "$d" > "$xbel"

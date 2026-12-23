@@ -39,4 +39,4 @@ tf=$(hyprctl activewindow | awk '/size:/ {sub(",", "x", $2); print $2}')
 a0=$(derniere); ouvrir capture fenetre-active
 attendre "f=\$(ls -t $cap/*.png 2>/dev/null | head -1); [ \"\$f\" != '$a0' ] && identify \"\$f\"" && f=$(derniere)
 [ "$(taille "$f")" = "$tf" ] && vert "active window capture: $tf (the terminal)" || ko "active window capture: « $({ taille "$f"; } 2>&1 | extrait '' 3) » instead of $tf"
-pkill -x foot; ouvrir notifications fermer-tout
+arreter foot; ouvrir notifications fermer-tout

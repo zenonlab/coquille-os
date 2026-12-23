@@ -120,6 +120,16 @@ fermer_ouverte() {
   attendre "hyprctl clients | grep -qix '[[:space:]]*class: $1'" || ko "window « $1 » never appeared, nothing to close"
   fermer_fenetre "$1"
 }
+# arreter <program>...: stops a program and waits until it is REALLY gone, its windows included (by its pids, never a
+# class written here). A bare `pkill` returns before the window leaves: the probe that follows the route still saw it
+# (23/12/2026, GitHub 51226572758: 02 « windows (none) -> foot,foot », every check green). Guard 161.
+arreter() {
+  for _n in "$@"; do
+    _arretes=$(pgrep -x "$_n" | paste -sd'|'); [ -n "$_arretes" ] || continue
+    pkill -x "$_n" 2>/dev/null || sudo -n pkill -x "$_n"
+    attendre "! pgrep -r D,R,S,T -x '$_n' | grep -qxE '$_arretes' && ! hyprctl clients | grep -qxE '[[:space:]]*pid: ($_arretes)'" || ko "« $_n » still there after being stopped ($(pgrep -ax "$_n" 2>&1 | extrait '' 3))"
+  done
+}
 echap_si() { hyprctl activewindow | grep -qi "^[[:space:]]*class: $1" && wtype -k Escape; }
 # journal_repere: `$J` = command that reads the coquille's journal FROM now. A STRING, not a function:
 # it serves in `attendre "$J | grep -q …"` (sh -c) AND elsewhere through `sh -c "$J"`. Paid on 30/11: 3 dialects copied
@@ -148,14 +158,14 @@ extrait_fichier() { if [ -r "$1" ]; then _xf=$1; shift; extrait "$@" < "$_xf"; e
 # instantanes_avant = number of snapper « pre » snapshots (41, 42); config_hypr_ok = the desktop config is
 # read again without error (35, 36).
 # Declared DIFFERENT (same audit, one line each, no logic copied): `cliquer_nom coquille-motdepasse
-# "Annuler"` (38, 40, 41: helper call); `pkill -x foot; ouvrir notifications fermer-tout` and the wait for the
+# "Annuler"` (38, 40, 41: helper call); `arreter foot; ouvrir notifications fermer-tout` and the wait for the
 # capture layer (15, 26: helper calls); `pacman -Rns mousepad` (42, 43: clean-up of THIS route); modprobe of the simulated
 # stick (14, 34: own image and options); CloseNotification "${id}" (06, 52: own identifier).
 thunar_images() { mkdir -p ~/Images; fermer_fenetre thunar; attendre '! pgrep -x thunar'
   hyprctl dispatch 'hl.dsp.exec_cmd("thunar /home/arch/Images")' >/dev/null; attendre 'hyprctl clients | grep -q "title: Images - Thunar"'; }
 # foot started BY THE COQUILLE (launcher): its real environment, one variable per line (cards 29, proxy 66).
 lancer_foot() {
-  pkill -x foot; ouvrir lanceur applications
+  arreter foot; ouvrir lanceur applications
   chercher_lanceur foot && wtype -k Return
   attendre 'pgrep -x foot >/dev/null' && tr '\0' '\n' < /proc/$(pgrep -nx foot)/environ
 }
@@ -362,7 +372,7 @@ wifi_fin() { fermer_fenetre coquille-reglages
 # 🛑 RESET at the start of EACH route: no trial window of another route (or of a cut 1st trial,
 # replayed by lancer.sh) stays. Paid on 29/11: terminal left by a cut trial, active window cut in two
 # (capture « 618x738 » instead of 1250x738). Same family as `set -u`: nothing inherited.
-pkill -x foot; pkill -x thunar; pkill -x mpv
+arreter foot thunar mpv
 for _c in coquille-lanceur coquille-reglages coquille-tableau coquille-historique; do
   hyprctl dispatch "hl.dsp.window.close({ window = \"class:$_c\" })" >/dev/null 2>&1; done
 busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Ouvrir ss notifications fermer-tout >/dev/null 2>&1

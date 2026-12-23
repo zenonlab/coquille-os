@@ -9,7 +9,7 @@
 NOM=Partage-Essai; MDP=essai-partage-42; ID="Partage de connexion"
 dans_box() { sudo -n ip netns exec essai-box "$@"; }
 if wifi_essai; then
-  sudo -n pkill -x hostapd; sudo -n pkill -x dnsmasq; attendre '! pgrep -x dnsmasq && ! pgrep -x hostapd'
+  arreter hostapd; arreter dnsmasq; attendre '! pgrep -x dnsmasq && ! pgrep -x hostapd'
   dans_box ip addr flush dev wlan1
   jalon "open Wi-Fi settings"; ouvrir reglages wifi; attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-reglages"'
   attendre 'coquille ordi liste coquille-reglages 2>/dev/null | grep -q "Mot de passe du partage"' \
@@ -33,7 +33,7 @@ if wifi_essai; then
   dans_box timeout 20 dhcpcd -4 -1 -A -w -t 15 -c /usr/bin/true wlan1 >/tmp/telephone-dhcpcd.log 2>&1
   a=$(dans_box ip -4 -br addr show wlan1 | awk '{print $3}')
   case "$a" in 10.42.0.*) vert "Sharing: a phone links to it and receives the address $a" ;; *) ko "Sharing: no address received (« $a »; phone $(dans_box wpa_cli -p /run/telephone-partage -i wlan1 status 2>&1 2>&1 | extrait wpa_state 5); kept by NetworkManager: $({ nmcli -s -g 802-11-wireless.ssid,802-11-wireless-security.psk,802-11-wireless.mode connection show "$ID" 2>&1 | tr '\n' ' '; } 2>&1 | extrait '' 3); phone's dhcpcd: $({ tail -4 /tmp/telephone-dhcpcd.log | tr '\n' ' '; } 2>&1 | extrait '' 3); DHCP (dnsmasq, dhcpcd): $(echo arch | sudo -S journalctl --since -20s -o cat 2>/dev/null 2>&1 | extrait -iE 'dnsmasq|dhcp' 5))" ;; esac
-  sudo -n kill "$(cat /tmp/telephone-partage.pid 2>/dev/null)" 2>/dev/null; sudo -n pkill -x dhcpcd
+  sudo -n kill "$(cat /tmp/telephone-partage.pid 2>/dev/null)" 2>/dev/null; arreter dhcpcd
   cliquer_nom coquille-reglages "$ID"
   attendre '! pgrep -x dnsmasq >/dev/null' 100 && vert "Sharing: off ⇒ no dnsmasq any more" || ko "Sharing: dnsmasq still alive ($({ pgrep -ax dnsmasq; } 2>&1 | extrait '' 3))"
 else ko "simulated Wi-Fi: tools missing (run tests/vm_materiel.sh in the VM)"; fi

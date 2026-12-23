@@ -1,6 +1,6 @@
 ﻿param([string]$Commande = 'build --release', [switch]$Paquet, [ValidateSet('release', 'apercu', 'outils')][string]$Profil = 'release', [string]$Bibliotheques,
       # Floors: they can only be RAISED for one run (proof of the refusal), never under forge.conf's.
-      [int]$PlancherRMo = 0, [int]$PlancherRamMo = 0, [int]$PlancherEngageMo = 0)
+      [int]$PlancherRMo = 0, [int]$PlancherEngageMo = 0)
 # Compiles the coquille in WSL's Arch, output in WSL's native memory (outils/chantier.sh), NEVER on an SSD
 # (the hooks refuse).
 #   powershell -File coquille/outils/compiler.ps1                      binaire : $ZONE/release/coquille (WSL, lieux.sh)
@@ -31,12 +31,13 @@ if ($PSBoundParameters.ContainsKey('Bibliotheques')) {
 $conf = (Resolve-Path (Join-Path $PSScriptRoot '../../forge.conf')).ProviderPath
 # A floor given here only RAISES the one forge applies for this run (FORGE_<KEY>), never lowers it. The floors
 # are the MACHINE's (forge-machine.conf, 06/12/2026): read from forge itself, never from forge.conf alone.
-$plancherParams = @(@('floor-disk-mb', $PlancherRMo), @('floor-ram-mb', $PlancherRamMo), @('floor-commit-mb', $PlancherEngageMo))
+$plancherParams = @(@('floor-disk-mb', $PlancherRMo), @('floor-commit-mb', $PlancherEngageMo))
 if (($plancherParams | Where-Object { $_[1] -gt 0 }).Count -gt 0) {
   $vus = [regex]::Match((& forge --conf $conf --status | Out-String), 'floors (\d+)/(\d+)/(\d+)')
-  for ($i = 0; $i -lt 3; $i++) {
+  for ($i = 0; $i -lt 2; $i++) {
     $p = $plancherParams[$i]
-    if ($p[1] -gt [int]$vus.Groups[$i + 1].Value) { Set-Item "env:FORGE_$($p[0].ToUpper().Replace('-', '_'))" "$($p[1])" }
+    # Group 2 is the RAM floor: the memory door's own (admit's floor-mb), never raised from here.
+    if ($p[1] -gt [int]$vus.Groups[2 * $i + 1].Value) { Set-Item "env:FORGE_$($p[0].ToUpper().Replace('-', '_'))" "$($p[1])" }
   }
 }
 # The idle bench VM is stopped by compiler.sh itself (both systems); under a floor forge's make-room does the rest.

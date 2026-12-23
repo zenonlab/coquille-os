@@ -2,7 +2,7 @@
 # `$?` evaluated by WSL's shell at launch, « FIN 1 » under a BENCH GREEN). The guard PLAYS `detacher.sh corps` on
 # a fake bench that exits with 0 then 3, and reads the FIN line; then `etat` on the journal obtained.
 # couvre: tests/banc/detacher.sh
-# sabotage: exit code hard-coded ; round time missing ; etat that hides the reds ; running bench answered with code 0 ; dead bench answered RUNNING ; dead bench answered code 3 ; deployed stages hidden ; vm phases hidden ; background not started hidden ; launch without its own read command ; stale id answered ; background red hidden ; attendre without waiting ; attendre of a stale id ; queue stop hidden ; long cause cut ; Rust failing test hidden
+# sabotage: exit code hard-coded ; round time missing ; etat that hides the reds ; running bench answered with code 0 ; dead bench answered RUNNING ; dead bench answered code 3 ; deployed stages hidden ; vm phases hidden ; background not started hidden ; launch without its own read command ; stale id answered ; background red hidden ; attendre without waiting ; attendre of a stale id ; queue stop hidden ; long cause cut ; Rust failing test hidden ; bench launched with Windows unreachable ; channel repaired while something runs ; channel repaired without saving the zone
 . "$(dirname "$0")/commun.sh"
 # 🛑 Kept result (memo_* of commun.sh, guard 108): every verdict below is a PURE function of detacher.sh (fake bench,
 # fake journals, fake assay and unit state, nothing of the machine read): same bytes = same verdict, never replayed
@@ -62,6 +62,19 @@ juge() {   # juge <detacher.sh>: empty if compliant, otherwise what is wrong
   BANC_JOURNAL="$d/j" BANC_PID_UNITE="echo 0" sh "$1" attendre 42 | grep -q '^BENCH RED' || echo "attendre on an ended bench hides its verdict"
   BANC_JOURNAL="$d/j" BANC_PID_UNITE="echo 0" sh "$1" attendre 41 > "$d/e"; c=$?
   [ $c -eq 2 ] && grep -q '^STALE: bench 41 .*attendre 42' "$d/e" || echo "attendre of an old id (refused BEFORE waiting on another bench): code $c, not refused by name"
+  # 23/12/2026: init's channel to Windows dead ⇒ bench red with no cause. Never launched, repaired by one command that
+  # saves the build zone FIRST and refuses while anything runs. systemd-run and systemctl are fakes: nothing real starts.
+  mkdir "$d/bin"; printf '#!/bin/sh\necho started >> "%s/started"\n' "$d" > "$d/bin/systemd-run"; printf '#!/bin/sh\nexit 1\n' > "$d/bin/systemctl"
+  printf 'echo zone >> "%s/acts"; exit ${ZONE_CODE:-0}\n' "$d" > "$d/zone"; printf 'echo restart >> "%s/acts"\n' "$d" > "$d/restart"
+  chmod +x "$d/bin/systemd-run" "$d/bin/systemctl"
+  PATH="$d/bin:$PATH" BANC_JOURNAL="$d/n" BANC_CANAL=false sh "$1" lancer --vm > "$d/e"; c=$?
+  [ $c -eq 3 ] && [ ! -e "$d/started" ] && grep -q '^UNKNOWN: .*reparer-canal' "$d/e" || echo "lancer with Windows unreachable: code $c, launched or not named"
+  reparer() { : > "$d/acts"; env "$@" BANC_RENDRE="sh $d/zone" BANC_RELANCE="sh $d/restart" sh "$scr" reparer-canal > "$d/e"; }
+  scr=$1
+  reparer BANC_CANAL=true BANC_UNITES=true; [ -s "$d/acts" ] && echo "reparer-canal restarts with the channel alive"
+  reparer BANC_CANAL=false BANC_UNITES="echo banc-vm.service"; [ $? -eq 3 ] && [ ! -s "$d/acts" ] && grep -q 'still running here: banc-vm.service' "$d/e" || echo "reparer-canal acts while something runs"
+  reparer BANC_CANAL=false BANC_UNITES=true ZONE_CODE=3; [ $? -eq 3 ] && [ "$(cat "$d/acts")" = zone ] || echo "reparer-canal restarts though the zone was kept"
+  reparer BANC_CANAL=false BANC_UNITES=true; [ "$(tr '\n' ' ' < "$d/acts")" = "zone restart " ] || echo "reparer-canal does not save the zone then restart"
   rm -rf "$d"
 }
 r=$(juge "$racine/tests/banc/detacher.sh")
@@ -85,6 +98,9 @@ sed 's/\[ -n "\${2:-}" \] && \[ "\$2" = "\$dernier" \] ||/true ||/' "$racine/tes
 sed 's#(queue (stopped|yielded)|stale front removed)#(never-written)#' "$racine/tests/banc/detacher.sh" > "$t"; grep -q 'never-written' "$t" && [ -n "$(juge "$t")" ] || a="$a [queue stop hidden]"
 sed 's/"\$JOURNAL" | cut -c1-2000$/"$JOURNAL" | cut -c1-400/' "$racine/tests/banc/detacher.sh" > "$t"; grep -q 'cut -c1-400$' "$t" && [ -n "$(juge "$t")" ] || a="$a [long cause cut]"
 sed '/FAILED\$|thread/d' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [Rust failing test hidden]"
+sed '/BANC_CANAL:-canal_windows} ||/d' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [launched with Windows unreachable]"
+sed 's/\[ -z "\$v" \] ||/true ||/' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [repaired while something runs]"
+sed '/BANC_RENDRE:-/d' "$racine/tests/banc/detacher.sh" > "$t"; [ -n "$(juge "$t")" ] || a="$a [zone not saved]"
 rm -f "$t"
 [ -z "$a" ] && ok "detached bench guard seen red on its sabotages" || ko "detached bench guard BLIND:$a"
 }

@@ -3,6 +3,7 @@
 # a command's 10 s) and read its verdict.
 #   sh tests/banc/detacher.sh lancer [bench options]   ⇒ transient systemd unit `banc-vm`, journal $JOURNAL
 #   sh tests/banc/detacher.sh etat <id>                  ⇒ en cours / verdict, rouges, ORDRE, code de fin (lignes utiles seules)
+#   sh tests/banc/detacher.sh reparer-canal             ⇒ units cut off from Windows (lancer says so): WSL restarted, zone saved
 #   sh tests/banc/detacher.sh attendre <id>              ⇒ waits for that bench's end (process exit), then `etat <id>`
 # 🛑 `lancer` prints `etat <id>` (id = launch second): each launch gets its OWN read command, so the harness's replay
 # guard never refuses the first read of a new bench as a replay of the last one (13/12/2026: verdict unreadable).
@@ -14,6 +15,7 @@
 racine=$(cd "$(dirname "$0")/../.." && pwd)
 . "$racine/coquille/outils/lieux.sh"; etat=$(etat_git "$racine")   # guard 171
 JOURNAL=${BANC_JOURNAL:-/dev/shm/banc.log}
+unites_vivantes() { systemctl list-units --state=active,activating --no-legend --plain 'banc-*' 'arch-apercu*' 'essai-*' 'forge-*' 'porte-plafond-*' '*-hote.scope'; }
 case ${1:-} in
   corps)   # corps <journal> [options]: plays the bench, then writes its code. Called by `lancer` (or by guard 86).
     # FIN carries the round's wall time: the replay round (goal ≤ 25 s) is read from etat, never from the journal.
@@ -33,10 +35,21 @@ case ${1:-} in
   lancer)
     shift
     systemctl is-active --quiet banc-vm && { echo "bench already running (unit banc-vm): sh $0 etat $(cat "$JOURNAL.id" 2>/dev/null)"; exit 3; }
+    # 🛑 The bench runs in a unit: with init's channel to Windows dead, every build of it fails on a cause that is not the
+    #    code's (23/12/2026: « BENCH RED: rust (exit code 1): no output »). Asked BEFORE the launch, UNKNOWN by name.
+    ${BANC_CANAL:-canal_windows} || { echo "UNKNOWN: bench not started: systemd units no longer reach Windows (init's channel /run/WSL/1_interop is dead). Repair it with: sh $0 reparer-canal"; exit 3; }
     systemctl reset-failed banc-vm 2>/dev/null
     id=$(date +%s)
     systemd-run --quiet --unit=banc-vm --collect --working-directory="$racine" sh "$racine/tests/banc/detacher.sh" corps "$JOURNAL" "$@" \
       && echo "$id" > "$JOURNAL.id" && echo "bench started (journal $JOURNAL): read it with sh $0 etat $id" ;;
+  reparer-canal)  # gives init's channel to Windows back: build zone saved, then this distribution restarted (it starts
+    # again by itself at the next command). Restartable: cut short, the same command goes on where it was.
+    ${BANC_CANAL:-canal_windows} && { echo "channel to Windows alive: nothing to repair"; exit 0; }
+    # 🛑 A restart kills whatever runs here: anything of the workshop alive = refused by its name, never guessed idle.
+    v=$(${BANC_UNITES:-unites_vivantes} | cut -d' ' -f1 | tr '\n' ' ')
+    [ -z "$v" ] || { echo "UNKNOWN: channel not repaired, still running here: $v"; exit 3; }
+    BIBLIOTHEQUES=$BIBLIOTHEQUES_MACHINE ${BANC_RENDRE:-sh "$racine/coquille/outils/chantier.sh" rendre} || { echo "UNKNOWN: channel not repaired: the build zone was not given back"; exit 3; }
+    echo "distribution restarted: launch the bench again"; ${BANC_RELANCE:-relancer_distribution} ;;
   arreter)  # arreter <id>: stops THIS bench (a pass stuck at the memory door, a pass made useless by a fix), says it in its
     # journal (FIN 130), and never touches another bench. The ONE door to stop a pass (17/12/2026: no verb existed, a
     # stop by the unit's name was refused as watching). Its tests stay as they were: the next pass replays them.
@@ -99,5 +112,5 @@ case ${1:-} in
       echo "Read the verdict with: sh $0 etat $dernier, once that task is done."
       exit 3
     fi ;;
-  *) echo "usage: sh $0 lancer [bench options] | etat <id> | attendre <id>"; exit 2 ;;
+  *) echo "usage: sh $0 lancer [bench options] | etat <id> | attendre <id> | reparer-canal"; exit 2 ;;
 esac

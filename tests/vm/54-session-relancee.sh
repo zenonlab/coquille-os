@@ -9,7 +9,7 @@ _display() { busctl get-property org.freedesktop.login1 "$_u" org.freedesktop.lo
 _pid=$(systemctl --user show -P MainPID coquille.service); _avant=$(_display); _sig=$HYPRLAND_INSTANCE_SIGNATURE
 # 🛑 No administration request pending: a leftover pkexec (previous red, measure by hand) KEEPS the old
 # session open, login1 still points at it for 38 s (measured on 02/12); clean, it closes in less than 1.5 s.
-sudo -n pkill -x pkexec
+arreter pkexec
 _echec_avant=$(systemctl --user --failed --plain --no-legend | awk '{print $1}')
 sudo -n systemctl restart getty@tty1
 # Ceiling 30 s per wait: full Hyprland startup in software rendering (« undecidable » reason, bound of preparer.sh).
@@ -98,7 +98,7 @@ attendre 'coquille ordi liste coquille-motdepasse 2>/dev/null | grep -q "« Annu
 cliquer_nom coquille-motdepasse "Annuler"
 attendre '[ -s /tmp/pk-code ]' && [ "$(cat /tmp/pk-code)" = 126 ] && vert "password: Annuler passed on (pkexec code 126)" \
   || ko "password: pkexec's answer « $(extrait_fichier /tmp/pk-code '' 1) » (expected 126)"
-sudo -n pkill -x pkexec   # red: the request left open must not distort the next route
+arreter pkexec   # red: the request left open must not distort the next route
 sudo -n rm -f /tmp/pk-code
 # Delivered state: user units killed with the OLD session's display (Thunar, GTK portal: measured 15/12/2026) stay
 # « failed » while the SSH session keeps the user manager alive; the probe after this route would name them. The

@@ -186,19 +186,21 @@ impl App {
         slint::platform::update_timers_and_animations();
     }
 
-    /// Element outside the visible area: the window scrolls (wheel, like the user), then its NEW position is
-    /// collected; returns the `y` to aim at. Bounded to 4 turns; no progress (nothing scrolls) ⇒ we stop.
+    /// Element outside the area that shows it (its list, its page, the window): that area scrolls (wheel over it, like the
+    /// user), then the element's NEW position is collected; returns the `y` to aim at. Bounded to 4 turns; no progress
+    /// (nothing scrolls) ⇒ we stop.
     pub(super) fn bring_en_view(&mut self, surface: crate::bridge::IdSurface, x: f32, mut y: f32, name: &str, window: &str) -> f32 {
         // Rank among the homonyms, taken BEFORE scrolling: the aimed element is followed, never the first of the name.
         let r = crate::targets::rank(&crate::targets::snapshot(), window, name, x, y);
         for _ in 0..4 {
-            let Some(dy) = self.bridge.height(surface).and_then(|h| crate::targets::scroll(y, h)) else { break };
-            let h = self.bridge.height(surface).unwrap_or_default();
-            if !self.bridge.scroll(surface, x, h / 2.0, dy) {
+            let Some(target) = crate::targets::of_rank(&crate::targets::snapshot(), window, name, r) else { break };
+            let Some([left, top, right, bottom]) = self.bridge.view_of(surface, target.edges()) else { break };
+            let Some(dy) = crate::targets::scroll(y, top, bottom) else { break };
+            if !self.bridge.scroll(surface, x.clamp(left, right), (top + bottom) / 2.0, dy) {
                 break;
             }
             self.collect_targets();
-            let Some(new) = crate::targets::center_y_of_rank(&crate::targets::snapshot(), window, name, r) else { break };
+            let Some((_, new)) = crate::targets::of_rank(&crate::targets::snapshot(), window, name, r).and_then(|t| t.center()) else { break };
             if (new - y).abs() < 1.0 {
                 break;
             }

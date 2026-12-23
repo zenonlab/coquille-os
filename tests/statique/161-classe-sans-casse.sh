@@ -4,7 +4,7 @@
 # « initialClass: X », which a case-free « class: » matches too, so every window counted twice (15/12, pass
 # 1797345918: 11 « 2 Thunar windows (expected 1) », 37 « window missing » at its 10 openings).
 # couvre: tests/vm coquille/*.desktop
-# sabotage: a route grep « class: thunar » without -i, or with -i but unanchored ; a work window (own .desktop) closed by echap_si ; a work window closed right after its opening without fermer_ouverte
+# sabotage: a route grep « class: thunar » without -i, or with -i but unanchored ; a work window (own .desktop) closed by echap_si ; a work window closed right after its opening without fermer_ouverte ; a bare `pkill -x` in a route
 . "$(dirname "$0")/commun.sh"
 fautes() {
   grep -HnE "grep( -[a-zA-Z]+)*[[:space:]]+(-e[[:space:]]+)?['\"][^'\"]*class: " "$@" |
@@ -44,5 +44,13 @@ printf '%s\n' "ouvrir reglages cartes" "attendre \"\$J | grep -q x\"" "fermer_fe
 printf '%s\n' "fermer_fenetre coquille-reglages" "ouvrir reglages x" "fermer_ouverte coquille-reglages" > "$t/17-g.sh"
 [ -n "$(sans_attente "$t/16-f.sh")" ] && [ -z "$(sans_attente "$t/17-g.sh")" ] && ok "awaited-close guard seen red on its sabotage, quiet on a defensive close" || ko "awaited-close guard BLIND or false positive"
 grep -q 'tolower($2) == tolower(c)' "$racine/tests/vm/commun.sh" && ok "fermer_fenetre compares the class case-free" || ko "fermer_fenetre compares the class case-sensitive"
+# A route stops a program through `arreter` only (waits for the process AND its windows): a bare pkill returns before the
+# window leaves, and the probe after the route reds it at random (23/12, GitHub 51226572758: 02 « foot,foot »).
+# A signal that stops nothing (freeze, thaw, user signal) is not an end: not judged; an end awaited on its own line is one.
+nus() { grep -HnE 'pkill (-[^ ]+ )*-x ' "$@" | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#|pkill -(STOP|CONT|USR[12]) ' | grep -vE "attendre ['\"]! pgrep -x"; }
+w=$(nus "$racine"/tests/vm/[0-9][0-9]-*.sh)
+[ -z "$w" ] && ok "every route stops its programs through arreter (awaited)" || ko "bare pkill -x in a route, its window may outlive it (arreter <program>): $w"
+printf '%s\n' "pkill -x foot" "sudo -n pkill -x dhcpcd" "# pkill -x foot in a comment" "pkill -STOP -x updatedb" "pkill -9 -x charon; attendre '! pgrep -x charon'" "arreter foot" > "$t/18-h.sh"
+[ "$(nus "$t/18-h.sh" | wc -l)" = 2 ] && ok "bare-pkill guard seen red on its sabotage, quiet on arreter and comments" || ko "bare-pkill guard BLIND or false positive"
 rm -rf "$t"
 exit $rouge

@@ -43,6 +43,13 @@ impl Target {
     }
 }
 
+impl Target {
+    /// Its box in the window: [left, top, right, bottom].
+    pub fn edges(&self) -> [f32; 4] {
+        [self.x as f32, self.y as f32, (self.x + self.width) as f32, (self.y + self.height) as f32]
+    }
+}
+
 /// Kind of an element (property `genre` of the `Target` marker, theme/components.slint). A field is WRITTEN by name
 /// (AT-SPI `EditableText.SetTextContents`), un bouton s'active.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,11 +131,13 @@ pub fn snapshot() -> Vec<Target> {
     REGISTRY.with(|r| r.borrow().clone())
 }
 
-/// Scrolling (wheel, logical pixels; positive = content downwards) that brings to the MIDDLE of the window an element
-/// whose centre `y` is outside the visible area `[0, height]`; `None` = already visible, direct click.
-/// 🛑 A click outside the window touches NOTHING (paid on 30/11: « Add », « Install » at the bottom of the page refused).
-pub fn scroll(y: f32, height: f32) -> Option<f32> {
-    (y < 0.0 || y > height).then(|| height / 2.0 - y)
+/// Scrolling (wheel, logical pixels; positive = content downwards) that brings to the MIDDLE of the area that shows it
+/// (`Bridge::view_of`: its list, its page, at most the window) an element whose centre `y` is outside [`top`, `bottom`];
+/// `None` = already visible, direct click.
+/// 🛑 A click outside the window touches NOTHING (paid on 30/11: « Add », « Install » at the bottom of the page refused);
+/// outside its list, it touches ANOTHER element (21/12: « Sound » under the « Settings » title).
+pub fn scroll(y: f32, top: f32, bottom: f32) -> Option<f32> {
+    (y < top || y > bottom).then(|| (top + bottom) / 2.0 - y)
 }
 
 /// Rank, among the NAMESAKES (same window, same name, survey order), of the element whose centre is (`x`, `y`).
@@ -146,9 +155,9 @@ pub fn rank(targets: &[Target], window: &str, name: &str, x: f32, y: f32) -> usi
         .map_or(0, |(i, _)| i)
 }
 
-/// Vertical centre of the namesake of rank `r` (see `rank`), `None` if it disappeared. Pure.
-pub fn center_y_of_rank(targets: &[Target], window: &str, name: &str, r: usize) -> Option<f32> {
-    homonyms(targets, window, name).nth(r).map(|c| c.y as f32 + c.height as f32 / 2.0)
+/// The namesake of rank `r` (see `rank`), `None` if it disappeared. Pure.
+pub fn of_rank(targets: &[Target], window: &str, name: &str, r: usize) -> Option<Target> {
+    homonyms(targets, window, name).nth(r).cloned()
 }
 
 fn homonyms<'a>(targets: &'a [Target], window: &'a str, name: &'a str) -> impl Iterator<Item = &'a Target> {
@@ -175,10 +184,13 @@ mod tests {
     /// Visible ⇒ direct click; below the bottom ⇒ content moved up (negative) to the middle; above ⇒ moved down.
     #[test]
     fn scroll_to_middle() {
-        assert_eq!(scroll(300.0, 600.0), None);
-        assert_eq!(scroll(600.0, 600.0), None);
-        assert_eq!(scroll(900.0, 600.0), Some(-600.0));
-        assert_eq!(scroll(-100.0, 600.0), Some(400.0));
+        assert_eq!(scroll(300.0, 0.0, 600.0), None);
+        assert_eq!(scroll(600.0, 0.0, 600.0), None);
+        assert_eq!(scroll(900.0, 0.0, 600.0), Some(-600.0));
+        assert_eq!(scroll(-100.0, 0.0, 600.0), Some(400.0));
+        // Inside the window, but above the list that holds it (under the title): brought to the middle of the list.
+        assert_eq!(scroll(40.0, 100.0, 600.0), Some(310.0));
+        assert_eq!(scroll(100.0, 100.0, 600.0), None);
     }
 
     /// Two « Apply » (one card per screen): the 2nd is found again by its RANK after scrolling, never the 1st.
@@ -190,8 +202,8 @@ mod tests {
         assert_eq!(r, 1, "the 2nd is targeted");
         // Page scrolled by 480: the 2nd is now in the middle, the 1st out of the top.
         let after = [c(-180), c(320)];
-        assert_eq!(center_y_of_rank(&after, "f", "Appliquer", r), Some(325.0), "read again at rank 1, not the first of the name");
-        assert_eq!(center_y_of_rank(&after, "f", "Appliquer", 2), None);
+        assert_eq!(of_rank(&after, "f", "Appliquer", r).map(|t| t.edges()), Some([0.0, 320.0, 10.0, 330.0]), "read again at rank 1, not the first of the name");
+        assert_eq!(of_rank(&after, "f", "Appliquer", 2), None);
         assert_eq!(rank(&before, "f", "Autre", 5.0, 805.0), 0);
     }
 

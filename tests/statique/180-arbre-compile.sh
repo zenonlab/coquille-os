@@ -4,8 +4,8 @@
 # `.arbre-miroir`) to $ARBRE_COMPILE BEFORE `chantier.sh racine`; miroir.sh stamps every file it writes NOW (`tar -m`):
 # an unchanged file keeps its date (cargo keeps the crate), a changed one is newer than any artifact (cargo rebuilds
 # it, never trusts an artifact built from another content). miroir.sh EXECUTED on a real two-commit repository.
-# couvre: coquille/outils/compiler.sh tests/banc/miroir.sh coquille/outils/lieux.sh
-# sabotage: redirect to ARBRE_COMPILE removed ; tar without -m ; working folder compiled in place
+# couvre: coquille/outils/chantier.sh coquille/outils/compiler.sh tests/banc/miroir.sh coquille/outils/lieux.sh
+# sabotage: redirect to ARBRE_COMPILE removed ; tar without -m ; working folder compiled in place ; hot copy without its sources' dates ; sources put back beside a live zone ; an older tree left beside a newer zone
 . "$(dirname "$0")/commun.sh"
 cd "$racine" || exit 1
 c=coquille/outils/compiler.sh
@@ -58,6 +58,27 @@ touch -d '2020-01-01' "$ac/coquille/i18n.rs"; echo original > "$f/coquille/i18n.
 sed 's|^if \[ "$racine" != "$ARBRE_COMPILE" \]; then|if [ -f "$racine/.arbre-miroir" ] \&\& [ "$racine" != "$ARBRE_COMPILE" ]; then|' "$c" > "$t/c2.sh"
 coupe "$t/c2.sh"; v=$(construit)
 [ "$v" = "built from $f/coquille" ] && ok "working-folder guard seen red on its sabotage (frozen copies only: « $v »)" || ko "working-folder guard BLIND (« $v »)"
+# THE HOT COPY CARRIES ITS SOURCES (23/12/2026: WSL restarted, every source dated now, everything rebuilt, 60 s passed).
+# chantier.sh EXECUTED: folder saved, lost, put back with its dates to the nanosecond; NEVER beside a zone still alive
+# (its artifacts may be newer than that tree), and no old tree survives a save that could not read the folder.
+o=$t/o; mkdir -p "$o/outils" "$t/d" "$t/z"; cp coquille/outils/chantier.json "$o/outils/"; sed "s|^ZONE=.*|ZONE=$t/z|" coquille/outils/lieux.sh > "$o/outils/lieux.sh"
+z() { ARBRE_COMPILE=$ac BIBLIOTHEQUES=$t/d sh "$o/outils/chantier.sh" "$1" 2>&1; }
+arbre() {   # arbre <chantier.sh>: empty if compliant
+  cp "$1" "$o/outils/chantier.sh"; rm -rf "$ac" "$t/z/debug"; mkdir -p "$ac"; echo t > "$ac/.arbre-miroir"; echo x > "$ac/s"
+  touch -d '2020-01-01 00:00:00.123456789' "$ac/s"; : > "$t/d/chaud.tar.zst"
+  z arbre-garder; rm -rf "$ac"; mkdir "$t/z/debug"; z arbre-chaud > /dev/null
+  [ -e "$ac" ] && echo "sources put back beside a live zone"
+  rm -rf "$ac" "$t/z/debug"; z arbre-chaud > /dev/null
+  [ "$(stat -c %y "$ac/s" 2>/dev/null | cut -c1-29)" = "2020-01-01 00:00:00.123456789" ] || echo "sources not put back with their dates"
+  rm -rf "$ac"; z arbre-garder; [ -e "$t/d/arbre.tar.zst" ] && echo "an old tree survives a save without a folder"
+}
+r=$(arbre coquille/outils/chantier.sh); [ -z "$r" ] && ok "the hot copy carries its sources, dates kept, never beside a live zone" || ko "hot copy's sources: $(echo "$r" | tr '\n' ';')"
+appelle "$c" 'chantier[.]sh. arbre-chaud' && avant "$c" 'arbre-chaud' 'tests/banc/miroir[.]sh. .[$]racine' && ok "compiler.sh puts the sources back before mirroring" || ko "compiler.sh never puts the hot copy's sources back before the mirror"
+n=0; for s in 's/ --format=posix -C/ -C/' 's/ && restauration_due && \[ -f "$H" \] && / \&\& /' 's/^  rm -f "$ARBRE_CHAUD"$//'; do
+  sed "$s" coquille/outils/chantier.sh > "$t/s.sh"; n=$((n + 1))
+  [ "$(cat "$t/s.sh")" = "$(cat coquille/outils/chantier.sh)" ] && ko "sabotage without effect: $s"
+  [ -n "$(arbre "$t/s.sh")" ] && ok "hot sources guard seen red on its sabotage $n" || ko "hot sources guard BLIND on: $s"
+done
 rm -rf "$ac" "$ac.verrou"
 rm -rf "$t" "$d"
 exit $rouge

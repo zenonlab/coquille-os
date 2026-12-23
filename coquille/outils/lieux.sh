@@ -159,6 +159,14 @@ if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ]; then
   # dossier_windows <VARIABLE>: a folder of the Windows user (USERPROFILE, LOCALAPPDATA), as a Linux path, asked of
   # Windows' own cmd.exe (a systemd unit has no Windows environment). Native: refused by name (no Windows).
   dossier_windows() { wslpath -u "$("$SYSTEM32/cmd.exe" /c "echo %$1%" 2>/dev/null | tr -d '\r')"; }
+  # canal_windows: does a systemd UNIT still reach Windows' programs? A unit has no terminal of its own: it goes through
+  # init's channel (/run/WSL/1_interop), which dies ALONE while every terminal still works (23/12/2026: the Windows
+  # programs all fell, init's channel stayed dead, the bench went red with no cause named). Asked of the channel
+  # itself: 30 to 55 ms when it lives; a dead one never answers, hence the bound (undecidable: silent or slow).
+  canal_windows() { (cd "$SYSTEM32" && WSL_INTEROP=/run/WSL/1_interop timeout 3 ./cmd.exe /c exit 0) > /dev/null 2>&1 < /dev/null; }
+  # relancer_distribution: only a fresh start of this distribution brings init's channel back. 🛑 Called by
+  # detacher.sh reparer-canal ONLY, which first gives the build zone back and refuses while anything runs.
+  relancer_distribution() { "$SYSTEM32/wsl.exe" --terminate "$(wslpath -w / | cut -d'\' -f4)"; }
   # git_windows: Windows' own git (hard links on NTFS, a clone the admin door can read: faux-pc-porte.sh).
   git_windows() { programme_windows git.exe; }
   # hote_linux <unit>: the command back in WSL, INSIDE the scope <unit>-hote. 🛑 What wsl.exe starts lives outside every
@@ -210,6 +218,8 @@ else
   # Native OS: no host to hand memory back to (the kernel already owns all of it).
   rendre_memoire_hote() { :; }
   PORTE_FORGE=linux
+  canal_windows() { :; }   # no Windows here: nothing to reach
+  relancer_distribution() { echo "relancer_distribution: WSL only" >&2; return 1; }
   POWERSHELL=
   # Native Linux: the door is the Linux admit (its ledger in /dev/shm), the command runs here directly.
   porte_memoire() { command -v admit; }

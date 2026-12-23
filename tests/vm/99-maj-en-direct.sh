@@ -3,7 +3,7 @@
 # --- Live update (13/12/2026): an app opened from the launcher lives in ITS OWN scope (app-coquille-…scope), so a
 # restart of the coquille never kills it (KillMode=mixed kills what stays in the service); and when the coquille's
 # program file is REPLACED on disk (what pacman does), the running coquille restarts itself on the new file, no login. ---
-pkill -x foot; ouvrir lanceur applications
+arreter foot; ouvrir lanceur applications
 attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"' || ko "launcher not opened ($(hyprctl clients 2>&1 | extrait class: 5))"
 chercher_lanceur 'foot' && wtype -k Return || ko "launcher: search « foot » never finished or keyboard lost ($(hyprctl activewindow 2>&1 | extrait class: 5))"
 attendre 'pgrep -x foot' || ko "launcher: foot did not open"
@@ -35,4 +35,4 @@ systemctl --user unmask --runtime -q coquille-sante.service || ko "health check 
 systemctl --user restart coquille.service
 attendre "busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Pieces >/dev/null 2>&1 && hyprctl layers | grep -q 'namespace: coquille-barre,'" \
   || ko "coquille not back on the bench program: $(journal_extrait -E 'error|panicked' 5)"
-pkill -x foot
+arreter foot

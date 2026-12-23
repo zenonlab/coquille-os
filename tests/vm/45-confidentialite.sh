@@ -7,7 +7,7 @@
 S=org.freedesktop.impl.portal.PermissionStore; P=/org/freedesktop/impl/portal/PermissionStore
 elements() { coquille ordi liste coquille-reglages 2>/dev/null; }
 menage() {
-  pkill -x pw-record
+  arreter pw-record
   busctl --user call $S $P $S DeletePermission sss devices camera org.essai.Appli >/dev/null 2>&1
   wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0
 }

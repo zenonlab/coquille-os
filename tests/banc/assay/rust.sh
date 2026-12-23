@@ -39,7 +39,11 @@ case " $ASSAY_STEPS " in *" vm "*) vm=1 ;; *) vm= ;; esac
     | tee /tmp/banc-rust-construction.txt | grep --line-buffered -aE '^forge: |waiting for room|GAVE WAY|REFUSED'
   c_rust=$(cat /tmp/banc-rust-code)
   [ "$c_rust" = 0 ] || {
-  grep -m 20 -aE '^error|REFUSED|CUT:|gave up after' /tmp/banc-rust-construction.txt
+  # 🛑 A red build is never mute: no known word in its output = its last lines (23/12/2026: « no output » while the file
+  #    said « WSL ERROR: UtilAcceptVsock », Windows unreachable from the unit). That one is the machine's, never the
+  #    code's: UNKNOWN. Guard 112 plays both.
+  grep -m 20 -aE '^error|REFUSED|CUT:|gave up after' /tmp/banc-rust-construction.txt || tail -n 3 /tmp/banc-rust-construction.txt | tr -d '\r' | sed "s/^/rust build exit $c_rust: /"
+  grep -aq 'WSL ERROR' /tmp/banc-rust-construction.txt && { echo "UNKNOWN: Windows unreachable from this unit: sh tests/banc/detacher.sh reparer-canal"; exit 3; }
   # forge 3 = gave up waiting at the door (the Trinity): UNKNOWN (unknown-code 3), never RED.
   [ "$c_rust" = 3 ] && exit 3; exit 1; }
   resume /tmp/banc-rust-construction.txt

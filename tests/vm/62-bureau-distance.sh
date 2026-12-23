@@ -41,7 +41,7 @@ VNC_USERNAME=$moi VNC_PASSWORD=arch vncviewer -AlertOnFatalError=0 -ReconnectOnE
 cle_acceptee /tmp/vnc-bon.txt
 attendre "wayvncctl --json client-list 2>/dev/null | grep -q '\"id\"'" 50 && vert "remote desktop: real VNC connection with the account's password" \
   || ko "remote desktop: client never connected ($({ tail -2 /tmp/vnc-bon.txt | tr '\n' ' '; } 2>&1 | extrait '' 3))"
-pkill -x vncviewer
+arreter vncviewer
 attendre "! wayvncctl --json client-list 2>/dev/null | grep -q '\"id\"'" 50 || ko "remote desktop: client left after closing"
 cliquer_nom coquille-reglages "Bureau à distance"
 attendre "grep -qx 'actif = non' $conf" && attendre "! pgrep -x wayvnc >/dev/null" 50 && [ -z "$(ss -Hltn 'sport = :5900')" ] \

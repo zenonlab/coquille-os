@@ -2,7 +2,7 @@
 # plafond: 10
 # --- Route 1: application launcher (Super+Space): floating NORMAL WINDOW (rounded and bordered by
 # Hyprland, never a square layer surface), « foot » then Enter opens a terminal, and the launcher is gone ---
-pkill -x foot; ouvrir lanceur applications
+arreter foot; ouvrir lanceur applications
 attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"'
 info=$(fenetre coquille-lanceur)
 # Expected centre = centre of the screen's free area (under the bar: `reserved: left top right bottom`).
@@ -17,4 +17,4 @@ attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"' &
 ouvrir lanceur applications; attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"'
 hyprctl dispatch 'hl.dsp.exec_cmd("foot")' >/dev/null
 attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"' && vert "launcher: closed when another window takes the keyboard" || ko "launcher: still open after losing the keyboard"
-pkill -x foot
+arreter foot

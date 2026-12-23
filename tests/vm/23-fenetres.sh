@@ -3,7 +3,7 @@
 # --- Super+Tab: view of the open windows (`fenetres` mode of the launcher). Typed on the REAL keyboard (ydotool: wtype does not
 # trigger the shortcuts with Super), the PREVIOUS window is chosen at once (like Alt+Tab) and Enter goes there,
 # even on another workspace. Also proves that releasing Super (« Super alone » shortcut = launcher) does not change the mode.
-pkill -x foot
+arreter foot
 hyprctl dispatch 'hl.dsp.exec_cmd("foot -T fenetre-a sh -c \"sleep 60\"")' >/dev/null
 attendre 'hyprctl activewindow | grep -q "title: fenetre-a"'
 hyprctl dispatch 'hl.dsp.window.move({ workspace = "2", follow = false })' >/dev/null
@@ -16,4 +16,4 @@ attendre 'hyprctl activewindow | grep -q "title: fenetre-a"' \
   && vert "Super+Tab then Enter: back to the previous window" || ko "Super+Tab then Enter: active = $(hyprctl activewindow 2>&1 | extrait -E 'title:|class:' 5)"
 hyprctl activeworkspace | grep -qE '^workspace (ID )?2 ' && vert "Super+Tab: workspace 2 shown to go there" || ko "Super+Tab: workspace $(hyprctl activeworkspace 2>&1 | extrait '' 1)"
 ! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur" && vert "Super+Tab: closed after the choice" || ko "Super+Tab: launcher still open"
-pkill -x foot; hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null
+arreter foot; hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null

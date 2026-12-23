@@ -21,5 +21,5 @@ e=$(lancer_foot); echo "$e" | grep -qx "LIBGL_ALWAYS_SOFTWARE=true" && ! echo "$
 printf 'global = auto\n' > "$conf"
 lancer_foot | grep -qE "^(DRI_PRIME|LIBGL_ALWAYS_SOFTWARE)=" && ko "cards: « automatic » imposes a variable" || vert "cards: « automatic » imposes nothing"
 rm -f "$conf"
-pkill -x foot
+arreter foot
 if [ -f /tmp/gpu-avant ]; then mv /tmp/gpu-avant "$conf"; fi

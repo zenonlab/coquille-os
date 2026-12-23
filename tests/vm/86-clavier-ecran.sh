@@ -5,7 +5,7 @@
 # on screen; closed by name ⇒ process gone, layer gone. Then the Windows gesture Ctrl+Win+O typed on the keyboard
 # (ydotool: 125 = KEY_LEFTMETA, 29 = KEY_LEFTCTRL, 24 = KEY_O, same key in AZERTY) opens and closes it the same way.
 couche_osk='hyprctl layers | grep -q "namespace: osk,"'
-pkill -x squeekboard 2>/dev/null
+arreter squeekboard
 attendre '! pgrep -x squeekboard >/dev/null' || ko "keyboard: a squeekboard left running before the route"
 journal_repere
 fermer_fenetre coquille-reglages
@@ -26,5 +26,5 @@ attendre 'pgrep -x squeekboard >/dev/null' 50 && attendre "$couche_osk" 50 \
 ydotool key 125:1 29:1 24:1 24:0 29:0 125:0 >/dev/null
 attendre '! pgrep -x squeekboard >/dev/null' 50 && vert "keyboard: Ctrl+Super+O closes it" || ko "keyboard: Ctrl+Super+O did not close it"
 # Delivered state: no keyboard running.
-pkill -x squeekboard 2>/dev/null
+arreter squeekboard
 exit $rouge

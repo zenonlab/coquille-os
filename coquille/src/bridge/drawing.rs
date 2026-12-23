@@ -60,6 +60,15 @@ impl Bridge {
         Some(w.size().to_logical(w.scale_factor()).height)
     }
 
+    /// Area of a visible surface ([left, top, right, bottom]) where the element whose box is `own` can be SEEN: what the
+    /// list or page that clips it shows of the window. Outside it, a click at the element's centre lands on another one.
+    pub fn view_of(&self, id: IdSurface, own: [f32; 4]) -> Option<[f32; 4]> {
+        let s = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some())?;
+        let w = s.window.window();
+        let size = w.size().to_logical(w.scale_factor());
+        Some(clip::view(clip::clip_of(&clip::visible_items(w), own), size.width, size.height))
+    }
+
     /// Wheel at the point (x, y) of the surface, `dy` logical pixels (like the user). True = an element took it.
     pub fn scroll(&self, id: IdSurface, x: f32, y: f32, dy: f32) -> bool {
         let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };

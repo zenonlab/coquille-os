@@ -9,6 +9,7 @@
 //! (`SpecWindow`: Settings panel), which Hyprland rounds without transparency. Window closed by the user
 //! (Super+Q) ⇒ hidden + `Event::WindowClosed` to the owning piece, never the program.
 
+pub mod clip;
 mod drawing;
 
 mod events;

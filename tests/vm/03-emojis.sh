@@ -19,4 +19,4 @@ attendre '[ -s /tmp/emoji-recu ] && [ "$(cat /tmp/emoji-recu)" = "$(wl-paste -n 
 recu=$(cat /tmp/emoji-recu 2>/dev/null)
 [ "$recu" = '🚀' ] && vert "emoji: « fusée » gives exactly 🚀, typed in the active window" || ko "emoji: « fusée » gave « $recu »"
 [ "$(wl-paste -n 2>/dev/null)" = '🚀' ] && vert "emoji: also copied" || ko "emoji: not copied to the clipboard"
-pkill -x foot
+arreter foot

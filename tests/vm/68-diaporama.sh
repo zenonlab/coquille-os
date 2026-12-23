@@ -12,7 +12,7 @@ menage() {
   systemctl --user disable --now $M >/dev/null 2>&1; rm -f "$X" "$I"; systemctl --user daemon-reload
   rm -f "$d"/aaa-diapo-*.png
   # DELIVERED state (fond_rendu helper); the previous wallpaper placed again, or none: swaybg that showed the trial image stopped.
-  fond_rendu; if [ -n "$_fond_avant" ]; then sh "$HOME/.config/hypr/fond.sh" >/dev/null 2>&1; else pkill -x swaybg; fi
+  fond_rendu; if [ -n "$_fond_avant" ]; then sh "$HOME/.config/hypr/fond.sh" >/dev/null 2>&1; else arreter swaybg; fi
 }
 menage
 mkdir -p "$d"; for n in 1 2; do cp /usr/share/pixmaps/archlinux-logo.png "$d/aaa-diapo-$n.png"; done

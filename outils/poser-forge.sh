@@ -29,6 +29,9 @@ rm -f /etc/systemd/system/forge-evict-idle.service /etc/systemd/system/forge-evi
 m=/etc/forge-machine.conf; d=$ici/forge-machine-linux.conf
 [ -f "$m" ] || install -m 644 "$d" "$m"
 awk 'NR == FNR { if ($1 !~ /^#/ && NF) have[$1] = 1; next } $1 !~ /^#/ && NF && !($1 in have)' "$m" "$d" >> "$m"
+# AFTER the shipped values (before, a new key would be written off and this machine would never get its value): a key
+# that left forge is taken out (forge refuses it otherwise), the file is proven readable.
+"$b/forge" --fill-machine "$m" || { echo "REFUSED: forge does not read $m"; exit 3; }
 # The park of evicted build folders (park of the machine file): written by the root evictor AND by the user's builds,
 # so world-writable with the sticky bit, like /tmp; forge keeps each parked file's owner.
 park=$(sed -n 's/^park \(\/.*\)/\1/p' "$m"); [ -z "$park" ] || install -d -m 1777 "$park"

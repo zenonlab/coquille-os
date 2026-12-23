@@ -9,7 +9,7 @@ R=/tmp/ipp-essai; DLL=/etc/sane.d/dll.d/essai-coquille
 menage() {
   lpadmin -x Imprimante_Essai >/dev/null 2>&1
   # By the programme's NAME: a cut trial (ceiling) leaves a simulated printer without an up-to-date pid file.
-  pkill -x ippeveprinter 2>/dev/null; rm -rf "$R" /tmp/ipp-essai.pid
+  arreter ippeveprinter; rm -rf "$R" /tmp/ipp-essai.pid
   sudo -n rm -f "$DLL"; rm -f "$HOME"/Images/Numérisation\ *.png
 }
 menage

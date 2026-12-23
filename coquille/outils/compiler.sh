@@ -36,6 +36,7 @@ if [ "$racine" != "$ARBRE_COMPILE" ]; then
     *[!0-9a-f]*|'') echo "build tree: $racine has no tree git can read: compiled in place (our crates rebuilt once when the zone switches)" ;;
     *)
       exec 7> "$ARBRE_COMPILE.verrou"; flock -w "$ATTENTE_MAX_S" -x 7 || abandon_verrou "compile folder"
+      env "BIBLIOTHEQUES=${BIBLIOTHEQUES-$BIBLIOTHEQUES_MACHINE}" sh "$src/outils/chantier.sh" arbre-chaud
       sh "$racine/tests/banc/miroir.sh" "$racine" "$arbre" "$ARBRE_COMPILE" > /dev/null \
         || { echo "REFUSED: stable compile folder $ARBRE_COMPILE not mirrored from $racine (tests/banc/miroir.sh)."; exit 9; }
       flock -w "$ATTENTE_MAX_S" -s 7 || abandon_verrou "compile folder"
@@ -85,6 +86,16 @@ avant=0; mountpoint -q "$zone" && avant=$(occupe)
 #    writes), and cargo then gets only what the restore LEFT of that ceiling: build + restore never pass the number
 #    the door counted. NEVER `chantier.sh monter` bare again: it wrote GBs no door had admitted. Killed there = code
 #    12 with its growth reported (forge grows the disk, starts again; chantier.sh drops the half-restored zone).
+# 🛑 A CEILING THE RESTORE ALONE WOULD FILL IS SAID BEFORE THE RESTORE (23/12/2026: 3,906 MB given, 3,872 restored in
+#    5.6 s, cargo killed at the 34 MB left): code 12 at once with the zone's known weight, forge asks more and starts
+#    again. RESTE_MB = what cargo must still have: one measured job (721 MB) and its margin. Guard 12.
+RESTE_MB=1024
+poids=$(env "BIBLIOTHEQUES=${BIBLIOTHEQUES:-}" sh outils/chantier.sh poids-chaud)
+case ${ADMIT_CEILING_MB:-} in ''|*[!0-9]*) ;; *)
+  if [ "${poids:-0}" -gt 0 ] && [ "$ADMIT_CEILING_MB" -lt $((poids + RESTE_MB)) ]; then
+    echo "ceiling $ADMIT_CEILING_MB MB too small for the zone to restore ($poids MiB) and cargo: asked again before any work"
+    rapporter 0 "$poids"; echo "code=$CODE_PLAFOND"; exit "$CODE_PLAFOND"
+  fi ;; esac
 sous_plafond_porte env "BIBLIOTHEQUES=${BIBLIOTHEQUES:-}" sh outils/chantier.sh monter
 code=$?
 recharge=$(( $(occupe || echo 0) - avant )); [ "$recharge" -gt 0 ] || recharge=0

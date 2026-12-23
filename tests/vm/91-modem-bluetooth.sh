@@ -7,7 +7,7 @@
 # connecté, adresse IP 192.168.44.x ». Delivered state given back: server, bridge, connection, NetworkManager stopped.
 C=/etc/NetworkManager/conf.d/94-essai-pan.conf; W=/tmp/essai-pan; NOM="Téléphone d'essai"
 menage() {
-  sudo -n pkill -f '[e]ssai-pan/nap.py'; sudo -n pkill -x btmon
+  sudo -n pkill -f '[e]ssai-pan/nap.py'; arreter btmon
   sudo -n sh -c "[ -f $W/dnsmasq.pid ] && kill \$(cat $W/dnsmasq.pid); ip netns del essai-tel; ip link del br-tel" 2>/dev/null
   sudo -n nmcli connection delete essai-pan >/dev/null 2>&1; nm_fin "$C"
   bt_fin; sudo -n rm -rf $W /tmp/essai-pan-up.log

@@ -21,9 +21,9 @@ attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-reglages"' 
 # Pause when the wallpaper is HIDDEN: a single screen (Virtual-2 off during the test), a window covers it.
 journal_repere
 hyprctl eval 'hl.monitor({ output = "Virtual-2", mode = "preferred", position = "auto", disabled = true })' >/dev/null
-pkill -x foot; foot >/dev/null 2>&1 &
+arreter foot; foot >/dev/null 2>&1 &
 attendre "$J | grep -q 'animated wallpaper paused (hidden)'" && vert "animated wallpaper: paused under a window" || ko "animated wallpaper: no pause under a window ($(journal_extrait 'animated wallpaper' 1))"
-pkill -x foot
+arreter foot
 attendre "$J | grep -q 'animated wallpaper resumed'" && vert "animated wallpaper: resumed when the desktop empties" \
   || ko "animated wallpaper: not resumed ($(journal_extrait 'animated wallpaper' 1); windows: $(hyprctl clients 2>&1 | extrait -E 'class:|workspace:' 5))"
 hyprctl eval 'hl.monitor({ output = "Virtual-2", mode = "preferred", position = "auto", scale = 1, disabled = false })' >/dev/null

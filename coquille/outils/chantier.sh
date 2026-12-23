@@ -182,9 +182,41 @@ oublier_notres() {   # needs-lock: zone exclusive
 #    dates compared between WSL's clock and the D: file's (Windows) can drift. Proven on every interleaving by
 #    tests/outils/zone-modele.py (guard 182).
 COPIE_A_JOUR=.copie-a-jour
+# 🛑 THE HOT COPY CARRIES THE SOURCES IT WAS BUILT FROM (23/12/2026, pass 1797994906: WSL restarted, zone restored in
+#    5.6 s, then EVERY crate of ours and slint rebuilt, rust step cut at 60 s). cargo judges by dates, and the compile
+#    folder ($ARBRE_COMPILE, in memory) had left with WSL: copied anew, every source was dated NOW. The folder is saved
+#    beside the zone with its dates, put back before the mirror, and only a file whose content changed is stamped now.
+#    🛑 Never a tree older than the zone it is paired with (an artifact built from another content would look fresh):
+#    the old one is dropped FIRST, the new one written BEFORE the zone's copy; it is put back ONLY when the zone itself
+#    is about to be restored. Being rewritten by a build at this instant (its lock taken) = no copy: time, never a
+#    wrong build. `--format=posix`: dates kept to the nanosecond, a whole second would hide a change. Guard 180.
+ARBRE_CHAUD=$D/arbre.tar.zst
+garder_arbre() {
+  [ -n "$D" ] || return 0
+  rm -f "$ARBRE_CHAUD"
+  [ -f "$ARBRE_COMPILE/.arbre-miroir" ] || return 0
+  exec 6> "$ARBRE_COMPILE.verrou"
+  if flock -n -s 6; then
+    tar -cf - --format=posix -C "$ARBRE_COMPILE" . | zstd -1 -T0 -q > "$ARBRE_CHAUD.tmp" && mv -f "$ARBRE_CHAUD.tmp" "$ARBRE_CHAUD"
+  fi
+  exec 6>&-
+}
 case "${1:-}" in
 a-restaurer)   # needs-lock: zone shared   (exit 0 when `monter` would restore the zone)
   restauration_due
+  ;;
+arbre-garder)   # the compile folder saved beside the hot copy (`rendre` does it itself)
+  garder_arbre
+  ;;
+arbre-chaud)   # needs-lock: compile-folder exclusive   (compiler.sh, before it mirrors the sources)
+  if [ ! -e "$ARBRE_COMPILE/.arbre-miroir" ] && restauration_due && [ -f "$H" ] && [ -f "$ARBRE_CHAUD" ]; then
+    rm -rf "$ARBRE_COMPILE" "$ARBRE_COMPILE.chaud"; mkdir -p "$ARBRE_COMPILE.chaud"
+    zstd -dcq "$ARBRE_CHAUD" | tar -x -C "$ARBRE_COMPILE.chaud" && mv -T "$ARBRE_COMPILE.chaud" "$ARBRE_COMPILE" \
+      && echo "sources of the hot zone put back with their dates" || rm -rf "$ARBRE_COMPILE.chaud"
+  fi
+  ;;
+poids-chaud)   # MiB `monter` would write now; nothing to restore = 0
+  if restauration_due && [ -f "$H" ]; then cat "$H.mio" 2> /dev/null || echo 0; else echo 0; fi
   ;;
 monter)
   frais=0
@@ -325,8 +357,9 @@ rendre)
     # 🛑 `debug/incremental` INCLUDED (08/12/2026): excluded, a socle change after a give-back rebuilt our 17 crates
     #    cold, 26.4 s (bench rust step RED, 39.0 s for 20); with it 10.5 s. Cost measured: 578 MiB ⇒ 236 MiB zstd -1
     #    in 0.7 s, evicted to the kept versions before (evincer). NEVER exclude it again: guard 12.
-    (cd "$Z" && tar -cf - $(ls -A | grep -vx -e tmp -e .verrou)) | zstd -1 -T0 -q > "$H.tmp"
-    mv -f "$H.tmp" "$H"
+    garder_arbre
+    (cd "$Z" && tar -cf - --format=posix $(ls -A | grep -vx -e tmp -e .verrou)) | zstd -1 -T0 -q > "$H.tmp"
+    mv -f "$H.tmp" "$H"; echo "$avant" > "$H.mio"
     echo "hot copy on D: $(( $(stat -c %s "$H") / 1048576 )) MiB in $(( ($(date +%s%N) - s) / 1000000 )) ms"
   fi
   find "$Z" -mindepth 1 -maxdepth 1 ! -name .verrou -exec rm -rf {} +

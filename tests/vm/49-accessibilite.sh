@@ -9,7 +9,7 @@ opt() { $HOPT "$1"; }
 menage() {
   gsettings reset $G text-scaling-factor; gsettings reset $G cursor-size; gsettings reset $G enable-animations
   gsettings reset org.gnome.desktop.a11y.interface high-contrast; gsettings reset org.gnome.desktop.a11y.applications screen-reader-enabled
-  pkill -x orca 2>/dev/null; rm -f "$A"
+  arreter orca; rm -f "$A"
   [ -f "$U" ] && sed -i '/^-- coquille:acces-/,+1d' "$U"
   hyprctl eval 'hl.config({ animations = { enabled = true }, cursor = { zoom_factor = 1.0 } })' >/dev/null
 }

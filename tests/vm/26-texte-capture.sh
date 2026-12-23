@@ -2,7 +2,7 @@
 # plafond: 20
 # --- Text of a capture (Super+Shift+T, PowerToys' « Text Extractor »): an area drawn on a terminal
 # in big characters ⇒ tesseract (fra+eng) ⇒ the TEXT is copied, and the coquille says so (« text copied » notification).
-ouvrir notifications fermer-tout; copier_texte 'avant-texte'; pkill -x foot; rm -f /tmp/texte-affiche
+ouvrir notifications fermer-tout; copier_texte 'avant-texte'; arreter foot; rm -f /tmp/texte-affiche
 # The script marks the text PRINTED (written to the terminal) with /tmp/texte-affiche: the route waits for it.
 printf 'printf "BONJOUR TESSERACT\\nfacture numero 42\\n"; : > /tmp/texte-affiche; sleep 60\n' > /tmp/texte-essai.sh
 hyprctl dispatch 'hl.dsp.exec_cmd("foot -o font=monospace:size=26 sh /tmp/texte-essai.sh")' >/dev/null
@@ -23,4 +23,4 @@ attendre "coquille ordi liste coquille-capture 2>/dev/null | grep -q '« Zone »
 attendre '! hyprctl layers | grep -q "namespace: coquille-capture,"'
 ouvrir capture ecran
 attendre 'wl-paste -l | grep -qx image/png' && vert "capture after a cancelled Super+Shift+T: image copied, not the text" || ko "capture after cancelling: clipboard $(wl-paste -l 2>&1 | extrait '' 1)"
-pkill -x foot; ouvrir notifications fermer-tout
+arreter foot; ouvrir notifications fermer-tout

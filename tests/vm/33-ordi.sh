@@ -15,6 +15,15 @@ attendre 'pgrep -x kdeconnectd' && vert "AT-SPI: the coquille's « Activer » ac
 [ "$(hyprctl cursorpos)" = "$p0" ] && vert "AT-SPI: the user's mouse still ($p0)" || ko "AT-SPI: the mouse moved ($p0 ⇒ $({ hyprctl cursorpos; } 2>&1 | extrait '' 3))"
 cliquer_nom coquille-reglages "Désactiver"; attendre '! pgrep -u "$(id -u)" -x kdeconnectd' || ko "AT-SPI: « Désactiver » without effect"
 fermer_fenetre coquille-reglages
+# An entry SCROLLED OUT of its list: Settings on its last section hides « Son » under the title; by its name, the list
+# comes back and the Sound section opens (21/12: the click landed at the hidden place, on what is drawn there).
+ouvrir reglages notifications
+attendre "coquille ordi liste coquille-reglages 2>/dev/null | grep -q '« Son »'" || ko "AT-SPI: Settings' side list missing"
+coquille ordi liste coquille-reglages 2>/dev/null | grep -qF '« Volume de ' && ko "AT-SPI: the Sound section already shown, the scrolled entry proves nothing"
+cliquer_nom coquille-reglages "Son"
+attendre "coquille ordi liste coquille-reglages 2>/dev/null | grep -qF '« Volume de '" \
+  && vert "AT-SPI: an entry scrolled out of its list is brought back, then activated" || ko "AT-SPI: « Son » scrolled out of its list not reached ($(journal_extrait 'AT-SPI' 3))"
+fermer_ouverte coquille-reglages
 # Writing BY NAME (EditableText): « fusée » then « chat » REPLACES (without Ctrl+A: « fuséechat », no row).
 ouvrir lanceur emojis; attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-lanceur"'
 premiere() { coquille ordi liste coquille-lanceur | grep -v 'Mode :\|Recherche\|frame' | head -1; }
