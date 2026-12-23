@@ -594,6 +594,7 @@ version = "0.1.0"
 dependencies = [
  "coquille-bar",
  "coquille-capture",
+ "coquille-core",
  "coquille-corners",
  "coquille-dashboard",
  "coquille-dictation",
@@ -635,6 +636,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "coquille-bridge"
+version = "0.1.0"
+dependencies = [
+ "coquille-bus",
+ "coquille-i18n",
+ "coquille-ids",
+ "coquille-memory",
+ "i-slint-core",
+ "libc",
+ "slint",
+ "smithay-client-toolkit",
+ "tr",
+]
+
+[[package]]
+name = "coquille-bus"
+version = "0.1.0"
+dependencies = [
+ "coquille-files",
+ "coquille-hardware",
+ "coquille-i18n",
+ "coquille-ids",
+ "coquille-json",
+ "coquille-pw",
+ "coquille-settings-hypr",
+ "coquille-xdg",
+]
+
+[[package]]
 name = "coquille-capture"
 version = "0.1.0"
 dependencies = [
@@ -650,6 +680,16 @@ name = "coquille-capture-ui"
 version = "0.1.0"
 dependencies = [
  "slint",
+]
+
+[[package]]
+name = "coquille-core"
+version = "0.1.0"
+dependencies = [
+ "coquille-foundation",
+ "libc",
+ "slint",
+ "smithay-client-toolkit",
 ]
 
 [[package]]
@@ -739,12 +779,16 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "coquille-apps",
+ "coquille-bridge",
+ "coquille-bus",
  "coquille-files",
  "coquille-hardware",
  "coquille-i18n",
  "coquille-icons",
+ "coquille-ids",
  "coquille-json",
  "coquille-memory",
+ "coquille-piece",
  "coquille-png-read",
  "coquille-png-written",
  "coquille-probe-ui",
@@ -804,6 +848,10 @@ version = "0.1.0"
 dependencies = [
  "coquille-xdg",
 ]
+
+[[package]]
+name = "coquille-ids"
+version = "0.1.0"
 
 [[package]]
 name = "coquille-json"
@@ -878,6 +926,21 @@ dependencies = [
 name = "coquille-password-ui"
 version = "0.1.0"
 dependencies = [
+ "slint",
+]
+
+[[package]]
+name = "coquille-piece"
+version = "0.1.0"
+dependencies = [
+ "coquille-bridge",
+ "coquille-bus",
+ "coquille-files",
+ "coquille-i18n",
+ "coquille-ids",
+ "coquille-pw",
+ "coquille-settings-hypr",
+ "coquille-xdg",
  "slint",
 ]
 

@@ -167,8 +167,16 @@ jouer() {   # jouer <route> <ceiling>: live output, code of the route (124 = cut
   return $_c
 }
 # 🛑 A shell error in a route (tool missing, unbound variable) = a step NOT played: never green (23/12/2026, GitHub run
-# 51197720096: 34 green while `mkfs.vfat: command not found`). A job notice (`line 3:  4567 Killed`) is not one. Guard 198.
-erreur_shell() { grep -m1 -E '^(bash|sh|dash): (ligne |line )?[0-9]+ ?: [^0-9 ]' "$1"; }
+# 51197720096: 34 green while `mkfs.vfat: command not found`). The ONE judge is assay's (`assay lane hollow`, C35: 0 = hollow
+# and its cause, 1 = sound); any other code (assay older than the question) is a red too, never a silent green. Guard 198.
+# creux <output> <route> <code>: the cause FIRST, before any symptom it led to; returns the route's code, never 0 if hollow.
+creux() {
+  _e=$(assay lane hollow < "$1"); _h=$?
+  [ $_h -eq 1 ] && return "$3"
+  [ $_h -eq 0 ] || _e="assay lane hollow gave no answer (code $_h): $_e"
+  echo "ROUGE  $2: $_e"; [ "$3" -ne 0 ] || return 1
+  return "$3"
+}
 _d=$(mktemp -d)
 # essai <copy> <route> <ceiling>: ONE try on a fresh copy, then its state judged by assay ON THAT COPY (a declared repair
 # acts on it), its counters fetched, the copy thrown away. Sets c (code), ms, cb (code of assay between).
@@ -182,8 +190,8 @@ essai() {
   export VM_SSH_CONF; VM_SSH_CONF=$(echo "$_o" | tail -n 1)
   echo "$_o" | sed -n 's/^clone parts: //p' >> "$_d/$2.parts"
   s=$(date +%s%N); jouer "$2" "$3" > "$_d/$2.essai" 2>&1; c=$?; ms=$(( ($(date +%s%N) - s) / 1000000 ))
+  creux "$_d/$2.essai" "$2" "$c"; c=$?
   cat "$_d/$2.essai"
-  if [ $c -eq 0 ] && _e=$(erreur_shell "$_d/$2.essai"); then c=1; echo "ROUGE  $2: a step of the route did not run: $_e"; fi
   # The state it left, judged (and repaired) by assay: OUTSIDE the route's time, never charged to its ceiling.
   _k=$(date +%s%N)
   { flock -w "$ATTENTE_MAX_S" 7 || abandon_verrou "assay judge"

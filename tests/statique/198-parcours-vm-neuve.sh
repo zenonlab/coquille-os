@@ -13,12 +13,16 @@ n=$(noms "$@"); [ -z "$n" ] && ok "routes: no VM's host name written" || ko "hos
 v=$(volumes "$@"); [ -z "$v" ] && ok "routes: a moved volume is given back" || ko "volume moved and not given back (vol_avant): $v"
 echo "attendre \"\$J | grep -q 'device(s): archlinux (Linked'\"" > "$t/a"; [ -n "$(noms "$t/a")" ] || ko "guard 198 BLIND: host name"
 echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.5' > "$t/b"; [ -n "$(volumes "$t/b")" ] || ko "guard 198 BLIND: volume"
-# The launcher's own judge, PLAYED: a step that did not run is an error, a killed job's notice is not.
+# The launcher's own function, PLAYED with the real assay: a step that did not run turns a green red and is named, a killed
+# job's notice does not, a red keeps its code, an assay that cannot answer is a red.
 L="$racine/tests/vm/lancer.sh"
-erreur() { { sed -n '/^erreur_shell() {/p' "$1"; echo 'erreur_shell "$1"'; } > "$t/e.sh"; printf '%s\n' "VERT  x" "$2" > "$t/o"; sh "$t/e.sh" "$t/o" > /dev/null 2>&1; echo $?; }
-[ "$(erreur "$L" 'bash: ligne 459: mkfs.vfat: command not found')$(erreur "$L" 'bash: line 3:  4567 Killed  x')$(erreur "$L" 'VERT  y')" = 011 ] \
-  && ok "a shell error in a route is seen, a job notice is not" || ko "erreur_shell of lancer.sh misjudges a route's output"
-grep -v '^erreur_shell()' "$L" > "$t/l"; [ "$(erreur "$t/l" 'bash: ligne 459: mkfs.vfat: command not found')" = 0 ] && ko "guard 198 BLIND: shell error"
-appelle "$L" '_e=[$][(]erreur_shell "[$]_d/[$]2[.]essai"[)]; then c=1' || ko "lancer.sh never turns a shell error into a red"
+joue() { { sed -n '/^creux() {/,/^}/p' "$1"; echo 'creux "$1" 34-x "$2"'; } > "$t/e.sh"; printf '%s\n' "VERT  x" "$2" > "$t/o"
+  sh "$t/e.sh" "$t/o" "$3" > "$t/dit" 2>/dev/null; echo "$?$(grep -c '^ROUGE  34-x: ' "$t/dit")"; }
+E='bash: ligne 459: mkfs.vfat: command not found'
+vu="$(joue "$L" "$E" 0) $(joue "$L" "$E" 124) $(joue "$L" 'bash: line 3:  4567 Killed  x' 0) $(joue "$L" 'VERT  y' 3)"
+[ "$vu" = "11 1241 00 30" ] && ok "a shell error in a route is red and named, a job notice is not" || ko "creux of lancer.sh misjudges a route's output ($vu)"
+sed 's/assay lane hollow </assay lane unknown-question </' "$L" > "$t/l"; [ "$(joue "$t/l" 'VERT  y' 0)" = 11 ] || ko "an assay that cannot answer leaves a green"
+sed 's/|| return 1$/|| return 0/' "$L" > "$t/l"; [ "$(joue "$t/l" "$E" 0)" = 11 ] && ko "guard 198 BLIND: shell error left green"
+avant "$L" 'creux "[$]_d/[$]2[.]essai" "[$]2" "[$]c"; c=' 'cat "[$]_d/[$]2[.]essai"' || ko "lancer.sh never judges a route's output, or after printing its symptoms"
 rm -rf "$t"
 exit $rouge
