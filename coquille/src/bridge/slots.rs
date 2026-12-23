@@ -73,8 +73,11 @@ impl<T> Slots<T> {
         self.cases.iter().flatten()
     }
 
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
-        self.cases.iter_mut().flatten()
+    /// Live surfaces, each with ITS slot. 🛑 The only walk that gives a number: counting the live ones instead
+    /// (`iter().enumerate()`) is wrong as soon as an earlier slot is empty (23/12/2026: notification centre closed,
+    /// dashboard drawn under the centre's number, the whole shell died).
+    pub fn live_mut(&mut self) -> impl Iterator<Item = (usize, &mut T)> {
+        self.cases.iter_mut().enumerate().filter_map(|(i, c)| c.as_mut().map(|v| (i, v)))
     }
 
     #[cfg(test)]
@@ -115,5 +118,20 @@ mod tests {
         assert_eq!(e.get(c, gc), Some(&"settings reopened"));
         assert_eq!(e.position(|s| *s == "barre"), Some(b));
         assert_eq!(e.iter().count(), 2);
+    }
+
+    /// Seen red on `iter_mut().flatten()` counted by the caller (23/12/2026).
+    #[test]
+    fn a_live_surface_is_walked_with_its_own_slot() {
+        let mut e = Slots::default();
+        let (a, ga) = e.insert("notification centre".to_string());
+        let (b, _) = e.insert("dashboard".to_string());
+        e.remove(a, ga);
+        let seen: Vec<usize> = e.live_mut().map(|(i, _)| i).collect();
+        assert_eq!(seen, [b], "the empty slot before it does not shift its number");
+        for (i, v) in e.live_mut() {
+            v.push_str(&format!(" {i}"));
+        }
+        assert_eq!(e[b], format!("dashboard {b}"));
     }
 }

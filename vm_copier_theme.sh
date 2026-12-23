@@ -6,7 +6,10 @@ ici=$(cd "$(dirname "$0")" && pwd); . "$ici/coquille/outils/lieux.sh"; src=$ici
 #    (`sh vm_copier_theme.sh empreinte <tree>`). A copied file changes ⇒ desktop placed again; a file NOT copied
 #    (vm_coquille.sh, publier.sh...) no longer places it again (5.3 s for nothing on 02/12). Every copy goes through these lists,
 #    never a path written in an scp (guard 17).
-COPIES_RACINE='*.lua *.conf *.ini *.css *.txt *.list *.xml *.svg gtk3.sh poser-bureau.sh fond.sh'
+# 🛑 Each pattern names files the desktop READS, never a whole extension (23/12/2026: `*.conf` and `*.txt` had swallowed
+#    assay.conf, forge.conf, stack.conf and publication-privee.txt, added later: a bench setting touched = the desktop
+#    installed again, 6.2 s, bench RED). Guard 17 judges both ways: copied and read by nobody, read and not copied = RED.
+COPIES_RACINE='hypr*.lua hypr*.conf mpv*.conf qt6ct*.conf *.ini *.css paquets.txt emojis-*.txt *.list *.xml *.svg gtk3.sh poser-bureau.sh fond.sh'
 COPIES_AUTRES='tests/donnees/fond-anime.gif tests/donnees/phrase-dictee.wav tests/donnees/faux-ia.py coquille/outils/lieux.sh coquille/depot-local.sh outils/coquille-depot.asc tests/vm/initcpio-si-change.sh'
 # Never copied, but they decide what is placed (this script, the installer played in the VM, the pacman block).
 COPIES_LOGIQUE='vm_copier_theme.sh vm_theme.sh outils/depot-paquets.sh'

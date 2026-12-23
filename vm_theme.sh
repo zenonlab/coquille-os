@@ -28,7 +28,11 @@ grep -q "archive.archlinux.org/repos/$ARCHIVE/" /etc/pacman.d/mirrorlist || {
 # disk always meets this package, and one silent failed fetch lost a whole GitHub run (51087187302, 22/12/2026: « invalid or
 # corrupted package », no package named). A refusal NAMES its files. Guard 57 EXECUTES this block.
 _pkg=/var/cache/pacman/pkg
-pacman_s() { echo arch | sudo -S pacman -S --noconfirm --needed $(grep -vE '^\s*(#|$|-)' $T/paquets.txt) >/tmp/vm-theme-pacman.txt 2>&1; }
+# Asked first (one `pacman -Qq`, 28 ms cold): `pacman -S --needed` reads every repository to say « nothing to do » (1.9 s right
+# after a VM boot, 23/12/2026, pass 1798005618 RED). A name not listed as is (a group, a package not there) = the real call.
+# Same result: the archive is frozen, and moving ARCHIVE upgrades everything above (`-Syyuu`). Guard 57.
+manquants() { { grep -vE '^\s*(#|$|-)' $T/paquets.txt; echo ---; pacman -Qq; } | awk '$0 == "---" { i = 1; next } !i { for (k = 1; k <= NF; k++) w[$k]; next } { delete w[$0] } END { for (p in w) print p }'; }
+pacman_s() { [ -n "$(manquants)" ] || return 0; echo arch | sudo -S pacman -S --noconfirm --needed $(grep -vE '^\s*(#|$|-)' $T/paquets.txt) >/tmp/vm-theme-pacman.txt 2>&1; }
 refuses() { sed -n "s|^:: File $_pkg/\([^ /]*\) is corrupted.*|\1|p" /tmp/vm-theme-pacman.txt | sort -u; }
 reprendre() {   # reprendre <package file>: placed in pacman's cache from an official mirror, or its failure said
   for _m in https://geo.mirror.pkgbuild.com https://fastly.mirror.pkgbuild.com; do for _r in extra core; do

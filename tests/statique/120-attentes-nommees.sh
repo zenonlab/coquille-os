@@ -10,14 +10,14 @@ muettes() {   # muettes <routes folder>: one line per silent wait (file: line)
   LC_ALL=C awk 'FNR == 1 { if (prev != "") print prev; prev = "" }   # a wait on the LAST line of a file counts too
     { if (prev != "" && $0 !~ /^[[:space:]]*(\|\||&&)/) print prev; prev = "" }
     /^[[:space:]]*attendre / && $0 !~ /(\|\||&&|\\$|; then|^[[:space:]]*if )/ { prev = FILENAME ": " FNR }
-    END { if (prev != "") print prev }' "$1"/[0-9][0-9]-*.sh
+    END { if (prev != "") print prev }' "$1"/[0-9]*-*.sh
 }
 plafond=$(cat "$racine/tests/statique/120-attentes-nommees.cliquet")
 n=$(muettes "$racine/tests/vm" | wc -l)
 if [ "$n" -gt "$plafond" ]; then ko "silent waits: $n > ratchet $plafond (name each with || ko): $(muettes "$racine/tests/vm" | tail -3 | tr '\n' ' ')"
 elif [ "$n" -lt "$plafond" ]; then ko "silent waits: $n < ratchet $plafond: write $n into tests/statique/120-attentes-nommees.cliquet"
 else ok "routes: $n silent waits, ratchet held"; fi
-t=$(mktemp -d); cp "$racine"/tests/vm/[0-9][0-9]-*.sh "$t/"
+t=$(mktemp -d); cp "$racine"/tests/vm/[0-9]*-*.sh "$t/"
 printf 'attendre "true"\n' >> "$t/31-telephone.sh"
 [ "$(muettes "$t" | wc -l)" -gt "$n" ] && ok "silent waits guard seen red on an added silent wait" || ko "silent waits guard BLIND"
 printf 'attendre "true" || ko "named"\n' >> "$t/33-ordi.sh"

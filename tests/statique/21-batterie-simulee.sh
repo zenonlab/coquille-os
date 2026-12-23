@@ -8,7 +8,7 @@
 juge() {   # juge <routes folder>: empty if compliant
   grep -HnE 'rmmod +test_power|modprobe +-r +test_power' "$1"/*.sh | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' | sed 's/^/removal: /'
   grep -HnE 'modprobe +test_power' "$1"/*.sh | grep -v '/preparer\.sh:' | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' | sed 's/^/loading outside preparer.sh : /'
-  for f in $(grep -lE '^[[:space:]]*regler_batterie (on|off) ' "$1"/[0-9][0-9]-*.sh 2>/dev/null); do
+  for f in $(grep -lE '^[[:space:]]*regler_batterie (on|off) ' "$1"/[0-9]*-*.sh 2>/dev/null); do
     grep -qE '^[[:space:]]*rendre_batterie' "$f" || echo "battery changed without rendre_batterie: $f"; done
 }
 d=$(juge "$racine/tests/vm")

@@ -11,7 +11,7 @@ fautes() {   # fautes <route>...: file:line of each attendre that puts an apostr
     done
   done
 }
-f=$(fautes "$racine"/tests/vm/[0-9][0-9]-*.sh)
+f=$(fautes "$racine"/tests/vm/[0-9]*-*.sh)
 [ -z "$f" ] && ok "routes: no value holding an apostrophe is put between '…' in an attendre string" || ko "apostrophe value inside '…' of an attendre (it closes the quote; write \\\"…\\\"): $f"
 t=$(mktemp -d)
 printf '%s\n' "NOM=\"Téléphone d'essai\"" "attendre \"x | grep -qF '\$NOM (Bluetooth)'\"" > "$t/91-a.sh"

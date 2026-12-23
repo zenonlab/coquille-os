@@ -8,7 +8,7 @@ t=$(mktemp -d)
 noms() { grep -nE '(^|[^A-Za-z/.-])(archlinux|arch-apercu)( |$|[^A-Za-z.-])' "$@" /dev/null | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#'; }
 volumes() { for f; do grep -q 'wpctl set-volume' "$f" || continue
   grep -q '^vol_avant=[$](wpctl get-volume' "$f" && grep -q 'set-volume @DEFAULT_AUDIO_[A-Z]*@ "[$]vol_avant"' "$f" || echo "${f##*/}"; done; }
-set -- "$racine"/tests/vm/[0-9][0-9]-*.sh
+set -- "$racine"/tests/vm/[0-9]*-*.sh
 n=$(noms "$@"); [ -z "$n" ] && ok "routes: no VM's host name written" || ko "host name of ONE VM written in a route (read \`uname -n\`): $n"
 v=$(volumes "$@"); [ -z "$v" ] && ok "routes: a moved volume is given back" || ko "volume moved and not given back (vol_avant): $v"
 echo "attendre \"\$J | grep -q 'device(s): archlinux (Linked'\"" > "$t/a"; [ -n "$(noms "$t/a")" ] || ko "guard 198 BLIND: host name"

@@ -1,4 +1,4 @@
-# couvre: coquille/src/notifications hyprland.lua
+# couvre: coquille/src/notifications coquille/src/bridge/slots.rs hyprland.lua
 # plafond: 10
 # --- Route 6 bis: notification centre (Super+N): floating NORMAL WINDOW, full height on the right (size
 # and place by the rule of hyprland.lua), Escape closes it ---
@@ -15,3 +15,10 @@ attendre "hyprctl layers | awk -v x=${bord:-0} '/namespace: coquille-notif-1,/ {
 busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications CloseNotification u "${id:-0}" >/dev/null 2>&1
 attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-historique"' && wtype -k Escape || ko "notification centre: never got the keyboard ($(hyprctl activewindow 2>&1 | extrait class: 5))"
 attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-historique"' && vert "notification centre: Escape closes" || ko "notification centre: Escape does not close"
+# A panel opened OVER the centre: the centre leaves (keyboard gone), the shell lives (23/12: it died, slot miscounted).
+pidc=$(pgrep -x coquille); ouvrir notifications historique
+attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-historique"' || ko "notification centre: not back ($(hyprctl activewindow 2>&1 | extrait class: 5))"
+ouvrir tableau ''
+attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-tableau"' && [ "$(pgrep -x coquille)" = "$pidc" ] \
+  && vert "dashboard opened over the notification centre: same shell" || ko "dashboard over the notification centre: shell $pidc became $({ pgrep -x coquille; } 2>&1 | extrait '' 3) ($(journal_extrait panicked 3))"
+fermer_ouverte coquille-tableau

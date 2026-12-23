@@ -127,7 +127,7 @@ fn labels_actions(d: &Request) -> Vec<&(String, String)> {
 
 /// Notification ⇒ Slint card (countdown computed at `maintenant`).
 pub fn card(n: &Notif, icons: &mut Icons, now: Instant) -> Card {
-    let image = icons.image(Some(n.id), &n.d.icon, n.d.input_desktop.as_deref());
+    let image = icons.image(Some(n.id), &n.d.icon, n.d.input_desktop.as_deref(), &n.d.app);
     let (timed, rest, remaining) = match (n.d.delay, n.deadline()) {
         (Delay::Minute(total), Some(end)) if total > 0 => {
             let r = end.saturating_duration_since(now).as_millis().min(total as u128) as u32;
@@ -178,7 +178,7 @@ pub fn lines_history(e: &State, icons: &mut Icons) -> Vec<Line> {
             continue;
         }
         for x in inputs {
-            let image = icons.image(None, &x.icon, None);
+            let image = icons.image(None, &x.icon, None, &x.app);
             v.push(Line {
                 genre: 1,
                 key: key.as_str().into(),

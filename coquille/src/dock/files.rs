@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 pub const CAP_PINS: usize = 32;
 pub const CAP_RECENT: usize = 3;
 pub const CAP_LINE: usize = 255;
-/// Pinned entries when no file exists (= `vm_theme.sh`, nwg-dock's ones set on 28/11).
-pub const PINS_DEFAULT: [&str; 3] = ["thunar", "foot", LOUPE];
+/// Pinned entries when no file exists: files, the web, the terminal, the images (each one shipped by paquets.txt).
+pub const PINS_DEFAULT: [&str; 4] = ["thunar", "firefox", "foot", LOUPE];
 
 /// An acceptable key: not empty, bounded, without newline nor control character (otherwise the file would change
 /// meaning when read again).
@@ -83,6 +83,17 @@ pub fn load_recent() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A new user reaches the web from the dock, and every default pin is a program the OS installs.
+    #[test]
+    fn default_pins_are_shipped_and_reach_the_web() {
+        assert!(PINS_DEFAULT.contains(&"firefox"));
+        let packages = include_str!("../../../paquets.txt");
+        for p in PINS_DEFAULT {
+            let package = p.rsplit('.').next().unwrap().to_lowercase();
+            assert!(packages.lines().any(|l| l.split_whitespace().next() == Some(&package)), "{p}: {package} not in paquets.txt");
+        }
+    }
 
     #[test]
     fn bounded_list_round_trip() {

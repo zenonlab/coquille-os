@@ -22,13 +22,13 @@ course() {
       (i = index($0, cmd)) && substr($0, i + length(cmd)) !~ /^[ \t]+[a-z]/ && !stop && !seen[FILENAME]++ {
         print FILENAME ":" FNR ": runs `" cmd "` while " t " may catch up (stop it first)"
       }
-    ' "$1"/[0-9][0-9]-*.sh
+    ' "$1"/[0-9]*-*.sh
   done
 }
 d=$(course "$racine/tests/vm")
 [ -z "$d" ] && ok "persistent timers: every route that runs their pass stops the timer first" || ko "$(echo "$d" | tr '\n' ';')"
 w=$(mktemp -d)
-cp "$racine"/tests/vm/[0-9][0-9]-*.sh "$w/"
+cp "$racine"/tests/vm/[0-9]*-*.sh "$w/"
 sed -i '/^systemctl --user stop coquille-maj-auto.timer$/d' "$w/94-maj-reportee.sh"
 [ -n "$(course "$w")" ] && ok "seen red: route 94 without the stop of its timer" || ko "guard BLIND (94 without the stop)"
 rm -rf "$w"

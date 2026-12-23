@@ -34,6 +34,21 @@ fn first_image_counts_once_flushed_to_the_compositor() {
     assert!(!code.contains(&["s.presented", " = true"].concat()), "a commit never says delivered by itself");
 }
 
+/// A slot number never comes from counting the live surfaces (`Slots::live_mut` gives it): seen red on the walk that
+/// killed the shell on 23/12/2026.
+#[test]
+fn a_slot_is_never_counted() {
+    let counted = |code: &str| {
+        code.match_indices("surfaces.iter").any(|(i, _)| {
+            let walk = &code[i..];
+            walk[..walk.find([';', '{']).unwrap_or(walk.len())].contains("enumerate(")
+        })
+    };
+    assert!(counted(&["for (i, s) in self.surfaces.iter_mut()", ".enumerate() {"].concat()), "guard seen red");
+    let code = concat!(include_str!("mod.rs"), include_str!("drawing.rs"), include_str!("events.rs"));
+    assert!(!counted(code), "bridge: slot number counted on the live surfaces, use live_mut()");
+}
+
 /// Slint asks with the component's name as context; the catalogue keys its texts `context\u{4}text`. Seen red on
 /// the translator that dropped the context (05/12/2026: every Settings label English in a French session).
 #[test]

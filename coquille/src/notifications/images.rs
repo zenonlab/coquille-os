@@ -55,6 +55,13 @@ pub fn image_file(p: &std::path::Path) -> Option<Image> {
     image_svg(p)
 }
 
+/// Icon name of an application known only by its shown name (freedesktop icon names: lower case, no space). Anything
+/// that could leave the icon folders is no name.
+fn icon_of(app: &str) -> String {
+    let name = app.trim().to_lowercase().replace(' ', "-");
+    if name.contains('/') || name.starts_with('.') { String::new() } else { name }
+}
+
 /// Resolved icons: theme (bounded cache) and notification images (by id, removed on closing).
 #[derive(Default)]
 pub struct Icons {
@@ -75,8 +82,9 @@ impl Icons {
         i
     }
 
-    /// Image of a live notification (`id` Some) or of a history entry (`id` None: no cache).
-    pub fn image(&mut self, id: Option<u32>, icon: &Icon, input_desktop: Option<&str>) -> Option<Image> {
+    /// Image of a live notification (`id` Some) or of a history entry (`id` None: no cache). A sender that gives no
+    /// icon still gets its application's, by its desktop entry then by its name: never a bare letter for a known one.
+    pub fn image(&mut self, id: Option<u32>, icon: &Icon, input_desktop: Option<&str>, app: &str) -> Option<Image> {
         let found = match icon {
             Icon::Pixels(p) => match id {
                 Some(id) => Some(self.pixels.entry(id).or_insert_with(|| image_pixels(p)).clone()),
@@ -100,10 +108,33 @@ impl Icons {
             Icon::Name(n) => self.named(n),
             Icon::None => None,
         };
-        found.or_else(|| input_desktop.and_then(|e| self.named(e)))
+        found.or_else(|| input_desktop.and_then(|e| self.named(e))).or_else(|| {
+            let name = icon_of(app);
+            if name.is_empty() { None } else { self.named(&name) }
+        })
     }
 
     pub(super) fn forget(&mut self, id: u32) {
         self.pixels.remove(&id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_application_without_icon_is_found_by_its_name() {
+        assert_eq!(icon_of(" Thunar "), "thunar");
+        assert_eq!(icon_of("Visual Studio Code"), "visual-studio-code");
+        assert_eq!(icon_of("../../etc/x"), "", "never a path");
+        let mut icons = Icons::default();
+        let known = Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::new(3, 3));
+        icons.theme.insert("thunar".into(), Some(known));
+        icons.theme.insert("nobody".into(), None);
+        assert!(icons.image(None, &Icon::None, None, "Thunar").is_some(), "found by its name");
+        assert!(icons.image(None, &Icon::None, Some("nobody"), "Thunar").is_some(), "unknown desktop entry, then the name");
+        assert!(icons.image(None, &Icon::None, None, "Nobody").is_none(), "unknown: the letter stays");
+        assert!(icons.image(None, &Icon::None, None, "").is_none());
     }
 }

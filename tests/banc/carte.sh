@@ -32,12 +32,12 @@ lignes() { awk -F'[:,]' '/^SF:/ {f=$0; sub(/^SF:/, "", f); sub(/.*\/coquille\/(c
 
 if [ "$action" = enregistrer ]; then
   sortie=$4
-  joues() { sed -n 's/^-- \([0-9][0-9]-[a-z0-9-]*\).*/\1/p' "$sortie" | sort -u; }   # routes PLAYED
+  joues() { sed -n 's/^-- \([0-9][0-9]*-[a-z0-9-]*\).*/\1/p' "$sortie" | sort -u; }   # routes PLAYED
   # Ceiling: only the instr-<tree> still cited remain.
   menage() {
     for f in "$carte"/instr-*; do
       [ -f "$f" ] || continue
-      a=${f##*/instr-}; grep -qlx "$a" "$carte"/[0-9][0-9]-* 2>/dev/null || rm -f "$f"
+      a=${f##*/instr-}; grep -qlx "$a" "$carte"/[0-9]*-* 2>/dev/null || rm -f "$f"
     done
   }
   # 🛑 Played on ANOTHER machine (tests/ci/distant.sh says « remote: GitHub run N »): the counters stayed there, THIS
@@ -120,7 +120,7 @@ fi
 # Guard 22 counts the git calls: the same for 3 routes and for 30.
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 : > "$t/avec"; : > "$t/juges"
-for v in "$racine"/tests/vm/[0-9][0-9]-*.sh; do p=${v##*/}; echo "${p%.sh}"; done > "$t/parcours"
+for v in "$racine"/tests/vm/[0-9]*-*.sh; do p=${v##*/}; echo "${p%.sh}"; done > "$t/parcours"
 while read -r p; do [ -s "$carte/$p" ] && echo "$p"; done < "$t/parcours" > "$t/avec"
 # « tree route » of every measured route (1st line of its map), read in one go.
 [ -s "$t/avec" ] && (cd "$carte" && awk 'FNR == 1 { if ($1 ~ /^[0-9a-f]+$/) print $1, FILENAME; nextfile }' $(cat "$t/avec")) > "$t/arbres"

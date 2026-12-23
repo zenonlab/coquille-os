@@ -8,7 +8,7 @@ defauts() {   # defauts <memoire.txt> <memoire.txt of the last commit> <vm folde
   awk '!/^#/ && NF >= 2 {print $1, $2}' "$1" | while read -r n v; do
     a=$(awk -v n="$n" '$1 == n {print $2}' "$2")
     [ -n "$a" ] && [ "$v" -gt "$a" ] && echo "ceiling raised: $n $a ⇒ $v"
-    grep -lq -- "\"$n\"" "$3"/[0-9][0-9]-*.sh 2>/dev/null || echo "dead ceiling (no route reads it): $n"
+    grep -lq -- "\"$n\"" "$3"/[0-9]*-*.sh 2>/dev/null || echo "dead ceiling (no route reads it): $n"
   done
 }
 t=$(mktemp -d)

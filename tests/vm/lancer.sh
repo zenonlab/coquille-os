@@ -134,7 +134,7 @@ if ! sh "$gel" valide; then
 else _phases="$_phases, frozen state reused"; fi
 # Read by `detacher.sh etat` (guard 86): a SLOW foreground says where its time went outside the routes.
 echo "vm phases: $_phases"
-if [ "${1:-tout}" = tout ]; then set -- $(cd "$ici" && ls [0-9][0-9]-*.sh | sed 's/\.sh$//'); fi
+if [ "${1:-tout}" = tout ]; then set -- $(cd "$ici" && ls [0-9]*-*.sh | sed 's/\.sh$//'); fi
 _cq='fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille'
 # Coverage counters fetched from each copy before it is thrown away (read by tests/banc/carte.sh).
 rm -rf "$VM_COUVERTURE"; mkdir -p "$VM_COUVERTURE"

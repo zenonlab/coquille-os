@@ -15,7 +15,7 @@ fautes() { awk '{ if (FNR == 1) { l = ""; d = FNR }
     if (l !~ /^[[:space:]]*#/ && l ~ /dnsmasq[^|;]*--dhcp-range/ && l !~ /netns exec/) print FILENAME ":" d
     l = "" }' "$@"; }
 regle() { grep -q 'Path=!pci-\*' "$1" && grep -q 'Unmanaged=yes' "$1" && grep -q 'networkctl reload' "$1"; }
-f=$(fautes "$racine"/tests/vm/[0-9][0-9]-*.sh "$racine"/tests/vm/commun.sh)
+f=$(fautes "$racine"/tests/vm/[0-9]*-*.sh "$racine"/tests/vm/commun.sh)
 [ -z "$f" ] && ok "routes: every simulated DHCP server runs in its own network namespace" \
   || ko "simulated DHCP server in the computer's own stack (the delivered firewall refuses it): $f"
 regle "$racine/tests/vm/preparer.sh" && ok "preparation: systemd-networkd leaves the virtual cards alone" \

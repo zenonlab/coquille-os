@@ -37,7 +37,31 @@ echo "$d" | grep -qx greetd-tuigreet && echo "$d" | grep -qx hyprland \
   && ok "coquille: depends= read in the PKGBUILD ($(echo "$d" | wc -l) packages)" || ko "coquille: depends= not read: $(echo "$d" | tr '\n' ' ')"
 grep -q 'emballage.sh" --depends' "$racine/vm_emballage.sh" && grep -q 'pacman -T' "$racine/vm_emballage.sh" && grep -q 'pacman -S --needed' "$racine/vm_emballage.sh" \
   && ok "bench: vm_emballage.sh installs the missing depends= (pacman -T)" || ko "bench: vm_emballage.sh places files but never installs depends="
-grep -q 'ASSAY_TREE:vm_emballage.sh' "$E" && ok "bench: packaging fingerprint follows vm_emballage.sh" || ko "bench: vm_emballage.sh changed would never replay the packaging stage"
+# The fingerprint EXECUTED on a real small repository: each packaging file changed must change it, the one OUTSIDE coquille/
+# included, and nothing else may move it (23/12/2026: `coquille/../outils/x` echoed back with the tree id, packaging placed
+# again at every commit); a file missing from the tree is refused.
+d2=$(mktemp -d); mkdir -p "$d2/coquille" "$d2/outils" "$d2/tests/banc/assay"
+cp "$racine/tests/banc/assay/commun.sh" "$d2/tests/banc/assay/"; cp "$e" "$d2/tests/banc/"
+printf 'package() {\n  install -Dm644 a.conf "$pkgdir/etc/a"\n  install -Dm755 ../outils/b.sh "$pkgdir/usr/b"\n}\n' > "$d2/coquille/PKGBUILD"
+for f in coquille/a.conf outils/b.sh vm_emballage.sh; do echo 1 > "$d2/$f"; done
+(cd "$d2" && git init -q .) 2>/dev/null
+empreinte_de() { (unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE; cd "$d2" && git add -A . && ASSAY_TREE=$(git write-tree) sh tests/banc/assay/emballage.sh empreinte) 2>/dev/null; }
+sourdes() {   # sourdes <emballage.sh>: the packaging files whose change leaves the fingerprint as it was
+  cp "$1" "$d2/tests/banc/assay/emballage.sh"; _a=$(empreinte_de)
+  for f in coquille/a.conf outils/b.sh vm_emballage.sh; do
+    echo "$f changed" >> "$d2/$f"; _b=$(empreinte_de); [ -n "$_b" ] && [ "$_b" != "$_a" ] || echo "$f"; _a=$_b
+  done; }
+bouge_seule() {   # bouge_seule <emballage.sh>: true if a file OUTSIDE the packaging moves the fingerprint
+  cp "$1" "$d2/tests/banc/assay/emballage.sh"; _a=$(empreinte_de); echo x >> "$d2/README"; [ "$(empreinte_de)" != "$_a" ]; }
+s=$(sourdes "$E" | tr '\n' ' ')
+bouge_seule "$E" && ko "bench: the packaging fingerprint moves without a packaging change (placed again for nothing)" || ok "bench: the packaging fingerprint moves only with the packaging"
+[ -z "$s" ] && ok "bench: the packaging fingerprint follows every file placed, vm_emballage.sh included" || ko "bench: changed without replaying the packaging stage: $s"
+rm "$d2/outils/b.sh"; [ -z "$(empreinte_de)" ] && ok "bench: a packaging file missing from the tree is refused" || ko "bench: packaging file missing from the tree, fingerprint given anyway"
+echo 1 > "$d2/outils/b.sh"; sed "s/ -e 's|^coquille[^']*'//; s/^    || { echo \"REFUSED.*/    || true/" "$E" > "$t"
+bouge_seule "$t" && ok "fingerprint guard seen red (path leaving coquille/ given to git as is)" || ko "fingerprint guard BLIND (path leaving coquille/)"
+sed 's/in $l vm_emballage.sh/in $l/' "$E" > "$t"
+sourdes "$t" | grep -x vm_emballage.sh > /dev/null && ok "fingerprint guard seen red (vm_emballage.sh left out)" || ko "fingerprint guard BLIND (vm_emballage.sh)"
+rm -rf "$d2"
 sed "s/^depends=(/depends=('nouveau-paquet>=2' /" "$racine/coquille/PKGBUILD" > "$t"
 sh "$e" --depends "$t" | grep -qx nouveau-paquet && ok "depends guard seen red on a sabotage (added dependency, version cut)" || ko "depends guard BLIND"
 rm -f "$t"

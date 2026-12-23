@@ -182,7 +182,7 @@ impl Bridge {
     /// (buffer still held ⇒ we wait for `wl_buffer.release`, a Wayland event that wakes the loop).
     pub fn draw_all(&mut self) {
         let mut committed: Vec<usize> = Vec::new();
-        for (i, s) in self.surfaces.iter_mut().enumerate() {
+        for (i, s) in self.surfaces.live_mut() {
             let (Some(layer), Some(buffer), Some(pool)) = (s.layer.as_ref(), s.buffer.as_ref(), s.pool.as_mut()) else { continue };
             let Some(bytes) = buffer.canvas(pool) else { continue };
             // SAFETY: PixelBgra is repr(C) of 4 bytes with alignment 1; the length is a multiple of 4.

@@ -4,7 +4,7 @@
 # 04/12: inconsistent Arch archive (aml served in its August 2025 version under the name described by the May 2026 database):
 # a file refused for its signature is fetched again from the official mirror then CHECKED AGAIN by pacman (never SigLevel lowered).
 # couvre: vm_theme.sh tests/vm/commun.sh
-# sabotage: the lock removal without the « no pacman » condition ; the removal missing ; pacman -S mute ; refused file never fetched again ; its fetch tried once ; refusal without the package's name ; SigLevel lowered
+# sabotage: a transaction with nothing to install ; a missing package not installed ; the lock removal without the « no pacman » condition ; the removal missing ; pacman -S mute ; refused file never fetched again ; its fetch tried once ; refusal without the package's name ; SigLevel lowered
 . "$(dirname "$0")/commun.sh"
 L='pgrep -x pacman >/dev/null || sudo -n rm -f /var/lib/pacman/db.lck'
 fautes() {   # fautes <vm_theme.sh> <commun.sh>
@@ -49,6 +49,14 @@ sed 's/"\$_essais" -gt 3/"$_essais" -gt 1/' "$v" > "$t"
 reprise_tenue "$t" && ko "guard BLIND (one round only)" || ok "guard seen red on a single round"
 sed 's/\$(sed -n .s.^:: File [^"]*"; exit 1/"; exit 1/' "$v" > "$t"
 refus_nomme "$t" && ko "guard BLIND (package not named)" || ok "guard seen red on a refusal without its package"
+# Everything already there ⇒ no transaction at all; one name missing ⇒ the real call (23/12/2026: 1.9 s for nothing).
+appels_s() {   # appels_s <vm_theme.sh> <installed names>: how many `pacman -S` its block runs
+  { printf 'T=%s/n; mkdir -p $T; printf "# c\\nfoot\\nthunar\\n-mako\\n" > $T/paquets.txt\nsudo() { shift; "$@"; }\npacman() { case "$1" in -Qq) printf "%s" ;; -S) echo call >> $T/s ;; esac; }\n: > $T/s\n' "$z" "$2"
+    sed -n '/^_pkg=/,/^poste paquets/p' "$1" | sed -e '$d' -e "s|/tmp/|$z/|g"; echo 'wc -l < $T/s'; } > "$z/n.sh"; sh "$z/n.sh" 2>&1 | tr -d ' '; }
+{ [ "$(appels_s "$v" 'foot\nthunar\n')" = 0 ] && [ "$(appels_s "$v" 'foot\n')" = 1 ]; } && ok "pacman -S only when a package is missing" \
+  || ko "pacman -S: $(appels_s "$v" 'foot\nthunar\n') call(s) with everything installed, $(appels_s "$v" 'foot\n') with one missing"
+sed 's/^pacman_s() { \[ -n "$(manquants)" \] || return 0;/pacman_s() {/' "$v" > "$t"; [ "$(appels_s "$t" 'foot\nthunar\n')" = 1 ] && ok "needless transaction seen red" || ko "guard BLIND (needless transaction)"
+sed 's/^manquants() {.*/manquants() { :; }/' "$v" > "$t"; [ "$(appels_s "$t" 'foot\n')" = 0 ] && ok "missing package left out seen red" || ko "guard BLIND (missing package)"
 rm -rf "$z"
 { cat "$v"; echo "echo 'SigLevel = Never' >> /etc/pacman.conf"; } > "$t"
 [ -n "$(fautes "$t" "$c")" ] && ok "guard seen red on bypassed signatures" || ko "guard BLIND (SigLevel)"

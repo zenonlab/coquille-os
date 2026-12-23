@@ -39,12 +39,12 @@ defauts() {   # defauts <routes folder>: restarts outside an exception, one per 
     /systemctl --user (restart|stop|start) coquille(\.service)?([^-.[:alnum:]]|$)/ || /^[[:space:]]*p?kill( -[^ ]+)* ("\$\(pgrep -x coquille\)"|"\$avant"|coquille)/ { n++ }
     /systemctl --user stop coquille(\.service)?([^-.[:alnum:]]|$)/ { a++ }
     /systemctl --user start coquille(\.service)?([^-.[:alnum:]]|$)/ { b++ }
-    END { fin() }' "$1"/[0-9][0-9]-*.sh
+    END { fin() }' "$1"/[0-9]*-*.sh
   for e in $EXCEPTIONS; do [ -f "$1/$e.sh" ] || echo "dead exception: $e"; done
 }
 d=$(defauts "$racine/tests/vm")
 [ -z "$d" ] && ok "routes: no restart of the coquille outside the typed exception « plantage »" || ko "restarts: $(echo "$d" | tr '\n' ';')"
-t=$(mktemp -d); cp "$racine"/tests/vm/[0-9][0-9]-*.sh "$t/"
+t=$(mktemp -d); cp "$racine"/tests/vm/[0-9]*-*.sh "$t/"
 printf 'systemctl --user restart coquille.service\n' >> "$t/31-telephone.sh"
 [ -n "$(defauts "$t")" ] && ok "restarts guard seen red on a restart" || ko "restarts guard BLIND"
 cp "$racine"/tests/vm/31-telephone.sh "$t/"; printf 'kill -9 "$(pgrep -x coquille)"\n' >> "$t/17-dictee.sh"

@@ -100,5 +100,7 @@ package() {
   install -Dm644 torrc "$pkgdir/usr/share/coquille/torrc"
   # IKEv2 VPN: charon-nm without bypass-lan (shutdown deadlock, strongSwan #3150; reasons in the file).
   install -Dm644 strongswan-nm.conf "$pkgdir/etc/strongswan.d/charon-nm/zz-coquille.conf"
+  # Firefox's defaults: nothing sent, no notice tab at the first start (reasons in the file).
+  install -Dm644 firefox-coquille.js "$pkgdir/usr/lib/firefox/browser/defaults/preferences/coquille.js"
   install -Dm644 kdeconnect-autostart.conf "$pkgdir/usr/lib/systemd/user/app-org.kde.kdeconnect.daemon@autostart.service.d/coquille.conf"
 }

@@ -5,6 +5,9 @@
 # its packaging changes (tests/banc.sh). To run in WSL's Arch: sh vm_coquille.sh
 # 🛑 VM ONLY: never on the real machine (development program, not optimised). RAM is ALWAYS measured
 #    on the `release` package.
+# 🛑 The session must have IMPORTED its Wayland environment first (23/12/2026: a PC just booted answers SSH before
+#    Hyprland is up; the shell was restarted into « no Wayland compositor » 5 times, its start limit reached, 2.5 s lost
+#    per profile). Asked to systemd, 10 s at most, then the restart says the real fault. Guard 87.
 # 🛑 DECLARED time (`undecidable`): the restarted coquille does not announce when its bus is ready; `Pieces()` is
 #    asked again every 0.1 s, 10 s at most, then code 3.
 # 🛑 MANDATORY: the VM lock (the one of tests/vm/lancer.sh). Without it, the coquille was restarted IN THE MIDDLE of a
@@ -63,7 +66,9 @@ _c=$(zstd -q -1 -T0 -c "$bin" | sh "$ici/vm_ssh.sh" 'zstd -dqf -o /tmp/coquille.
 #    lazy (umount(8)): the old process keeps its file until the restart that follows.
 _e=$(sh "$ici/vm_ssh.sh" 'echo arch | sudo -S sh -c "mkdir -p /run/coquille-dev && { findmnt -rn /run/coquille-dev >/dev/null || mount -t tmpfs -o size=512M,mode=755 coquille-dev /run/coquille-dev; } && { ! findmnt -rn /usr/bin/coquille >/dev/null || umount -l /usr/bin/coquille; } && mv /tmp/coquille.neuve /run/coquille-dev/coquille && chmod 755 /run/coquille-dev/coquille && mount --bind /run/coquille-dev/coquille /usr/bin/coquille" 2>/tmp/pose.err || { echo "ERROR: program not placed in memory (/run/coquille-dev, mount on /usr/bin/coquille): $(grep -v "password for" /tmp/pose.err | tail -2 | tr "
 " " ")"; exit 3; }
-export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user restart coquille.service
+export XDG_RUNTIME_DIR=/run/user/1000
+i=0; until systemctl --user show-environment 2>/dev/null | grep -q "^WAYLAND_DISPLAY=" || [ $i -ge 100 ]; do i=$((i + 1)); sleep 0.1; done
+systemctl --user reset-failed coquille.service 2>/dev/null; systemctl --user restart coquille.service
 i=0; until busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Pieces >/dev/null 2>&1; do
   i=$((i + 1)); [ $i -gt 100 ] && { echo "ERROR: restarted coquille silent (active terminal: $(cat /sys/class/tty/tty0/active), expected tty1; service: $(systemctl --user is-active coquille.service); last line: $(journalctl --user -u coquille.service -n1 -o cat --no-pager))"; exit 3; }; sleep 0.1; done
 stat -c "%s %Y" /usr/bin/coquille') || { echo "$_e"; exit 3; }

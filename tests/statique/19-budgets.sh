@@ -22,8 +22,8 @@ releves() {   # releves <assay.conf> <assay.conf before> <vm folder> <vm folder 
       while ((getline l < PN) > 0) { i = index(l, "\t"); pn[substr(l, 1, i - 1)] = substr(l, i + 1) } }
     NR == FNR {a[$1] = $2; next}
     ($1 in a) && $2 > a[$1] && (pn[$1] == "" || pn[$1] == pa[$1]) {print "budget raised without a new budget-revised proof: " $1 " " a[$1] " -> " $2 " ms"}' "$t/b-avant" -
-  (cd "$4" 2>/dev/null && grep -H '^# plafond:' [0-9][0-9]-*.sh) > "$t/plafonds-avant" || : > "$t/plafonds-avant"
-  (cd "$3" && grep -H '^# plafond:' [0-9][0-9]-*.sh) | awk -F'[: ]+' 'NR == FNR {a[$1] = $4; next} ($1 in a) && $4 > a[$1] {print "ceiling raised: " $1 " " a[$1] " -> " $4 " s"}' "$t/plafonds-avant" -
+  (cd "$4" 2>/dev/null && grep -H '^# plafond:' [0-9]*-*.sh) > "$t/plafonds-avant" || : > "$t/plafonds-avant"
+  (cd "$3" && grep -H '^# plafond:' [0-9]*-*.sh) | awk -F'[: ]+' 'NR == FNR {a[$1] = $4; next} ($1 in a) && $4 > a[$1] {print "ceiling raised: " $1 " " a[$1] " -> " $4 " s"}' "$t/plafonds-avant" -
 }
 # CLOSED list beyond 20 s: bureau-paquets (network: pacman downloads), vm (SUM of the foreground routes,
 # each under its `# plafond:`), programme-zone-neuve (WSL restarted, empty zone: operator's agreement on 01/12) and
@@ -44,7 +44,7 @@ t=$(mktemp -d); mkdir -p "$t/avant/vm" "$t/sab/vm"
 # `# plafond:` (the only one read by releves).
 G() { git -c safe.directory='*' -C "$racine" "$@"; }
 G show HEAD:assay.conf > "$t/avant/assay.conf" 2>/dev/null || cp "$racine/assay.conf" "$t/avant/assay.conf"
-G grep -e '^# plafond:' HEAD -- 'tests/vm/[0-9][0-9]-*.sh' 2>/dev/null | sed 's|^HEAD:tests/vm/||' > "$t/plafonds-git"
+G grep -e '^# plafond:' HEAD -- 'tests/vm/[0-9]*-*.sh' 2>/dev/null | sed 's|^HEAD:tests/vm/||' > "$t/plafonds-git"
 [ -s "$t/plafonds-git" ] || ko "budgets: routes of the last commit unreadable (ceilings ratchet not measured)"
 while IFS= read -r l; do printf '%s\n' "${l#*.sh:}" > "$t/avant/vm/${l%%.sh:*}.sh"; done < "$t/plafonds-git"
 P="$racine/tests/banc/assay/rust.sh"; C="$racine/coquille/outils/chantier.sh"
@@ -53,7 +53,7 @@ d=$(releves "$racine/assay.conf" "$t/avant/assay.conf" "$racine/tests/vm" "$t/av
 [ -z "$d" ] && ok "time budgets: no budget nor ceiling raised, no step beyond 20 s outside the list, no package built" || ko "time budgets: $(echo "$d" | tr '\n' ';')"
 # Sabotages: raised budget; raised ceiling; slow step outside the list; built package; fresh zone taken by default.
 sed -E '/^step programme/,/^step /s/^budget [0-9]+/budget 19999/' "$racine/assay.conf" > "$t/releve.conf"
-cp "$racine"/tests/vm/[0-9][0-9]-*.sh "$t/sab/vm/"; sed -i -E 's/^# plafond: *[0-9]+/# plafond: 59/' "$t/sab/vm/00-services.sh"
+cp "$racine"/tests/vm/[0-9]*-*.sh "$t/sab/vm/"; sed -i -E 's/^# plafond: *[0-9]+/# plafond: 59/' "$t/sab/vm/00-services.sh"
 sed -E '/^step statique/,/^step /s/^budget [0-9]+/budget 25000/' "$racine/assay.conf" > "$t/lourd.conf"
 printf 'x=1\n  "$ps" -File c.ps1 -Paquet\n' > "$t/paquet.sh"
 sed "s/^  grep -q 'libraries restored' \/tmp\/banc-rust-construction.txt && echo/  echo/" "$P" > "$t/zone.sh"

@@ -2,7 +2,7 @@
 # more than a minute does not exist), redefines NO function of commun.sh (single source), and each piece of the
 # coquille (pieces.rs) is covered by at least one route. VM under KVM (vm_demarrer.sh), never VirtualBox.
 # couvre: tests/vm assay.conf tests/banc/assay vm_demarrer.sh coquille/outils/lieux.sh coquille/src/pieces.rs
-# sabotage: nine route faults on a copy (one of them a dead couvre) ; an old « dispatch exec » ; a script that drives VirtualBox ; a helper that overwrites a variable ; the bench's SSH put back in the user class ; ; a NetworkManager, wallpaper or MCP-session gesture copied, a helper removed
+# sabotage: a two-digit route pattern in assay.conf and in a script ; nine route faults on a copy (one of them a dead couvre) ; an old « dispatch exec » ; a script that drives VirtualBox ; a helper that overwrites a variable ; the bench's SSH put back in the user class ; ; a NetworkManager, wallpaper or MCP-session gesture copied, a helper removed
 #   an attendre that calls a function of the script ; a pkill of the computer's KDE Connect daemon ; a --vt route without a checked return, a preparation that no longer puts tty1 back ; the processor reading removed from lancer.sh ; a sudo command redirected by the user shell
 . "$(dirname "$0")/commun.sh"
 parcours_defauts() {   # parcours_defauts <tests/vm folder> <pieces.rs>
@@ -191,4 +191,22 @@ s=$(mktemp -d); grep -v '^fond_garde()' "$racine/tests/vm/commun.sh" > "$s/commu
 printf '[ -n "$avant" ] && ln -sfn "$avant" "$retenu"\nprintf "[keyfile]\\nunmanaged-devices=except:interface-name:wlan0\\n"\nmcp_un() { coquille ordi mcp; }\n' > "$s/99-essai.sh"
 case "$(copies_ligne "$s")" in *"nm_essai"*"fond_garde"*"helper of commun.sh"*"no longer has fond_garde"*) ok "copied gestures guard seen red on its four sabotages" ;; *) ko "copied gestures guard BLIND" ;; esac
 rm -rf "$s"
+
+# 🛑 A route is a file `<number>-<name>.sh`, WHATEVER the number of digits (paid on 23/12/2026: 100-claviers and
+# 101-navigateur never played, the bench GREEN, because assay.conf, the launcher and twelve checks only knew two digits).
+# ① the bench's own pattern takes every route of the folder ② no script counts the digits of a route.
+non_choisis() {   # non_choisis <assay.conf> <tests/vm folder>
+  _m=$(awk '$1 == "step" { s = $2 } s == "vm" && $1 == "tests" { print $2 }' "$1"); _v=0
+  for _f in "$2"/[0-9]*.sh; do _v=$((_v + 1)); case "tests/vm/${_f##*/}" in $_m) ;; *) echo "${_f##*/} never chosen by « $_m »" ;; esac; done
+  [ "$_v" -gt 100 ] || echo "only $_v routes read"
+}
+_c='[0-9]'; deux="$_c$_c-"; _q='?'; joker="vm/$_q$_q-"
+chiffres_comptes() { grep -rnF -e "$deux" -e "$joker" "$@" | grep -v ':[[:space:]]*#' | cut -c1-120; }
+f=$(non_choisis "$racine/assay.conf" "$racine/tests/vm"; chiffres_comptes "$racine/assay.conf" "$racine/tests" --include='*.sh' --include='*.conf' --include='*.awk')
+[ -z "$f" ] && ok "every route is chosen by the bench, whatever its number of digits" || ko "routes left out in silence: $(echo "$f" | tr '\n' ';')"
+t=$(mktemp -d); sed "s|^tests tests/vm/.*|tests tests/$joker*.sh|" "$racine/assay.conf" > "$t/assay.conf"
+printf 'ls %s*.sh\n' "$deux" > "$t/x.sh"
+s=$(non_choisis "$t/assay.conf" "$racine/tests/vm"; chiffres_comptes "$t/x.sh" /dev/null)
+has "$s" '100-claviers.sh never chosen' && has "$s" "x.sh:1:" && ok "left-out routes guard seen red on its two sabotages" || ko "left-out routes guard BLIND: $s"
+rm -rf "$t"
 exit $rouge
