@@ -16,6 +16,9 @@ cp $T/foot.ini ~/.config/foot/foot.ini
 cp $T/mimeapps.list ~/.config/mimeapps.list   # default apps (single source of the repository)
 # emojis-<code>.txt (one per language) and hyprland.lua (help): read by the coquille's launcher; icone-lanceur.svg: model of the dock's drawing.
 cp $T/emojis-*.txt $T/icone-lanceur.svg $H/
+# The wallpaper a new PC starts with (drawn by outils/generer-fond.py); a wallpaper already chosen is never touched.
+cp $T/fond-livre.jpg $H/
+[ -e $H/fond.png ] || ln -sfn $H/fond-livre.jpg $H/fond.png
 mkdir -p ~/.config/qt6ct/colors && cp $T/qt6ct-tokyo-night.conf ~/.config/qt6ct/colors/tokyo-night.conf
 cp $T/qt6ct-tokyo-night-day.conf ~/.config/qt6ct/colors/tokyo-night-day.conf   # mode clair (12/21)
 # ⚠️ qt6ct requires an ABSOLUTE path: the real home folder is written at placement (never « /home/arch » hard-coded on the real machine).

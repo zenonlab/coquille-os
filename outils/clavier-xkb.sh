@@ -3,11 +3,14 @@
 # an American owner could not type their own password at the login screen.
 # Usage: clavier-xkb.sh <ISO 639-3 language> <ISO 3166 region> <Windows layout id> <Windows layout name>
 #        e.g. clavier-xkb.sh fra CH 0000100c 'Swiss French'   =>  ch/fr//fr_CH
+#        clavier-xkb.sh choisi <layout> [<variant>]   a keyboard already picked in xkeyboard-config's own list (install key)
 # Output: XKB layout/variant/options/console keymap (one word no shell reads: it travels through wsl.exe). Code 2 = named refusal (the caller has written nothing yet).
 # 🛑 NO TABLE of keyboards here (operator, 09/12: never a list): the layouts, their countries and their languages are
 #    ASKED to xkeyboard-config (`xkbcli list`), the console keymap to systemd (kbd-model-map, what localectl itself uses).
 # Read on the machine that installs: the refusal must come BEFORE any write, when the target does not exist yet.
 set -eu
+if [ "${1:-}" = choisi ]; then choix="${2:?"layout"}|${3:-}"
+else
 langue=${1:?"language (fra)"}; region=${2:?"region (FR)"}; id=${3:?"Windows layout id"}; nom=${4:-}
 liste=$(xkbcli list) || { echo "REFUSED: xkbcli list failed (libxkbcommon)"; exit 2; }
 # An id whose high half is not zero is an ALTERNATIVE layout of its country (Dvorak, BEPO...): its name says which one.
@@ -41,10 +44,15 @@ choix=$(printf '%s\n' "$liste" | awk -v lang="$langue" -v reg="$region" -v nom="
         if (s > top || (s && s == top && length(ds[i]) < court)) { top = s; court = length(ds[i]); V = vs[i] }
       } }
     print L "|" V }') || { echo "REFUSED: no Linux keyboard for « $nom » ($langue, $region, $id): give it with -Clavier"; exit 2; }
+fi
 disposition=${choix%%|*}; variante=${choix#*|}; options=""; console=""
 # A keyboard without Latin letters (Russian, Greek, Arabic...) types neither a login nor a command: US first, both
 # reachable by Alt+Shift, Windows' own gesture. ASKED to xkbcli: is there a key for « a »?
-latin=$(xkbcli how-to-type --layout "$disposition" --variant "$variante" a 2>/dev/null | awk '/^=== Direct/ { d = 1; next } /^===/ { d = 0 } d && /^[0-9]/ { print "yes"; exit }')
+# 🛑 --disable-compose: without X11's locale files (a bare Linux: the install key) the question itself fails. 23/12/2026:
+#    that failure read as « no Latin letters », and the key gave every owner a US keyboard first. A failure is REFUSED.
+touches=$(xkbcli how-to-type --disable-compose --layout "$disposition" --variant "$variante" a 2>&1) \
+  || { echo "REFUSED: xkbcli cannot read the keyboard « $disposition $variante »: $(echo "$touches" | tail -n 1)"; exit 2; }
+latin=$(echo "$touches" | awk '/^=== Direct/ { d = 1; next } /^===/ { d = 0 } d && /^[0-9]/ { print "yes"; exit }')
 if [ -z "$latin" ]; then
   disposition="us,$disposition"; variante=${variante:+",$variante"}; options="grp:alt_shift_toggle"; console=us
 else

@@ -51,7 +51,7 @@ v=$(bureau "$racine/hyprland.lua"; bureau "$racine/coquille/accueil.lua")
 # 3. installer.sh refuses, before its first write, what is malformed; its checks are run as they are written.
 refuse() {   # refuse <installer.sh> <zone> <keyboard> <user>: « ok » or « refused »
   { echo 'refus() { echo refused; exit 2; }'; echo 'utilisateur=$3; FUSEAU=$1; CLAVIER=$2'
-    awk '/^fuseau=/ { p = 1 } /^sgdisk -p/ { p = 0 } p' "$1"; echo 'echo ok'; } > "$d/r.sh"
+    awk '/^fuseau=/ { p = 1 } /^table=/ { p = 0 } p' "$1"; echo 'echo ok'; } > "$d/r.sh"
   sh "$d/r.sh" "$2" "$3" "$4" 2>&1 | tail -1
 }
 suite() { for c in 'Europe/Paris fr///fr alice' 'America/Argentina/Buenos_Aires us,ru//grp:alt_shift_toggle/us bob' 'Europe/../x fr///fr alice' 'Etc/UTC fr;x///fr alice' 'Etc/UTC us///us root' 'Etc/UTC us///us Alice'; do

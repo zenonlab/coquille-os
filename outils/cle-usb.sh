@@ -1,0 +1,141 @@
+#!/bin/sh
+# THE INSTALL USB KEY, in one command (goal of 23/12/2026: « the OS given to other people, and it works on their PC »).
+# Usage (root, Arch, WSL's or the OS): sh outils/cle-usb.sh [<output folder, default /var/lib/coquille-cle>]
+#   ⇒ <folder>/coquille.iso, to write on a USB key (any image writer), started on ANY UEFI PC with Secure Boot off.
+# On the key, and nothing else:
+#   - a small Arch live (archiso, Arch's own tool) whose only screen is outils/cle-usb/assistant.sh;
+#   - EVERY package installer.sh can ask for, signed by Arch (paquets/), so the installation needs NO network;
+#   - the coquille's signed repository (depot/): the newest coquille and tools, judged fresh HERE (the key cannot);
+#   - the PUBLIC tree of the repository (outils/publier-public.sh --arbre) as ONE commit by a neutral author.
+# 🛑 NEVER the working folder, its history, its author nor a file of publication-privee.txt: the key leaves this PC.
+# 🛑 `copytoram=n` in the boot line: on a PC with enough memory archiso copies itself to RAM then UNMOUNTS the key, and
+#    the packages with it. `nomodeset`: no graphics firmware is shipped, the firmware's own screen is kept.
+# 🛑 Heavy (packing): through the memory door (lancer_par_porte). Space: ONE image kept, the previous one replaced; the
+#    packages are hard links to pacman's cache (no second copy). Work in memory. Guard 202. Trial: outils/cle-usb/essai.sh.
+set -eu
+ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
+. "$depot/coquille/outils/lieux.sh"
+refus() { echo "REFUSED: $*"; exit 2; }
+# The live's own packages: the commands installer.sh, choix.sh and assistant.sh call (proven by essai.sh).
+VIVANT="base linux mkinitcpio mkinitcpio-archiso gptfdisk dosfstools btrfs-progs arch-install-scripts parted git gnupg
+pacman-contrib gettext sbsigntools libarchive binutils openssl curl kmod efibootmgr libxkbcommon gum kbd"
+MIROIR='https://geo.mirror.pkgbuild.com/$repo/os/$arch'
+
+conf_cle() {   # conf_cle <folder of the packages> <folder of the coquille's repository>: the live's pacman.conf
+  # core and extra are Arch's OWN databases, frozen with the packages: the installed system finds its usual names.
+  # CacheDir = the key itself: pacman reads each package where it lies, nothing is copied first (the live is in memory).
+  printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' 'LocalFileSigLevel = Optional' \
+    "CacheDir = $1/" "CacheDir = $2/" '[core]' "Server = file://$1" '[extra]' "Server = file://$1"
+}
+transactions() {   # the package sets installer.sh asks pacman for, one per line (system + desktop; then each driver)
+  sh "$ici/installer.sh" --paquets
+  grep -vE '^[[:space:]]*(#|$)|^fichier ' "$ici/pilotes-graphiques.txt" | cut -d' ' -f3-
+  echo "coquille zenonlab-outils"
+}
+depot_frais() {   # depot_frais <target>: the signed database and the NEWEST package of each name, nothing older
+  v=$(sh "$ici/depot-paquets.sh" verifier) || refus "coquille repository: $(echo "$v" | tail -n 1)"
+  s=$(echo "$v" | tail -n 1); mkdir -p "$1"
+  for f in "$s"/coquille.db.tar.zst "$s"/coquille.files.tar.zst $(for n in coquille zenonlab-outils; do ls "$s/$n"-[0-9]*.pkg.tar.zst | sort -V | tail -n 1; done); do
+    install -m 644 "$f" "$f.sig" "$1/"
+  done
+  for b in db files; do ln -sf "coquille.$b.tar.zst" "$1/coquille.$b"; ln -sf "coquille.$b.tar.zst.sig" "$1/coquille.$b.sig"; done
+}
+paquets_figes() {   # paquets_figes <work> <target> <repository>: every package of `transactions`, its signature, Arch's databases
+  t=$1; mkdir -p "$t/base" "$2"; rm -f "$2"/*
+  { printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' 'ParallelDownloads = 5' '[core]' "Server = $MIROIR" '[extra]' "Server = $MIROIR"
+    printf '%s\n' '[coquille]' 'SigLevel = Never' "Server = file://$3"; } > "$t/fabrique.conf"   # names only: checked by depot_frais
+  pacman --config "$t/fabrique.conf" --dbpath "$t/base" -Sy >/dev/null || refus "Arch's databases not reachable"
+  transactions > "$t/transactions"
+  # Each set is resolved alone AND after the system: what pacman picks depends on what is already asked for.
+  systeme=$(head -n 1 "$t/transactions")
+  while read -r l; do
+    # shellcheck disable=SC2086
+    pacman --config "$t/fabrique.conf" --dbpath "$t/base" -Sp --print-format '%r %n %f' $systeme $l || exit 1
+  done < "$t/transactions" > "$t/resolus" || refus "a package set does not resolve: $(tail -n 1 "$t/resolus")"
+  awk '$1 != "coquille"' "$t/resolus" | sort -u > "$t/liste"
+  cut -d' ' -f1,2 "$t/liste" | tr ' ' / | xargs pacman --config "$t/fabrique.conf" --dbpath "$t/base" --cachedir /var/cache/pacman/pkg -Sw --noconfirm > "$t/telecharges.log" 2>&1 \
+    || refus "download: $(tail -n 2 "$t/telecharges.log" | tr '\n' ' ')"
+  cut -d' ' -f3 "$t/liste" | while read -r f; do
+    ln "/var/cache/pacman/pkg/$f" "/var/cache/pacman/pkg/$f.sig" "$2/" || exit 1
+  done || refus "a package or its signature is missing from pacman's cache"
+  install -m 644 "$t/base/sync/core.db" "$t/base/sync/extra.db" "$2/"
+  echo "packages: $(grep -c . "$t/liste"), $(du -csm "$2"/*.zst | tail -n 1 | cut -f1) MiB"
+}
+prouver_ferme() {   # prouver_ferme <work> <packages> <repository>: the key ALONE answers every set (no network address left)
+  t=$1/ferme; rm -rf "$t"; mkdir -p "$t"; conf_cle "$2" "$3" > "$t.conf"; sh "$ici/depot-paquets.sh" conf "$3" >> "$t.conf"
+  sed -i 's/^SigLevel = Required$/SigLevel = Never/' "$t.conf"   # the key's signatures: judged by depot_frais, the target's keyring at install
+  pacman --config "$t.conf" --dbpath "$t" -Sy >/dev/null || refus "the key's own databases do not read"
+  systeme=$(head -n 1 "$1/transactions")
+  while read -r l; do
+    # shellcheck disable=SC2086
+    pacman --config "$t.conf" --dbpath "$t" -Sp $systeme $l || exit 1
+  done < "$1/transactions" > "$t.urls" || refus "the key does not answer a package set"
+  sort -u "$t.urls" | sed 's#^file://##' | while read -r f; do [ -f "$f" ] && [ -f "$f.sig" ] || { echo "$f"; exit 1; }; done > "$t.absents" \
+    || refus "missing on the key: $(cat "$t.absents")"
+}
+arbre_public() {   # arbre_public <target>: the public tree, one commit, neutral author
+  m=$(mktemp); echo "Install key" > "$m"
+  a=$(cd "$depot" && sh "$ici/publier-public.sh" "$m" --arbre | sed -n 's/^public tree: \([0-9a-f]*\).*/\1/p'); rm -f "$m"
+  [ -n "$a" ] || refus "no public tree (outils/publier-public.sh --arbre)"
+  mkdir -p "$1"; git -c safe.directory='*' -C "$depot" archive "$a" | tar -x -C "$1"
+  g() { git -C "$1" -c core.autocrlf=false -c user.name=coquille -c user.email=coquille@localhost "$2" "$3" ${4:+"$4"} ${5:+"$5"}; }
+  g "$1" init -q; g "$1" add -A; g "$1" commit -q -m "coquille"
+  # What leaves is what was declared: the same tree, byte for byte.
+  [ "$(git -C "$1" rev-parse 'HEAD^{tree}')" = "$a" ] || refus "the tree on the key is not the public tree"
+}
+profil() {   # profil <target> <public tree's folder is made inside>: archiso's profile
+  r=$1/airootfs; mkdir -p "$r/etc/mkinitcpio.conf.d" "$r/etc/systemd/system/getty@tty1.service.d" "$r/etc/pacman.d" "$r/root" "$r/var/lib/coquille" "$r/var/cache/shim" "$1/efiboot/loader/entries"
+  printf '%s\n' '# shellcheck shell=bash disable=SC2034' 'iso_name=coquille' 'iso_label=COQUILLE' 'iso_publisher=coquille' 'iso_application="coquille installation"' \
+    'iso_version=1' 'install_dir=arch' "buildmodes=('iso')" "bootmodes=('uefi.systemd-boot')" 'pacman_conf=pacman.conf' 'airootfs_image_type=erofs' \
+    "airootfs_image_tool_options=('-zlz4hc' -E 'ztailpacking')" 'file_permissions=(["/etc/shadow"]="0:0:400" ["/root"]="0:0:750")' > "$1/profiledef.sh"
+  printf '%s\n' "$VIVANT" | tr ' ' '\n' > "$1/packages.x86_64"
+  printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' '[core]' "Server = $MIROIR" '[extra]' "Server = $MIROIR" > "$1/pacman.conf"
+  printf 'timeout 2\ndefault 01-coquille.conf\n' > "$1/efiboot/loader/loader.conf"
+  printf '%s\n' 'title   coquille' 'linux   /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux' 'initrd  /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img' \
+    'options archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% copytoram=n nomodeset systemd.firstboot=off quiet loglevel=3' > "$1/efiboot/loader/entries/01-coquille.conf"
+  echo 'HOOKS=(base udev modconf archiso block filesystems)' > "$r/etc/mkinitcpio.conf.d/archiso.conf"
+  echo 'root::14871::::::' > "$r/etc/shadow"; echo coquille > "$r/etc/hostname"; echo 'LANG=C.UTF-8' > "$r/etc/locale.conf"
+  # The mirrors of the INSTALLED system (pacstrap copies this file); the live itself only knows the key.
+  echo "Server = $MIROIR" > "$r/etc/pacman.d/mirrorlist"
+  conf_cle /run/archiso/bootmnt/paquets /run/archiso/bootmnt/depot > "$r/etc/pacman.conf"
+  ln -s /run/archiso/bootmnt/depot "$r$DEPOT_LOCAL"
+  # The one screen: root's console starts the assistant; it ends ⇒ the console restarts it. tty2 stays a plain console.
+  printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/usr/bin/agetty --skip-login --nonewline --noissue --autologin root --noclear %I $TERM' > "$r/etc/systemd/system/getty@tty1.service.d/assistant.conf"
+  echo '[ "$(tty)" = /dev/tty1 ] && exec sh /root/coquille-os/outils/cle-usb/assistant.sh' > "$r/root/.bash_profile"
+  : > "$r/root/.hushlogin"
+  arbre_public "$r/root/coquille-os"
+  # Microsoft's shim: outils/poser-shim.sh takes its pinned package from there instead of the network, and checks it.
+  u=$(sed -n 's/^url=//p' "$ici/poser-shim.sh"); s=$(sed -n 's/^sha=//p' "$ici/poser-shim.sh"); f=/var/cache/shim/$(basename "$u")
+  mkdir -p /var/cache/shim; [ -f "$f" ] || curl -sfL -o "$f" "$u" || refus "shim download impossible ($u)"
+  echo "$s  $f" | sha256sum -c - >/dev/null 2>&1 || refus "unexpected shim sha256 ($f)"
+  install -m 644 "$f" "$r/var/cache/shim/"
+}
+faire() {   # faire <output folder>
+  sortie=$1; w=/dev/shm/coquille-cle; paquets=$sortie/paquets
+  # Every mount of an interrupted run let go BEFORE anything is erased (its packages are hard links, its /proc is ours).
+  liberer() { findmnt -rno TARGET | grep "^$w/" | sort -r | while read -r p; do umount "$p"; done; ! findmnt -rno TARGET | grep -q "^$w/" || refus "a mount is still held under $w"; rm -rf "$w"; }
+  liberer; trap 's=$?; set +e; liberer; exit $s' EXIT
+  mkdir -p "$w" "$sortie"
+  echo "1/4 packages"; depot_frais "$w/depot"; paquets_figes "$w" "$paquets" "$w/depot"; prouver_ferme "$w" "$paquets" "$w/depot"
+  echo "2/4 live system"; profil "$w/profil"
+  # Beside the live's compressed image, never inside it: read straight from the key, packed once by Arch already.
+  mkdir -p "$w/travail/iso/paquets" "$w/travail/iso/depot" "$w/iso"
+  mount --bind "$paquets" "$w/travail/iso/paquets"; mount --bind "$w/depot" "$w/travail/iso/depot"
+  echo "3/4 image"; mkarchiso -w "$w/travail" -o "$sortie/neuve" "$w/profil" > "$sortie/mkarchiso.log" 2>&1 || refus "mkarchiso: $(tail -n 3 "$sortie/mkarchiso.log" | tr '\n' ' ')"
+  echo "4/4 written"; mv -f "$sortie"/neuve/*.iso "$sortie/coquille.iso"; rmdir "$sortie/neuve"
+  (cd "$sortie" && sha256sum coquille.iso > coquille.iso.sha256)
+  install -m 644 "$ici/cle-usb/guide.txt" "$ici/cle-usb/guide.fr.txt" "$sortie/"   # handed out with the image
+  echo "KEY READY: $sortie/coquille.iso ($(du -m "$sortie/coquille.iso" | cut -f1) MiB, commit $(git -c safe.directory='*' -C "$depot" rev-parse --short HEAD))"
+}
+[ "$(id -u)" -eq 0 ] || refus "to be run as root"
+# The job writes its own log: no redirection nor quoting crosses the door (WSL evaluates its command a second time).
+if [ "${1:-}" = --faire ]; then faire "$2" > "$2/fabrique.log" 2>&1; exit 0; fi
+sortie=${1:-/var/lib/coquille-cle}
+for p in mkarchiso mkfs.erofs xorriso mcopy pacman curl; do command -v "$p" >/dev/null || refus "$p missing on the PC that makes the key (pacman -S archiso)"; done
+[ -z "$(git -c safe.directory='*' -C "$depot" status --porcelain 2>/dev/null | head -n 1)" ] || [ "$ATELIER" = wsl ] || refus "uncommitted changes: the key carries HEAD"
+mkdir -p "$sortie"; journal=$sortie/fabrique.log; : > "$journal"
+# The package follows the code first (built, signed, published by the real installation's own tool), outside the door's job.
+sh "$ici/paquet-frais.sh" || refus "the coquille package could not be refreshed"
+lancer_par_porte coquille-cle "install key" 4500 "$(nproc)" sh "$ici/cle-usb.sh" --faire "$sortie"
+p=$(systemctl show -p MainPID --value coquille-cle.service); [ "$p" = 0 ] || tail --pid="$p" -f /dev/null
+cat "$journal"; grep -q '^KEY READY: ' "$journal"

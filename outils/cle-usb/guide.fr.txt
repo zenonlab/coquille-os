@@ -1,0 +1,28 @@
+INSTALLER COQUILLE DEPUIS UNE CLÉ USB
+
+Il faut : un PC de moins de dix ans (UEFI), une clé USB de 8 Go ou plus, 100 Go de place libre sur le disque.
+L'installation n'a pas besoin d'Internet ; elle garde Windows et vos fichiers.
+
+1. FAIRE DE LA PLACE (seulement si le PC a Windows)
+   Touche Windows + X, « Gestion des disques ». Clic droit sur la grande partition de Windows (C:),
+   « Réduire le volume », tapez 102400 ou plus (100 Go), « Réduire ». Laissez la nouvelle zone noire telle
+   quelle : ne la formatez pas. Si le disque est chiffré par BitLocker, enregistrez d'abord sa clé de
+   récupération (Windows peut la demander une fois).
+
+2. ÉCRIRE LA CLÉ
+   Tout ce qui est sur la clé est effacé. Sous Windows, ouvrez Rufus (rufus.ie), choisissez la clé, choisissez
+   coquille.iso, « Démarrer », puis « Image DD » quand il le demande. Sous Linux ou macOS, balenaEtcher fait pareil.
+
+3. DÉMARRER LE PC SUR LA CLÉ
+   Dans Windows, gardez Maj enfoncée en cliquant sur « Redémarrer », puis « Utiliser un périphérique », et
+   choisissez la clé USB. Si un message rouge ou bleu dit que la clé n'est pas sûre, coupez « Secure Boot » dans
+   les réglages du PC (Dépannage, Options avancées, Changer les paramètres du microprogramme UEFI), puis
+   redémarrez sur la clé.
+
+4. RÉPONDRE À SIX QUESTIONS
+   Langue, clavier, fuseau horaire, votre nom et mot de passe, le disque, puis « Installer ».
+   Rien n'est écrit sur le disque avant « Installer ». Échap revient à la question d'avant.
+
+5. REDÉMARRER
+   Retirez la clé quand le PC redémarre. Windows reste là : au démarrage dans le menu du PC, ou depuis le
+   bureau, bouton d'alimentation, « Redémarrer sur Windows ».

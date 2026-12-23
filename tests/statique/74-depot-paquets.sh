@@ -65,7 +65,8 @@ perime_juge() {
 }
 # FRESHNESS WHERE THE PACKAGE'S CODE RUNS (17/12/2026, pass 1797523600: the bench VM refused a stale package it may never
 # build, bureau red on every change to a shipped file): the bench asks `verifier signatures`; every real installation
-# the plain `verifier`; depot-paquets.sh skips the freshness for `signatures` ONLY.
+# the plain `verifier` (from the install USB key, where neither history nor network exists, it was judged when the key was
+# MADE: `${cle:+signatures}` alone); depot-paquets.sh skips the freshness for `signatures` ONLY.
 fraicheur() {   # fraicheur <depot-paquets.sh> <vm_copier_theme.sh> <installation scripts…>
   sans_comm "$1" | grep -qF 'if [ "${2:-}" != signatures ] && git' || echo "depot-paquets.sh: freshness not tied to the plain verifier"
   sans_comm "$2" | grep -qF 'depot-paquets.sh" verifier signatures)' || echo "vm_copier_theme.sh: the bench refuses a stale package it may never build"
@@ -88,7 +89,7 @@ sed 's|DEPOT_PAQUETS=/mnt/d/|DEPOT_PAQUETS=/mnt/r/|' "$L" > "$t"; [ -n "$(juger 
 sed 's/pacman -S --needed --noconfirm $orphelins coquille/pacman -U --noconfirm $orphelins "$pkg"/' "$V" > "$t"; [ -n "$(juger "$I" "$D" "$P" "$L" "$S" "$t")" ] || a="$a [VM through -U]"
 sed 's/diff --name-only "$c" HEAD -- "$4"/diff --name-only HEAD HEAD -- "$4"/' "$D" > "$t"; [ -n "$(perime_juge "$t")" ] || a="$a [stale package]"
 sed 's/verifier signatures)/verifier)/' "$C" > "$t"; [ -n "$(fraicheur "$D" "$t" "$E1" "$E2" "$E3")" ] || a="$a [bench refuses stale]"
-sed 's/depot-paquets.sh" verifier)/depot-paquets.sh" verifier signatures)/' "$E1" > "$t"; [ -n "$(fraicheur "$D" "$C" "$t" "$E2" "$E3")" ] || a="$a [installation skips freshness]"
+sed 's/verifier ${cle:+signatures})/verifier signatures)/' "$E1" > "$t"; [ -n "$(fraicheur "$D" "$C" "$t" "$E2" "$E3")" ] || a="$a [installation skips freshness]"
 rm -f "$t"
 [ -z "$d" ] && ok "package repository: signed, checked, served locally (copy read by pacman, D: read-only)" || ko "package repository: $d"
 [ -z "$a" ] && ok "signed repository guard seen red on its thirteen sabotages" || ko "signed repository guard BLIND:$a"

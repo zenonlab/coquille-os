@@ -42,6 +42,8 @@ pub const BACKGROUND_KEPT: &str = ".config/hypr/fond.png";
 /// `lock_screen_reads_what_fond_sh_writes`).
 pub const LOCK_BACKGROUND: &str = ".config/hypr/fond-verrou.png";
 pub const NAME_ORIGIN: &str = "fond-origine.png";
+/// The wallpaper a new PC starts with, placed by poser-bureau.sh beside `BACKGROUND_KEPT` (test `the_shipped_one_can_be_chosen_again`).
+pub const SHIPPED: &str = ".config/hypr/fond-livre.jpg";
 /// Script that SETS the wallpaper (still or animated), copied next to hyprland.lua.
 pub const SCRIPT: &str = ".config/hypr/fond.sh";
 
@@ -55,6 +57,11 @@ pub fn folder_in(pictures: Option<PathBuf>, home: &Path, sub: &str) -> PathBuf {
 /// The wallpapers folder of this session (door `crate::xdg`, same fallback as captures: `files::folder`).
 pub fn folder(home: &Path) -> PathBuf {
     folder_in(crate::xdg::user_dir(crate::xdg::UserDir::Pictures), home, trc!("folder", "Wallpapers"))
+}
+
+/// Every wallpaper the user can pick: his folder, then the one the system came with (never lost once he chose another).
+pub fn choices(folder: &Path, home: &Path) -> Vec<PathBuf> {
+    list(folder).into_iter().chain(Some(home.join(SHIPPED)).filter(|p| p.is_file())).collect()
 }
 
 /// The folder as SHOWN in Settings: under $HOME ⇒ `~/…` (the help text names it), elsewhere the whole path. PURE.
@@ -363,6 +370,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn the_shipped_one_can_be_chosen_again() {
+        let home = folder_trial("shipped");
+        let folder = home.join("fonds");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("a.png"), b"x").unwrap();
+        assert_eq!(choices(&folder, &home), [folder.join("a.png")], "absent: never a dead choice");
+        let shipped = home.join(SHIPPED);
+        std::fs::create_dir_all(shipped.parent().unwrap()).unwrap();
+        std::fs::write(&shipped, b"x").unwrap();
+        assert_eq!(choices(&folder, &home), [folder.join("a.png"), shipped.clone()]);
+        assert_eq!(shipped.parent(), home.join(BACKGROUND_KEPT).parent());
+        let placed = include_str!("../../../poser-bureau.sh");
+        assert!(placed.contains(&format!("ln -sfn $H/{} $H/fond.png", SHIPPED.rsplit('/').next().unwrap())));
+        std::fs::remove_dir_all(&home).ok();
     }
 
     #[test]

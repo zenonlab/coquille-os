@@ -3,6 +3,10 @@
 # Arch, disk exposed by `wsl --mount --bare` (real machine) or by an image file on a loop (VM trial).
 # Usage: [LANGUE=<locale, default en_US.UTF-8>] [FUSEAU=<Europe/Paris, default Etc/UTC>] [CLAVIER=<word of clavier-xkb.sh, default us///us>]
 #        CONFIRMER=<disk model> MOTDEPASSE=<password> sh outils/installer.sh <disk> <user> [--essai]
+#        sh outils/installer.sh --paquets   the packages it installs, one line (read by outils/cle-usb.sh: ONE list)
+#   CLE_USB=1: started from the install USB key (outils/cle-usb/assistant.sh), WITHOUT Windows nor network: every package
+#              comes from the key (the live's pacman.conf), the free space may lie BETWEEN two partitions (a laptop's
+#              recovery partition closes its only disk), a brand-new disk is accepted, Linux becomes the default start.
 #   --essai: packages reduced to the system and the nets (proof of the nets in the VM, without writing 10 GB); no Windows.
 # What the installation places (and nothing else):
 #   - 2 NEW partitions in the final free space: Linux ESP (1 GiB, FAT32) + btrfs root (the rest);
@@ -17,8 +21,12 @@
 #    yes, typed); final free space ≥ 100 GiB; no Linux partition already there (never two installations);
 #    existing partitions listed and NEVER modified (checked before/after: same starts, same ends).
 set -eu
-disque=${1:?"disque (ex. /dev/sdd)"}; utilisateur=${2:?"utilisateur (ex. alice)"}; essai=""; [ "${3:-}" = "--essai" ] && essai=1
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
+systeme="base linux linux-lts linux-firmware btrfs-progs grub grub-btrfs efibootmgr inotify-tools snapper snap-pac sbctl greetd greetd-tuigreet networkmanager sudo git pacman-contrib gnupg"
+bureau_complet() { echo "plasma-desktop $(grep -vE '^\s*(#|$|-)' "$depot/paquets.txt" | tr '\n' ' ')"; }
+[ "${1:-}" = --paquets ] && { echo "$systeme $(bureau_complet)"; exit 0; }
+disque=${1:?"disque (ex. /dev/sdd)"}; utilisateur=${2:?"utilisateur (ex. alice)"}; essai=""; [ "${3:-}" = "--essai" ] && essai=1
+cle=${CLE_USB:-}
 refus() { echo "REFUSED: $*"; exit 2; }
 . "$depot/coquille/outils/lieux.sh"   # MONTAGE_PAQUETS, DEPOT_LOCAL (coquille repository seen from the installed system)
 [ "$(id -u)" -eq 0 ] || refus "to be run as root"
@@ -33,7 +41,7 @@ modele=$(lsblk -dno MODEL "$disque" | sed 's/ *$//')
 if [ -z "$modele" ]; then [ -n "$essai" ] || refus "$disque has no readable model: confirmation impossible"; modele=essai; fi
 [ "${CONFIRMER:-}" = "$modele" ] || refus "CONFIRMER must be the exact model of the disk: « $modele » (the operator's yes)"
 # Partition (GPT GUID) of the Windows disk that holds the coquille's signed repository (D:): read by installer-linux.ps1.
-[ -n "$essai" ] || printf '%s' "${DEPOT_PARTUUID:-}" | grep -qiE '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' \
+[ -n "$essai$cle" ] || printf '%s' "${DEPOT_PARTUUID:-}" | grep -qiE '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' \
   || refus "DEPOT_PARTUUID missing or unreadable (« ${DEPOT_PARTUUID:-} »): GPT GUID of the partition of the coquille repository"
 [ -n "${MOTDEPASSE:-}" ] || refus "MOTDEPASSE missing (password of $utilisateur, for sudo and locking)"
 # System language (LANG of /etc/locale.conf, read by the session and the shell's i18n). English unless the launcher
@@ -48,24 +56,36 @@ printf '%s' "$fuseau" | grep -qE '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' 
 printf '%s' "$clavier" | grep -qE '^[a-z,]+/[A-Za-z0-9_,-]*/[a-z_:,]*/[A-Za-z0-9_.-]+$' || refus "CLAVIER « $clavier »: expected layout/variant/options/console (outils/clavier-xkb.sh)"
 printf '%s' "$utilisateur" | grep -qE '^[a-z_][a-z0-9_-]{0,31}$' || refus "user « $utilisateur »: small letters, digits, _ and - only, a letter first"
 [ "$(id -u "$utilisateur" 2>/dev/null || echo 1000)" -ge 1000 ] || refus "user « $utilisateur » is a system account: choose another name (-Utilisateur)"
+# 🛑 Asked of the disk BEFORE sgdisk: in front of an old MBR table `sgdisk -p` answers 0 (converted in memory) and only its
+#    write refuses, without a word the owner can read; a file system without any table would be written over.
+table=$(blkid -p -s PTTYPE -o value "$disque" 2>/dev/null || true)
+case $table in
+  gpt) ;;
+  '') [ -n "$cle" ] && [ -z "$(blkid -p -s TYPE -o value "$disque" 2>/dev/null || true)" ] || refus "$disque has no GPT table" ;;
+  *) refus "$disque has a « $table » partition table, not GPT: nothing touched" ;;
+esac
 sgdisk -p "$disque" >/dev/null 2>&1 || refus "$disque has no readable GPT table"
 sh "$ici/disque-gpt.sh" partitions "$disque" | cut -f2 | grep -qxE 'Arch|Linux ESP' && refus "a Linux installation already exists on $disque"
 avant=$(sgdisk -p "$disque" | awk '/^ +[0-9]+ /{print $1, $2, $3}')
-debut=$(sgdisk -F "$disque"); fin=$(sgdisk -E "$disque")
+# Last line only: in front of a brand-new disk sgdisk first says that it creates a table (in memory).
+debut=$(sgdisk -F "$disque" | tail -n 1); fin=$(sgdisk -E "$disque" | tail -n 1)
 taille_s=$(blockdev --getss "$disque")
 libre_gio=$(( (fin - debut + 1) * taille_s / 1073741824 ))
 [ "$libre_gio" -ge 100 ] || refus "espace libre final $libre_gio Gio < 100 Gio"
-# The largest free block MUST be after all the existing partitions (never a hole in the middle).
-echo "$avant" | awk -v d="$debut" '$3 >= d {exit 1}' || refus "the free block is not at the end of the disk"
+# The largest free block MUST be after all the existing partitions (never a hole in the middle), except from the key: a
+# laptop's only disk ends with its recovery partition, the space freed in Windows lies before it.
+[ -n "$cle" ] || echo "$avant" | awk -v d="$debut" '$3 >= d {exit 1}' || refus "the free block is not at the end of the disk"
 echo "Disk $disque « $modele »: partitions kept intact:"; echo "$avant" | sed 's/^/  no./'
-echo "Installation in the final free space: $libre_gio GiB (sectors $debut to $fin)."
+echo "Installation in the free space: $libre_gio GiB (sectors $debut to $fin)."
 
 echo "1/8 partitions neuves (ESP Linux 1 Gio + racine btrfs)"
-sgdisk -n "0:$debut:+1G" -t 0:ef00 -c "0:Linux ESP" "$disque" >/dev/null
-sgdisk -n "0:0:$fin" -t 0:8304 -c 0:Arch "$disque" >/dev/null
+# Both ends WRITTEN: a start left to sgdisk (0) is that of the largest block LEFT, another one than ours between partitions.
+gio_s=$((1073741824 / taille_s))
+sgdisk -n "0:$debut:$((debut + gio_s - 1))" -t 0:ef00 -c "0:Linux ESP" "$disque" >/dev/null
+sgdisk -n "0:$((debut + gio_s)):$fin" -t 0:8304 -c 0:Arch "$disque" >/dev/null
 partprobe "$disque" 2>/dev/null || true; udevadm settle 2>/dev/null || true
 apres=$(sgdisk -p "$disque" | awk '/^ +[0-9]+ /{print $1, $2, $3}')
-echo "$avant" | while read -r l; do echo "$apres" | grep -qxF "$l" || { echo "REFUSED: existing partition modified ($l)"; exit 3; }; done
+[ -z "$avant" ] || echo "$avant" | while read -r l; do echo "$apres" | grep -qxF "$l" || { echo "REFUSED: existing partition modified ($l)"; exit 3; }; done
 parts=$(sh "$ici/disque-gpt.sh" partitions "$disque")
 esp=$(printf '%s\n' "$parts" | awk -F'\t' '$2=="Linux ESP"{print $1}')
 racine=$(printf '%s\n' "$parts" | awk -F'\t' '$2=="Arch"{print $1}')
@@ -108,9 +128,8 @@ mount -o "$o,subvol=@pkg" "$racine" "$m/var/cache/pacman/pkg"
 mount "$esp" "$m/efi"
 
 echo "3/8 packages (system + nets$([ -n "$essai" ] || echo ' + desktop from paquets.txt'))"
-systeme="base linux linux-lts linux-firmware btrfs-progs grub grub-btrfs efibootmgr inotify-tools snapper snap-pac sbctl greetd greetd-tuigreet networkmanager sudo git pacman-contrib gnupg"
 # Trial: the two sessions only (Hyprland + fallback Plasma), to prove the session choice without writing 10 GB.
-bureau="plasma-desktop hyprland"; [ -n "$essai" ] || bureau="plasma-desktop $(grep -vE '^\s*(#|$|-)' "$depot/paquets.txt" | tr '\n' ' ')"
+bureau="plasma-desktop hyprland"; [ -n "$essai" ] || bureau=$(bureau_complet)
 # shellcheck disable=SC2086
 # 🛑 pacman hooks = those of the TARGET, never those of the host: pacman reads HookDir (/etc/pacman.d/hooks) on the HOST
 #    and runs in the target. Measured on 02/12 (the target's pacman journal): verrou-cargo.hook of WSL's Arch started
@@ -121,6 +140,8 @@ sed '/^#\?HookDir/d' /etc/pacman.conf | awk -v h="$m/etc/pacman.d/hooks/" '{prin
 pacstrap -C "$conf_pacman" -K -c "$m" $systeme $bureau >/dev/null
 # Graphics drivers the TARGET's kernel calls for, card by card (CARTES_MODALIAS = modaliases read on Windows by
 # installer-linux.ps1; empty = none known: in-kernel drivers only). Doc coquille-pilotes-graphiques.md, guard 151.
+# From the key: no network, the drivers come from the same packages as the system (CONF_PACMAN).
+[ -z "$cle" ] || export CONF_PACMAN="$conf_pacman"
 # shellcheck disable=SC2086
 sh "$ici/pilotes-graphiques.sh" "$m" ${CARTES_MODALIAS:-}
 genfstab -U "$m" >> "$m/etc/fstab"
@@ -130,11 +151,14 @@ sans_uuid=$(grep -vE '^[[:space:]]*(#|$|UUID=)' "$m/etc/fstab" || true)
 doublons=$(awk '!/^[[:space:]]*#/ && NF {print $2}' "$m/etc/fstab" | sort | uniq -d)
 [ -z "$doublons" ] || refus "fstab with a duplicate mount point: $doublons"
 
-echo "4/8 system settings ($langue, $fuseau, keyboard ${clavier%%/*}, clock shared with Windows)"
+echo "4/8 system settings ($langue, $fuseau, keyboard ${clavier%%/*})"
 [ -f "$m/usr/share/zoneinfo/$fuseau" ] || refus "FUSEAU « $fuseau » unknown to the installed system (tzdata)"
 ln -sf "/usr/share/zoneinfo/$fuseau" "$m/etc/localtime"
-# ⚠️ Dual boot: Windows keeps the hardware clock in LOCAL time; without LOCAL here, the time jumps at each switch.
-printf '0.0 0 0.0\n0\nLOCAL\n' > "$m/etc/adjtime"
+# ⚠️ Dual boot: Windows keeps the hardware clock in LOCAL time; without LOCAL here, the time jumps at each switch. From the
+# key, a PC without any Windows partition keeps UTC (local time there = one wrong hour twice a year, hwclock(8)).
+horloge=LOCAL
+[ -z "$cle" ] || sh "$ici/disque-gpt.sh" partitions | cut -f3 | grep -qxE 'ntfs|BitLocker' || horloge=UTC
+printf '0.0 0 0.0\n0\n%s\n' "$horloge" > "$m/etc/adjtime"
 sed -i "s/^#$langue UTF-8/$langue UTF-8/" "$m/etc/locale.gen"
 grep -qx "$langue UTF-8 *" "$m/etc/locale.gen" || refus "LANGUE « $langue » missing from locale.gen (glibc does not know it)"
 echo "LANG=$langue" > "$m/etc/locale.conf"
@@ -167,7 +191,8 @@ sed -i -e 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/' -e 's/^NUMBER_LIMIT=.*/N
 # 🛑 From the SIGNED REPOSITORY (outils/depot-paquets.sh), never a .pkg file placed by -U: SigLevel = Required, the project's
 #    key is added to the TARGET's keyring (pacman reads the signatures there) and signed locally. Guard 74.
 if [ -z "$essai" ]; then
-  v=$(sh "$ici/depot-paquets.sh" verifier) || refus "coquille repository: $(echo "$v" | tail -1)"
+  # On the key the freshness was judged when it was MADE (outils/cle-usb.sh); here there is neither history nor network.
+  v=$(sh "$ici/depot-paquets.sh" verifier ${cle:+signatures}) || refus "coquille repository: $(echo "$v" | tail -1)"
   d_paquets=$(echo "$v" | tail -1)
   fpr=$(gpg --show-keys --with-colons "$ici/coquille-depot.asc" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')
   pacman-key --gpgdir "$m/etc/pacman.d/gnupg" --add "$ici/coquille-depot.asc" >/dev/null 2>&1 || refus "repository key refused"
@@ -189,7 +214,7 @@ if [ -z "$essai" ]; then
   sh "$depot/coquille/depot-local.sh" "$d_paquets" "$m$DEPOT_LOCAL" >/dev/null
   sh "$ici/depot-paquets.sh" conf >> "$m/etc/pacman.conf"
   mkdir -p "$m$MONTAGE_PAQUETS"
-  printf 'PARTUUID=%s %s ntfs3 ro,nofail,noauto,x-systemd.automount,x-systemd.device-timeout=5s 0 0\n' \
+  [ -n "$cle" ] || printf 'PARTUUID=%s %s ntfs3 ro,nofail,noauto,x-systemd.automount,x-systemd.device-timeout=5s 0 0\n' \
     "$DEPOT_PARTUUID" "$MONTAGE_PAQUETS" >> "$m/etc/fstab"
 fi
 rm -f "$conf_pacman"
@@ -296,5 +321,12 @@ if [ -z "$essai" ]; then
   arch-chroot "$m" sh /usr/lib/zenonlab/outils/poser-forge.sh
   # poser-bureau.sh and repliquer.sh run at the first startup (session bus, network, user systemd).
 fi
+# From the key, Linux becomes the default start, through THE one writer of the PC's boot order (Settings > Power uses it
+# too: Windows stays in the list). Refused by the firmware = said, the disk is then chosen in the PC's own menu.
+suite="choose the disk « $modele » in the PC's boot menu"
+if [ -n "$cle" ]; then
+  if arch-chroot "$m" sh /usr/lib/coquille/demarrage.sh defaut linux; then suite="Linux starts by itself"
+  else echo "NOTE: the PC refused the new boot entry"; fi
+fi
 sync; umount -R "$m"
-echo "INSTALLED: restart, choose the disk « $modele » in the PC's boot menu."
+echo "INSTALLED: restart, $suite."

@@ -1,0 +1,26 @@
+INSTALL COQUILLE FROM A USB KEY
+
+You need: a PC of the last ten years (UEFI), a USB key of 8 GB or more, 100 GB of free room on the disk.
+The installation needs no Internet connection and keeps Windows and your files.
+
+1. MAKE ROOM (only if Windows is on the PC)
+   Windows key + X, « Disk Management ». Right click on the big Windows partition (C:), « Shrink Volume »,
+   type 102400 or more (100 GB), « Shrink ». Leave the new black area as it is: do not format it.
+   If the drive is encrypted by BitLocker, print or save its recovery key first (Windows may ask for it once).
+
+2. WRITE THE KEY
+   Everything on the key is erased. Under Windows, open Rufus (rufus.ie), choose the key, choose coquille.iso,
+   « Start », then « DD Image » when it asks. Under Linux or macOS, balenaEtcher does the same.
+
+3. START THE PC ON THE KEY
+   In Windows, hold Shift while you click « Restart », then « Use a device », and choose the USB key.
+   If a red or blue message says that the key is not trusted, turn « Secure Boot » off in the PC's settings
+   (Troubleshoot, Advanced options, UEFI Firmware Settings), then start on the key again.
+
+4. ANSWER SIX QUESTIONS
+   Language, keyboard, time zone, your name and password, the disk, then « Install ».
+   Nothing is written on the disk before « Install ». Escape goes back to the question before.
+
+5. RESTART
+   Remove the key when the PC restarts. Windows stays available: at startup in the PC's own menu, or from the
+   desktop, power button, « Restart on Windows ».

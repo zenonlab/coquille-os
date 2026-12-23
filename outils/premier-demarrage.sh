@@ -37,8 +37,13 @@ echo "Secure Boot: our keys + Microsoft's (Windows and graphics cards stay valid
 # risk (Option ROM) and says « could brick devices ». Outside Setup Mode: nothing is forced, the steps to follow are shown.
 # Default way since 02/12 (operator: never the BIOS): shim signed by Microsoft, our key enrolled by MokManager at the
 # 1st startup (outils/poser-shim.sh) ⇒ outside Setup Mode there is NOTHING to do, and nothing sends back to the BIOS.
-if sbctl status 2>/dev/null | grep -i 'setup mode' | grep -qi enabled; then sudo sbctl enroll-keys -m
-elif ls /sys/firmware/efi/efivars/ 2>/dev/null | grep -q '^MokListRT-'; then echo "  Secure Boot on through shim: key enrolled, nothing to do"
+# Secure Boot OFF (a PC installed from the USB key starts that way): nothing is checked, so nothing to enrol. The
+# firmware's own variable says it: 4 bytes of attributes, then 1 = on, 0 = off (UEFI specification, section 3.3).
+efivars=${EFIVARS:-/sys/firmware/efi/efivars}
+if [ "$(od -An -tu1 -j4 -N1 "$efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c" 2>/dev/null | tr -d ' ')" = 0 ] \
+  && ! sbctl status 2>/dev/null | grep -i 'setup mode' | grep -qi enabled; then echo "  Secure Boot is off on this PC: nothing to do"
+elif sbctl status 2>/dev/null | grep -i 'setup mode' | grep -qi enabled; then sudo sbctl enroll-keys -m
+elif ls "$efivars/" 2>/dev/null | grep -q '^MokListRT-'; then echo "  Secure Boot on through shim: key enrolled, nothing to do"
 else echo "  Secure Boot: Linux's key not enrolled yet. At the next Linux startup, the blue MokManager screen offers it (guide on the Windows Desktop)"; fi
 
 echo "3/3 done: this step will not run again"

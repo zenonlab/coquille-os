@@ -298,6 +298,17 @@ alleger_memoire_hote() {
   awk '/^MemTotal:/ { t = $2 } /^(Buffers|Cached):/ { c += $2 } /^Shmem:/ { s = $2 } END { exit !((c - s) * 16 > t) }' "${MEMINFO:-/proc/meminfo}" || return 0
   rendre_memoire_hote
 }
+# place_hote <MB>: under WSL, room made INSIDE this Linux before a heavy start. Windows' door adds up Windows' memory;
+# WSL has its own limit (.wslconfig `memory`), which no door reads: 23/12/2026, the install key's trial (8,600 MB) was
+# let in while this Linux had 5,158 MB left, 3,904 of them held by an idle build zone: the kernel would have killed
+# QEMU halfway. The zone is given back by its own command (chantier.sh rendre: refused while a build holds it, hot
+# copy kept on D:), only when the job does not fit. Native: nothing, the door reads this very memory and asks the lease.
+place_hote() {
+  [ "$ATELIER" = wsl ] || return 0
+  awk -v m="$1" '/^MemAvailable:/ { exit !($2 / 1024 < m) }' "${MEMINFO:-/proc/meminfo}" || return 0
+  [ -f "$ARBRE_COMPILE/coquille/outils/chantier.sh" ] || return 0
+  env "BIBLIOTHEQUES=${BIBLIOTHEQUES:-$BIBLIOTHEQUES_MACHINE}" sh "$ARBRE_COMPILE/coquille/outils/chantier.sh" rendre
+}
 lancer_par_porte() {
   _lpp_unite=$1 _lpp_nom=$2 _lpp_max=$3 _lpp_coeurs=$4 _lpp_rang=${PORTE_RANG:-0}; shift 4
   case $_lpp_coeurs in ''|*[!0-9]*|0) echo "ROUGE: $_lpp_nom: no core count for the door (« $_lpp_coeurs »): not started"; return 1;; esac
@@ -307,6 +318,7 @@ lancer_par_porte() {
   _lpp_porte=$(porte_memoire)
   [ -n "$_lpp_porte" ] && [ -x "$_lpp_porte" ] || { echo "ROUGE: memory door (admit) missing at ${_lpp_porte:-?}: $_lpp_nom not started"; return 1; }
   alleger_memoire_hote 2>/dev/null || true
+  place_hote "$_lpp_max" || true
   systemctl reset-failed "$_lpp_unite.service" 2>/dev/null || true
   # shellcheck disable=SC2046 # hote_linux and unite_porte are word lists on purpose (empty under native Linux)
   # PORTE_RAPPORT=<file>: admit writes its door waits there (porte_ms reads them); without one, the report of the bench

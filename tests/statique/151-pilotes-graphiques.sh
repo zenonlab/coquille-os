@@ -9,7 +9,7 @@
 # - an installer chain that no longer carries the cards (ps1 ⇒ installer-trouver.sh ⇒ installer.sh ⇒ the script);
 # - a Windows id converted to anything but the kernel's modalias form (pci-sysfs.c), run in Windows' PowerShell.
 # couvre: outils/pilotes-graphiques.sh outils/pilotes-graphiques.txt outils/cartes-modalias.ps1 outils/installer.sh outils/installer-trouver.sh outils/installer-linux.ps1
-# sabotage: profile file not laid ; second answer skipped ; removal despite another card ; lts kernel asked ; installer without the call ; subsystem ids swapped
+# sabotage: network used from the install key ; profile file not laid ; second answer skipped ; removal despite another card ; lts kernel asked ; installer without the call ; subsystem ids swapped
 . "$(dirname "$0")/commun.sh"
 . "$racine/coquille/outils/lieux.sh"
 km=$(memo_cle "$racine/outils/pilotes-graphiques.sh" "$racine/outils/pilotes-graphiques.txt" "$racine/outils/cartes-modalias.ps1" \
@@ -34,7 +34,8 @@ cat > "$d/chroot" <<EOF
 echo "\$*" >> "$d/journal"
 case "\$3" in -S) touch "$d/installe" ;; -Rns) rm -f "$d/installe" ;; esac
 EOF
-chmod +x "$d/modprobe" "$d/chroot"
+printf '#!/bin/sh\necho "$*" > "%s/cle"; touch "%s/installe"\n' "$d" "$d" > "$d/pacstrap"
+chmod +x "$d/modprobe" "$d/chroot" "$d/pacstrap"
 cp "$racine/outils/pilotes-graphiques.txt" "$racine/outils/profil-compositeur-tas-video.json" "$d/"
 profil="$d/r/etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json"
 juger() {   # juger <script> : faults of the 4 cases, one per line
@@ -43,6 +44,9 @@ juger() {   # juger <script> : faults of the 4 cases, one per line
   essai neuve
   { [ -e "$d/installe" ] && echo "$o" | grep -q "nvidia installed"; } || echo "modern card: driver not kept ($o)"
   [ "$({ sha256sum < "$profil"; } 2>/dev/null)" = "$(sha256sum < "$d/profil-compositeur-tas-video.json")" ] || echo "modern card kept: the compositor profile of the table not laid ($o)"
+  # From the install key (CONF_PACMAN): pacstrap with that config, the target's own pacman never asked to download.
+  rm -f "$d/cle"; export CONF_PACMAN=/key.conf PACSTRAP="$d/pacstrap"; essai neuve; unset CONF_PACMAN PACSTRAP
+  { [ "$(cut -d' ' -f1-4 "$d/cle" 2>/dev/null)" = "-C /key.conf -c $d/r" ] && [ ! -e "$d/journal" ]; } || echo "from the key: the driver is not taken from its packages ($o)"
   essai vieille
   [ -e "$d/installe" ] && echo "old card: packages KEPT although the new module refuses it (black screen)"
   [ -e "$profil" ] && echo "old card: the profile of a module it refuses laid"
@@ -65,6 +69,8 @@ sed 's/^         \*" $apres "\*) echo "graphics $carte: WITHOUT DRIVER/         
 [ -n "$(juger "$s")" ] && ok "seen red: packages removed although another card uses them" || ko "guard BLIND: removal despite another card"
 sed 's/= linux \]/= linux-lts ]/' "$racine/outils/pilotes-graphiques.sh" > "$s"
 [ -n "$(juger "$s")" ] && ok "seen red: the linux-lts kernel asked" || ko "guard BLIND: lts kernel asked"
+sed 's/if \[ -n "${CONF_PACMAN:-}" \]/if false/' "$racine/outils/pilotes-graphiques.sh" > "$s"
+[ -n "$(juger "$s")" ] && ok "seen red: network used from the install key" || ko "guard BLIND: network used from the install key"
 # The chain carries the cards.
 chaine() {   # chaine <installer.sh> <installer-trouver.sh> <installer-linux.ps1>
   appelle "$1" 'pilotes-graphiques[.]sh.*CARTES_MODALIAS' || echo "installer.sh does not call pilotes-graphiques.sh"

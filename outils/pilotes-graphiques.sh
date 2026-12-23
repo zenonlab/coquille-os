@@ -7,7 +7,8 @@
 # 🛑 NEVER keep the packages without that second answer: nvidia-utils blacklists the in-kernel module, a card the new
 #    module refuses would then have NO driver (black screen at the 1st boot, nothing on screen to repair it).
 # 🛑 NEVER name a maker, a model or a module here: the table is the data (guard 150 judges this file).
-# Test seams (guard 151 only): MODPROBE and CHROOT replace modprobe and arch-chroot.
+# CONF_PACMAN (from the install USB key, installer.sh): packages taken by pacstrap with that config, never the network.
+# Test seams (guard 151 only): MODPROBE, CHROOT and PACSTRAP replace modprobe, arch-chroot and pacstrap.
 set -eu
 m=$1; shift
 table="$(dirname "$0")/pilotes-graphiques.txt"
@@ -18,6 +19,10 @@ for d in "$m"/usr/lib/modules/*/; do
   [ "$(cat "$d/pkgbase" 2>/dev/null)" = linux ] && noyau=$(basename "$d")
 done
 [ -n "$noyau" ] || { echo "REFUSED: no kernel of package linux in $m/usr/lib/modules"; exit 2; }
+poser() {   # poser <packages...>: into the target, from the key's packages (CONF_PACMAN) or the target's own repositories
+  if [ -n "${CONF_PACMAN:-}" ]; then "${PACSTRAP:-pacstrap}" -C "$CONF_PACMAN" -c "$m" "$@" >/dev/null
+  else "$chroot_" "$m" pacman -S --needed --noconfirm "$@" >/dev/null; fi
+}
 prend() { "$modprobe_" -d "$m" -S "$noyau" -R "$1" 2>/dev/null | tr '\n' ' '; }   # prend <modalias>: modules, one line
 gardes=''
 for carte in "$@"; do
@@ -29,7 +34,7 @@ for carte in "$@"; do
   if [ -z "$ligne" ]; then echo "graphics $carte: in-kernel driver kept (${avant:-no module})"; continue; fi
   apres=$(echo "$ligne" | cut -d' ' -f2); paquets=$(echo "$ligne" | cut -d' ' -f3-)
   # shellcheck disable=SC2086
-  "$chroot_" "$m" pacman -S --needed --noconfirm $paquets >/dev/null
+  poser $paquets
   case " $(prend "$carte") " in
     *" $apres "*) gardes="$gardes $apres"; echo "graphics $carte: $apres installed ($paquets)"
        # Files of the table for the KEPT module only (vendor profile of the compositor: VRAM at rest).

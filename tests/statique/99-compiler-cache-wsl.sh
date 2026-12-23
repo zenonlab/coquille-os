@@ -7,7 +7,8 @@
 # couvre: forge.conf coquille/outils/rendre-cache.sh coquille/outils/lieux.sh coquille/outils/compiler.ps1
 # A heavy start (lancer_par_porte) drops that cache ONLY when it is big: alleger_memoire_hote is RUN on fake memory
 # readings (23/12/2026: every VM copy emptied it, QEMU and the VM's disk read cold for each route).
-# sabotage: a start that always empties ; a start that never does ; emptying removed from make-room ; emptying after the VM ; drop removed ; compaction removed ; door not called
+# WSL's own limit is seen by no door: place_hote is RUN too, the idle build zone given back only when the job does not fit.
+# sabotage: zone kept when the job does not fit ; zone given back for nothing ; a start that always empties ; a start that never does ; emptying removed from make-room ; emptying after the VM ; drop removed ; compaction removed ; door not called
 . "$(dirname "$0")/commun.sh"
 juge() {   # juge <forge.conf> <rendre-cache.sh> <lieux.sh>: empty if compliant
   m=$(grep -v '^[[:space:]]*#' "$1" | sed -n 's/^make-room[[:space:]]\{1,\}//p')
@@ -29,12 +30,28 @@ depart() {
   appelle "$1" 'alleger_memoire_hote 2>' || echo "lancer_par_porte does not go through alleger_memoire_hote"
   rm -rf "$_m"
 }
+# place <lieux.sh>: the room made inside WSL before a heavy start, RUN on fake readings. Empty if compliant.
+place() {
+  _p=$(mktemp -d); mkdir -p "$_p/coquille/outils"; echo 'echo "$1 $BIBLIOTHEQUES zone-7q"' > "$_p/coquille/outils/chantier.sh"
+  awk '/^place_hote\(\) \{/,/^\}/' "$1" > "$_p/f"; echo 'MemAvailable: 5120000 kB' > "$_p/i"
+  demande() ( ATELIER=$1; MEMINFO=$_p/i; ARBRE_COMPILE=$_p; BIBLIOTHEQUES_MACHINE=/d; unset BIBLIOTHEQUES; . "$_p/f"; place_hote "$2" )
+  has "$(demande wsl 5001)" 'rendre /d zone-7q' || echo "a job that does not fit in WSL starts beside an idle build zone (killed by the kernel)"
+  [ -z "$(demande wsl 5000)" ] || echo "the build zone is given back though the job fits"
+  [ -z "$(demande natif 9000)" ] || echo "native: the zone is the door's lease, never given back beside it"
+  appelle "$1" 'place_hote "[$]_lpp_max"' || echo "lancer_par_porte does not make room inside WSL"
+  rm -rf "$_p"
+}
 f="$racine/forge.conf"; r="$racine/coquille/outils/rendre-cache.sh"; l="$racine/coquille/outils/lieux.sh"
 d=$(juge "$f" "$r" "$l")
 [ -z "$d" ] && ok "build: WSL cache emptied first by forge's make-room, before refusal and cut" || ko "build: $(echo "$d" | tr '\n' ';')"
 d=$(depart "$l")
 [ -z "$d" ] && ok "heavy start: WSL's cache dropped only when it is big" || ko "heavy start: $(echo "$d" | tr '\n' ';')"
+d=$(place "$l")
+[ -z "$d" ] && ok "heavy start: an idle build zone leaves WSL when the job does not fit beside it" || ko "heavy start: $(echo "$d" | tr '\n' ';')"
 t=$(mktemp -d)
+sed 's/^place_hote() {$/&\n  return 0/' "$l" > "$t/i.sh"; sed 's|/ 1024 < m)|< 0)|' "$l" > "$t/j.sh"; sed 's|exit !(.2 / 1024 < m)|exit 0|' "$l" > "$t/k.sh"
+[ -n "$(place "$t/i.sh")" ] && [ -n "$(place "$t/j.sh")" ] && ok "guard seen red on a zone kept when the job does not fit" || ko "guard BLIND to a zone kept"
+[ -n "$(place "$t/k.sh")" ] && ok "guard seen red on a zone given back for nothing" || ko "guard BLIND to a zone given back for nothing"
 sed 's/ || return 0$/ || true/' "$l" > "$t/g.sh"; sed 's/ || return 0$/; return 0/' "$l" > "$t/h.sh"
 [ -n "$(depart "$t/g.sh")" ] && ok "guard seen red on a start that always empties" || ko "guard BLIND to a drop at each start"
 [ -n "$(depart "$t/h.sh")" ] && ok "guard seen red on a start that never empties" || ko "guard BLIND to a cache never given back"

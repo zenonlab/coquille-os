@@ -1,0 +1,95 @@
+# THE INSTALL USB KEY (operator, 23/12/2026: « give the OS to other people, and it works on their machine »): what it
+# offers, what it carries and what it writes are PLAYED here on throwaway trees and disks (files), never judged by eye.
+# The real trial (a brand-new virtual PC without network): outils/cle-usb/essai.sh.
+# couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh
+# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement
+. "$(dirname "$0")/commun.sh"
+u=$racine/outils/cle-usb; f=$racine/outils/cle-usb.sh; i=$racine/outils/installer.sh
+km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
+  /usr/share/i18n/SUPPORTED /usr/share/zoneinfo/zone1970.tab)-$(xkbcli list 2>/dev/null | sha256sum | cut -c1-16)
+[ "$(memo_lire cle-usb "$km")" = vert ] && { ok "install USB key: kept result"; exit $rouge; }
+d=$(mktemp -d); a=""; s() { [ -n "$1" ] || a="$a [$2]"; }
+# 1. The same texts in every language, each with the same blanks to fill.
+textes_manquants() {   # textes_manquants <language file>
+  cle_textes() { sed -n 's/^\([a-z0-9_]*\)=\(.*\)/\1 \2/p' "$1" | awk '{ n = gsub(/%s/, ""); print $1, n }' | sort; }
+  cle_textes "$u/textes.en.txt" > "$d/en"; cle_textes "$1" | comm -3 "$d/en" - | tr -d "\t"
+}
+for t in "$u"/textes.*.txt; do v=$(textes_manquants "$t"); [ -z "$v" ] || ko "$(basename "$t") differs from the English texts: $(echo "$v" | tr '\n' ';')"; done
+grep -oE '\(t "?[a-z0-9_]+"?\)' "$u/assistant.sh" | tr -d '()"' | cut -d' ' -f2 | grep -v '_$' | sort -u > "$d/lus"
+v=$(cut -d' ' -f1 "$d/en" | sort | comm -13 - "$d/lus"); [ -z "$v" ] && ok "key: every text the assistant reads exists, in every language" || ko "assistant.sh reads texts nobody wrote: $v"
+grep -v '^fini=' "$u/textes.fr.txt" > "$d/t"; s "$(textes_manquants "$d/t")" "text missing in one language"
+# 2. What it offers, asked of the real lists: the most likely first, nothing twice, never empty.
+choix() { sh "$u/choix.sh" "$@" 2>&1; }
+{ choix langues > "$d/l" & choix claviers FR fr_FR.UTF-8 > "$d/k" & choix claviers DE xx_XX.UTF-8 > "$d/ke" & choix fuseaux US > "$d/z" & wait; }
+v="$(head -n 1 "$d/l" | cut -f2) $(head -n 1 "$d/k" | cut -f2)| $(head -n 1 "$d/z" | cut -f2) $(grep -c 'fr_FR.UTF-8$' "$d/l") $({ cut -f1 "$d/l" | sort | uniq -d; cut -f1 "$d/k" | sort | uniq -d; } | wc -l)"
+[ "$v" = "en_US.UTF-8 fr | America/New_York 1 0" ] && ok "key: languages, keyboards and zones, the country's own first" || ko "choix.sh: « $v »"
+v="$(head -n 1 "$d/k" | cut -f1) $(grep -c "^Fran.ais (AZERTY)" "$d/k") $(head -n 1 "$d/ke" | cut -f1) $(wc -l < "$d/k") $(cut -f1 "$d/k" | LC_ALL=C grep -c "[^[:print:]]*[$(printf '\320')-$(printf '\364')]")"
+[ "$v" = "Français 1 German $(wc -l < "$d/ke") 0" ] && ok "key: keyboards named in the chosen language, English without a catalogue" || ko "choix.sh claviers: « $v »"
+# On a bare Linux, without X11's locale files (XLOCALEDIR): 23/12/2026, the key gave everybody a US keyboard first.
+mot() { XLOCALEDIR=/nowhere sh "$1" choisi $2 2>&1; }
+mots() { echo "$(mot "$1" "ch fr") $(mot "$1" fr) $(mot "$1" ru) $(mot "$1" nokeyboard | cut -c1-7)"; }
+v=$(mots "$racine/outils/clavier-xkb.sh"); veut="ch/fr//fr_CH fr///fr us,ru//grp:alt_shift_toggle/us REFUSED"
+sed "s/ --disable-compose//" "$racine/outils/clavier-xkb.sh" > "$d/s"; [ "$(mots "$d/s")" != "$veut" ] || a="$a [keyboard asked through X11 files]"
+[ "$v" = "$veut" ] && ok "key: a chosen keyboard becomes the installer's word" || ko "clavier-xkb.sh choisi: « $v »"
+# 3. What it carries: the public tree as ONE commit by nobody; packages only from the key itself.
+mkdir -p "$d/r/outils"; g() { git -C "$d/r" -c user.name=Owner -c user.email=owner@home "$@"; }
+git init -q "$d/r"; echo private > "$d/r/secret"; echo 1 > "$d/r/x"; g add -A; g commit -qm one; echo 2 > "$d/r/x"; g add -A; g commit -qm two
+printf '%s\n' 'i=$(mktemp -u); GIT_INDEX_FILE=$i git read-tree HEAD; GIT_INDEX_FILE=$i git rm -q --cached secret' \
+  'echo "public tree: $(GIT_INDEX_FILE=$i git write-tree) (without: secret)"; rm -f "$i"' > "$d/r/outils/publier-public.sh"
+arbre() {   # arbre <cle-usb.sh>: commits, author, private file
+  { echo 'refus() { echo "refused: $*"; exit 2; }'; echo "depot=$d/r; ici=$d/r/outils"; awk '/^arbre_public\(\) /,/^}/' "$1"; echo "arbre_public $d/o"; } > "$d/a.sh"
+  rm -rf "$d/o"; sh -eu "$d/a.sh" 2>&1; echo "$(git -C "$d/o" rev-list --count HEAD) $(git -C "$d/o" log -1 --format=%an) $(ls "$d/o" | tr '\n' ' ')"
+}
+v=$(arbre "$f"); [ "$v" = "1 coquille x " ] && ok "key: the public tree alone, one commit, no owner" || ko "tree on the key: « $v »"
+sed 's|^  mkdir -p "$1"; git .* tar -x -C "$1"$|  git clone -q "$depot" "$1"; return|' "$f" > "$d/s"; [ "$(arbre "$d/s")" != "1 coquille x " ] || a="$a [history shipped]"
+porte() {   # porte <cle-usb.sh>: the live's pacman reads the key alone, and the key stays mounted
+  { awk '/^conf_cle\(\) /,/^}/' "$1"; echo 'conf_cle /k/paquets /k/depot'; } > "$d/c.sh"; c=$(sh "$d/c.sh")
+  echo "$c" | grep -E '^Server' | grep -vq 'file:///k/' && echo "a server outside the key"
+  has "$c" "SigLevel = Required" && [ "$(echo "$c" | grep -c '^Server')" = 2 ] || echo "signatures or repositories missing"
+  appelle "$1" 'archisosearchuuid.*copytoram=n' || echo "the key may be copied to memory and unmounted with its packages"
+}
+v=$(porte "$f"); [ -z "$v" ] && ok "key: packages read from the key alone, signatures required, key kept mounted" || ko "cle-usb.sh: $v"
+sed 's|"Server = file://$1" .\[extra\].*|"Server = $MIROIR"|' "$f" > "$d/s"; s "$(MIROIR=https://x porte "$d/s")" "network address"
+sed 's/ copytoram=n//' "$f" > "$d/s"; s "$(porte "$d/s")" "key copied to memory"
+# 4. What it writes: installer.sh's own lines, PLAYED on disks that are files (sgdisk and blkid read them as disks).
+{ echo 'set -eu; modele=m; disque=$1; cle=$2; refus() { echo "refused"; exit 2; }; blockdev() { echo 512; }'
+  echo "ici=$d"; } > "$d/tete"
+printf '%s\n' 'sgdisk -p "$2" | awk "/^ +[0-9]+ /{print}" | while read -r n b e t u c nom; do printf "%s\t%s\t\n" "$n" "$nom"; done' > "$d/disque-gpt.sh"
+disque() {   # disque <empty|mbr|end|between|two> <file>: a disk of 300 GiB, no byte written but its tables
+  truncate -s 300G "$2"
+  case $1 in
+    mbr) printf 'label: dos\n2048,100G\n' ;;
+    end) printf 'label: gpt\n2048,100G\n' ;;
+    between) printf 'label: gpt\n2048,100G\n298G,1G\n' ;;
+    two) printf 'label: gpt\n2048,50G\n175G,1G\n' ;;      # two holes, the first the larger by less than 1 GiB
+  esac | { [ "$1" = empty ] || sfdisk -q "$2" >/dev/null 2>&1; }
+}
+ecrit() {   # ecrit <installer.sh> <disk> <key: 1 or empty>: « refused », or whether Arch follows its ESP in free space
+  e=$(mktemp -d "$d/eXXXXXX"); disque "$2" "$e/i"; av=$(head -c 1048576 "$e/i" | sha256sum)
+  { cat "$d/tete"; awk '/^table=/ { p = 1 } /^partprobe / { p = 0 } p' "$1"; } > "$e/w.sh"
+  if sh "$e/w.sh" "$e/i" "$3" > "$e/log" 2>&1; then
+    sgdisk -p "$e/i" | awk '/Linux ESP/ { b1 = $3 } /Arch$/ { b = $2; n = $3 } END { printf "%s ", (b1 && b == b1 + 1 && n > b) ? "written" : "scattered" }'
+  elif [ "$av" = "$(head -c 1048576 "$e/i" | sha256sum)" ]; then if tail -n 1 "$e/log" | grep -qx refused; then printf 'refused '; else printf 'unnamed '; fi; else printf 'TOUCHED '; fi
+}
+# Every disk at once: sgdisk(8) sleeps a second after each write (its DiskSync), 11 s one after the other.
+rm -f "$d"/v?; n=0
+sed 's/^  \*) refus "$disque has a .*/  *) ;;/' "$i" > "$d/s1"
+sed 's/"0:$((debut + gio_s)):$fin"/0:0:0/' "$i" > "$d/s2"
+sed 's/^\[ -n "$cle" \] || echo "$avant" | awk.*/:/' "$i" > "$d/s3"
+for c in "$i mbr 1" "$i mbr" "$i empty" "$i empty 1" "$i between" "$i between 1" "$i end" "$i two 1" "$d/s1 mbr 1" "$d/s2 two 1" "$d/s3 between"; do
+  # shellcheck disable=SC2086 # three words, the last one possibly absent
+  n=$((n + 1)); { set -- $c; ecrit "$1" "$2" "${3:-}" > "$d/v$(printf %02d $n)"; } &
+done; wait
+v=$(cat "$d"/v0[1-8]); veut="refused refused refused written refused written written written "
+[ "$v" = "$veut" ] && ok "installer: old table and unknown disk refused untouched, hole and new disk only from the key, both partitions side by side" || ko "installer.sh on eight disks: « $v » ($(cat "$d"/e*/log | tail -n 2 | tr '\n' ' '))"
+[ "$(cat "$d/v09")" != "refused " ] || a="$a [old table refused without a word]"
+[ "$(cat "$d/v10")" != "written " ] || a="$a [second partition left to sgdisk]"
+[ "$(cat "$d/v11")" != "refused " ] || a="$a [hole accepted without the key]"
+# 5. Nothing starts before the agreement: one call of the installer, in the function run after the six questions.
+accord() { awk '/^installer\(\) \{/ { dedans = 1 } /installer[.]sh" "/ { n++; if (!dedans) mal = 1 } /^}/ { dedans = 0 } /^while \[ "\$n" -le 6/ { w = NR } /^installer$/ { x = NR } END { if (n != 1 || mal || !w || x < w) print "installer reachable before the agreement" }' "$1"; }
+v=$(accord "$u/assistant.sh"); [ -z "$v" ] && ok "key: nothing written before « Install »" || ko "assistant.sh: $v"
+sed 's/^n=1$/installer\n&/' "$u/assistant.sh" | awk '/^installer$/ && c++ { next } { print }' > "$d/s"; s "$(accord "$d/s")" "installation before the agreement"
+rm -rf "$d"
+[ -z "$a" ] && ok "install key guard seen red on its sabotages" || ko "install key guard BLIND:$a"
+[ "$rouge" = 0 ] && memo_garder cle-usb "$km" vert
+exit $rouge

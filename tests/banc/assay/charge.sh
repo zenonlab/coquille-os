@@ -10,6 +10,7 @@
 # Foreign on purpose (named, guard 166 reads this line): « trial VM » (the fake PC chain, run outside the bench).
 # Foreign on purpose: « foreign load probe » (tests/banc/charge-sonde.sh: a dev build's stand-in, judged as one).
 # Foreign on purpose: « lease asker » (tests/banc/faux-pc-porte.sh: a request waiting for room during the fake PC chain).
+# Foreign on purpose: « install key » and « install key trial » (outils/cle-usb.sh, outils/cle-usb/essai.sh: made and tried outside the bench).
 # Never load (a declaration, holds no work): « fake PC user » (tests/banc/faux-pc-porte.sh: needs « fake PC disk » for its life).
 . "$(dirname "$0")/../../../coquille/outils/lieux.sh"
 # CHARGE_PORTE: guard 166 points it at a fake door; the bench never sets it.

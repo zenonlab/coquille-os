@@ -95,7 +95,7 @@ hl.config({
     force_default_wallpaper = 0,
     disable_hyprland_logo = true,
     disable_splash_rendering = true,
-    background_color = 0x1a1b26,
+    background_color = fond,  -- « rgb(…) »: a bare 0x number has no opacity and shows BLACK (23/12/2026)
   },
   dwindle = { preserve_split = true },
   input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options, follow_mouse = 1 },

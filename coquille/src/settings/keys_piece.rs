@@ -145,7 +145,7 @@ impl PieceSettings {
         let (actions, expected) = keys::to_actions(k, value, &Now { value: now_value.as_deref(), offered: &offered, target })?;
         if k == Key::Wallpaper {
             // `choose_background` only applies a LISTED image: the list the window would have loaded.
-            self.backgrounds = background::list(&background::folder(&home()));
+            self.backgrounds = background::choices(&background::folder(&home()), &home());
         }
         for a in &actions {
             eprintln!("coquille: settings: setting {} = {value} asked by key", full_name(k, member));
@@ -275,7 +275,7 @@ impl PieceSettings {
             Key::Input(InputKey::Layout) => self.layouts.iter().map(|l| l.id.clone()).collect(),
             Key::Delay(_) => power::DELAYS.iter().map(u32::to_string).collect(),
             Key::Language | Key::Format => self.date.languages.clone(),
-            Key::Wallpaper => background::list(&background::folder(&home())).iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+            Key::Wallpaper => background::choices(&background::folder(&home()), &home()).iter().map(|p| p.to_string_lossy().into_owned()).collect(),
             Key::DictationModel => self.models.dictation.iter().map(|l| l.code.to_string()).collect(),
             Key::DesktopCard => cards::desktop_options(&self.cards).iter().map(cards::desktop_value).collect(),
             Key::Font(0) => self.fonts.all.clone(),

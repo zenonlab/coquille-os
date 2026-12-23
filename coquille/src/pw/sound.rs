@@ -243,7 +243,7 @@ impl Sound {
 
     pub fn state(&self) -> StateSound {
         let i = &self.internal;
-        let output = i.exited.values().find(|s| s.name == i.default).or_else(|| (i.exited.len() == 1).then(|| i.exited.values().next()).flatten());
+        let output = the_default(&i.default, i.exited.values(), |o| &o.name);
         let (known, pct, mute) = match output.and_then(|s| s.volume.map(|v| (percent(v), s.mute))) {
             Some((p, m)) => (true, p, m),
             None => (false, 0, false),
@@ -260,14 +260,17 @@ pub fn output_within(bound: Duration) -> bool {
     let Ok((mut sound, fd)) = Sound::open() else { return false };
     let settled = settled_within(fd.as_fd(), bound, || {
         sound.iterate();
-        sound.error().is_some() || has_default(&sound.internal.default, sound.internal.exited.values().map(|o| o.name.as_str()))
+        sound.error().is_some() || the_default(&sound.internal.default, sound.internal.exited.values(), |o| &o.name).is_some()
     });
     settled && sound.error().is_none()
 }
 
-/// The default output is named AND present (WirePlumber keeps the name of an unplugged one). PURE.
-fn has_default<'a>(default: &str, mut outputs: impl Iterator<Item = &'a str>) -> bool {
-    !default.is_empty() && outputs.any(|o| o == default)
+/// The default output: named by WirePlumber AND present (it keeps the name of an unplugged one). PURE.
+/// 🛑 NEVER « the only output there is » as a fallback: at session start the card exists BEFORE WirePlumber has put
+/// its saved volume back, and names it only after (measured 23/12/2026 in a PC with a sound card): the volume read in
+/// between then « changed », and the gauge showed itself at every sign-in though nobody had touched the sound.
+fn the_default<'a, O>(default: &str, mut outputs: impl Iterator<Item = &'a O>, name: impl Fn(&'a O) -> &'a str) -> Option<&'a O> {
+    outputs.find(|o| !default.is_empty() && name(o) == default)
 }
 
 /// `settled` asked now, then at each EVENT of `fd`, until it says yes or `bound` is over.
@@ -303,9 +306,16 @@ mod tests {
         here.read_exact(&mut [0]).unwrap();
         assert!(!settled_within(watched.as_fd(), Duration::from_millis(1), || false), "nothing comes: the bound ends it");
         assert!(settled_within(watched.as_fd(), Duration::ZERO, || true), "already there: no wait");
-        assert!(has_default("hdmi", ["usb", "hdmi"].into_iter()));
-        assert!(!has_default("hdmi", ["usb"].into_iter()), "named, but unplugged");
-        assert!(!has_default("", [""].into_iter()), "WirePlumber has not chosen yet");
+    }
+
+    #[test]
+    fn a_lone_output_is_not_the_default_before_wireplumber_names_it() {
+        let found = |default: &str, outputs: &[&'static str]| the_default(default, outputs.iter(), |o| *o).copied();
+        assert_eq!(found("", &["card"]), None, "its volume is not the saved one yet: no state, so no gauge at sign-in");
+        assert_eq!(found("card", &["card"]), Some("card"));
+        assert_eq!(found("hdmi", &["usb", "hdmi"]), Some("hdmi"));
+        assert_eq!(found("hdmi", &["usb"]), None, "named, but unplugged");
+        assert_eq!(found("", &[""]), None, "WirePlumber has not chosen yet");
     }
 
     #[test]

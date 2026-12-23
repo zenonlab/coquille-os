@@ -19,7 +19,8 @@ hl.config({
   general = { border_size = 1, col = { active_border = "rgb(7dcfff)", inactive_border = "rgb(2a2e42)" } },
   decoration = { rounding = 12, shadow = { enabled = false }, blur = { enabled = false } },
   animations = { enabled = false },
-  misc = { force_default_wallpaper = 0, disable_hyprland_logo = true, disable_splash_rendering = true, background_color = 0x16161e },
+  misc = { force_default_wallpaper = 0, disable_hyprland_logo = true, disable_splash_rendering = true, background_color = "rgb(16161e)",
+    disable_watchdog_warning = true },  -- started bare on purpose (accueil.sh judges its end): no red line on the login screen,
   input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options },
 })
 

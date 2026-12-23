@@ -96,7 +96,7 @@ impl PieceSettings {
         let h = home();
         let folder = background::folder(&h);
         self.backgrounds_folder = background::folder_shown(&folder, &h);
-        self.backgrounds = background::list(&folder);
+        self.backgrounds = background::choices(&folder, &h);
         let current = background::background_current(&home().join(background::BACKGROUND_KEPT));
         let v: Vec<Thumbnail> = self
             .backgrounds

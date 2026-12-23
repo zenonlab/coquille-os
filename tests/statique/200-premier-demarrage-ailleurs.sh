@@ -3,7 +3,7 @@
 # the disks and the replication. A PC without the operator's environment (no Windows, or a Windows home that has
 # Claude alone) ends green, replicates nothing and never comes back; the PC that holds it still replicates it.
 # couvre: outils/premier-demarrage.sh
-# sabotage: a missing Windows home refused again ; any home with Claude replicated ; environment never replicated
+# sabotage: Secure Boot off sent to a key enrolment ; a missing Windows home refused again ; any home with Claude replicated ; environment never replicated
 . "$(dirname "$0")/commun.sh"
 joue() {   # joue <premier-demarrage.sh> <none|claude|whole>: one line « code entry replicated »
   h=$(mktemp -d); mkdir -p "$h/d/outils" "$h/bin" "$h/.config/autostart" "$h/w/Users/x"
@@ -23,6 +23,17 @@ f="$racine/outils/premier-demarrage.sh"
 v="$(joue "$f" none) / $(joue "$f" claude) / $(joue "$f" whole)"
 [ "$v" = "0 gone no / 0 gone no / 0 gone yes" ] && ok "first startup ends on a PC without the operator's environment, replicates it where it is" ||
   ko "first startup on another PC (code, startup entry, replicated; no Windows / Claude alone / whole): $v"
+# Secure Boot OFF (a PC installed from the USB key): nothing to enrol, said; the steps of the blue screen never shown.
+securise() {   # securise <premier-demarrage.sh> <0|1>: its line on Secure Boot
+  h=$(mktemp -d); mkdir -p "$h/bin" "$h/v"; printf '\6\0\0\0'"\\$2" > "$h/v/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+  printf '#!/bin/sh\nexit 0\n' > "$h/bin/sbctl"; chmod +x "$h/bin/sbctl"
+  { echo 'set -eu'; awk '/^efivars=/ { p = 1 } p { print } p && /^else / { exit }' "$1"; } > "$h/s"
+  EFIVARS=$h/v PATH="$h/bin:$PATH" sh "$h/s" 2>&1; rm -rf "$h"
+}
+v="$(securise "$f" 0 | grep -c 'not enrolled') $(securise "$f" 1 | grep -c 'not enrolled')"
+[ "$v" = "0 1" ] && ok "first startup: Secure Boot off = nothing to enrol, on = the steps" || ko "first startup and Secure Boot (off, on): « $v »"
+t=$(mktemp); sed 's/| tr -d . .)" = 0 \]/)" = never ]/' "$f" > "$t"; sb=$(securise "$t" 0 | grep -c 'not enrolled'); rm -f "$t"
+[ "$sb" = 1 ] || ko "first startup guard BLIND: Secure Boot off"
 t=$(mktemp)
 awk '/^if \[ -n "\$trouve" \]; then$/ && !d { print "[ -n \"$trouve\" ] || exit 2"; d = 1 } { print }' "$f" > "$t"; a=$(joue "$t" none)
 sed 's/ && \[ -d "$(dirname "$c")\/Desktop\/ctxroute-release" \]//' "$f" > "$t"; b=$(joue "$t" claude)
