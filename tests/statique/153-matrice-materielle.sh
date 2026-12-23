@@ -44,6 +44,10 @@ grep -v '^    machine_profil ' "$racine/vm_demarrer.sh" > "$d/sab.sh"
 [ "$(taille "$d/sab.sh" "$racine/coquille/outils/lieux.sh")" != "$juste" ] && ok "seen red: PC size ignored" || ko "guard BLIND: PC size ignored"
 sed 's/^PROFIL_TOUCHE_MB=3072/PROFIL_TOUCHE_MB=1024/' "$racine/coquille/outils/lieux.sh" > "$d/sab.sh"
 [ "$(taille "$racine/vm_demarrer.sh" "$d/sab.sh")" != "$juste" ] && ok "seen red: guest under-counted" || ko "guard BLIND: guest under-counted"
+promise() { l=$(grep -v '^ *#' "$1"); has "$l" 'accel=kvm,memory-backend=ram ' && has "$l" 'id=ram,size=${VM_GUEST_MB}M,reserve=off'; }
+promise "$racine/coquille/outils/lieux.sh" && ok "a guest bigger than this machine starts" || ko "lieux.sh: the guest's memory is set aside, a PC bigger than this machine never starts"
+sed 's/,reserve=off//' "$racine/coquille/outils/lieux.sh" > "$d/sab.sh"
+promise "$d/sab.sh" && ko "guard BLIND: guest memory set aside" || ok "seen red: guest memory set aside"
 geste() {   # geste <profil.sh>: its own lines PLAYED, « <gesture red> <host peak red> » (empty = not the profile's red)
   mkdir -p "$d/g/tests/vm"; : > "$d/g/tests/vm/commun.sh"; echo x > "$d/g/tests/vm/profil-x.sh"; echo "exit \$SORTIE" > "$d/g/vm_ssh.sh"
   { echo "r=$d/g; n=x; mo=; coeurs=; geste=@x; part() { :; }; machine_profil() { VM_PLACE_MB=2600; }; pic_porte() { echo \$PIC; }"

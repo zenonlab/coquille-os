@@ -101,11 +101,15 @@ machine_profil() {
 # bench VM, for the VM itself (vm_demarrer.sh) and for every copy of its frozen state (vm_instantane.sh). 🛑 ONE copy:
 # a copy started with another machine, memory, processor count or device list is REFUSED by QEMU when it loads the
 # state (« Unknown savevm section »). Hardware profile (VM_PROFIL): VM_ECRANS and VM_NIC replace the bench's.
+# 🛑 `reserve=off`: the guest's memory is a promise, never set aside. Without it Linux refuses at once a guest told more
+# than this machine has (2026-12-23: a 16 GB PC under a 12 GB WSL, « cannot set up guest memory »); what it touches is
+# what the door counts (machine_profil).
 vm_qemu() {
   _q_u=$1 _q_s=$2 _q_m=$3 _q_p=$4 _q_d=$5; shift 5
   # shellcheck disable=SC2086 # VM_ECRANS is a QEMU word list on purpose
   lancer_par_porte "$_q_u" "bench VM" $VM_PLACE_MB $VM_COEURS \
-    qemu-system-x86_64 -name "$_q_u" -machine q35,accel=kvm -cpu host -smp $VM_COEURS -m ${VM_GUEST_MB}M \
+    qemu-system-x86_64 -name "$_q_u" -machine q35,accel=kvm,memory-backend=ram -cpu host -smp $VM_COEURS -m ${VM_GUEST_MB}M \
+    -object "memory-backend-ram,id=ram,size=${VM_GUEST_MB}M,reserve=off" \
     -device virtio-balloon-pci,free-page-reporting=on \
     -drive "$_q_d" \
     -nic "user,model=virtio-net-pci${VM_NIC:-},hostfwd=unix:$_q_s-:22" \
