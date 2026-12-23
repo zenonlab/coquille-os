@@ -349,7 +349,6 @@ export component SettingsFrame inherits HorizontalLayout {
             VerticalLayout {
                 padding: Theme.space-wide;
                 padding-top: Theme.space-vast;
-                padding-bottom: Theme.space-edge;
                 spacing: Theme.space-tiny;
                 Label {
                     fit: Fit.line;
@@ -433,13 +432,9 @@ export component SettingsFrame inherits HorizontalLayout {
                 }
                     }
                 }
-            }
-            // Status line (`say`: colour filter, saves, refusals of every section): InfoText, read by AT-SPI and the VM routes.
-            InfoText {
-                x: Theme.dim-20;
-                y: parent.height - Theme.dim-40;
-                width: parent.width - Theme.dim-40;
-                text: root.status;
+                // Status line (`say`: colour filter, saves, refusals of every section): InfoText, read by AT-SPI and the VM routes.
+                // 🛑 A child of the layout: the list above gets shorter, a long message never covers it.
+                if root.status != "": InfoText { text: root.status; }
             }
         }
         // ---------------- Contenu ----------------

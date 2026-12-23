@@ -32,6 +32,11 @@ impl PieceSettings {
     }
 
     pub(super) fn enter(&mut self, s: Section, ctx: &mut Context) {
+        // The status line speaks of the section on screen: another one starts without it (23/12/2026: « Ethernet
+        // unavailable » stayed under every section).
+        if let Some(u) = &self.ui {
+            u.set_status("".into());
+        }
         // The window presents the group window that shows `s` (sidebar click or opening).
         if let (Some(u), Some(id)) = (&self.ui, self.id) {
             u.present(ctx, id, s.index());

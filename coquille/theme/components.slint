@@ -139,8 +139,11 @@ export component InfoText inherits Rectangle {
     in property <string> text;
     // Colour of the text: gray by default, `Theme.yellow` for a message that warns (refusal, failure, risk).
     in property <brush> tone: Theme.gray;
-    height: t.preferred-height;
-    t := Label { fit: Fit.wrap; text: root.text; font-size: Theme.size-text-footnote; color: root.tone; vertical-alignment: top; }
+    // 🛑 The layout gives the text the width of the box: a Label placed bare keeps its one-line width, centred, and runs out
+    // of both sides (23/12/2026, « Ethernet unavailable… » cut on the left of the Settings sidebar).
+    VerticalLayout {
+        Label { fit: Fit.wrap; text: root.text; font-size: Theme.size-text-footnote; color: root.tone; vertical-alignment: top; }
+    }
     Target { name: root.text; genre: 3; }
 }
 

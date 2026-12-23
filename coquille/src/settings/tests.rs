@@ -201,6 +201,8 @@ fn every_target_of_each_section_fits_in_the_window() {
     p.ui = Some(ui);
     p.display();
     let ui = p.ui.as_ref().unwrap();
+    // The status line filled with a message longer than the sidebar (23/12: centred on one line, cut on the left).
+    ui.set_status(tr!("Ethernet unavailable: NetworkManager is not running.").into());
     // Every section judged, THEN one verdict: a fault stops nothing, the report names them all at once.
     let mut all = Vec::new();
     for s in Section::ALL {

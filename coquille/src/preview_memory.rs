@@ -544,8 +544,11 @@ pub fn layout_faults(s: &Screen) -> Vec<Fault> {
     let holds = |a: &Seen, b: &Seen| a.1 <= b.1 + 0.5 && a.2 <= b.2 + 0.5 && a.1 + a.3 + 0.5 >= b.1 + b.3 && a.2 + a.4 + 0.5 >= b.2 + b.4;
     for (i, &(a, va, drawn_a)) in seen.iter().enumerate() {
         for &(b, vb, drawn_b) in &seen[i + 1..] {
-            // A target against a drawn leaf: only what the screen shows of it.
-            let (a, b) = if drawn_a != drawn_b { (va, vb) } else { (a, b) };
+            // A target against a drawn leaf: only what the screen shows of it. Two targets: the same as soon as ONE is shown
+            // whole (23/12/2026: Settings' status line against an entry scrolled under the edge of the list above it).
+            // Nothing is lost: an overlap lies inside the whole one, so inside their common panel, so it is visible. Both
+            // cut (rows of a scrolled page): their whole boxes, an overlap below the fold is still seen.
+            let (a, b) = if drawn_a != drawn_b || a == va || b == vb { (va, vb) } else { (a, b) };
             let over_x = (a.1 + a.3).min(b.1 + b.3) - a.1.max(b.1);
             let over_y = (a.2 + a.4).min(b.2 + b.4) - a.2.max(b.2);
             let nested = !(drawn_a && drawn_b) && (holds(a, b) || holds(b, a));
@@ -697,6 +700,15 @@ mod tests {
         let judge = |visible: &[Seen]| layout_faults(&Screen { seen: &seen[1..2], visible, leaves: &leaf, texts: &[], width: 100, height: 40, scale: 1, vertical: true, render: &[] });
         assert!(judge(&got[1..2]).is_empty(), "a hidden target judged over what the screen shows");
         assert!(matches!(&judge(&seen[1..2])[..], [Fault::Overlap(..)]), "the whole box is an overlap");
+        // Two targets: one whole beside an entry scrolled out = nothing; both cut = their whole boxes, still an overlap.
+        let pair = vec![seen[1].clone(), leaf[0].clone()];
+        let two = |visible: &[Seen]| layout_faults(&Screen { seen: &pair, visible, leaves: &[], texts: &[], width: 100, height: 40, scale: 1, vertical: false, render: &[] });
+        let overlaps = |f: Vec<Fault>| f.iter().filter(|x| matches!(x, Fault::Overlap(..))).count();
+        let gone = |s: &Seen| (s.0.clone(), s.1, s.2, 0.0, 0.0);
+        assert_eq!(overlaps(two(&[got[1].clone(), pair[1].clone()])), 0, "a status line judged over a hidden entry");
+        assert_eq!(overlaps(two(&[pair[0].clone(), gone(&pair[1])])), 0, "the same in the other order");
+        assert_eq!(overlaps(two(&[got[1].clone(), gone(&pair[1])])), 1, "two rows below the fold still overlap");
+        assert_eq!(overlaps(two(&pair)), 1, "two whole targets still overlap");
         ui.hide().unwrap();
     }
 
