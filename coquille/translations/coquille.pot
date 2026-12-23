@@ -464,9 +464,6 @@ msgstr ""
 msgid "Battery {}"
 msgstr ""
 
-msgid "Belgian (AZERTY)"
-msgstr ""
-
 msgid "Belgium"
 msgstr ""
 
@@ -611,9 +608,6 @@ msgstr ""
 msgid "Canada"
 msgstr ""
 
-msgid "Canadian French"
-msgstr ""
-
 msgid "Cancel"
 msgstr ""
 
@@ -685,6 +679,10 @@ msgstr ""
 
 #, rust-format
 msgid "Card {}:{}"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Change it: French, BÉPO, Dvorak…"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -1364,9 +1362,6 @@ msgstr ""
 msgid "French"
 msgstr ""
 
-msgid "French (AZERTY)"
-msgstr ""
-
 msgid "Friday"
 msgstr ""
 
@@ -1416,9 +1411,6 @@ msgid "Gap between windows"
 msgstr ""
 
 msgid "German"
-msgstr ""
-
-msgid "German (QWERTZ)"
 msgstr ""
 
 msgid "Germany"
@@ -1688,6 +1680,10 @@ msgctxt "PanelSettings"
 msgid "Layout"
 msgstr ""
 
+msgctxt "PanelSettings"
+msgid "Layout: {}"
+msgstr ""
+
 #, rust-format
 msgid "Left of {}"
 msgstr ""
@@ -1756,6 +1752,9 @@ msgid "Login"
 msgstr ""
 
 msgid "Login failed."
+msgstr ""
+
+msgid "Login screen keyboard"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -2076,10 +2075,6 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "Next language"
-msgstr ""
-
-msgctxt "PanelSettings"
-msgid "Next layout"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -2778,10 +2773,6 @@ msgid "Previous language"
 msgstr ""
 
 msgctxt "PanelSettings"
-msgid "Previous layout"
-msgstr ""
-
-msgctxt "PanelSettings"
 msgid "Previous mode of {}"
 msgstr ""
 
@@ -3339,6 +3330,10 @@ msgctxt "PanelSettings"
 msgid "Search for a city or a region"
 msgstr ""
 
+msgctxt "PanelSettings"
+msgid "Search for a keyboard layout"
+msgstr ""
+
 msgctxt "ServicesCard"
 msgid "Search for a service"
 msgstr ""
@@ -3677,9 +3672,6 @@ msgid "Sunday"
 msgstr ""
 
 msgid "Swap"
-msgstr ""
-
-msgid "Swiss"
 msgstr ""
 
 msgid "Switch to the next window"
@@ -4172,6 +4164,9 @@ msgstr ""
 msgid "This item could not be pinned."
 msgstr ""
 
+msgid "This keyboard layout cannot be used."
+msgstr ""
+
 msgid "This video could not be read."
 msgstr ""
 
@@ -4260,12 +4255,6 @@ msgstr ""
 msgid ""
 "Type your question then Enter: this PC's AI answers here, nothing goes out "
 "to the Internet."
-msgstr ""
-
-msgid "UK English"
-msgstr ""
-
-msgid "US English (QWERTY)"
 msgstr ""
 
 msgid "USB controllers and hubs"
@@ -4362,6 +4351,10 @@ msgctxt "PanelSettings"
 msgid "Use"
 msgstr ""
 
+msgctxt "PanelSettings"
+msgid "Use it at sign-in too"
+msgstr ""
+
 msgid "User name asked at connection"
 msgstr ""
 
@@ -4454,6 +4447,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "WINDOWS"
+msgstr ""
+
+msgid "Waiting for synchronisation."
 msgstr ""
 
 msgid "Waiting for the administrator password…"

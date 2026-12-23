@@ -38,7 +38,7 @@ pub enum InputKey {
     NaturalMouse,
     NaturalTouchpad,
     TapToClick,
-    /// Keyboard layout, a code of `input::LAYOUTS`.
+    /// Keyboard layout, one of the system's list (`fr`, `fr(bepo)`).
     Layout,
     /// Focus follows the mouse (`InputToggle(3)`).
     FollowMouse,
@@ -294,7 +294,7 @@ impl Key {
             Key::Input(InputKey::Speed) => "-1.00-1.00 (by 0.05)",
             Key::Input(InputKey::RepeatRate) => "10-60",
             Key::Input(InputKey::RepeatDelay) => "150-1000 (by 50)",
-            Key::Input(InputKey::Layout) => "fr|be|ch|…",
+            Key::Input(InputKey::Layout) => "<fr|fr(bepo)|…>",
             Key::Input(InputKey::ScrollSpeed) => "0.2-3.0 (by 0.1)",
             Key::Look(0) | Key::Look(1) => "0-20 (pixels)",
             Key::Look(2) => "0-40 (pixels)",
@@ -432,7 +432,7 @@ pub struct Now<'a> {
     /// Values the system offers for a choice (profiles, zones, devices, layouts, languages, images, models).
     pub offered: &'a [String],
     /// Number the click's action carries: default device's node id (volume, mute), node id of the device asked
-    /// (sound-output), position of the member (vpn), position now (layout, language).
+    /// (sound-output), position of the member (vpn), position now (language).
     pub target: Option<i32>,
 }
 
@@ -484,8 +484,8 @@ pub fn to_actions(k: Key, value: &str, now: &Now) -> Result<(Vec<Action>, String
             expected(format!("{}", n as i32), vec![Action::InputCursor(2, (n - 150.0) / 850.0)])
         }
         Key::Input(InputKey::Layout) => {
-            let to = choice(value)? as i32;
-            expected(value.into(), vec![Action::InputLayout(to - target()?)])
+            choice(value)?;
+            expected(value.into(), vec![Action::InputLayout(value.into())])
         }
         Key::Input(InputKey::ScrollSpeed) => {
             let n = number(0.2, 3.0, 0.1)?;
@@ -733,6 +733,8 @@ pub const NOT_SETTINGS: &[(&str, NotASetting)] = &[
     ("PhoneSend", NotASetting::Act),
     ("PhoneResend", NotASetting::Tick),
     ("DateSearch", NotASetting::Navigation),
+    ("InputSearch", NotASetting::Navigation),
+    ("InputLogin", NotASetting::Act),
     ("UpdateRunSearch", NotASetting::Act),
     ("UpdateInstaller", NotASetting::Act),
     ("UpdateRevert", NotASetting::Act),

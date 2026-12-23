@@ -166,6 +166,8 @@ impl PieceSettings {
                     input::read_kept(&mut s, &k);
                 }
                 self.input = s;
+                self.layouts = layouts::offered();
+                self.get_all(ctx, date::LC, date::PATH_LC, date::LC, Wait::LcProps);
                 self.keys_enter(ctx);
             }
             Section::Peripherals => {
@@ -205,6 +207,9 @@ impl PieceSettings {
         }
         self.models.backgrounds.set_vec(Vec::new());
         self.models.gpu.set_vec(Vec::new());
+        self.layouts = Vec::new();
+        self.layout_search = String::new();
+        self.models.input_results.set_vec(Vec::new());
         self.cards = Vec::new();
         self.gpu_apps = Vec::new();
         self.gpu_screens = Vec::new();

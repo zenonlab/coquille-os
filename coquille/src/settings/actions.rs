@@ -234,11 +234,12 @@ impl PieceSettings {
                 l.values[w] = window_look::from_position(w, *v);
                 self.set_look(l, ctx);
             }
-            Action::InputLayout(direction) => {
-                let mut s = self.input.clone();
-                s.layout = Some(input::layout_neighbor(input::layout_shown(&s), *direction));
-                self.set_input(s, ctx);
+            Action::InputLayout(id) => self.choose_layout(id, ctx),
+            Action::InputSearch(t) => {
+                self.layout_search = t.clone();
+                self.display();
             }
+            Action::InputLogin => self.layout_at_login(ctx),
             Action::PhoneActivate(yes) => {
                 self.phone.activate(ctx, *yes);
                 self.display();

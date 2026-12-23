@@ -89,9 +89,10 @@ fn numbers_steps_and_targets() {
     // Delay: the step between the offered positions, never a guess.
     let d: Vec<String> = ["0", "60", "120", "300", "600"].map(String::from).to_vec();
     assert!(matches!(to_actions(Key::Delay(1), "600", &now(Some("60"), &d, None)), Ok((ref a, _)) if matches!(a[..], [Action::PowerDelay(1, 3)])));
-    // Layout and language: one step from the position now; language then applied.
-    let l: Vec<String> = ["fr", "be", "ch"].map(String::from).to_vec();
-    assert!(matches!(to_actions(Key::Input(InputKey::Layout), "fr", &now(Some("ch"), &l, Some(2))), Ok((ref a, _)) if matches!(a[..], [Action::InputLayout(-2)])));
+    // Layout: named whole. Language: steps from the position now, then applied.
+    let l: Vec<String> = ["fr", "fr(bepo)", "ch"].map(String::from).to_vec();
+    assert!(matches!(to_actions(Key::Input(InputKey::Layout), "fr(bepo)", &now(Some("ch"), &l, None)), Ok((ref a, _)) if matches!(&a[..], [Action::InputLayout(c)] if c == "fr(bepo)")));
+    assert!(to_actions(Key::Input(InputKey::Layout), "zz", &now(Some("ch"), &l, None)).is_err(), "a layout the system lacks");
     let g: Vec<String> = ["en_US.UTF-8", "fr_FR.UTF-8"].map(String::from).to_vec();
     assert!(matches!(to_actions(Key::Language, "fr_FR.UTF-8", &now(Some("en_US.UTF-8"), &g, Some(0))), Ok((ref a, _)) if matches!(a[..], [Action::DateLanguageNeighbor(1), Action::DateLanguageApply])));
     // Computer name: checked like the window, blanks removed; a refused name never plays an action.

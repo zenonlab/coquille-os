@@ -15,7 +15,7 @@ gio:technique json:technique rfc:technique ssd:technique unix:technique uri:tech
 vpn:technique revents:technique fff:technique datas:abreviation infos:abreviation seps:abreviation vis:abreviation
 dirs:abreviation envs:abreviation metas:abreviation millis:abreviation probs:abreviation uris:abreviation
 vpns:abreviation ejectable:anglais globals:anglais schemas:anglais
-french:anglais"
+french:anglais latin:anglais"
 PIEGES="appel appels socle clique lieu lieux tache taches police corps pile cote repos taper brut cadre rayon tri precedent
 trier valider unite unites ranger"
 command -v hunspell > /dev/null && [ -f /usr/share/hunspell/fr_FR.dic ] && [ -f /usr/share/hunspell/en_US.dic ] \

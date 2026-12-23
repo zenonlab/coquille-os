@@ -104,6 +104,11 @@ impl PieceSettings {
             }
             Wait::LcProps => {
                 let Some(p) = first else { return };
+                let read = |n: &str| field(p, n).and_then(text).unwrap_or_default().to_string();
+                self.login = Login {
+                    layout: layouts::login(&read("X11Layout"), &read("X11Variant"), &read("VConsoleKeymap")),
+                    model: read("X11Model"),
+                };
                 let d = &mut self.date;
                 let locale = field(p, "Locale").map(strings).unwrap_or_default();
                 let read = date::language_of(&locale);

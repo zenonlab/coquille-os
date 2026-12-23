@@ -48,7 +48,9 @@ impl PieceSettings {
         callback!(on_phone_send, |id| Action::PhoneSend(id.to_string()));
         callback!(on_input_cursor, |q, v| Action::InputCursor(q, v));
         callback!(on_input_toggle, |q| Action::InputToggle(q));
-        callback!(on_input_layout_neighbor, |s| Action::InputLayout(s));
+        callback!(on_input_find, |t| Action::InputSearch(t.to_string()));
+        callback!(on_input_choose_layout, |c| Action::InputLayout(c.to_string()));
+        callback!(on_input_login, | | Action::InputLogin);
         callback!(on_look_cursor, |q, v| Action::LookCursor(q, v));
         callback!(on_date_set_ntp, |yes| Action::DateNtp(yes));
         callback!(on_date_find, |t| Action::DateSearch(t.to_string()));

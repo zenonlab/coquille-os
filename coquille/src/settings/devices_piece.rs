@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// What the login screen types with (locale1).
+#[derive(Default)]
+pub(super) struct Login {
+    pub layout: String,
+    pub model: String,
+}
+
 impl PieceSettings {
     /// Reads all the hardware (sysfs) and puts it in lines. Called at entry and at each kernel message.
     pub(super) fn reread_hardware(&mut self) {
@@ -59,6 +66,33 @@ impl PieceSettings {
         eprintln!("coquille: settings: mouse and keyboard kept: {}", lua.text());
         self.input = s;
         self.display();
+    }
+
+    /// A layout of the system's list; one XKB cannot build is refused, one without Latin letters keeps US beside it.
+    pub(super) fn choose_layout(&mut self, id: &str, ctx: &mut Context) {
+        if !self.layouts.iter().any(|l| l.id == id) {
+            return;
+        }
+        let (code, variant) = layouts::split(id);
+        let Some(latin) = crate::bridge::keyboard::types_latin(code, variant) else {
+            self.say(failure("settings", n_!("This keyboard layout cannot be used."), &id));
+            return;
+        };
+        self.layout_search.clear();
+        self.set_input(input::Input { layout: Some(layouts::Chosen { id: id.into(), latin }), ..self.input.clone() }, ctx);
+        self.display();
+    }
+
+    /// The layout in use, for the login screen too (locale1, administrator password): its own files, read by
+    /// /usr/lib/coquille/pc.lua. The console keymap follows (`convert`).
+    pub(super) fn layout_at_login(&mut self, ctx: &mut Context) {
+        let id = input::layout_shown(&self.input);
+        let (code, variant) = layouts::split(id);
+        let Some(latin) = crate::bridge::keyboard::types_latin(code, variant) else { return };
+        let (layout, variant, toggle) = layouts::Chosen { id: id.into(), latin }.xkb();
+        let words = [layout, self.login.model.clone(), variant, toggle.to_string()].map(Value::Str);
+        let args = words.into_iter().chain([Value::Boolean(true), Value::Boolean(true)]).collect();
+        self.call(ctx, date::LC, date::PATH_LC, date::LC, "SetX11Keyboard", args, Wait::Date(n_!("Login screen keyboard")));
     }
 
     /// Window corners, gaps, border: a CHANGED value is applied then kept through the door `set_hypr` (one Lua

@@ -152,7 +152,9 @@ pub(super) enum Action {
     InputToggle(i32),
     /// Window look slider (0 corners, 1 gap between windows, 2 gap at the edges, 3 border) and position 0..1.
     LookCursor(i32, f32),
-    InputLayout(i32),
+    InputLayout(String),
+    InputSearch(String),
+    InputLogin,
     DateNtp(bool),
     DateSearch(String),
     DateTimezone(String),

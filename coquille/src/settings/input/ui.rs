@@ -3,6 +3,6 @@
 
 slint::slint! {
     #[edition = "1.19"]
-    import { PanelSettings, Theme, Targets, LineShortcut, LineTimezone } from "ui.slint";
-    export { PanelSettings, Theme, Targets, LineShortcut, LineTimezone }
+    import { PanelSettings, Theme, Targets, LineShortcut, LineFound } from "ui.slint";
+    export { PanelSettings, Theme, Targets, LineShortcut, LineFound }
 }

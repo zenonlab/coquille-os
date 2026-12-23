@@ -17,7 +17,8 @@ muets() {   # muets <file>...: « file: property » for each root string shown b
     /^[[:space:]]*\/\// { next }
     # A shown text is a `Label` (guard 174, 18/12: every text of a piece) or a bare `Text`; `InfoText` is exposed.
     match($0, /(^|[^A-Za-z])(Text|Label) *\{[^}]*text: *root\.[a-z0-9-]+ *;/) { s = substr($0, RSTART, RLENGTH); sub(/.*text: *root\./, "", s); sub(/ *;.*$/, "", s); vu[s] = 1 }
-    match($0, /Target *\{ *name: *root\.[a-z0-9-]+ *;/) { s = substr($0, RSTART, RLENGTH); sub(/.*root\./, "", s); sub(/ *;$/, "", s); nomme[s] = 1 }
+    # Named alone or inside a sentence (`@tr("Layout: {}", root.x)`): every root string the name says is read.
+    match($0, /Target *\{ *name: *[^;]*;/) { s = substr($0, RSTART, RLENGTH); while (match(s, /root\.[a-z0-9-]+/)) { nomme[substr(s, RSTART + 5, RLENGTH - 5)] = 1; s = substr(s, RSTART + RLENGTH) } }
     END { for (p in vu) if (!(p in nomme)) print fichier ": " p }
   ' "$@"
 }
@@ -29,6 +30,8 @@ else ok "Settings: $n states still shown as a bare Text, never more (ratchet)"; 
 d=$(mktemp -d)
 sed '/Target { name: root.ethernet; genre: 3; }/d' "$racine/coquille/src/settings/wifi/ui.slint" > "$d/ui.slint"
 muets "$d/ui.slint" | grep -q ': ethernet$' && ok "seen red: the ethernet line's Target removed" || ko "guard BLIND: the ethernet line's Target removed"
+printf 'Label { text: root.a; }\nLabel { text: root.b; }\nTarget { name: @tr("Layout: {}", root.a); genre: 3; }\n' > "$d/ui.slint"
+[ "$(muets "$d/ui.slint")" = "$d/ui.slint: b" ] && ok "a state named inside a sentence is read, its neighbour is not" || ko "guard: a sentence names the wrong states ($(muets "$d/ui.slint" | tr '\n' ' '))"
 rm -rf "$d"
 [ "$rouge" = 0 ] && memo_garder etat-lu-par-le-nom "$km" vert
 exit $rouge

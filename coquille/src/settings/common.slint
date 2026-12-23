@@ -49,7 +49,8 @@ export struct LinePrinter { name: string, detail: string, default: bool, genre: 
 export struct LineCount { login: string, name: string, admin: bool, me: bool }
 // Application that notified and its rule (announcement `AppsNotifications` of the notifications piece).
 export struct LineNotif { key: string, name: string, allowed: bool, banners: bool, priority: bool }
-export struct LineTimezone { code: string, name: string, current: bool }
+// Line found by a search (time zone, keyboard layout): `code` = its name for the system, `name` = the one shown.
+export struct LineFound { code: string, name: string, current: bool }
 // Battery usage per application (OS gap 2/21): program and its share, already as text (batterie_applis.rs).
 export struct LineBattery { name: string, part: string }
 // Device manager: category title (`header`) or device; `alert` = without driver (Rust, peripherals.rs).
@@ -57,6 +58,56 @@ export struct LinePeripheral { header: bool, title: string, detail: string, aler
 // Dictation model offered by the dictation piece (`Announcement::ChoiceDictation`): code, label, chosen.
 // `label` = 1st line (language), `detail` = 2nd line (model, state): split by `settings::cut_label`.
 export struct LineDictation { code: string, label: string, detail: string, chosen: bool }
+
+// Search field and what it finds: one line = the system's name, then the button that chooses it (Enter = the first one).
+export component SearchList inherits VerticalLayout {
+    in-out property <string> text;
+    in property <string> hint;
+    in property <string> name;
+    in property <[LineFound]> results;
+    callback find(string);
+    callback choose(string);
+    spacing: Theme.space-medium;
+    Rectangle {
+        height: Theme.dim-40;
+        border-radius: Theme.radius-medium;
+        background: Theme.background-deep;
+        border-width: Theme.size-stroke;
+        border-color: search.has-focus ? Theme.neon : Theme.border;
+        HorizontalLayout {
+            padding-left: Theme.space-large;
+            padding-right: Theme.space-large;
+            Rectangle {
+                search := TextInput {
+                    text <=> root.text;
+                    color: Theme.text;
+                    font-size: Theme.size-text;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.find(self.text); }
+                    accepted => { if (root.results.length > 0) { root.choose(root.results[0].code); } }
+                }
+                Label {
+                    fit: Fit.line;
+                    x: 0;
+                    text: root.hint;
+                    color: Theme.gray;
+                    font-size: Theme.size-text;
+                    vertical-alignment: center;
+                    visible: root.text == "";
+                }
+                Target { name: root.name; genre: 1; }
+            }
+        }
+    }
+    for l in root.results: HorizontalLayout {
+        height: Theme.dim-36;
+        spacing: Theme.space-medium;
+        Label { fit: Fit.elide; text: l.code; font-size: Theme.size-text-footnote; color: Theme.gray; vertical-alignment: center; width: Theme.dim-220;}
+        Rectangle { horizontal-stretch: 1; }
+        Button { text: l.name; active: !l.current; click => { root.choose(l.code); } }
+    }
+}
 
 export component EnHead inherits VerticalLayout {
     in property <string> title;

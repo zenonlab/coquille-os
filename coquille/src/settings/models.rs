@@ -17,7 +17,8 @@ pub(super) struct Models {
     pub(super) gpu: Rc<VecModel<LineGpu>>,
     pub(super) phone: Rc<VecModel<LinePhone>>,
     pub(super) peripherals: Rc<VecModel<LinePeripheral>>,
-    pub(super) date_results: Rc<VecModel<LineTimezone>>,
+    pub(super) date_results: Rc<VecModel<LineFound>>,
+    pub(super) input_results: Rc<VecModel<LineFound>>,
     pub(super) power_profiles: Rc<VecModel<LineProfile>>,
     pub(super) ba_lines: Rc<VecModel<LineBattery>>,
     pub(super) update_packages: Rc<VecModel<LineUpdate>>,
@@ -54,6 +55,7 @@ impl Models {
             phone: Rc::new(VecModel::default()),
             peripherals: Rc::new(VecModel::default()),
             date_results: Rc::new(VecModel::default()),
+            input_results: Rc::new(VecModel::default()),
             power_profiles: Rc::new(VecModel::default()),
             ba_lines: Rc::new(VecModel::default()),
             update_packages: Rc::new(VecModel::default()),
@@ -89,6 +91,7 @@ impl Models {
         ui.set_phone(ModelRc::from(self.phone.clone()));
         ui.set_peripherals(ModelRc::from(self.peripherals.clone()));
         ui.set_date_results(ModelRc::from(self.date_results.clone()));
+        ui.set_input_results(ModelRc::from(self.input_results.clone()));
         ui.set_power_profiles(ModelRc::from(self.power_profiles.clone()));
         ui.set_ba_lines(ModelRc::from(self.ba_lines.clone()));
         ui.set_update_packages(ModelRc::from(self.update_packages.clone()));

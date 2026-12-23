@@ -485,9 +485,6 @@ msgstr "Usage de la batterie par appli"
 msgid "Battery {}"
 msgstr "Batterie {}"
 
-msgid "Belgian (AZERTY)"
-msgstr "Belge (AZERTY)"
-
 msgid "Belgium"
 msgstr "Belgique"
 
@@ -632,9 +629,6 @@ msgstr "Caméras"
 msgid "Canada"
 msgstr "Canada"
 
-msgid "Canadian French"
-msgstr "Canadien français"
-
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -709,6 +703,10 @@ msgstr "Carte {}"
 #, rust-format
 msgid "Card {}:{}"
 msgstr "Carte {}:{}"
+
+msgctxt "PanelSettings"
+msgid "Change it: French, BÉPO, Dvorak…"
+msgstr "Changer : français, bépo, Dvorak…"
 
 msgctxt "PanelSettings"
 msgid "Change picture every"
@@ -1398,9 +1396,6 @@ msgstr "FreeSync"
 msgid "French"
 msgstr "Français"
 
-msgid "French (AZERTY)"
-msgstr "Français (AZERTY)"
-
 msgid "Friday"
 msgstr "vendredi"
 
@@ -1451,9 +1446,6 @@ msgstr "Espace entre les fenêtres"
 
 msgid "German"
 msgstr "Allemand"
-
-msgid "German (QWERTZ)"
-msgstr "Allemand (QWERTZ)"
 
 msgid "Germany"
 msgstr "Allemagne"
@@ -1728,6 +1720,10 @@ msgctxt "PanelSettings"
 msgid "Layout"
 msgstr "Disposition"
 
+msgctxt "PanelSettings"
+msgid "Layout: {}"
+msgstr "Disposition : {}"
+
 #, rust-format
 msgid "Left of {}"
 msgstr "À gauche de {}"
@@ -1799,6 +1795,9 @@ msgstr "Connexion"
 
 msgid "Login failed."
 msgstr "La connexion a échoué."
+
+msgid "Login screen keyboard"
+msgstr "Clavier de l'écran de connexion"
 
 msgctxt "PanelSettings"
 msgid "Longer interval"
@@ -2126,10 +2125,6 @@ msgstr "Police d'interface suivante"
 msgctxt "PanelSettings"
 msgid "Next language"
 msgstr "Langue suivante"
-
-msgctxt "PanelSettings"
-msgid "Next layout"
-msgstr "Disposition suivante"
 
 msgctxt "PanelSettings"
 msgid "Next mode of {}"
@@ -2855,10 +2850,6 @@ msgid "Previous language"
 msgstr "Langue précédente"
 
 msgctxt "PanelSettings"
-msgid "Previous layout"
-msgstr "Disposition précédente"
-
-msgctxt "PanelSettings"
 msgid "Previous mode of {}"
 msgstr "Mode précédent de {}"
 
@@ -3424,6 +3415,10 @@ msgctxt "PanelSettings"
 msgid "Search for a city or a region"
 msgstr "Chercher une ville ou une région"
 
+msgctxt "PanelSettings"
+msgid "Search for a keyboard layout"
+msgstr "Chercher une disposition de clavier"
+
 msgctxt "ServicesCard"
 msgid "Search for a service"
 msgstr "Rechercher un service"
@@ -3767,9 +3762,6 @@ msgstr "dimanche"
 
 msgid "Swap"
 msgstr "Échange"
-
-msgid "Swiss"
-msgstr "Suisse"
 
 msgid "Switch to the next window"
 msgstr "Passer à la fenêtre suivante"
@@ -4288,6 +4280,9 @@ msgstr "Cette police n'a pas pu être appliquée."
 msgid "This item could not be pinned."
 msgstr "Cet élément n'a pas pu être épinglé."
 
+msgid "This keyboard layout cannot be used."
+msgstr "Cette disposition de clavier ne peut pas être utilisée."
+
 msgid "This video could not be read."
 msgstr "Cette vidéo n'a pas pu être lue."
 
@@ -4383,12 +4378,6 @@ msgid ""
 msgstr ""
 "Tape ta question puis Entrée : l'IA de ce PC répond ici, rien ne sort sur "
 "Internet."
-
-msgid "UK English"
-msgstr "Anglais britannique"
-
-msgid "US English (QWERTY)"
-msgstr "Anglais américain (QWERTY)"
 
 msgid "USB controllers and hubs"
 msgstr "Contrôleurs et concentrateurs USB"
@@ -4486,6 +4475,10 @@ msgctxt "PanelSettings"
 msgid "Use"
 msgstr "Utilisation"
 
+msgctxt "PanelSettings"
+msgid "Use it at sign-in too"
+msgstr "Utiliser aussi à la connexion"
+
 msgid "User name asked at connection"
 msgstr "Identifiant demandé à la connexion"
 
@@ -4579,6 +4572,9 @@ msgstr "CE QUI EST SAUVEGARDÉ"
 msgctxt "PanelSettings"
 msgid "WINDOWS"
 msgstr "FENÊTRES"
+
+msgid "Waiting for synchronisation."
+msgstr "En attente de synchronisation."
 
 msgid "Waiting for the administrator password…"
 msgstr "En attente du mot de passe d'administrateur…"
@@ -5554,6 +5550,35 @@ msgstr "↑ ↓ : parcourir   ·   Échap : fermer"
 #, rust-format
 msgid "↓ {}  ↑ {}"
 msgstr "↓ {}  ↑ {}"
+
+#~ msgid "Belgian (AZERTY)"
+#~ msgstr "Belge (AZERTY)"
+
+#~ msgid "Canadian French"
+#~ msgstr "Canadien français"
+
+#~ msgid "French (AZERTY)"
+#~ msgstr "Français (AZERTY)"
+
+#~ msgid "German (QWERTZ)"
+#~ msgstr "Allemand (QWERTZ)"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Next layout"
+#~ msgstr "Disposition suivante"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Previous layout"
+#~ msgstr "Disposition précédente"
+
+#~ msgid "Swiss"
+#~ msgstr "Suisse"
+
+#~ msgid "UK English"
+#~ msgstr "Anglais britannique"
+
+#~ msgid "US English (QWERTY)"
+#~ msgstr "Anglais américain (QWERTY)"
 
 #~ msgctxt "Dashboard"
 #~ msgid "At startup"

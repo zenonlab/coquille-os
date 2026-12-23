@@ -5,7 +5,7 @@
 //! only 8 of its functions are called, all below.
 //! ⚠️ Wayland key code = evdev code; xkb expects evdev + 8 (specification of the wl_keyboard protocol).
 
-use std::ffi::{c_char, c_int, c_void};
+use std::ffi::{CString, c_char, c_int, c_void};
 use std::os::fd::{AsRawFd, OwnedFd};
 
 use slint::platform::Key;
@@ -22,6 +22,7 @@ unsafe extern "C" {
     fn xkb_context_new(flags: c_int) -> *mut XkbContext;
     fn xkb_context_unref(ctx: *mut XkbContext);
     fn xkb_keymap_new_from_string(ctx: *mut XkbContext, s: *const c_char, format: c_int, flags: c_int) -> *mut XkbKeymap;
+    fn xkb_keymap_new_from_names(ctx: *mut XkbContext, names: *const RuleNames, flags: c_int) -> *mut XkbKeymap;
     fn xkb_keymap_unref(k: *mut XkbKeymap);
     fn xkb_keymap_key_repeats(k: *mut XkbKeymap, key: u32) -> c_int;
     fn xkb_state_new(k: *mut XkbKeymap) -> *mut XkbState;
@@ -36,6 +37,37 @@ pub struct PlanKeyboard {
     ctx: *mut XkbContext,
     plan: *mut XkbKeymap,
     state: *mut XkbState,
+}
+
+/// `struct xkb_rule_names` (xkbcommon.h); null = the library's default.
+#[repr(C)]
+struct RuleNames {
+    rules: *const c_char,
+    model: *const c_char,
+    layout: *const c_char,
+    variant: *const c_char,
+    options: *const c_char,
+}
+
+/// Does this layout type a Latin « a », without a modifier? `None` = the system does not know the layout.
+pub fn types_latin(layout: &str, variant: &str) -> Option<bool> {
+    let (l, v) = (CString::new(layout).ok()?, CString::new(variant).ok()?);
+    let none = std::ptr::null();
+    let names = RuleNames { rules: none, model: none, layout: l.as_ptr(), variant: v.as_ptr(), options: none };
+    // SAFETY: the strings outlive the call; the plan owns the three objects and gives them back on drop.
+    let plan = unsafe {
+        let ctx = xkb_context_new(0);
+        if ctx.is_null() {
+            return None;
+        }
+        let plan = xkb_keymap_new_from_names(ctx, &names, 0);
+        if plan.is_null() {
+            xkb_context_unref(ctx);
+            return None;
+        }
+        PlanKeyboard { ctx, plan, state: xkb_state_new(plan) }
+    };
+    Some((1..248).any(|evdev| plan.key(evdev).0 == u32::from('a')))
 }
 
 impl PlanKeyboard {
@@ -147,6 +179,14 @@ pub fn text_slint(sym: u32, text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Asked to the system's own XKB data: a Russian keyboard types no password, the French and BEPO ones do.
+    #[test]
+    fn a_layout_without_latin_letters_is_told_apart() {
+        assert_eq!((types_latin("fr", ""), types_latin("fr", "bepo"), types_latin("us", "dvorak")), (Some(true), Some(true), Some(true)));
+        assert_eq!((types_latin("ru", ""), types_latin("gr", "")), (Some(false), Some(false)));
+        assert_eq!((types_latin("no-such-layout", ""), types_latin("f\0r", "")), (None, None));
+    }
 
     #[test]
     fn special_keys_and_text() {

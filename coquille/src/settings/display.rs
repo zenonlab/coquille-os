@@ -99,7 +99,16 @@ impl PieceSettings {
         ui.set_look_gaps_in_text(format!("{} px", a.values[1]).into());
         ui.set_look_gaps_out_text(format!("{} px", a.values[2]).into());
         ui.set_look_border_text(format!("{} px", a.values[3]).into());
-        ui.set_input_layout(input::layout_text(z).into());
+        let layout = input::layout_shown(z);
+        ui.set_input_layout(layouts::name(&self.layouts, layout).into());
+        ui.set_input_search(self.layout_search.as_str().into());
+        ui.set_input_login_differs(!self.login.layout.is_empty() && !layout.is_empty() && self.login.layout != layout);
+        self.models.input_results.set_vec(
+            layouts::find(&self.layouts, &self.layout_search)
+                .into_iter()
+                .map(|l| LineFound { code: l.id.as_str().into(), name: l.name.as_str().into(), current: l.id == layout })
+                .collect::<Vec<_>>(),
+        );
         let d = &self.date;
         let (h, j) = hour::now();
         ui.set_date_hour(h.into());
@@ -108,12 +117,12 @@ impl PieceSettings {
         ui.set_date_ntp(d.ntp);
         ui.set_date_ntp_possible(d.ntp_possible);
         ui.set_date_synchro(
-            if !d.ntp_possible { tr!("No time service on this machine.") } else if !d.ntp { tr!("Set by hand.") } else if d.synced { tr!("Synchronised through the Internet.") } else { "En attente de synchronisation." }.into(),
+            if !d.ntp_possible { tr!("No time service on this machine.") } else if !d.ntp { tr!("Set by hand.") } else if d.synced { tr!("Synchronised through the Internet.") } else { tr!("Waiting for synchronisation.") }.into(),
         );
         self.models.date_results.set_vec(
             date::find_timezones(&d.timezones, &d.search)
                 .into_iter()
-                .map(|z| LineTimezone { code: z.into(), name: date::name_timezone(z).into(), current: z == d.timezone })
+                .map(|z| LineFound { code: z.into(), name: date::name_timezone(z).into(), current: z == d.timezone })
                 .collect::<Vec<_>>(),
         );
         let chosen = d.languages.get(d.choice_language).cloned().unwrap_or_default();

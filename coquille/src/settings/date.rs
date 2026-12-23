@@ -202,7 +202,8 @@ pub fn name_timezone(zone: &str) -> String {
     }
 }
 
-fn fold(s: &str) -> String {
+/// Case and accents ignored: every search of Settings compares through it.
+pub(super) fn fold(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {

@@ -16,7 +16,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, c_char, c_int, c_void};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
+use std::time::{Duration, Instant};
 
 use super::BusConnection;
 use super::ffi::*;
@@ -251,9 +252,61 @@ impl Sound {
     }
 }
 
+/// Is there a default output, waited for at most `bound`? For a SHORT process that asks at session start: PipeWire is
+/// started by its first client, and WirePlumber names the default output only once it has found the cards (23/12/2026:
+/// « no sound output » said at each start of a healthy computer, 20 ms after WirePlumber was launched).
+/// The bound (`indécidable`: no card, or not found yet?) is only reached on a computer without any output.
+pub fn output_within(bound: Duration) -> bool {
+    let Ok((mut sound, fd)) = Sound::open() else { return false };
+    let settled = settled_within(fd.as_fd(), bound, || {
+        sound.iterate();
+        sound.error().is_some() || has_default(&sound.internal.default, sound.internal.exited.values().map(|o| o.name.as_str()))
+    });
+    settled && sound.error().is_none()
+}
+
+/// The default output is named AND present (WirePlumber keeps the name of an unplugged one). PURE.
+fn has_default<'a>(default: &str, mut outputs: impl Iterator<Item = &'a str>) -> bool {
+    !default.is_empty() && outputs.any(|o| o == default)
+}
+
+/// `settled` asked now, then at each EVENT of `fd`, until it says yes or `bound` is over.
+fn settled_within(fd: BorrowedFd, bound: Duration, mut settled: impl FnMut() -> bool) -> bool {
+    let end = Instant::now() + bound;
+    while !settled() {
+        let left = end.saturating_duration_since(Instant::now());
+        let mut p = libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        if left.is_zero() || unsafe { libc::poll(&mut p, 1, left.as_millis() as c_int + 1) } == 0 {
+            return false;
+        }
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_sound_output_is_waited_for_and_an_absent_one_is_not_invented() {
+        use std::io::{Read, Write};
+        let (mut here, mut there) = std::os::unix::net::UnixStream::pair().unwrap();
+        there.write_all(b"abc").unwrap();
+        let watched = here.try_clone().unwrap();
+        let mut asked = 0;
+        // Said at the third question only: two events were followed.
+        assert!(settled_within(watched.as_fd(), Duration::from_secs(5), || {
+            asked += 1;
+            asked == 3 || (here.read_exact(&mut [0]).is_err())
+        }));
+        assert_eq!(asked, 3);
+        here.read_exact(&mut [0]).unwrap();
+        assert!(!settled_within(watched.as_fd(), Duration::from_millis(1), || false), "nothing comes: the bound ends it");
+        assert!(settled_within(watched.as_fd(), Duration::ZERO, || true), "already there: no wait");
+        assert!(has_default("hdmi", ["usb", "hdmi"].into_iter()));
+        assert!(!has_default("hdmi", ["usb"].into_iter()), "named, but unplugged");
+        assert!(!has_default("", [""].into_iter()), "WirePlumber has not chosen yet");
+    }
 
     #[test]
     fn roles_of_nodes() {

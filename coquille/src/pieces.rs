@@ -468,7 +468,13 @@ mod tests {
         let so = concat!("Sound::", "open("); // split, same reason
         let mut openers: Vec<&str> = v.iter().filter(|(_, t)| t.contains(so)).map(|(c, _)| c.as_str()).collect();
         openers.sort();
-        assert_eq!(openers, ["core_engine.rs"], "sound connection opened outside the core (go through Context::sound_connect)");
+        assert_eq!(openers, ["core_engine.rs", "pw/sound.rs"], "sound connection opened outside the core (go through Context::sound_connect)");
+        // pw/sound.rs opens one for `output_within` only, freed at its return: the health check, a SHORT process that has
+        // no core. The shell itself would hold a second connection, and wait inside its loop.
+        let ow = concat!("output_", "within("); // split, same reason
+        let mut waiters: Vec<&str> = v.iter().filter(|(_, t)| t.contains(ow)).map(|(c, _)| c.as_str()).collect();
+        waiters.sort();
+        assert_eq!(waiters, ["pw/sound.rs", "settings/boot_health.rs"], "a sound output awaited by the shell (read Event::Sound)");
         // Reading a program's output = the core's `output.rs` ALONE (30/11: the 7 copies from before migrated).
         // `core_engine.rs` and `piece.rs` = the plumbing the door calls.
         let ll = concat!("launch_", "reading("); // split, same reason

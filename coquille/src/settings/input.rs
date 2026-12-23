@@ -4,33 +4,23 @@
 //! line serves both, never two writes that diverge.
 //! 🛑 Names MEASURED in Hyprland 0.57 (VM, 29/11): in Lua `touchpad = { tap_to_click = .. }` (`["tap-to-click"]` is
 //! refused: « unknown config key »); when reading `getoption input:touchpad:tap-to-click`. DO NOT « harmonise ».
-//! ⚠️ The layout comes from the CLOSED list `LAYOUTS`: no free string enters the kept Lua. 🛑 It is written ONLY once
-//! chosen here: the PC's own layout (`/usr/lib/coquille/pc.lua`) may be outside the list, a mouse change keeps it.
+//! ⚠️ The layout comes from the system's own list (`layouts.rs`): no free string enters the kept Lua. 🛑 It is written
+//! ONLY once chosen here: the PC's own layout (`/usr/lib/coquille/pc.lua`) belongs to it, a mouse change keeps it.
 
-use coquille_foundation::{n_, tr, trf};
+use super::layouts::{self, Chosen};
+use coquille_foundation::{tr, trf};
 use crate::bus::hypr::{self, Lua, OptionHypr, Value, ValueHypr};
 
 pub const KEY: &str = "saisie";
 
-/// Offered layouts (XKB code, French name). Order = order of the ‹ › button.
-pub const LAYOUTS: [(&str, &str); 8] = [
-    ("fr", n_!("French (AZERTY)")),
-    ("be", n_!("Belgian (AZERTY)")),
-    ("ch", n_!("Swiss")),
-    ("ca", n_!("Canadian French")),
-    ("us", n_!("US English (QWERTY)")),
-    ("gb", n_!("UK English")),
-    ("de", n_!("German (QWERTZ)")),
-    ("es", n_!("Spanish")),
-];
-
 /// Options read, in the order of the fields of `Input` (names: `bus::hypr::OptionHypr`, never here).
-pub const OPTIONS: [OptionHypr; 9] = [
+pub const OPTIONS: [OptionHypr; 10] = [
     OptionHypr::Sensitivity,
     OptionHypr::ScrollNatural,
     OptionHypr::BlockNatural,
     OptionHypr::TouchClick,
     OptionHypr::Layout,
+    OptionHypr::Variant,
     OptionHypr::RepetitionSpeed,
     OptionHypr::RepetitionDelay,
     OptionHypr::FollowMouse,
@@ -44,9 +34,9 @@ pub struct Input {
     pub mouse_natural: bool,
     pub block_natural: bool,
     pub touch_click: bool,
-    /// Layout CHOSEN here, index in `LAYOUTS`; `None` = never chosen, the PC keeps its own.
-    pub layout: Option<usize>,
-    /// Code of the layout in use, as Hyprland answers it (may be outside `LAYOUTS`).
+    /// Layout CHOSEN here; `None` = never chosen, the PC keeps its own.
+    pub layout: Option<Chosen>,
+    /// The layout in use, as Hyprland answers it (`fr`, `fr(bepo)`).
     pub system_layout: String,
     /// Repeats per second (`repeat_rate`).
     pub repetition: i32,
@@ -94,7 +84,13 @@ pub fn read_option(s: &mut Input, o: OptionHypr, v: &ValueHypr) {
         OptionHypr::TouchClick => s.touch_click = v.yes().unwrap_or(s.touch_click),
         OptionHypr::Layout => {
             if let Some(c) = v.text() {
-                s.system_layout = c.split(',').next().unwrap_or("").to_string();
+                s.system_layout = layouts::id_of(c, "");
+            }
+        }
+        // Read after the layout (order of `OPTIONS`).
+        OptionHypr::Variant => {
+            if let Some(c) = v.text() {
+                s.system_layout = layouts::id_of(layouts::split(&s.system_layout).0, c);
             }
         }
         OptionHypr::RepetitionSpeed => s.repetition = v.number().map(|n| n as i32).unwrap_or(s.repetition),
@@ -118,7 +114,10 @@ pub fn read_kept(s: &mut Input, kept: &str) {
     let num = |p: &str| v(p).and_then(|t| t.parse::<f64>().ok());
     if let Some(f) = num("input.sensitivity") { s.speed = (f as f32).clamp(-1.0, 1.0); }
     if let Some(b) = yes("input.natural_scroll") { s.mouse_natural = b; }
-    if let Some(i) = v("input.kb_layout").and_then(|t| layout_index(&t)) { s.layout = Some(i); }
+    if let Some(l) = v("input.kb_layout") {
+        let id = layouts::id_of(&l, &v("input.kb_variant").unwrap_or_default());
+        if !id.is_empty() { s.layout = Some(Chosen { id, latin: !l.contains(',') }); }
+    }
     if let Some(n) = num("input.repeat_rate") { s.repetition = (n as i32).clamp(REPETITION.0, REPETITION.1); }
     if let Some(n) = num("input.repeat_delay") { s.delay = (n as i32).clamp(DELAY.0, DELAY.1); }
     if let Some(b) = yes("input.touchpad.natural_scroll") { s.block_natural = b; }
@@ -128,8 +127,9 @@ pub fn read_kept(s: &mut Input, kept: &str) {
 }
 
 /// SINGLE Lua line (applied AND kept). Values bounded here: a caller cannot slip anything in.
-/// Lua written by `bus::hypr::config` (isolated dialect); layout = CLOSED list `LAYOUTS` (`expect` safe), its variant
-/// emptied with it: the PC's variant belongs to the PC's layout.
+/// Lua written by `bus::hypr::config` (isolated dialect); the layout went through
+/// `layouts::id_of` or the system's list (letters, digits, `_`, `-`: `expect` safe), its variant always written with it: the
+/// PC's variant belongs to the PC's layout.
 pub fn lua(s: &Input) -> Lua {
     let mut options = vec![
         ("input.sensitivity", Value::Decimal(s.speed.clamp(-1.0, 1.0) as f64, 2)),
@@ -141,11 +141,15 @@ pub fn lua(s: &Input) -> Lua {
         ("input.follow_mouse", Value::Integer(i64::from(s.follow_mouse))),
         ("input.scroll_factor", Value::Decimal(f64::from(s.scroll.clamp(SCROLL.0, SCROLL.1)), 1)),
     ];
-    if let Some((code, _)) = s.layout.and_then(|i| LAYOUTS.get(i)) {
-        options.push(("input.kb_layout", Value::Text((*code).into())));
-        options.push(("input.kb_variant", Value::Text(String::new())));
+    if let Some(c) = &s.layout {
+        let (layout, variant, toggle) = c.xkb();
+        options.push(("input.kb_layout", Value::Text(layout)));
+        options.push(("input.kb_variant", Value::Text(variant)));
+        if !toggle.is_empty() {
+            options.push(("input.kb_options", Value::Text(toggle.into())));
+        }
     }
-    hypr::config(&options).expect("fixed options, layout from the closed list")
+    hypr::config(&options).expect("fixed options, layout from the system's list")
 }
 
 /// Speed in words: « Normal » at 0, otherwise signed percent (-1 ⇒ « -100 % »).
@@ -154,30 +158,9 @@ pub fn text_speed(v: f32) -> String {
     if p == 0 { tr!("Normal").into() } else { trf!("{}%", format!("{p:+}")) }
 }
 
-fn layout_index(code: &str) -> Option<usize> {
-    LAYOUTS.iter().position(|(k, _)| *k == code)
-}
-
-/// Layout shown: the one chosen here, else the one in use when the list has it.
-pub fn layout_shown(s: &Input) -> Option<usize> {
-    s.layout.or_else(|| layout_index(&s.system_layout))
-}
-
-/// Code of the layout in use (key `keyboard-layout`), true even outside the list.
-pub fn layout_code(s: &Input) -> String {
-    layout_shown(s).and_then(|i| LAYOUTS.get(i)).map_or_else(|| s.system_layout.clone(), |(code, _)| (*code).to_string())
-}
-
-/// Its name on the page; outside the list, its code.
-pub fn layout_text(s: &Input) -> String {
-    layout_shown(s).and_then(|i| LAYOUTS.get(i)).map_or_else(|| s.system_layout.clone(), |(_, name)| crate::i18n::translate(name).to_string())
-}
-
-/// Next (+1) or previous (-1) layout, looping; from a layout outside the list (`None`), its first or its last.
-pub fn layout_neighbor(from: Option<usize>, direction: i32) -> usize {
-    let n = LAYOUTS.len() as i32;
-    let from = from.map_or(if direction > 0 { -1 } else { 0 }, |i| i as i32);
-    (from + direction).rem_euclid(n) as usize
+/// The layout in use (key `keyboard-layout`): the one chosen here, else the PC's own.
+pub fn layout_shown(s: &Input) -> &str {
+    s.layout.as_ref().map_or(&s.system_layout, |c| &c.id)
 }
 
 #[cfg(test)]
@@ -188,7 +171,11 @@ mod tests {
     /// `natural_scroll` apart from the mouse's (same leaf name, two tables).
     #[test]
     fn kept_line_round_trip() {
-        let chosen = Input { speed: -0.5, mouse_natural: true, block_natural: false, touch_click: false, layout: Some(4), system_layout: String::new(), repetition: 40, delay: 300, follow_mouse: false, scroll: 2.5 };
+        let ru = Input { layout: Some(Chosen { id: "ru(phonetic)".into(), latin: false }), ..Input::default() };
+        let mut again = Input::default();
+        read_kept(&mut again, lua(&ru).text());
+        assert_eq!(again, ru, "a layout without Latin letters keeps its US companion");
+        let chosen = Input { speed: -0.5, mouse_natural: true, block_natural: false, touch_click: false, layout: Some(Chosen { id: "fr(bepo)".into(), latin: true }), system_layout: String::new(), repetition: 40, delay: 300, follow_mouse: false, scroll: 2.5 };
         let mut live = Input::default();
         read_kept(&mut live, lua(&chosen).text());
         assert_eq!(live, chosen);
@@ -208,7 +195,9 @@ mod tests {
         assert_eq!(hypr::value_option("not json"), None, "unreadable answer: nothing to apply");
         assert_eq!(s.speed, -0.25);
         assert!(!s.touch_click);
-        assert_eq!((s.layout, layout_code(&s).as_str()), (None, "us"), "first layout of the read list, nothing chosen");
+        assert_eq!((&s.layout, layout_shown(&s)), (&None, "fr"), "last layout of the read list, nothing chosen");
+        read_option(&mut s, OptionHypr::Variant, &v(r#"{"option":"input:kb_variant","str":",bepo","set":true}"#));
+        assert_eq!(layout_shown(&s), "fr(bepo)");
         assert_eq!((s.repetition, s.delay), (40, 600), "unreadable answer: nothing changes");
         read_option(&mut s, OptionHypr::FollowMouse, &v(r#"{"option":"input:follow_mouse","int":0,"set":true}"#));
         read_option(&mut s, OptionHypr::ScrollFactor, &v(r#"{"option":"input:scroll_factor","float":1.500000,"set":true}"#));
@@ -217,10 +206,12 @@ mod tests {
 
     #[test]
     fn lua_line_is_bounded_and_carries_measured_names() {
-        let s = Input { speed: 3.0, repetition: 500, delay: 1, layout: Some(4), ..Input::default() };
+        let s = Input { speed: 3.0, repetition: 500, delay: 1, layout: Some(Chosen { id: "us".into(), latin: true }), ..Input::default() };
         let l = lua(&s).text().to_string();
         assert!(l.contains("sensitivity = 1.00") && l.contains("repeat_rate = 60") && l.contains("repeat_delay = 150"), "{l}");
-        assert!(l.contains("kb_layout = \"us\"") && l.contains("kb_variant = \"\""), "a chosen layout leaves with its variant: {l}");
+        assert!(l.contains("kb_layout = \"us\"") && l.contains("kb_variant = \"\"") && !l.contains("kb_options"), "a chosen layout leaves with its variant: {l}");
+        let greek = lua(&Input { layout: Some(Chosen { id: "gr".into(), latin: false }), ..Input::default() }).text().to_string();
+        assert!(greek.contains("kb_layout = \"us,gr\"") && greek.contains("kb_options = \"grp:alt_shift_toggle\""), "a password can still be typed: {greek}");
         assert!(l.contains("tap_to_click = true") && !l.contains("tap-to-click"), "measured Lua name");
         assert!(!l.contains('\n'));
         assert!(l.contains("follow_mouse = 1") && l.contains("scroll_factor = 1.0"), "defaults: focus follows, normal speed: {l}");
@@ -228,24 +219,19 @@ mod tests {
         assert!(off.contains("follow_mouse = 0") && off.contains("scroll_factor = 3.0"), "click to focus, speed bounded: {off}");
         assert_eq!((scroll_from_position(0.0), scroll_from_position(1.0), scroll_from_position(0.3)), (0.2, 3.0, 1.0));
         assert!((scroll_position(1.0) - 0.8 / 2.8).abs() < 1e-6);
-        assert_eq!(layout_neighbor(Some(0), -1), LAYOUTS.len() - 1);
-        assert_eq!(layout_neighbor(Some(LAYOUTS.len() - 1), 1), 0);
         assert_eq!((text_speed(0.0).as_str(), text_speed(-0.25).as_str(), text_speed(0.5).as_str()), ("Normal", "-25%", "+50%"));
     }
 
-    /// The PC's own layout (Italian here, outside the list) is shown and survives every other change of the page.
+    /// The PC's own layout is shown and survives every other change of the page.
     #[test]
-    fn a_layout_outside_the_list_is_never_rewritten() {
+    fn the_pcs_own_layout_is_never_rewritten() {
         let mut s = Input::default();
         read_option(&mut s, OptionHypr::Layout, &ValueHypr::Text("it".into()));
         read_kept(&mut s, "hl.config({ input = { sensitivity = 0.50 } })");
-        assert_eq!((layout_shown(&s), layout_code(&s).as_str(), layout_text(&s).as_str()), (None, "it", "it"));
+        assert_eq!((&s.layout, layout_shown(&s)), (&None, "it"));
         let l = lua(&Input { mouse_natural: true, ..s.clone() }).text().to_string();
         assert!(!l.contains("kb_layout") && !l.contains("kb_variant"), "nothing chosen, nothing written: {l}");
-        // The arrows and the key (`target` = -1) both enter the list from outside.
-        assert_eq!((layout_neighbor(None, 1), layout_neighbor(None, -1)), (0, LAYOUTS.len() - 1));
-        assert_eq!(layout_neighbor(None, 4 - -1), 4);
-        s.layout = Some(6);
-        assert_eq!((layout_code(&s).as_str(), layout_text(&s).as_str()), ("de", "German (QWERTZ)"), "the choice wins over the live value");
+        s.layout = Some(Chosen { id: "de".into(), latin: true });
+        assert_eq!(layout_shown(&s), "de", "the choice wins over the live value");
     }
 }

@@ -46,6 +46,7 @@ pub mod bluetooth;
 pub mod cards;
 pub mod peripherals;
 pub mod input;
+pub mod layouts;
 pub mod window_look;
 pub mod power;
 pub mod space;
@@ -107,6 +108,7 @@ mod models;
 use messages::*;
 use background_piece::ReadingThumbnail;
 use models::*;
+use devices_piece::Login;
 use screens_piece::{screens_real, TrialScreen};
 
 use std::collections::BTreeMap;
@@ -309,6 +311,11 @@ pub struct PieceSettings {
     hardware: Vec<crate::hardware::Peripheral>,
     /// Mouse and keyboard: REAL state read when entering the section (getoption).
     input: input::Input,
+    /// Every keyboard layout of the system, read at the entry of the page and dropped with the window; search typed; the
+    /// login screen's own (locale1), empty = not read.
+    layouts: Vec<layouts::Layout>,
+    layout_search: String,
+    login: Login,
     /// Window corners, gaps, border: REAL state read when entering the Wallpaper section (getoption).
     look: window_look::Look,
     listening_hardware: Option<crate::hardware::Listening>,
@@ -395,6 +402,9 @@ impl Default for PieceSettings {
             phone: Default::default(),
             hardware: Vec::new(),
             input: input::Input::default(),
+            layouts: Vec::new(),
+            layout_search: String::new(),
+            login: Login::default(),
             look: window_look::Look::default(),
             listening_hardware: None,
             date: date::Date::default(),

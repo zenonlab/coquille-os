@@ -260,6 +260,9 @@ fn cards_open(pid: u32) -> Vec<String> {
     v
 }
 
+/// Longest wait for a sound output at session start (see `output_within`): reached on a computer without sound only.
+const SOUND_BOUND: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Everything the judge needs, read once.
 fn observe() -> Observed {
     let monitors = crate::bus::hypr::screens(crate::bus::hypr::Which::WithOff).ok();
@@ -274,7 +277,7 @@ fn observe() -> Observed {
         screens: monitors.unwrap_or_default().into_iter().map(|m| m.name).collect(),
         cards_wanted: wanted,
         cards_open: hyprland_pid.map(cards_open).unwrap_or_default(),
-        sink: sink_read(&run(&["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"]).1),
+        sink: crate::pw::sound::output_within(SOUND_BOUND).then(|| run(&["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"]).1).and_then(|o| sink_read(&o)),
         failed: [failed_read(&run(&["systemctl", "--failed", "--plain", "--no-legend"]).1), user_failed()].concat(),
     }
 }
