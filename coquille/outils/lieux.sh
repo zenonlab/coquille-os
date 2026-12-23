@@ -289,6 +289,23 @@ arreter_unites() {
   done
   [ -z "$_au_reste" ] || { echo "ROUGE: still running after its stop:$_au_reste"; return 1; }
 }
+# finir_agents <folder>: ends the GnuPG daemons whose home lives under <folder> (`pacstrap -K` and pacman-key leave a
+# gpg-agent there) and returns once they are DEAD: `gpgconf --kill` and `kill` only ask, and return at once.
+finir_agents() {
+  for _fa in $(pgrep -f -- "(gpg-agent|keyboxd|dirmngr) --homedir $1/"); do
+    kill "$_fa" 2>/dev/null || continue
+    timeout 10 tail --pid="$_fa" -s 0.05 -f /dev/null || { echo "ROUGE: process $_fa still alive 10 s after its stop (GnuPG home under $1)"; return 1; }
+  done
+}
+# demonter <folder>: THE ONE way a script lets go of an Arch root it filled (guard 205). 🛑 NEVER a bare `umount -R` after
+# pacstrap: paid twice, GitHub runs 50952712491 (agent never stopped) and 51282113706 (stopped, not yet dead: the
+# unmount ran first, « target is busy », code 32). A refused unmount NAMES who holds the folder.
+demonter() {
+  finir_agents "$1" || return 1
+  umount -R "$1" && return 0
+  _dm=$(find /proc/[0-9]*/cwd /proc/[0-9]*/root /proc/[0-9]*/exe /proc/[0-9]*/fd -maxdepth 1 -lname "$1*" -printf '%p -> %l\n' 2>/dev/null | head -n 5)
+  echo "ROUGE: $1 still mounted, held by: ${_dm:-no process seen}"; return 1
+}
 # alleger_memoire_hote: the host gets WSL's file cache back before a heavy start ONLY when that cache is worth it: over a
 # sixteenth of this Linux's memory (its own size, never a number written here). 🛑 NEVER an unconditional drop at each
 # start: 23/12/2026 (pass 1798001450, bench RED slow), every VM copy emptied the cache just before starting, so QEMU's

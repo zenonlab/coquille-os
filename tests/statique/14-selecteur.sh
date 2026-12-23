@@ -47,6 +47,8 @@ cas_statique() {
     | sel statique "$1" | awk '
     NR <= 2 && $0 != "tout" { print "static: library or runner (case " NR ") not tout: " $0 }
     NR == 3 && (" " $0 " ") !~ / 12-chantier / { print "static: a changed check does not play itself" }
+    NR == 3 && (" " $0 " ") !~ / 00-controles / { print "static: a changed check does not play the check of the checks" }
+    NR == 3 && $0 == "tout" { print "static: a changed check replays every check" }
     NR == 4 && ((" " $0 " ") !~ / 01-pareto / || (" " $0 " ") !~ / 07-gtk3 /) { print "static gtk4.css: " $0 }
     NR == 4 && (" " $0 " ") ~ / 02-hyprland-config / { print "static gtk4.css replays the Hyprland config" }
     NR == 5 && (" " $0 " ") !~ / 03-icones / { print ".md without the icons check: " $0 }

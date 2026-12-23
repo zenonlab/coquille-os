@@ -65,6 +65,7 @@ cles() {
   mkdir -p "$t/k" "$garde" 2>/dev/null || return 1
   ( cd "$r" && git ls-files -co --exclude-standard 2>/dev/null | grep -vx '.arbre-miroir' | tr '\n' '\0' | xargs -0 sha256sum 2>&1 ) > "$t/fichiers"
   [ -s "$t/fichiers" ] || return 1
+  grep -l 'memo_cle' "$ici"/[0-9]*.sh | sed 's|.*/||; s|\.sh$||' > "$t/propres"
   grep -L 'memo_cle' "$ici"/[0-9]*.sh | xargs grep -H '^# couvre: ' | sed 's|^.*/\([^/]*\)\.sh:# couvre: |\1 |' > "$t/couvre"
   # Tools = installed packages, local binaries, kernel. 🛑 NEVER /etc: WSL rewrites /etc/resolv.conf by itself every few
   # minutes (measured 15/12: /etc at 18:01:00, link remade), which moved EVERY key and replayed all 138 checks. Guard 163.
@@ -112,7 +113,9 @@ a_jouer=$(cat "$t/a-jouer" 2>/dev/null); gardes=$(cat "$t/gardes")
 # (`<check>.parts`); a replayed check compares them with today's, and ONE line counts the inputs that moved across all
 # replayed checks (a file path, or self, lib, runner, env, head, tool:x). ONE awk, never a loop per check.
 [ -z "$a_jouer" ] || awk -v g="$garde" -v t="$t" '
-  { c = $0; o = g "/" c ".parts"; delete old; has = 0
+  BEGIN { while ((getline l < (t "/propres")) > 0) own[l] = 1 }
+  { c = $0; if (c in own) { propre++; next }
+    o = g "/" c ".parts"; delete old; has = 0
     while ((getline l < o) > 0) { old[l] = 1; has = 1 }; close(o)
     if (!has) { nouveau++; next }
     delete seen; f = t "/k/" c
@@ -120,7 +123,7 @@ a_jouer=$(cat "$t/a-jouer" 2>/dev/null); gardes=$(cat "$t/gardes")
     close(f)
     for (l in old) { n = split(l, a, " "); lab = (a[1] ~ /^[0-9a-f]+$/ && length(a[1]) == 64) ? a[2] : a[1]; if (!(lab in seen)) { seen[lab] = 1; m[lab]++ } } }
   END { r = ""; for (k = 0; k < 6; k++) { b = ""; bn = 0; for (x in m) if (m[x] > bn) { bn = m[x]; b = x }; if (bn == 0) break; r = r " " b " " bn; delete m[b] }
-        printf "statique: replayed %d checks, %d never kept before, inputs moved:%s\n", NR, nouveau, (r == "" ? " none" : r) }' "$t/a-jouer"
+        printf "statique: replayed %d checks (%d keep their own verdict), %d never kept before, inputs moved:%s\n", NR, propre, nouveau, (r == "" ? " none" : r) }' "$t/a-jouer"
 # 🛑 The checks get a SERVICE's PATH, Linux folders only (19/12/2026: run from Windows, WSL appends ~70 Windows
 # folders; `sh <absent script>` and every absent command searched them through drvfs, 109 ms each: guard 64 spent
 # 3.2 s of its 4.4 there. The detached bench, a systemd unit, never had them). In the runner key (^PATH=). Guard 115.

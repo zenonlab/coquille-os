@@ -105,10 +105,9 @@ m=/mnt/arch-installation; mkdir -p "$m"
 # left it serving a vanished folder: at the next trial (same path, same socket), « agent_genkey failed: No such
 # file or directory », pacman keyring without a master key (measured on 02/12, agent 7 min 30 old). Killed BEFORE
 # pacstrap (case of a trial killed outright, no trap ran) and at ANY exit, with the unmounting.
-agent_cible() { pkill -f "gpg-agent --homedir $m/" 2>/dev/null || true; }
-fin_propre() { agent_cible; mountpoint -q "$m" && umount -R "$m" 2>/dev/null || true; }
+fin_propre() { finir_agents "$m" || true; mountpoint -q "$m" && demonter "$m" 2>/dev/null || true; }
 trap fin_propre EXIT
-agent_cible
+finir_agents "$m"
 # ⚠️ NEVER REMOVE: a trial killed outright leaves its mounts under "$m" (no trap runs); the next one mounts
 # over them and genfstab copies the GHOST disks (/dev/sdc4, /dev/sde4 ro, without UUID): Linux waits 1 min 30
 # then fails at startup (measured on 02/12 on the launcher's fake PC). Refusal BEFORE placing anything.
@@ -328,5 +327,5 @@ if [ -n "$cle" ]; then
   if arch-chroot "$m" sh /usr/lib/coquille/demarrage.sh defaut linux; then suite="Linux starts by itself"
   else echo "NOTE: the PC refused the new boot entry"; fi
 fi
-sync; umount -R "$m"
+sync; demonter "$m"
 echo "INSTALLED: restart, $suite."

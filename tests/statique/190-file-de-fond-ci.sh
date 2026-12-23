@@ -14,7 +14,6 @@
 # sabotage: the runner without GNU time (compiler.sh refuses to build, run 51025730725)
 # sabotage: a native machine lacking a workshop package (refused, the command said)
 # sabotage: the container left with docker's 64 MB of /dev/shm (the frozen VM does not fit)
-# sabotage: image-banc.sh unmounts with the keyring's gpg-agent alive (code 32, run 50952712491)
 # sabotage: the disk's packages installed with the host's pacman.conf (its NoExtract rules, run 51029701874)
 # sabotage: the container started with no machine id (systemd-firstboot waited on a console, run 50949391546)
 . "$(dirname "$0")/commun.sh"
@@ -86,11 +85,6 @@ id_avant() { appelle "$1" 'systemd-machine-id-setup .*exec /usr/lib/systemd/syst
 grep -v 'systemd-machine-id-setup' "$w" > "$t/sans-id.yml"
 id_avant "$w" && ! id_avant "$t/sans-id.yml" && ok "CI queue: the container gets its machine id before systemd starts" \
   || ko "CI queue: systemd starts with no machine id (systemd-firstboot holds the boot), or this check is blind"
-# 22/12/2026 (run 50952712491): the keyring's gpg-agent kept the mounted root busy, umount ended with code 32.
-grep -v 'gpgconf' "$s" > "$t/sans-gpg.sh"
-avant "$s" 'gpgconf --homedir .*--kill all' '^umount -R' && ! avant "$t/sans-gpg.sh" 'gpgconf --homedir .*--kill all' '^umount -R' \
-  && ok "bench disk: the keyring's agents end before the root is unmounted" \
-  || ko "bench disk: umount runs with the keyring's gpg-agent alive (target is busy), or this check is blind"
 # 22/12/2026 (run 51029701874): the container image's NoExtract rules left the VM without /etc/pacman.conf. The disk's
 # configuration is EXECUTED here: it names its archive for both repositories and inherits nothing from the host.
 conf_propre() {  # $1 image-banc.sh
