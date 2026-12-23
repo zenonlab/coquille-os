@@ -2,7 +2,7 @@
 # ONE door: stop the bench VM when nobody plays on it, so a compilation gets its 2 GB back (the bench starts the VM
 # again by itself, 16 s, when it needs it). Called by forge's make-room (forge.conf, « bench short ») ONLY when the
 # memory door says a build does not fit, and by paquet.sh. Since 2026-12-07 compiler.sh and the bench rust step no
-# longer call it unconditionally: the door counts the running VM, so it stays on when the build fits (guard 64).
+# longer call it unconditionally: the door counts the running VM, so it stays on when the build fits (guard 206).
 # Usage: sh tests/banc/vm-idle-stop.sh [bench] [short]
 #   bench = caller IS the bench unit, which then needs no VM.
 #   short = memory is short NOW (commit floor crossed after the WSL cache was dropped): the background queue yields.
@@ -46,6 +46,6 @@ exec 9>"$VERROU_VM"; flock -n 9 || exit 0
 # 🛑 The VM's freed pages stay COMMITTED on the Windows side until WSL drops and compacts them (free page reporting
 # only hands back whole free blocks). Measured 2026-12-06: VM stopped by the cut watchdog, vmmemWSL still 4,964 MB,
 # build cut at 2,658 MB of commit left; drop + compact after the stop: vmmemWSL 2,591 MB, commit left 5,666 MB.
-# NEVER stop the VM without this step (guard 64). ONE door: coquille/outils/rendre-cache.sh (lieux.sh knows the host).
+# NEVER stop the VM without this step (guard 206). ONE door: coquille/outils/rendre-cache.sh (lieux.sh knows the host).
 sh vm_instantane.sh oublier; sh vm_arreter.sh && echo "bench VM stopped (no player, frozen state dropped): its memory goes to the compilation" \
   && sh coquille/outils/rendre-cache.sh

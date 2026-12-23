@@ -81,14 +81,18 @@ cles() {
     { c = $2; sub(/.*\//, "", c); sub(/\.sh$/, "", c)
       print c, "self", $1; print c, "lib", l; print c, "runner", v; print c, "env", e
       if (c in git) print c, "head", h }' > "$t/extra"
-  # Local binaries (assay, forge, stack): stamped PER TOOL, into the checks that name it only (all of them if commun.sh
-  # runs it). 🛑 NEVER the folder /usr/local/bin in `e`: the bench rebuilds assay at each change of its sources, the
+  # Local binaries (assay, forge, stack): stamped PER TOOL, into the checks that RAN it at their last green (`<check>.tools`,
+  # written below by the shims) or name its full path; a check never recorded yet: those that name it; all of them if
+  # commun.sh runs it. 23/12/2026, pass 1798013963: « names it » alone replayed 44 checks at each new assay (39 s of
+  # computing, 7247 ms for 4500) though most only quote the word, and missed those running it through another script. 🛑 NEVER the folder /usr/local/bin in `e`: the bench rebuilds assay at each change of its sources, the
   # folder's date moved every key (15/12, pass 1797370949: 164 checks replayed, 64 s of computing, statique 6864 ms
   # for 4500). Guard 163.
   for o in /usr/local/bin/*; do
-    [ -f "$o" ] || continue; n=${o##*/}; s=$(stat -c '%Y-%s' "$o")
-    if grep -v '^[[:space:]]*#' "$ici/commun.sh" | grep -qwF -- "$n"; then ls "$ici"/[0-9]*.sh; else grep -lwF -- "$n" "$ici"/[0-9]*.sh; fi \
-      | sed "s|.*/||; s|\.sh\$| tool:$n $s|"
+    [ -f "$o" ] || continue; n=${o##*/}; s=$(stat -c '%Y-%s' "$o"); echo "$n $s" >> "$t/estampes"
+    if grep -v '^[[:space:]]*#' "$ici/commun.sh" | grep -qwF -- "$n"; then ls "$ici"/[0-9]*.sh; else grep -lE -- "^[^#]*$o( |\"|\$)" "$ici"/[0-9]*.sh; fi \
+      | sed "s|.*/||; s|\.sh\$||" > "$t/fixes-$n"
+    { cat "$t/fixes-$n"; grep -lwF -- "$n" "$ici"/[0-9]*.sh | sed 's|.*/||; s|\.sh$||' | awk -v g="$garde" '{ f = g "/" $0 ".tools"; if ((getline l < f) < 0) print; close(f) }'
+      grep -lxF -- "$n" "$garde"/*.tools 2>/dev/null | sed 's|.*/||; s|\.tools$||'; } | sort -u | sed "s|\$| tool:$n $s|"
   done >> "$t/extra"
   awk -v C="$t/couvre" -v F="$t/extra" -v O="$t/k" -f "$r/tests/banc/couvre-cle.awk" "$t/fichiers" || return 1
   ( cd "$t/k" && sha256sum -- * ) | awk '{ print $2, $1 }' > "$t/cles"
@@ -128,11 +132,27 @@ a_jouer=$(cat "$t/a-jouer" 2>/dev/null); gardes=$(cat "$t/gardes")
 # folders; `sh <absent script>` and every absent command searched them through drvfs, 109 ms each: guard 64 spent
 # 3.2 s of its 4.4 there. The detached bench, a systemd unit, never had them). In the runner key (^PATH=). Guard 115.
 PATH=$(printf '%s\n' "$PATH" | tr ':' '\n' | grep -v '^/mnt/' | paste -sd: -)
+# WHICH local binaries a check runs is ASKED, never guessed from its text (23/12/2026): first on its PATH, one shim per
+# binary writes its name down beside itself, then becomes the real one. The stamp in the shim makes a check that hashes
+# `$(command -v assay)` see a new binary; no folder name is written in it (it would move at every run). Guard 163.
+[ -z "$a_jouer" ] || awk -v t="$t" 'NR == FNR { if (system("[ -x /usr/local/bin/" $1 " ]") == 0) { o[++m] = $1; s[m] = $2 } next }
+  { d = d " " $0; c[++n] = $0 }
+  END { system("cd " t " && mkdir -p bin vus tools && cd bin && mkdir -p" d)
+    for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) { f = t "/bin/" c[i] "/" o[j]
+      printf "#!/bin/sh\n# %s\necho %s >> \"${0%%/*}.vus\"\nexec /usr/local/bin/%s \"$@\"\n", s[j], o[j], o[j] > f; close(f) }
+    system("chmod -R 755 " t "/bin") }' "$t/estampes" "$t/a-jouer"
 # shellcheck disable=SC2086 # list of names on purpose
 [ -z "$a_jouer" ] || ordre $a_jouer | xargs -P "$(nproc 2>/dev/null || echo 4)" -I@ sh -c '
   [ -f "$1/@.sh" ] || { echo "ROUGE  unknown check: @" > "$2/@.out"; echo 1 > "$2/@.code"; echo 0 > "$2/@.ms"; exit 0; }
-  s=$(date +%s%N); env -i PATH="$PATH" LANG=C.UTF-8 sh "$1/@.sh" > "$2/@.out" 2>&1; echo $? > "$2/@.code"; echo $(( ($(date +%s%N) - s) / 1000000 )) > "$2/@.ms"' _ "$ici" "$t"
+  PATH="$2/bin/@:$PATH"; s=$(date +%s%N); env -i PATH="$PATH" LANG=C.UTF-8 sh "$1/@.sh" > "$2/@.out" 2>&1; echo $? > "$2/@.code"; echo $(( ($(date +%s%N) - s) / 1000000 )) > "$2/@.ms"' _ "$ici" "$t"
 t_controles=$(date +%s%N)
+# The key a green leaves holds the binaries it RAN: where they differ from those its key assumed, its lines are remade.
+[ -z "$a_jouer" ] || { awk -v t="$t" 'BEGIN { while ((getline l < (t "/estampes")) > 0) { split(l, a, " "); n[++m] = a[1]; s[m] = a[2]; f = t "/fixes-" a[1]; while ((getline c < f) > 0) x[a[1], c] = 1; close(f) } }
+  { c = $0; delete v; f = t "/bin/" c ".vus"; while ((getline l < f) > 0) v[l] = 1; close(f); w = ""; r = t "/tools/" c; printf "" > r
+    for (j = 1; j <= m; j++) { if (n[j] in v) print n[j] > r; if ((n[j] in v) || ((n[j], c) in x)) w = w "tool:" n[j] " " s[j] "\n" }; close(r)
+    k = t "/k/" c; b = ""; o = ""; got = 0; while ((getline l < k) > 0) { got = 1; if (l ~ /^tool:/) o = o l "\n"; else b = b l "\n" }; close(k)
+    if (got && o != w) { printf "%s%s", b, w > k; close(k); print c } }' "$t/a-jouer" > "$t/refaits"
+  [ ! -s "$t/refaits" ] || { ( cd "$t/k" && xargs sha256sum -- < "$t/refaits" ) | awk '{ print $2, $1 }' >> "$t/cles"; }; }
 # Verdicts in the order asked, ONE awk (same reason as above). 🛑 Non-zero code WITHOUT a ROUGE line = MUTE failure,
 # named here (30/11/2026: suite red without any check cited). A check that ran GREEN within its ceiling keeps its key
 # (one file per check: bounded by the number of checks); a red, a slow one or a kept one writes nothing.
@@ -145,13 +165,14 @@ awk -v g="$garde" -v t="$t" -v P="$PLAFOND_MS" -v K="$t/cles" '
     if (e != "0") { r = 1; if (!has) print "ROUGE  " c ": exit code " e " without a message (last line: " last ")" }
     if (ms + 0 > P + 0) { print "ROUGE  " c ": " ms " ms (ceiling " P "): to shorten"; r = 1 }
     if (ran && e == "0" && ms + 0 <= P + 0 && k[c] != "") { print k[c] > (g "/" c); close(g "/" c)
-      p = t "/k/" c; while ((getline l < p) > 0) print l > (g "/" c ".parts"); close(p); close(g "/" c ".parts") } }
+      p = t "/k/" c; while ((getline l < p) > 0) print l > (g "/" c ".parts"); close(p); close(g "/" c ".parts")
+      p = t "/tools/" c; printf "" > (g "/" c ".tools"); while ((getline l < p) > 0) print l > (g "/" c ".tools"); close(p); close(g "/" c ".tools") } }
   END { exit r }' "$t/noms"; rouge=$?
 # Keys of checks that no longer exist are removed (the store never outgrows the checks).
 # 🛑 ONLY by a run that computed its keys (a real repository): MEASURED 17/12/2026, guard 00 ran a copy of this file
 # in a fake root holding one check, without its own MEMO: the shared store went from 284 entries to 0, every next pass
 # cold (60 s of CPU), commits cut at 9 s. A run that cannot key cannot evict. Guard 163.
-[ -s "$t/cles" ] && for f in "$garde"/*; do b=${f##*/}; b=${b%.parts}; [ -f "$f" ] && [ ! -f "$ici/$b.sh" ] && rm -f "$f"; done 2>/dev/null
+[ -s "$t/cles" ] && for f in "$garde"/*; do b=${f##*/}; b=${b%.parts}; b=${b%.tools}; [ -f "$f" ] && [ ! -f "$ici/$b.sh" ] && rm -f "$f"; done 2>/dev/null
 if [ "$duree" != /banc/statique-ms ] && mkdir -p "${duree%/*}"; then
   { cd "$ici" && ls [0-9]*.sh | sed 's/\.sh$//'; } | awk -v f="$duree" -v t="$t" '
     { c = $0; if ((getline v < (t "/" c ".ms")) > 0) d = v; else { d = ""; while ((getline l < f) > 0) { split(l, a, " "); if (a[1] == c) d = a[2] }; close(f) }

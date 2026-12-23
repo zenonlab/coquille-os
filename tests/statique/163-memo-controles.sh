@@ -5,7 +5,7 @@
 # path per folder and per extension of the repository × every pattern); (2) a key moves with a covered file and with
 # nothing else, `tout` moves with any file; (3) verifier.sh keeps a key only after a GREEN run.
 # couvre: tests/verifier.sh tests/banc/couvre-cle.awk tests/statique
-# sabotage: a folder pattern that no longer names the files below it ; `tout` forgotten ; a red run kept ; a runner that replays every check ; /etc in the tool stamp ; /usr/local/bin whole in the tool stamp ; whole runner file keyed ; empty sample ; keyless run evicting
+# sabotage: a folder pattern that no longer names the files below it ; `tout` forgotten ; a red run kept ; a runner that replays every check ; /etc in the tool stamp ; /usr/local/bin whole in the tool stamp ; whole runner file keyed ; empty sample ; keyless run evicting ; binaries guessed from the words of a check
 . "$(dirname "$0")/commun.sh"
 d=$(mktemp -d)
 awk_cle="$racine/tests/banc/couvre-cle.awk"
@@ -88,11 +88,11 @@ memo_branche "$racine/tests/verifier.sh" && ! memo_branche "$d/verifier-sab2.sh"
 # itself moves every key (15/12: WSL remakes /etc/resolv.conf every few minutes, all 138 checks replayed). Local
 # binaries go PER TOOL into the checks naming them (15/12: assay rebuilt, /usr/local/bin's date replayed all 164).
 estampe() { awk '/^[^#]*e=\$\( *\{ *stat / { n++; for (i = 1; i <= NF; i++) if ($i ~ /^\//) { p = $i; sub(/;$/, "", p); if (p != "/var/lib/pacman/local") bad = 1 } } END { exit !(n == 1 && !bad) }' "$1" \
-  && appelle "$1" 'for o in /usr/local/bin/[*]' && grep -q 'grep -lwF -- "$n"' "$1"; }
+  && appelle "$1" 'for o in /usr/local/bin/[*]'; }
 sed 's|stat -c .%n %Y. /var|stat -c '"'"'%n %Y'"'"' /etc /var|' "$racine/tests/verifier.sh" > "$d/verifier-sab3.sh"
 sed "s|stat -c '%n %Y' /var/lib/pacman/local;|stat -c '%n %Y' /var/lib/pacman/local /usr/local/bin;|" "$racine/tests/verifier.sh" > "$d/verifier-sab4.sh"
 estampe "$racine/tests/verifier.sh" && ! estampe "$d/verifier-sab3.sh" && ! estampe "$d/verifier-sab4.sh" \
-  && ok "memo keys: the tool stamp reads only packages, local binaries per check that names them (/etc and the whole /usr/local/bin seen red)" \
+  && ok "memo keys: the tool stamp reads only packages, local binaries per check (/etc and the whole /usr/local/bin seen red)" \
   || ko "verifier.sh's tool stamp reads a folder that moves by itself (or this guard is blind)"
 # (6) The runner key = the lines that RUN a check, never the whole verifier.sh (15/12: a memo-code edit replayed all).
 # (19/12: the checks' service PATH line `^PATH=` joined the runner lines.)
@@ -112,5 +112,24 @@ sed 's|^\[ -s "\$t/cles" \] && for f in "\$garde"/\*; do|for f in "$garde"/*; do
 ! evince "$racine/tests/verifier.sh" && evince "$d/verifier-sab6.sh" \
   && ok "memo store: a keyless run evicts nothing (an evicting copy seen red)" \
   || ko "memo store: a run without keys empties the shared store (or this guard is blind)"
+# (8) A new local binary replays the checks that RAN it, through any script, and no check that only quotes its name
+# (23/12/2026, pass 1798013963: 44 checks replayed at a new assay, 7247 ms for 4500). EXECUTED on a small repository: its
+# /usr/local/bin is a folder of ours; 01 quotes « outil », 02 runs it through another script, 03 hashes what the PATH gives.
+rejoues() {   # rejoues <verifier.sh>: the checks replayed after the binary changed, then with nothing changed
+  f=$(mktemp -d); mkdir -p "$f/r/tests/statique" "$f/r/tests/banc" "$f/b" "$f/memo"
+  sed "s|/usr/local/bin|$f/b|g" "$1" > "$f/r/tests/verifier.sh"; cp "$awk_cle" "$f/r/tests/banc/"; : > "$f/r/tests/statique/commun.sh"
+  printf '#!/bin/sh\necho 1\n' > "$f/b/outil"; chmod +x "$f/b/outil"; echo 'outil > /dev/null' > "$f/r/tests/passe.sh"
+  printf '# couvre: tests/passe.sh\necho "outil is quoted"\n' > "$f/r/tests/statique/01-cite.sh"
+  printf '# couvre: tests/passe.sh\nsh "$(dirname "$0")/../passe.sh"\n' > "$f/r/tests/statique/02-lance.sh"
+  printf '# couvre: tests/passe.sh\noutil > /dev/null; sha256sum "$(command -v outil)" > %s/sha\n' "$f" > "$f/r/tests/statique/03-hache.sh"
+  ( cd "$f/r" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm a ) 2>/dev/null
+  _v() { MEMO="$f/memo" sh "$f/r/tests/verifier.sh" | grep -c '(kept)'; }
+  _v > /dev/null; _a=$(_v); _h=$(cat "$f/sha" 2>/dev/null)
+  printf '#!/bin/sh\necho two\n' > "$f/b/outil"; MEMO="$f/memo" sh "$f/r/tests/verifier.sh" | sed -n 's/^vert   \([^:]*\): same inputs.*/\1/p' | tr '\n' ' '
+  echo "| unchanged: $_a kept, hash $([ "$_h" = "$(cat "$f/sha" 2>/dev/null)" ] && echo blind || echo moved)"; rm -rf "$f"; }
+x=$(rejoues "$racine/tests/verifier.sh")
+[ "$x" = "01-cite | unchanged: 3 kept, hash moved" ] && ok "memo keys: a new binary replays the checks that ran it, by any script, never one that quotes it" || ko "memo keys, new binary: kept « $x » instead of « 01-cite | unchanged: 3 kept, hash moved »"
+sed 's|echo %s >> |: %s >> |' "$racine/tests/verifier.sh" > "$d/verifier-sab7.sh"
+[ "$(rejoues "$d/verifier-sab7.sh")" = "$x" ] && ko "new binary guard BLIND to runs nobody wrote down" || ok "new binary guard seen red on runs nobody wrote down"
 rm -rf "$d"
 exit $rouge
