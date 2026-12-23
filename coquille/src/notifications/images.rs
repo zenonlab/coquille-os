@@ -18,41 +18,11 @@ pub fn image_pixels(p: &Pixels) -> Image {
     Image::from_rgba8(buffer)
 }
 
-pub(super) fn image_svg(p: &std::path::Path) -> Option<Image> {
-    if p.extension().and_then(|e| e.to_str()) != Some("svg") {
-        return None;
-    }
-    std::fs::read(p).ok().and_then(|o| Image::load_from_svg_data(&o).ok())
-}
+pub use coquille_foundation::image_file::{MAX_FILE_PNG, SIDE_THUMBNAIL};
 
-/// Longest side of an `image-path` PNG thumbnail (2 × the 40 px vignette: sharp after reduction).
-pub const SIDE_THUMBNAIL: u32 = 80;
-/// Maximum size of a PNG file read for a thumbnail (beyond: the application's icon, never 100 MB in memory).
-pub const MAX_FILE_PNG: u64 = 32 << 20;
-
-/// Thumbnail of an image file (`image-path`): SVG as is, PNG decoded by the core (`png_read`) then REDUCED
-/// (source pixels released at once). Other format, file too big or unreadable: `None` (the application's icon),
-/// said in the journal.
+/// Thumbnail of an image file (`image-path`), or `None`: the application's icon.
 pub fn image_file(p: &std::path::Path) -> Option<Image> {
-    if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("png")) {
-        if std::fs::metadata(p).ok()?.len() > MAX_FILE_PNG {
-            eprintln!("coquille: notifications: {}: too big for a thumbnail", p.display());
-            return None;
-        }
-        let o = std::fs::read(p).ok()?;
-        return match crate::png_read::read(&o) {
-            Ok(i) => {
-                let m = crate::png_read::thumbnail(&i, SIDE_THUMBNAIL);
-                drop(i);
-                Some(coquille_foundation::image_rgba(&m))
-            }
-            Err(e) => {
-                eprintln!("coquille: notifications: {}: {e}", p.display());
-                None
-            }
-        };
-    }
-    image_svg(p)
+    coquille_foundation::image_file::load("notifications", p)
 }
 
 /// Icon name of an application known only by its shown name (freedesktop icon names: lower case, no space). Anything
@@ -77,7 +47,7 @@ impl Icons {
         if self.theme.len() >= MAX_CACHE_ICONS {
             self.theme.clear();
         }
-        let i = crate::icons::find(&[name], &crate::icons::NOTIFICATIONS, None).and_then(|p| image_svg(&p));
+        let i = crate::icons::find(&[name], &crate::icons::NOTIFICATIONS, None).and_then(|p| image_file(&p));
         self.theme.insert(name.to_string(), i.clone());
         i
     }

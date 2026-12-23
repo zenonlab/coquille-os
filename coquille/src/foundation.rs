@@ -22,6 +22,7 @@ pub mod hot_corners;
 pub mod boot_choice;
 pub mod switches;
 pub use coquille_icons as icons;
+pub mod image_file;
 pub use coquille_json as json;
 pub use coquille_hardware as hardware;
 pub use coquille_settings_hypr as settings_hypr;

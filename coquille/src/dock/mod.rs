@@ -84,17 +84,14 @@ enum Msg {
     Timer(Timer),
 }
 
-/// An application's icon (cache per key: an SVG is read only once; bounded by the number of applications met).
+/// An application's icon (cache per key: a file is read only once; bounded by the number of applications met).
 fn icon(index: &Index, key: &str, cache: &mut HashMap<String, slint::Image>) -> slint::Image {
     if let Some(i) = cache.get(key) {
         return i.clone();
     }
     let name_icon = index.find(key).map(|a| a.icon.clone()).unwrap_or_default();
     let low = key.to_lowercase();
-    let image = crate::icons::find(&[name_icon.as_str(), key, &low, "application-default-icon"], &crate::icons::APPS, None)
-        .and_then(|p| std::fs::read(&p).ok())
-        // `load_from_svg_data` (feature `svg`): `load_from_path` would require the whole `image` library.
-        .and_then(|o| slint::Image::load_from_svg_data(&o).ok())
+    let image = crate::image_file::application("dock", &[name_icon.as_str(), key, &low, "application-default-icon"])
         .unwrap_or_else(|| {
             eprintln!("coquille: dock: icon not found for « {key} »");
             slint::Image::default()

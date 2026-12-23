@@ -203,7 +203,7 @@ fn push_view(ui: &Launcher, e: &State, d: &Data, icons: &mut HashMap<String, Opt
             } else {
                 icons
                     .entry(l.icon.clone())
-                    .or_insert_with(|| crate::icons::find(&[l.icon.as_str()], &crate::icons::APPS, None).and_then(|p| std::fs::read(p).ok()).and_then(|o| slint::Image::load_from_svg_data(&o).ok()))
+                    .or_insert_with(|| crate::image_file::application("launcher", &[l.icon.as_str()]))
                     .clone()
             };
             Line {
