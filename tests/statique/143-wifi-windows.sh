@@ -41,7 +41,7 @@ cablage() {   # cablage <installer-linux.ps1> <installer.sh> <installer-trouver.
   grep -v '^[[:space:]]*#' "$1" | grep -q 'finally { Remove-Item -LiteralPath \$wifi -Recurse -Force' || echo "export not erased in finally"
   grep -v '^[[:space:]]*#' "$1" | grep 'netsh[.]exe wlan export' | grep -q '| Out-Null' || echo "netsh output not dropped"
   grep -v '^[[:space:]]*#' "$1" | grep -q 'installer-trouver.sh" .*"\$wwifi"' || echo "export not passed to the installer"
-  grep -v '^[[:space:]]*#' "$3" | grep -q 'WIFI_EXPORT="${5:-}"' || echo "installer-trouver.sh drops the export"
+  grep -v '^[[:space:]]*#' "$3" | grep -q 'WIFI_EXPORT="${wifi#-}"' && grep -q '^wifi=${5:-}' "$3" || echo "installer-trouver.sh drops the export"
   grep -v '^[[:space:]]*#' "$2" | grep -q 'wifi-vers-nm.sh" "\$WIFI_EXPORT" "\$m"' || echo "installer.sh does not carry the networks"
   true
 }

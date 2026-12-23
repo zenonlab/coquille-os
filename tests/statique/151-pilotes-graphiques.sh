@@ -69,7 +69,7 @@ sed 's/= linux \]/= linux-lts ]/' "$racine/outils/pilotes-graphiques.sh" > "$s"
 chaine() {   # chaine <installer.sh> <installer-trouver.sh> <installer-linux.ps1>
   appelle "$1" 'pilotes-graphiques[.]sh.*CARTES_MODALIAS' || echo "installer.sh does not call pilotes-graphiques.sh"
   awk '/^pacstrap /{p=NR} /^sh "\$ici\/pilotes-graphiques.sh"/{c=NR} END{exit !(p && c > p)}' "$1" || echo "pilotes-graphiques.sh not after pacstrap"
-  grep -q 'CARTES_MODALIAS="${6:-}"' "$2" || echo "installer-trouver.sh does not pass its 6th argument"
+  grep -q 'CARTES_MODALIAS="${cartes#-}"' "$2" && grep -q 'cartes=${6:-}' "$2" || echo "installer-trouver.sh does not pass its 6th argument"
   grep -q '"$wwifi" "$cartes"' "$3" && appelle "$3" '[$]cartes *= *Get-CartesModalias' || echo "installer-linux.ps1 does not read or pass the cards"
 }
 c=$(chaine "$racine/outils/installer.sh" "$racine/outils/installer-trouver.sh" "$racine/outils/installer-linux.ps1")

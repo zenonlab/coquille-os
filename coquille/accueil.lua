@@ -3,8 +3,16 @@
 -- in `accueil` mode (a single piece, Slint on the processor), then closes once it has opened the session: greetd
 -- then starts the user's REAL session. Nothing stays in memory after login.
 -- 🛑 No blur, no shadow, no animation: the login screen costs nothing to the graphics card.
+-- Keyboard and language of THIS PC (coquille/pc.lua, placed by the package): `io.open` first, a missing file would fail
+-- the whole configuration; without it, Hyprland's own default. NEVER a layout written here (guard 201).
+local pc = { layout = "", variant = "", options = "", lang = "C.UTF-8" }
+do
+  local f = "/usr/lib/coquille/pc.lua"
+  local o = io.open(f)
+  if o then o:close(); pc = dofile(f) end
+end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
-hl.env("LANG", "fr_FR.UTF-8")
+hl.env("LANG", pc.lang)
 hl.env("XCURSOR_THEME", "capitaine-cursors")
 
 hl.config({
@@ -12,7 +20,7 @@ hl.config({
   decoration = { rounding = 12, shadow = { enabled = false }, blur = { enabled = false } },
   animations = { enabled = false },
   misc = { force_default_wallpaper = 0, disable_hyprland_logo = true, disable_splash_rendering = true, background_color = 0x16161e },
-  input = { kb_layout = "fr" },
+  input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options },
 })
 
 hl.window_rule({ name = "accueil-coquille", match = { class = "^coquille-accueil$" }, float = true, center = true })

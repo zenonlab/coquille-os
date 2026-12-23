@@ -136,6 +136,8 @@ mod tests {
             assert!(!key.contains("mod ..") && !key.contains("XF86"), "key not translated: {key}");
             for word in key.split(" + ") {
                 assert!(!["SHIFT", "ALT", "CTRL", "Return", "Escape", "period", "space", "left", "right", "up", "down", "Print", "Super_L"].contains(&word), "key not translated: {key}");
+                // Every XKB name left raw (`equal`, `comma`…), without a list: a shown key is one sign or has a capital.
+                assert!(word.len() < 2 || !word.bytes().all(|b| b.is_ascii_lowercase()), "raw key name shown: {key}");
             }
         }
         // Windows' gestures (operator, 28/11): Super alone opens the launcher, Alt+F4 closes, Ctrl+Shift+Esc = tasks.

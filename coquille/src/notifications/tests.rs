@@ -11,6 +11,15 @@ fn waiting_count_on_the_last_card_only() {
     assert_eq!(waiting_shown(0, 0, 3), 3, "a single card is the last one");
 }
 
+/// Seen on 23/12: a card covered the list and the buttons of the open centre.
+#[test]
+fn cards_stand_beside_the_open_center() {
+    assert_eq!(cards_right(false), MARGIN_RIGHT);
+    let rules = std::fs::read_to_string(crate::preview_memory::repo().join("hyprland.lua")).unwrap();
+    assert!(rules.contains("monitor_w - 410"), "the centre's place is hyprland.lua's");
+    assert_eq!(cards_right(true), 410 + MARGIN_RIGHT, "one margin left of the centre");
+}
+
 /// « Do not disturb » contract: announced at start (even « off »), then only on changes.
 #[test]
 fn announced_at_start_then_on_changes() {

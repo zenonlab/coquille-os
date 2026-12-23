@@ -32,10 +32,13 @@ cmd=$(echo "$poses" | awk '{ n = split($2, p, "/"); printf "sudo -n install -Dm%
 sh "$ici/vm_ssh.sh" "set -e
 m=\$(pacman -T $deps || true)
 if [ -n \"\$m\" ]; then sudo -n pacman -S --needed --noconfirm \$m >/tmp/emballage-deps.txt 2>&1 || { tail -3 /tmp/emballage-deps.txt; echo \"ERROR: dependencies not installed: \$m\"; exit 5; }; echo \"dependencies installed: \$m\"; fi
+k=\$(cat /usr/lib/coquille/pc.lua 2>/dev/null | md5sum)
 $cmd
 ${inst:+sudo -n sh -c '. /tmp/emballage/$inst; post_upgrade'}
 sudo -n systemctl daemon-reload
 export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user daemon-reload
+# The live session reads its keyboard in pc.lua: placed or changed after Hyprland started, it is read again.
+[ \"\$k\" = \"\$(md5sum < /usr/lib/coquille/pc.lua)\" ] || hyprctl -i 0 reload >/dev/null
 rm -rf /tmp/emballage
 echo \"packaging placed: $(echo "$poses" | wc -l) files\""
 # 🛑 Placed in the bench VM ⇒ its FROZEN state no longer matches it: dropped here (16/12/2026: copies cloned from a

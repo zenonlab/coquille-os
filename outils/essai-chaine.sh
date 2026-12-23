@@ -14,7 +14,10 @@ b=${ESSAI_COFFRE:?ESSAI_COFFRE missing}
 f=$(ls -t "$b"/linux-mot-de-passe*.txt 2>/dev/null | head -1)
 [ -n "$f" ] || { echo "chain: no linux-mot-de-passe*.txt in $b"; exit 1; }
 mdp=$(tr -d '\r\357\273\277' < "$f" | awk '{w = $NF} END {print w}')
-sh outils/essai-disque.sh banc theo || { echo "chain: banc failed"; exit 2; }
+# The account installer-linux.ps1 created is the one this Windows named (« Linux: user <name>, password <word> »).
+u=$(tr -d '\r' < "$f" | sed -n 's/.*user \([a-z0-9_-]*\), password .*/\1/p')
+[ -n "$u" ] || { echo "chain: no user name in $f"; exit 1; }
+sh outils/essai-disque.sh banc "$u" || { echo "chain: banc failed"; exit 2; }
 sh outils/essai-disque.sh retour || { echo "chain: retour failed"; exit 3; }
 # MokManager counts down 10 s: demarrer and mok in the SAME unit, back to back (doc coquille-faux-pc-cle.md).
 sh outils/essai-disque.sh demarrer ms "$b" && printf '%s\n' "$mdp" | sh outils/essai-disque.sh mok || { echo "chain: start or MOK failed"; exit 4; }

@@ -100,6 +100,9 @@ grep -q '^fr_FR.UTF-8' /etc/locale.gen || { echo arch | sudo -S sh -c "echo 'fr_
 # Hyprland itself reads it at its next start (the bench reboots the VM every 2 h 30).
 [ "$(cat /etc/locale.conf 2>/dev/null)" = "LANG=fr_FR.UTF-8" ] || {
   echo arch | sudo -S sh -c 'echo LANG=fr_FR.UTF-8 > /etc/locale.conf'; systemctl --user set-environment LANG=fr_FR.UTF-8; }
+# Its keyboard too (what installer.sh writes from the PC's: the routes type on a French keyboard); read by coquille/pc.lua.
+grep -qx 'XKBLAYOUT=fr' /etc/vconsole.conf 2>/dev/null || {
+  echo arch | sudo -S sh -c "printf 'KEYMAP=fr\\nXKBLAYOUT=fr\\n' > /etc/vconsole.conf"; hyprctl -i 0 reload >/dev/null 2>&1 || true; }
 # Sound: PipeWire sockets enabled by the package but not started in the ALREADY open session (measured 28/11); a real login starts them by itself.
 systemctl --user start pipewire.socket pipewire-pulse.socket
 # 🛑 VM ONLY (no sound card in arch-apercu): a PipeWire « null » output (documented module
@@ -143,6 +146,12 @@ fi
 if systemctl is-enabled -q systemd-time-wait-sync.service 2>/dev/null; then
   echo arch | sudo -S systemctl disable systemd-time-wait-sync.service 2>/dev/null \
     || { echo "ROUGE: systemd-time-wait-sync not disabled in the VM (slow startup)"; exit 1; }
+fi
+# 🛑 VM ONLY: GRUB's menu waited 1 s at each cold start for a key nobody presses (23/12/2026; the runner's own disk,
+# outils/image-banc.sh, already starts at once). Real machine: never touched here, its menu holds the snapshots.
+if grep -q '^GRUB_TIMEOUT=[1-9]' /etc/default/grub 2>/dev/null; then
+  echo arch | sudo -S sh -c "sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /etc/default/grub && grub-mkconfig -o /boot/grub/grub.cfg" >/dev/null 2>&1 \
+    || { echo "ROUGE: GRUB's menu still waits in the VM (slow start)"; exit 1; }
 fi
 # 🛑 VM ONLY: the bench VM carries the REPLICATED AI environment (proof of 01/12, outils/repliquer.sh). At each boot
 # it started a real Claude Code session (foot + node + its hooks) and mcp-switchboard, DURING the bench's placements

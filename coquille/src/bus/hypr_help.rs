@@ -60,6 +60,8 @@ pub fn parse_line_help(l: &str) -> Option<(String, String)> {
         ("+ right", "+ →"),
         ("+ up", "+ ↑"),
         ("+ down", "+ ↓"),
+        ("+ equal", "+ ="),
+        ("+ minus", "+ -"),
     ] {
         line = one_times(&line, a, b);
     }

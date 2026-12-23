@@ -138,7 +138,7 @@ vm_rendue() {   # vm_rendue <compiler.sh> <rust.sh> <vm-idle-stop.sh> <forge.con
 # queue kept its VM while a compilation was cut three times; it yields when memory is short, nothing else does).
 # decisions <vm-idle-stop.sh> : one line per wrong decision, empty = all right.
 decisions() {
-  _d=$(mktemp -d); mkdir -p "$_d/tests/banc" "$_d/bin"; cp "$1" "$_d/tests/banc/vm-idle-stop.sh"
+  _d=$(mktemp -d); mkdir -p "$_d/tests/banc" "$_d/bin" "$_d/.git/assay"; cp "$1" "$_d/tests/banc/vm-idle-stop.sh"
   mkdir -p "$_d/coquille/outils"; cp "$racine/coquille/outils/lieux.sh" "$_d/coquille/outils/"   # the bench facts (VERROU_VM…), the REAL source
   printf 'echo stopped >> "%s/log"\n' "$_d" > "$_d/vm_arreter.sh"
   # 🛑 Every script the door runs EXISTS in the fake root (19/12/2026: `sh vm_instantane.sh` absent = bash searches
@@ -146,10 +146,12 @@ decisions() {
   : > "$_d/vm_instantane.sh"; : > "$_d/coquille/outils/rendre-cache.sh"
   printf '#!/bin/sh\n[ "$1" = stop ] && { echo "stop $2" >> "%s/log"; exit 0; }\n[ "$1" = show ] && { echo inv-42; exit 0; }\ncase " $ACTIFS " in *" $3 "*) exit 0 ;; esac; exit 3\n' "$_d" > "$_d/bin/systemctl"
   printf '#!/bin/sh\n[ -z "$PRIS" ]\n' > "$_d/bin/flock"; chmod +x "$_d/bin/systemctl" "$_d/bin/flock"
+  # `away` among the units = the queue only waits for GitHub (assay's state `background-away`).
   # cas : <units active> <lock taken: 1 or empty> <this bench's demarrer ran: 1 = marker holds its InvocationID, empty
   # = a previous bench's> <arguments> <expected log, | between lines>
   while IFS=';' read -r actifs pris dem args attendu; do
     : > "$_d/log"; if [ -n "$dem" ]; then echo inv-42; else echo inv-41; fi > "$_d/marque"
+    case " $actifs " in *" away "*) : > "$_d/.git/assay/background-away" ;; *) rm -f "$_d/.git/assay/background-away" ;; esac
     BANC_VM_DEMARRE=$_d/marque ACTIFS=$actifs PRIS=$pris PATH="$_d/bin:$PATH" sh "$_d/tests/banc/vm-idle-stop.sh" $args > /dev/null 2>&1
     vu=$(tr '\n' '|' < "$_d/log"); vu=${vu%|}
     [ "$vu" = "$attendu" ] || echo "[$actifs] lock=${pris:-free} demarrer=${dem:-no} args=[$args]: expected « $attendu », got « $vu »"
@@ -167,12 +169,14 @@ arch-apercu banc-vm;;;bench;
 arch-apercu banc-vm;1;;bench short;
 arch-apercu;1;;short;
 arch-apercu banc-fond;1;;short;stop banc-fond
+arch-apercu banc-fond away;;;short;stopped
+arch-apercu banc-vm banc-fond away;;1;bench short;
 ;;;short;
 EOF
   rm -rf "$_d"
 }
 d=$(decisions "$racine/tests/banc/vm-idle-stop.sh")
-[ -z "$d" ] && ok "VM door: 14 decisions right (queue yields only when short, never a held VM, a previous bench's idle VM gives way before demarrer)" || ko "VM door: $(echo "$d" | tr '\n' ';')"
+[ -z "$d" ] && ok "VM door: 16 decisions right (queue yields only when short, never while it only waits for GitHub, never a held VM, a previous bench's idle VM gives way before demarrer)" || ko "VM door: $(echo "$d" | tr '\n' ';')"
 # The decision is assay's (C33, proven there on all 64 cases); here the WIRING is sabotaged: a fact not handed over,
 # an act not done, the lock not held.
 s=$(mktemp); sed 's/ && mots="\$mots started"/ \&\& :/' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
@@ -181,6 +185,8 @@ sed 's/mots="\${bench:+bench} \${short:+short} up"/mots="${bench:+bench} up"/' "
 [ -n "$(decisions "$s")" ] && ok "VM door seen red when « memory short » is not told" || ko "VM door guard BLIND (short fact lost)"
 sed 's/\*" stop-queue "\*)/*" never "*)/' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
 [ -n "$(decisions "$s")" ] && ok "VM door seen red when the queue is never stopped" || ko "VM door guard BLIND (stop-queue act ignored)"
+sed 's/ && \[ ! -e "[^]]*background-away" \]//' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
+[ -n "$(decisions "$s")" ] && ok "VM door seen red when a queue waiting for GitHub is stopped" || ko "VM door guard BLIND (remote queue stopped)"
 sed 's/flock -n 9 || exit 0/:/' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
 [ -n "$(decisions "$s")" ] && ok "VM door seen red when a held VM is stopped" || ko "VM door guard BLIND (lock not held)"
 rm -f "$s"

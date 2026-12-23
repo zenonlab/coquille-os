@@ -4,7 +4,8 @@
 # Usage (PowerShell ADMINISTRATEUR) :
 #   powershell -ExecutionPolicy Bypass -File outils\installer-linux.ps1                 # READ ONLY: plan shown
 #   powershell -ExecutionPolicy Bypass -File outils\installer-linux.ps1 -Oui "<model>"  # installs (model = the yes)
-#   Options: -Disque <no.> (otherwise chosen alone) -TailleGo 200 -Utilisateur <name>
+#   Options: -Disque <no.> (otherwise chosen alone) -TailleGo 200 ; read on the PC when not given (pc-depuis-windows.ps1):
+#            -Utilisateur <name> -Fuseau Europe/Paris -Clavier "fra FR 0000040c French" -Langue fr_FR.UTF-8
 # Steps: 1. guards (UEFI, admin, BitLocker, page file, fast startup); 2. space: free space at the END of the
 # disk, otherwise the LAST NTFS partition shrunk (Resize-Partition, minimum size read by Windows); 3. disk off
 # line + `wsl --mount --bare`; 4. outils/installer.sh in WSL's Arch (installed if missing); 5. disk given back,
@@ -12,7 +13,8 @@
 # password on the Desktop.
 # 🛑 NEVER: erase a table, touch a partition other than the last NTFS one, write the PC's boot order,
 #    act without -Oui equal to the exact model of the chosen disk. Any uncertainty = named REFUSAL, before any write.
-param([int]$Disque = -1, [int]$TailleGo = 200, [string]$Utilisateur = "theo", [string]$Oui = "",
+param([int]$Disque = -1, [int]$TailleGo = 200, [string]$Utilisateur = "", [string]$Oui = "",
+      [string]$Fuseau = "", [string]$Clavier = "",
       [string]$Bureau = [Environment]::GetFolderPath("Desktop"),   # trial: a throwaway folder, never the real Desktop
       [string]$Distro = "archlinux", [string]$LieuDistro = "",     # trial of the « new PC » branch: another name, placed on R:
       [string]$Langue = "")   # system language (en_US.UTF-8 form); empty = Windows' display language, read below
@@ -21,6 +23,7 @@ function Refus($m) { Write-Host "REFUSED: $m"; exit 2 }
 $depot = Split-Path -Parent $PSScriptRoot
 . "$PSScriptRoot\linux-gpt.ps1"   # types GPT Linux : source unique
 . "$PSScriptRoot\natif.ps1"       # Invoke-Natif: external programs without a fatal error on stderr
+. "$PSScriptRoot\pc-depuis-windows.ps1"   # the owner's name, time zone and keyboard, read on this Windows
 . "$PSScriptRoot\disque-wsl.ps1"   # Use-DisqueWsl: the disk handed to WSL and always given back
 $env:WSL_UTF8 = "1"
 
@@ -36,6 +39,15 @@ Write-Host "Secure Boot: $(if ($sb) { 'on (MokManager screen once at the 1st sta
 if (-not $Langue) { $Langue = ((Get-UICulture).Name -replace '-', '_') + ".UTF-8" }
 if ($Langue -cnotmatch '^[a-z]{2,3}_[A-Z]{2}\.UTF-8$') { Refus "-Langue « $Langue » : expected a UTF-8 locale such as en_US.UTF-8 or fr_FR.UTF-8" }
 Write-Host "Language: $Langue"
+# Owner's name, time zone and keyboard (23/12/2026: every PC got the operator's name, Paris and a French keyboard).
+# 🛑 Shown in the plan and refused HERE when unreadable: never a guess, the option gives it by hand. Guard 201.
+if (-not $Utilisateur) { $Utilisateur = Get-UtilisateurPc }
+if ($Utilisateur -cnotmatch '^[a-z_][a-z0-9_-]{0,31}$') { Refus "-Utilisateur « $Utilisateur »: small letters, digits, _ and - only, a letter first" }
+if (-not $Fuseau) { $Fuseau = Get-FuseauPc }
+if ("$Fuseau" -cnotmatch '^[A-Za-z][A-Za-z0-9_+/-]*$') { Refus "time zone of this PC unreadable (« $Fuseau »): give it, e.g. -Fuseau Europe/Paris" }
+if (-not $Clavier) { $Clavier = Get-ClavierPc }
+if ("$Clavier" -cnotmatch '^[a-z]{3} [A-Z]{2} [0-9a-f]{8}( [A-Za-z0-9 ]+)?$') { Refus "keyboard of this PC unreadable (« $Clavier »): give it, e.g. -Clavier `"fra FR 0000040c French`"" }
+Write-Host "User: $Utilisateur ; time zone: $Fuseau ; keyboard: $Clavier"
 # Step 6 writes the password and the guide in -Bureau: a missing folder found THERE (08/12/2026, fake PC) meant Linux
 # fully written and its password lost. Refused here, before any write. Guard 71 (bureau).
 if (-not (Test-Path -LiteralPath $Bureau -PathType Container)) { Refus "-Bureau « $Bureau »: folder missing (the password is written there)" }
@@ -118,7 +130,12 @@ if ($distros -notcontains $Distro) {   # new PC: WSL's Arch installed, first lau
   Lire-DepotWsl
   $r = Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/wsl-premier-lancement.sh"; if ($LASTEXITCODE) { Refus "$r" }
   Write-Host "  WSL Arch: $r"; Pret }
-Invoke-Natif wsl.exe -d $Distro -u root '--' pacman -Sy --needed --noconfirm gptfdisk dosfstools btrfs-progs arch-install-scripts parted git gnupg pacman sbsigntools libarchive binutils openssl curl kmod | Out-Null
+Invoke-Natif wsl.exe -d $Distro -u root '--' pacman -Sy --needed --noconfirm gptfdisk dosfstools btrfs-progs arch-install-scripts parted git gnupg pacman sbsigntools libarchive binutils openssl curl kmod libxkbcommon | Out-Null
+# The Linux name of this keyboard, asked to xkeyboard-config: a refusal comes BEFORE the first write to the disk.
+$k = $Clavier -split ' ', 4
+$xkb = "$(Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/clavier-xkb.sh" $k[0] $k[1] $k[2] "$($k[3])")".Trim()
+if ($LASTEXITCODE) { Refus "$xkb" }
+Write-Host "Linux keyboard: $xkb"
 if ($p.Reduire) { Resize-Partition -DiskNumber $d.Number -PartitionNumber $p.Reduire.PartitionNumber -Size $p.Cible }
 # Set BEFORE the -Travail block: a variable born inside it (child scope) is empty after it, and step 6 writes it to the
 # Desktop (08/12/2026: « password » with nothing after it). Guard 71 (portee).
@@ -129,15 +146,18 @@ $mdp = -join ((48..57) + (97..122) | Get-Random -Count 12 | ForEach-Object { [ch
 # Graphics cards as Linux modaliases (WSL sees none): the target's kernel picks each driver (pilotes-graphiques.sh).
 . "$PSScriptRoot\cartes-modalias.ps1"
 $cartes = Get-CartesModalias
+# 🛑 « - » = nothing: PowerShell 5.1 DROPS an empty argument, and the next one takes its place (measured 23/12/2026: a PC
+#    without Wi-Fi handed its graphics cards over as the Wi-Fi folder). installer-trouver.sh turns « - » back to empty.
+if (-not $cartes) { $cartes = '-' }
 $wifi = Join-Path $env:TEMP "linux-wifi-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $wifi | Out-Null
 try {
   Invoke-Natif netsh.exe wlan export profile key=clear "folder=$wifi" | Out-Null
-  $wwifi = if (Get-ChildItem $wifi -Filter *.xml) { (Invoke-Natif wsl.exe -d $Distro wslpath -a ($wifi -replace '\\','/')).Trim() } else { '' }
+  $wwifi = if (Get-ChildItem $wifi -Filter *.xml) { (Invoke-Natif wsl.exe -d $Distro wslpath -a ($wifi -replace '\\','/')).Trim() } else { '-' }
   try { Use-DisqueWsl -Numero $d.Number -Travail {   # outils/disque-wsl.ps1: offline, handed to WSL, ALWAYS given back
     # 🛑 Password through STANDARD INPUT, never as an argument: an argument can be read in Windows' process list
     #    and in WSL's `ps` during the whole installation (seen on 02/12 on the fake PC). Guard 71.
-    $mdp | Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/installer-trouver.sh" "$guid" "$Utilisateur" "$script:partDepot" "$Langue" "$wwifi" "$cartes"
+    $mdp | Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/installer-trouver.sh" "$guid" "$Utilisateur" "$script:partDepot" "$Langue" "$wwifi" "$cartes" "$Fuseau" "$xkb"
     $script:code = $LASTEXITCODE
   } } catch { Refus "$_" }
 } finally { Remove-Item -LiteralPath $wifi -Recurse -Force -ErrorAction SilentlyContinue }

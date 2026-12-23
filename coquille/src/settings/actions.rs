@@ -236,7 +236,7 @@ impl PieceSettings {
             }
             Action::InputLayout(direction) => {
                 let mut s = self.input.clone();
-                s.layout = input::layout_neighbor(s.layout, *direction);
+                s.layout = Some(input::layout_neighbor(input::layout_shown(&s), *direction));
                 self.set_input(s, ctx);
             }
             Action::PhoneActivate(yes) => {

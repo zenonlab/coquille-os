@@ -67,6 +67,11 @@ const MARGIN_TOP: i32 = 10;
 const MARGIN_RIGHT: i32 = 10;
 const GAP: i32 = 8;
 const WIDTH_HISTORY: u32 = 400;
+
+/// Right margin of the cards: beside the open centre, never over it.
+const fn cards_right(center_open: bool) -> i32 {
+    if center_open { MARGIN_RIGHT + WIDTH_HISTORY as i32 + MARGIN_RIGHT } else { MARGIN_RIGHT }
+}
 /// Height set as long as the content has not been painted (see `height_measured`).
 pub const HEIGHT_TEMPORARY: u32 = 90;
 
@@ -491,7 +496,7 @@ impl PieceNotifications {
         for (i, (id, ui)) in self.slots.iter().enumerate().take(self.places).filter_map(|(i, s)| s.as_ref().map(|s| (i, s))) {
             let h = height_measured(ui).unwrap_or(self.heights[i]);
             self.heights[i] = h;
-            if let Err(e) = ctx.adjust(*id, |s| (s.width, s.height, s.margins) = (WIDTH, h, [y, MARGIN_RIGHT, 0, 0])).and_then(|_| ctx.show(*id)) {
+            if let Err(e) = ctx.adjust(*id, |s| (s.width, s.height, s.margins) = (WIDTH, h, [y, cards_right(self.history.is_some()), 0, 0])).and_then(|_| ctx.show(*id)) {
                 eprintln!("coquille: notification card: {e}");
             }
             y += h as i32 + GAP;
@@ -556,6 +561,7 @@ impl PieceNotifications {
             // 🛑 Nothing at rest: dropping the `Win` destroys the window at the end of the turn (src/bridge/mod.rs).
             self.history = None;
         }
+        self.place(ctx);
     }
 
     fn handle(&mut self, m: &Msg, ctx: &mut Context) {

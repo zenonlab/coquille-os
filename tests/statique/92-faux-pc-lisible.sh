@@ -14,7 +14,7 @@ muet() {   # muet <essai-disque.sh> <essai-banc.sh>: empty = compliant
   has "$d" 'initial_session' && echo "essai-disque.sh writes the session itself (initial_session): the real welcome screen is skipped"
   has "$d" 'input-send-event' || echo "essai-disque.sh no longer types into the real welcome screen (connecter, QMP input-send-event)"
   has "$d" '"sendkey ' && echo "essai-disque.sh types with monitor sendkey (delayed queue, keys dropped: Enter lost)"
-  has "$d" 'xkbcli how-to-type --layout "$clavier"' && echo "$d" | grep -q 'kb_layout.*accueil.lua' \
+  has "$d" 'xkbcli how-to-type --layout "$clavier"' && echo "$d" | grep -q 'XKBLAYOUT.*etc/vconsole.conf' \
     || echo "essai-disque.sh types QEMU key positions without the welcome screen's layout (AZERTY: digits typed as the symbols of their keys)"
   has "$b" 'BANC-OS greeter ready' && has "$b" 'pgrep -u "$u" -x coquille' \
     || echo "essai-banc.sh no longer waits for the welcome screen or no longer checks the user's desktop (coquille)"

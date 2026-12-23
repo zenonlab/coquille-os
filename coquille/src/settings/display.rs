@@ -99,7 +99,7 @@ impl PieceSettings {
         ui.set_look_gaps_in_text(format!("{} px", a.values[1]).into());
         ui.set_look_gaps_out_text(format!("{} px", a.values[2]).into());
         ui.set_look_border_text(format!("{} px", a.values[3]).into());
-        ui.set_input_layout(input::LAYOUTS.get(z.layout).map(|d| crate::i18n::translate(d.1)).unwrap_or("").into());
+        ui.set_input_layout(input::layout_text(z).into());
         let d = &self.date;
         let (h, j) = hour::now();
         ui.set_date_hour(h.into());

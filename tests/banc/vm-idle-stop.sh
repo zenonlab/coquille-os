@@ -32,7 +32,9 @@ demarre() {   # this bench's demarrer step has run: the marker holds the running
 mots="${bench:+bench} ${short:+short} up"
 systemctl is-active -q banc-vm && mots="$mots live"
 demarre && mots="$mots started"
-systemctl is-active -q banc-fond && mots="$mots queue"
+# 🛑 A queue that only WAITS for GitHub (assay's state `background-away`, C36) uses no VM and no memory here: stopping it
+# frees nothing and throws away the verdicts of a run of 25 minutes (23/12/2026, found by reading).
+systemctl is-active -q banc-fond && [ ! -e "$(etat_git .)/assay/background-away" ] && mots="$mots queue"
 actes=$(assay make-room $mots) || { echo "ROUGE: assay make-room refused ($actes)" >&2; exit 2; }
 case " $(echo $actes) " in *" stop-queue "*)
   systemctl stop banc-fond && echo "background queue stopped (memory short for a compilation): it resumes with the next bench" ;;

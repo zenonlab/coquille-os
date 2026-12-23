@@ -1,7 +1,8 @@
 #!/bin/sh
 # REAL INSTALLATION of Arch in the FREE SPACE AT THE END of a disk (goal of 01/12/2026). Started as root from WSL's
 # Arch, disk exposed by `wsl --mount --bare` (real machine) or by an image file on a loop (VM trial).
-# Usage: [LANGUE=<locale, default en_US.UTF-8>] CONFIRMER=<disk model> MOTDEPASSE=<password> sh outils/installer.sh <disk> <user> [--essai]
+# Usage: [LANGUE=<locale, default en_US.UTF-8>] [FUSEAU=<Europe/Paris, default Etc/UTC>] [CLAVIER=<word of clavier-xkb.sh, default us///us>]
+#        CONFIRMER=<disk model> MOTDEPASSE=<password> sh outils/installer.sh <disk> <user> [--essai]
 #   --essai: packages reduced to the system and the nets (proof of the nets in the VM, without writing 10 GB); no Windows.
 # What the installation places (and nothing else):
 #   - 2 NEW partitions in the final free space: Linux ESP (1 GiB, FAT32) + btrfs root (the rest);
@@ -16,7 +17,7 @@
 #    yes, typed); final free space ≥ 100 GiB; no Linux partition already there (never two installations);
 #    existing partitions listed and NEVER modified (checked before/after: same starts, same ends).
 set -eu
-disque=${1:?"disque (ex. /dev/sdd)"}; utilisateur=${2:?"utilisateur (ex. theo)"}; essai=""; [ "${3:-}" = "--essai" ] && essai=1
+disque=${1:?"disque (ex. /dev/sdd)"}; utilisateur=${2:?"utilisateur (ex. alice)"}; essai=""; [ "${3:-}" = "--essai" ] && essai=1
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
 refus() { echo "REFUSED: $*"; exit 2; }
 . "$depot/coquille/outils/lieux.sh"   # MONTAGE_PAQUETS, DEPOT_LOCAL (coquille repository seen from the installed system)
@@ -40,6 +41,13 @@ if [ -z "$modele" ]; then [ -n "$essai" ] || refus "$disque has no readable mode
 # 🛑 Malformed = refused HERE, before any write; unknown to glibc = refused in the target (locale.gen), never guessed.
 langue=${LANGUE:-en_US.UTF-8}
 printf '%s' "$langue" | grep -qE '^[a-z]{2,3}_[A-Z]{2}\.UTF-8$' || refus "LANGUE « $langue »: expected a UTF-8 locale (e.g. en_US.UTF-8, fr_FR.UTF-8)"
+# Time zone, keyboard and account of the PC's owner (installer-linux.ps1 reads them on Windows): refused here too, before
+# any write. A name Arch gives to one of its own accounts (daemon, http...) would make useradd fail once the disk is written.
+fuseau=${FUSEAU:-Etc/UTC}; clavier=${CLAVIER:-us///us}
+printf '%s' "$fuseau" | grep -qE '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' || refus "FUSEAU « $fuseau »: expected a zone such as Europe/Paris"
+printf '%s' "$clavier" | grep -qE '^[a-z,]+/[A-Za-z0-9_,-]*/[a-z_:,]*/[A-Za-z0-9_.-]+$' || refus "CLAVIER « $clavier »: expected layout/variant/options/console (outils/clavier-xkb.sh)"
+printf '%s' "$utilisateur" | grep -qE '^[a-z_][a-z0-9_-]{0,31}$' || refus "user « $utilisateur »: small letters, digits, _ and - only, a letter first"
+[ "$(id -u "$utilisateur" 2>/dev/null || echo 1000)" -ge 1000 ] || refus "user « $utilisateur » is a system account: choose another name (-Utilisateur)"
 sgdisk -p "$disque" >/dev/null 2>&1 || refus "$disque has no readable GPT table"
 sh "$ici/disque-gpt.sh" partitions "$disque" | cut -f2 | grep -qxE 'Arch|Linux ESP' && refus "a Linux installation already exists on $disque"
 avant=$(sgdisk -p "$disque" | awk '/^ +[0-9]+ /{print $1, $2, $3}')
@@ -122,13 +130,16 @@ sans_uuid=$(grep -vE '^[[:space:]]*(#|$|UUID=)' "$m/etc/fstab" || true)
 doublons=$(awk '!/^[[:space:]]*#/ && NF {print $2}' "$m/etc/fstab" | sort | uniq -d)
 [ -z "$doublons" ] || refus "fstab with a duplicate mount point: $doublons"
 
-echo "4/8 system settings ($langue, Paris, clock shared with Windows)"
-ln -sf /usr/share/zoneinfo/Europe/Paris "$m/etc/localtime"
+echo "4/8 system settings ($langue, $fuseau, keyboard ${clavier%%/*}, clock shared with Windows)"
+[ -f "$m/usr/share/zoneinfo/$fuseau" ] || refus "FUSEAU « $fuseau » unknown to the installed system (tzdata)"
+ln -sf "/usr/share/zoneinfo/$fuseau" "$m/etc/localtime"
 # ⚠️ Dual boot: Windows keeps the hardware clock in LOCAL time; without LOCAL here, the time jumps at each switch.
 printf '0.0 0 0.0\n0\nLOCAL\n' > "$m/etc/adjtime"
 sed -i "s/^#$langue UTF-8/$langue UTF-8/" "$m/etc/locale.gen"
 grep -qx "$langue UTF-8 *" "$m/etc/locale.gen" || refus "LANGUE « $langue » missing from locale.gen (glibc does not know it)"
-echo "LANG=$langue" > "$m/etc/locale.conf"; echo 'KEYMAP=fr' > "$m/etc/vconsole.conf"
+echo "LANG=$langue" > "$m/etc/locale.conf"
+# Console AND desktop keyboard in ONE file (vconsole.conf(5)), read by the session and the login screen (coquille/pc.lua).
+printf '%s\n' "$clavier" | awk -F/ '{ printf "KEYMAP=%s\nXKBLAYOUT=%s\nXKBVARIANT=%s\nXKBOPTIONS=%s\n", $4, $1, $2, $3 }' > "$m/etc/vconsole.conf"
 echo arch > "$m/etc/hostname"
 # Hyprland AND its family held (glob allowed by pacman.conf(5)): hypr* libraries and tools, aquamarine, its portal. A
 # lone held hyprland with a moved hyprutils breaks it; a held hyprutils with a moved hyprlock makes `pacman -Syu

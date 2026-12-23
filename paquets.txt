@@ -52,6 +52,8 @@ pipewire
 pipewire-pulse
 pipewire-alsa
 wireplumber
+# Real-time rank for the sound threads (PipeWire asks it by D-Bus): no crackle under load
+rtkit
 # System sounds (.oga files only, played by pw-play on the event, off by default: Settings > Sound)
 sound-theme-freedesktop
 # Remote desktop (OS gap 4/21): Wayland VNC server started ONLY if Settings enables it; server RSA key through openssl, Tailscale address through ip.

@@ -25,6 +25,15 @@ services_systeme() {
   done
 }
 
+# 🛑 SYSTEM SERVICES that only slow the start (23/12/2026): systemd-nsresourced hands user ranges to systemd's own
+#    unprivileged containers (systemd-nsresourced.service(8)), which nothing here uses; Arch turns it on, it loads its kernel
+#    programs before the first files are laid, and EVERY start waited 2.6 s for it (measured: 8.6 s, then 6.0 s without).
+#    `disable`, never `mask`: whoever wants such containers turns the socket on, and no later update turns it off again.
+services_inutiles() {
+  systemctl -q disable systemd-nsresourced.socket systemd-nsresourced.service \
+    || echo "coquille: systemd-nsresourced still on (2.6 s at each start: systemctl disable systemd-nsresourced.socket)"
+}
+
 # 🛑 Firewall ACTIVE from the first install (worksite brief: « VPN installed BY DEFAULT + firewall »; seen off
 #    in the VM on 30/11). FIRST install ONLY: an update never turns back on a firewall that
 #    the user turned off in Settings. Guard: tests/statique/37-parefeu-defaut.sh.
@@ -33,6 +42,7 @@ post_install() {
   reglages_systeme
   sh /usr/lib/coquille/parefeu.sh activer
   services_systeme
+  services_inutiles
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
   systemctl -q enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
@@ -47,6 +57,7 @@ post_upgrade() {
   sh /usr/lib/coquille/instantanes.sh
   reglages_systeme
   if [ "$(vercmp "${2:-0}" 0.1.0.r909)" -lt 0 ]; then services_systeme; fi
+  if [ "$(vercmp "${2:-0}" 0.1.0.r929)" -lt 0 ]; then services_inutiles; fi
   if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.

@@ -91,6 +91,7 @@ package() {
   # Login screen (function 15): greetd started with OUR configuration (systemd drop-in), never its own overwritten.
   install -Dm644 greetd.toml "$pkgdir/etc/coquille/greetd.toml"
   install -Dm644 accueil.lua "$pkgdir/etc/coquille/accueil.lua"
+  install -Dm644 pc.lua "$pkgdir/usr/lib/coquille/pc.lua"
   install -Dm755 accueil.sh "$pkgdir/usr/lib/coquille/accueil.sh"
   install -Dm644 greetd-coquille.conf "$pkgdir/usr/lib/systemd/system/greetd.service.d/coquille.conf"
   install -Dm644 session-autostart.conf "$pkgdir/usr/lib/systemd/user/hyprland-session.target.d/coquille-autostart.conf"

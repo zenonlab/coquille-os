@@ -7,7 +7,7 @@
 #              « Data » partition at the start (Windows' simulated E:, which the installer MUST NOT touch), then the rest
 #              FREE at the end; exposed as /dev/loopN. Shows the device.
 #   detruire : detaches and erases the image.
-# Then: CONFIRMER=essai MOTDEPASSE=x sh outils/installer.sh /dev/loopN theo --essai
+# Then: CONFIRMER=essai MOTDEPASSE=x sh outils/installer.sh /dev/loopN alice --essai
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../coquille/outils/lieux.sh"   # lancer_par_porte (the trial VM is a heavy job)
 # ESSAI_DISQUE=/dev/sdX: preuve and demarrer on a PLUGGED disk (fake PC of the universal launcher: VHDX exposed by
@@ -76,8 +76,8 @@ case ${1:-} in
     printf '[Journal]\nForwardToConsole=yes\nTTYPath=/dev/ttyS0\nMaxLevelConsole=info\n' > "$m/etc/systemd/journald.conf.d/essai-serie.conf"
     # The welcome screen's keyboard layout, READ on the installed system (never written here): `connecter` turns each
     # character into the physical key of THAT layout (12/12: QEMU keys are positions, a US "1" typed "&" on AZERTY).
-    disposition=$(sed -n 's/.*kb_layout *= *"\([^"]*\)".*/\1/p' "$m/etc/coquille/accueil.lua" | head -1)
-    [ -n "$disposition" ] || { umount "$m"; echo "banc: no kb_layout in the target's /etc/coquille/accueil.lua"; exit 1; }
+    disposition=$(sed -n 's/^XKBLAYOUT=//p' "$m/etc/vconsole.conf" | cut -d, -f1)   # the file accueil.lua reads (pc.lua)
+    [ -n "$disposition" ] || { umount "$m"; echo "banc: no XKBLAYOUT in the target's /etc/vconsole.conf"; exit 1; }
     echo "$disposition" > /dev/shm/essai-clavier
     # 🛑 NEVER a session written here (greetd `initial_session`, a command chosen by the bench): the session is opened
     #    by the REAL welcome screen, which picks it as on the operator's PC, with keys typed by `connecter` (QEMU

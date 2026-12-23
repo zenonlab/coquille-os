@@ -67,6 +67,14 @@ hl.on("hyprland.start", function ()
   -- AFTER import-environment, in the same command as the coquille (otherwise apps started without WAYLAND_DISPLAY).
 end)
 
+-- Keyboard and language of THIS PC (coquille/pc.lua, placed by the package): `io.open` first, a missing file would fail
+-- the whole configuration; without it, Hyprland's own default. NEVER a layout written here (guard 201).
+local pc = { layout = "", variant = "", options = "", lang = "C.UTF-8" }
+do
+  local f = "/usr/lib/coquille/pc.lua"
+  local o = io.open(f)
+  if o then o:close(); pc = dofile(f) end
+end
 hl.config({
   general = {
     gaps_in = 6,
@@ -90,7 +98,7 @@ hl.config({
     background_color = 0x1a1b26,
   },
   dwindle = { preserve_split = true },
-  input = { kb_layout = "fr", follow_mouse = 1 },
+  input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options, follow_mouse = 1 },
 })
 
 -- Short, sober animations (~150 ms): the pleasure without slowing down.

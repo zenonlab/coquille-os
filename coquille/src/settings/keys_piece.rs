@@ -164,7 +164,7 @@ impl PieceSettings {
         Ok(match k {
             Key::Volume(io) | Key::Mute(io) => self.default_node(io).map(|n| n.id as i32),
             Key::SoundDevice(io) => self.sound.list(genre(io)).into_iter().find(|n| n.title == value).map(|n| n.id as i32),
-            Key::Input(InputKey::Layout) => Some(self.input.layout as i32),
+            Key::Input(InputKey::Layout) => Some(input::layout_shown(&self.input).map_or(-1, |i| i as i32)),
             Key::Language => Some(self.date.choice_language as i32),
             Key::Format => Some(self.date.choice_format as i32),
             Key::DesktopCard => cards::desktop_options(&self.cards).iter().position(|o| *o == self.gpu_desktop).map(|i| i as i32),
@@ -211,7 +211,7 @@ impl PieceSettings {
             Key::Input(InputKey::NaturalMouse) => Some(on(self.input.mouse_natural)),
             Key::Input(InputKey::NaturalTouchpad) => Some(on(self.input.block_natural)),
             Key::Input(InputKey::TapToClick) => Some(on(self.input.touch_click)),
-            Key::Input(InputKey::Layout) => input::LAYOUTS.get(self.input.layout).map(|(c, _)| (*c).to_string()),
+            Key::Input(InputKey::Layout) => Some(input::layout_code(&self.input)),
             Key::Input(InputKey::FollowMouse) => Some(on(self.input.follow_mouse)),
             Key::Input(InputKey::ScrollSpeed) => Some(format!("{:.1}", self.input.scroll)),
             Key::Look(i) => Some(self.look.values[usize::from(i.min(3))].to_string()),
