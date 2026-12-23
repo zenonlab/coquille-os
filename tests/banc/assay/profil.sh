@@ -11,16 +11,31 @@ r=$PWD
 . "$r/coquille/outils/lieux.sh"
 etat=$(etat_git "$r")
 liste=$r/tests/vm/profils.txt; marques=$etat/banc/profils
-choisir() {   # the profile to play: never green first, then the oldest green
+# cle: what a profile judges, as in the bench's tree: the program, the desktop and packaging placed in the VM (each list
+# read from its ONE owner), the PCs and the way they boot. Nothing readable (no ASSAY_TREE, a file missing) = no key.
+cle() ( [ -n "${ASSAY_TREE:-}" ] || exit 0
+  g() { git -C "$r" -c safe.directory='*' rev-parse --verify --quiet "$ASSAY_TREE:$1"; }
+  a=$(g coquille && g tests/vm/profils.txt && g tests/banc/assay/profil.sh && g vm_demarrer.sh && g vm_coquille.sh) || exit 0
+  b=$(sh "$r/vm_copier_theme.sh" empreinte "$ASSAY_TREE" 2>/dev/null) || exit 0
+  c=$(sh "$r/tests/banc/assay/emballage.sh" empreinte 2>/dev/null) || exit 0
+  [ -n "$b" ] && [ -n "$c" ] || exit 0
+  echo "$a $b $c" | md5sum | cut -c1-32 )
+rang() {   # every profile, « <last green, 0 = never> <key it was green on, - = none> <name> », the oldest first
   mkdir -p "$marques"
   grep -vE '^[[:space:]]*(#|$)' "$liste" | cut -d'|' -f1 | while read -r n; do
-    t=$(head -1 "$marques/$n" 2>/dev/null | cut -d' ' -f1); echo "${t:-0} $n"
-  done | sort -n | awk 'NR == 1 { print $2 }'; }
+    t='' q=''; [ ! -r "$marques/$n" ] || read -r t _ q < "$marques/$n"; echo "${t:-0} ${q:--} $n"
+  done | sort -n; }
+# 🛑 A profile GREEN on this very key is never played again (23/12/2026: a bench touching one line of assay.conf booted
+#    a PC already green on the same program, 18 s of a 28 s round). Every key change makes the ten stale again, one per
+#    bench as before; all ten green on this key = nothing printed, « nothing to replay ». No key = always played. Guard 153.
+choisir() {   # the profile to play: never green first, then the oldest green among those not judged on this key
+  k=$(cle); rang | awk -v k="$k" '(k == "" || $2 != k) && !n { n = $3 } END { if (n) print n }'; }
 case ${1:-} in
   choisir) choisir; exit 0 ;;
   # 🛑 assay hands a batch step without a `tests` glob NO name (measured 14/12: usage, exit 2, bench red): empty =
   #    the whole step, so the profile is chosen HERE by the same rule, never refused (like mok.sh).
-  '') set -- "$(choisir)"; [ -n "$1" ] || { echo "ROUGE: no profile in tests/vm/profils.txt"; exit 1; } ;;
+  #    Called all the same with every profile green on this key (a step forced): the oldest is played, never a hollow green.
+  '') n=$(choisir); set -- "${n:-$(rang | awk 'NR == 1 { print $3 }')}"; [ -n "$1" ] || { echo "ROUGE: no profile in tests/vm/profils.txt"; exit 1; } ;;
 esac
 n=$1
 l=$(grep "^$n|" "$liste") || { echo "ROUGE: profile « $n » not in tests/vm/profils.txt"; exit 1; }
@@ -118,7 +133,7 @@ echo "profile $n parts (ms):$parts"
 premiere=$(echo "$v" | sed -n 1p)
 echo "profile $n: $(echo "$v" | tr '\n' ';' | cut -c1-300)"
 if [ "$premiere" = "$attendu" ]; then
-  { echo "$(date +%s) green"; echo "$v"; } > "$marques/$n"
+  { echo "$(date +%s) green $(cle)"; echo "$v"; echo "parts (ms):$parts"; } > "$marques/$n"
   echo "profile $n GREEN: $attendu"; exit 0
 fi
 echo "ROUGE: profile $n: the report says « $premiere », expected « $attendu »"; exit 1

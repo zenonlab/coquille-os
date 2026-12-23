@@ -6,7 +6,7 @@
 // 🛑 Glyphs (Material Design of the Nerd font) given by Rust (icones.rs, escapes \u{...}): never written here.
 // 🛑 No blur, no shadow, no transparency (Pareto rule): opaque surfaces, hover = flat background.
 import { Theme } from "../../theme/theme.slint";
-import { Glyph, Target, Targets, Fit, Label } from "../../theme/components.slint";
+import { Floating, Glyph, Target, Targets, Fit, Label, TextStyle } from "../../theme/components.slint";
 // Targets: every button of the bar READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`, guard 130), 08/12/2026.
 export { Targets }
 
@@ -56,10 +56,8 @@ component Bullet inherits Rectangle {
 
 component BarLabel inherits Label {
     fit: Fit.line;
-    font-family: Theme.font-interface;
-    font-size: Theme.size-text-body;
+    look: TextStyle.detail;
     vertical-alignment: center;
-    color: Theme.text-soft;
 }
 
 // Two-half button (idea kept: Noctalia, macOS): left = turn on/off, right = open the settings.
@@ -95,7 +93,7 @@ component Toggle inherits Rectangle {
                 padding-right: Theme.space-small;
                 spacing: Theme.space-tiny;
                 if root.text != "": BarLabel { text: root.text; }
-                Glyph { text: "\u{203A}"; font-family: Theme.font-interface; font-size: Theme.size-text; color: half-d.hover ? Theme.text : Theme.gray; }
+                Label { fit: Fit.line; text: "\u{203A}"; horizontal-alignment: center; vertical-alignment: center; color: half-d.hover ? Theme.text : Theme.gray; }
             }
         }
     }
@@ -200,22 +198,18 @@ export component Bar inherits Window {
         Target { name: @tr("Date"); }
         text-hour := Label {
             fit: Fit.line;
+            look: TextStyle.strong;
             visible: !clock.shows-date;
             text: root.hour;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text;
-            font-weight: 600;
             letter-spacing: Theme.size-tracking-wide;
-            color: Theme.text;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
         text-date := Label {
             fit: Fit.line;
+            look: TextStyle.detail;
             visible: clock.shows-date;
             text: root.date;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
             font-weight: 500;
             color: Theme.text;
             vertical-alignment: center;
@@ -326,7 +320,7 @@ export component Bar inherits Window {
     Rectangle { x: 0px; y: root.height - Theme.dim-1; width: root.width; height: Theme.dim-1; background: Theme.border; }
 }
 
-// Menu of a tray icon (dbusmenu). OPAQUE surface with square corners (no transparency: Pareto rule).
+// Menu of a tray icon (dbusmenu): floating frame, rounded like every surface above the windows.
 // Height computed by Rust (`height_menu`): SAME constants here (LIGNE 28 px, SEPARATEUR 9 px, MARGE 6 px).
 export component MenuTray inherits Window {
     in property <[LineMenu]> lines;
@@ -335,7 +329,8 @@ export component MenuTray inherits Window {
     callback chosen(int);
     callback dismiss();
     public function take-keyboard() { keyboard.focus(); }
-    background: Theme.card;
+    background: transparent;
+    Floating { background: Theme.card; border-radius: Theme.radius-medium; }
 
     keyboard := FocusScope {
         key-pressed(e) => {
@@ -362,11 +357,9 @@ export component MenuTray inherits Window {
             Target { name: @tr("Back"); }
             Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: Theme.dim-12;
                 text: @tr("\u{2039}  Back");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
                 vertical-alignment: center;
                 height: parent.height;
             }
@@ -386,22 +379,20 @@ export component MenuTray inherits Window {
             // Tick column reserved on ALL rows as soon as one row has one (labels aligned).
             if l.checked == 1: Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: Theme.dim-12;
                 height: parent.height;
                 text: "\u{2713}";
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.neon;
                 vertical-alignment: center;
             }
             if !l.separator: Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: root.column-checked ? Theme.dim-32 : Theme.dim-12;
                 width: parent.width - self.x - Theme.dim-32;
                 height: parent.height;
                 text: l.text;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: l.active ? Theme.text : Theme.gray;
                 vertical-alignment: center;
             }
@@ -410,13 +401,10 @@ export component MenuTray inherits Window {
                 x: parent.width - Theme.dim-24;
                 height: parent.height;
                 text: "\u{203A}";
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text;
                 color: Theme.gray;
                 vertical-alignment: center;
             }
         }
     }
     }
-    Rectangle { x: 0px; y: 0px; width: root.width; height: root.height; border-width: Theme.size-stroke; border-color: Theme.border; background: transparent; }
 }

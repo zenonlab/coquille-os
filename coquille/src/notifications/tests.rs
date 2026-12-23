@@ -36,10 +36,10 @@ fn one_only_toggle() {
 }
 
 #[test]
-fn surfaces_opaque_and_valid() {
+fn surfaces_rounded_and_valid() {
     for i in 0..state::MAX_GROUPS_VISIBLE {
         let s = spec_group(i);
-        assert_eq!(s.corners, Corners::Opaques);
+        assert!(matches!(s.corners, Corners::Rounded(_)));
         assert_eq!(s.validate(), Ok(()));
         assert_eq!(s.keyboard, Keyboard::None);
     }

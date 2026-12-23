@@ -122,7 +122,6 @@ case ${1:-} in
     #   authorities (measured on the PC: UEFI CA 2011 and 2023). Screen driven at the monitor (/dev/shm/essai-moniteur.sock:
     #   sendkey, screendump), like the operator at the keyboard: it is the proof of the MokManager screen.
     if [ "${2:-}" = ms ]; then
-      [ -x /opt/virt-fw/bin/virt-fw-vars ] || { python -m venv /opt/virt-fw && /opt/virt-fw/bin/pip install -q virt-firmware; }
       # `demarrer ms <folder>`: the fake PC's key staged by installer-linux.ps1 as FILES (MokNew.bin, MokAuth.bin, never
       # the host's firmware: guard 142) goes into THIS VM's variables, the way prouver-mok.sh does: MokManager then opens.
       mok=""
@@ -131,12 +130,9 @@ case ${1:-} in
         hex() { od -An -v -tx1 "$1" | tr -d ' \n'; }
         printf '{"version":2,"variables":[{"name":"MokNew","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokAuth","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"}]}\n' \
           "$(hex "$3/MokNew.bin")" "$(hex "$3/MokAuth.bin")" > /dev/shm/essai-mok.json
-        mok="--set-json /dev/shm/essai-mok.json"
+        mok=/dev/shm/essai-mok.json
       fi
-      # shellcheck disable=SC2086 # $mok = zero or two words, on purpose
-      /opt/virt-fw/bin/virt-fw-vars -i /usr/share/edk2/x64/OVMF_VARS.4m.fd -o /dev/shm/essai-vars.fd \
-        --enroll-microsoft --microsoft-db all --microsoft-kek all --sb $mok >/dev/null 2>&1 \
-        || { echo "REFUSED: virt-fw-vars refused the variables"; exit 2; }
+      . "$(dirname "$0")/mok-ecrans.sh"; mok_variables /dev/shm/essai-vars.fd "$mok" || exit 2
     else cp /usr/share/edk2/x64/OVMF_VARS.4m.fd /dev/shm/essai-vars.fd; fi
     : > /dev/shm/essai-serie.log; rm -f /dev/shm/essai-moniteur.sock
     # 🛑 NEVER `-rtc base=localtime`: the UTC clock read as local time (clock shared with Windows) puts the VM

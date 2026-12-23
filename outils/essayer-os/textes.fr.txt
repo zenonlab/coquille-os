@@ -1,0 +1,10 @@
+# Textes de la fenêtre d'essai (outils/essayer-os.ps1) : mêmes noms que textes.en.txt, {0} = le détail.
+title=Essayer l'OS
+shortcut=Essayer l'OS
+refused=La fenêtre ne s'est pas ouverte.\n\n{0}
+waiting=Le PC n'a pas encore la place pour la fenêtre : elle s'ouvrira toute seule dès qu'il y en a, dans les dix minutes. Fermer un gros programme aide.
+preparing=Premier démarrage : la fenêtre se prépare (environ une minute). Elle s'ouvrira toute seule.
+no_key=La clé d'installation n'est pas encore fabriquée.
+already=La fenêtre est déjà ouverte.
+gave_up=Pas assez de mémoire libre. Fermez un gros programme, puis réessayez.
+stopped=La fenêtre a été fermée pour laisser la place à un autre travail : le PC n'avait plus de mémoire. Ce qui y était enregistré est gardé.

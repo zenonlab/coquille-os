@@ -4,8 +4,9 @@
 //!
 //! 🛑 Pareto law (operator, 28/11/2026): a surface is OPAQUE. The only transparency allowed is that of the
 //! CORNERS of a rounded surface, and only through an exception of the CLOSED list `ExceptionCorners` (granted by
-//! the operator, one variant = one agreement). Adding a variant without its written agreement is FORBIDDEN; any other
-//! rounded surface opens as a normal window, rounded by Hyprland (`decoration.rounding`), without transparency.
+//! the operator, one variant = one agreement). Adding a variant without its written agreement is FORBIDDEN; a panel
+//! opens as a normal window, rounded by Hyprland (`decoration.rounding`), without transparency. What FLOATS above the
+//! windows is declared by `SpecSurface::floating` and drawn by `Floating` (theme/components.slint): square = refused.
 
 /// Layer of the wlr-layer-shell protocol (stacking order, from the back to the front).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +72,9 @@ pub enum Output {
 pub enum ExceptionCorners {
     /// Dock: transparent rounded corners, granted by the operator (nwg-dock `transparent`, kept on 28/11/2026).
     DockGrantedOn28_11,
+    /// What floats above the windows (notification, gauge, dictation, captions, tray menu): the operator asked on
+    /// 23/12/2026 for the square notification to go and gave the design of these screens to the agent.
+    FloatingGrantedOn23_12,
 }
 
 /// Corners of the surface.
@@ -125,6 +129,13 @@ impl SpecSurface {
         }
     }
 
+    /// A surface that FLOATS above the windows (overlay layer, own size): rounded by construction, drawn by `Floating`
+    /// (theme/components.slint) in a `background: transparent` window.
+    pub fn floating(name: &'static str, anchor: Anchor, width: u32, height: u32) -> Self {
+        let corners = Corners::Rounded(ExceptionCorners::FloatingGrantedOn23_12);
+        SpecSurface { corners, ..SpecSurface::new(name, SurfaceLayer::Superposition, anchor, width, height) }
+    }
+
     /// Opaque ⇒ XRGB8888 (the compositor skips blending); declared corners ⇒ ARGB8888.
     pub fn format(&self) -> FormatPixels {
         match self.corners {
@@ -152,6 +163,9 @@ impl SpecSurface {
         }
         if self.height == 0 && !(self.anchor.top && self.anchor.bottom) {
             return Err(format!("surface '{}': height 0 (stretched) without top AND bottom anchors", self.name));
+        }
+        if self.layer == SurfaceLayer::Superposition && self.width > 0 && self.corners == Corners::Opaques {
+            return Err(format!("surface '{}': what floats above the windows is rounded (SpecSurface::floating)", self.name));
         }
         if self.keyboard == Keyboard::Exclusive && !matches!(self.layer, SurfaceLayer::Top | SurfaceLayer::Superposition) {
             return Err(format!("surface '{}': exclusive keyboard only in the Top or Overlay layer", self.name));
@@ -263,6 +277,16 @@ mod tests {
     }
 
     #[test]
+    fn a_floating_surface_is_never_square() {
+        let mut s = SpecSurface::floating("coquille-x", Anchor::TOP_RIGHT, 380, 90);
+        assert_eq!((s.validate(), s.format()), (Ok(()), FormatPixels::Argb8888));
+        s.corners = Corners::Opaques;
+        assert!(s.validate().unwrap_err().contains("rounded"));
+        let full = SpecSurface::new("coquille-x", SurfaceLayer::Superposition, Anchor::ALL, 0, 0);
+        assert_eq!(full.validate(), Ok(()), "a whole screen (capture) has no corner to round");
+    }
+
+    #[test]
     fn refusal_named() {
         let mut s = bar();
         s.name = "barre";
@@ -305,7 +329,7 @@ mod tests {
 
     #[test]
     fn screen_changes_only_while_surface_hidden() {
-        let s = SpecSurface::new("coquille-barre-menu", SurfaceLayer::Superposition, Anchor::TOP_RIGHT, 240, 100);
+        let s = SpecSurface::floating("coquille-barre-menu", Anchor::TOP_RIGHT, 240, 100);
         let mut n = s.clone();
         n.height = 300;
         n.margins = [0, 120, 0, 0];
@@ -316,7 +340,7 @@ mod tests {
 
     #[test]
     fn stacked_cards_size_and_visible_margins() {
-        let s = SpecSurface::new("coquille-x", SurfaceLayer::Superposition, Anchor::TOP_RIGHT, 380, 90);
+        let s = SpecSurface::floating("coquille-x", Anchor::TOP_RIGHT, 380, 90);
         let mut p = s.clone();
         (p.height, p.margins) = (200, [120, 10, 0, 0]);
         assert_eq!(s.adjustment_valid(&p, true), Ok(()));

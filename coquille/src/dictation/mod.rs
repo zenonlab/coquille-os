@@ -56,7 +56,7 @@ use std::time::{Duration, Instant};
 use crate::bus::{Announcement, CAPTIONS_REREAD, CAPTIONS_TOGGLE, CHOOSE_MODEL_DICTATION, Sender, Event, hypr};
 use crate::switches::Switch;
 use crate::piece::prelude::*;
-use crate::bridge::spec::{Anchor, SurfaceLayer, SpecSurface};
+use crate::bridge::spec::{Anchor, SpecSurface};
 use crate::pw::{Capture, BusConnection};
 
 use commands::{Action, Input};

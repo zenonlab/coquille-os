@@ -1,6 +1,6 @@
 // Pieces of the dashboard: the data its lists show, and the small components its sections share.
 import { Theme } from "../../theme/theme.slint";
-import { Target, Cursor, Glyph, Fit, Label } from "../../theme/components.slint";
+import { ButtonRound, Target, Cursor, Glyph, Fit, Label, TextStyle } from "../../theme/components.slint";
 
 export struct Track {
     id: int,
@@ -67,29 +67,6 @@ export struct Proc {
     chosen: bool,
 }
 
-// Round glyph button (mute, music).
-export component Round inherits Rectangle {
-    in property <string> glyph;
-    // AT-SPI name (reachable by name, guard 130): given by each caller.
-    in property <string> name;
-    in property <bool> bright;
-    callback click();
-    width: Theme.dim-32;
-    height: Theme.dim-32;
-    border-radius: Theme.radius-large;
-    background: zone.has-hover ? Theme.highlight : transparent;
-    Glyph {
-        text: root.glyph;
-        font-size: Theme.size-text-large;
-        color: root.bright ? Theme.text : Theme.text-soft;
-    }
-    zone := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.click(); }
-    }
-    Target { name: root.name; }
-}
-
 // Volume row: glyph, title, detail, slider, mute.
 export component LineTrack inherits Rectangle {
     in property <string> glyph;
@@ -106,26 +83,23 @@ export component LineTrack inherits Rectangle {
     }
     Label {
         fit: Fit.elide;
+        look: TextStyle.detail;
         x: Theme.dim-34;
         y: Theme.dim-2;
         width: parent.width - Theme.dim-34 - Theme.dim-140;
         height: Theme.dim-18;
         text: root.track.title;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-body;
         color: Theme.text;
     }
     Label {
         fit: Fit.elide;
+        look: TextStyle.note;
         x: parent.width - Theme.dim-132;
         y: Theme.dim-2;
         width: Theme.dim-92;
         height: Theme.dim-18;
         horizontal-alignment: right;
         text: root.track.mute ? @tr("Muted") : round(root.track.volume * 100) + " %";
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
-        color: Theme.gray;
     }
     Cursor {
         x: Theme.dim-34;
@@ -135,9 +109,12 @@ export component LineTrack inherits Rectangle {
         off: root.track.mute;
         change(v) => { root.volume(v); }
     }
-    Round {
+    ButtonRound {
+        side: Theme.dim-32;
+        glyph-size: Theme.size-text-large;
         x: parent.width - Theme.dim-32;
         y: Theme.dim-18;
+        height: Theme.dim-32;
         glyph: root.track.mute ? "\u{F0581}" : "\u{F057E}";
         name: root.track.mute ? @tr("Unmute {}", root.track.title) : @tr("Mute {}", root.track.title);
         click => { root.mute(); }
@@ -165,10 +142,9 @@ export component Action inherits Rectangle {
         }
         Label {
             fit: Fit.line;
+            look: TextStyle.note;
             horizontal-alignment: center;
             text: root.text;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-footnote;
             color: root.alert ? Theme.red : Theme.text-soft;
         }
     }
@@ -197,17 +173,17 @@ export component GaugeSystem inherits Rectangle {
     }
     Label {
         fit: Fit.line;
+        look: TextStyle.detail;
         x: Theme.dim-32;
         y: 0;
         height: Theme.dim-20;
         vertical-alignment: center;
         text: root.name;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-body;
         color: Theme.text;
     }
     Label {
         fit: Fit.elide;
+        look: TextStyle.note;
         x: parent.width - Theme.dim-200;
         width: Theme.dim-200;
         y: 0;
@@ -215,8 +191,6 @@ export component GaugeSystem inherits Rectangle {
         vertical-alignment: center;
         horizontal-alignment: right;
         text: root.value;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
         color: Theme.text-soft;
     }
     Rectangle {
@@ -237,11 +211,10 @@ export component GaugeSystem inherits Rectangle {
 
 export component Link inherits Label {
     fit: Fit.line;
+    look: TextStyle.note;
     // AT-SPI name: the text without its « › » arrow, given by the caller.
     in property <string> name;
     callback click();
-    font-family: Theme.font-interface;
-    font-size: Theme.size-text-footnote;
     color: zone.has-hover ? Theme.text : Theme.gray;
     zone := TouchArea {
         mouse-cursor: pointer;
@@ -250,45 +223,13 @@ export component Link inherits Label {
     Target { name: root.name; }
 }
 
-export component Tab inherits Rectangle {
-    in property <string> text;
-    in property <bool> active;
-    callback click();
-    width: t.preferred-width + Theme.dim-8;
-    height: Theme.dim-32;
-    t := Label {
-        fit: Fit.line;
-        x: Theme.dim-4;
-        y: Theme.dim-4;
-        text: root.text;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text;
-        font-weight: root.active ? 600 : 400;
-        color: root.active ? Theme.text : Theme.text-soft;
-    }
-    Rectangle {
-        x: Theme.dim-4;
-        y: Theme.dim-28;
-        width: t.preferred-width;
-        height: Theme.dim-2;
-        border-radius: Theme.radius-hair;
-        background: root.active ? Theme.neon : transparent;
-    }
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.click(); }
-    }
-    Target { name: root.text; }
-}
-
 export component EnHeadColumn inherits Label {
     fit: Fit.line;
+    look: TextStyle.caption;
     in property <bool> active;
     // AT-SPI name of a SORTABLE column (« Sort by CPU »); empty = not sortable, not exposed (its click does nothing).
     in property <string> name;
     callback click();
-    font-family: Theme.font-interface;
-    font-size: Theme.size-text-small;
     font-weight: 600;
     letter-spacing: Theme.size-tracking-tight;
     color: root.active ? Theme.text : Theme.gray;

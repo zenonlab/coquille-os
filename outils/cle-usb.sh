@@ -1,11 +1,12 @@
 #!/bin/sh
 # THE INSTALL USB KEY, in one command (goal of 23/12/2026: « the OS given to other people, and it works on their PC »).
 # Usage (root, Arch, WSL's or the OS): sh outils/cle-usb.sh [<output folder, default /var/lib/coquille-cle>]
-#   ⇒ <folder>/coquille.iso, to write on a USB key (any image writer), started on ANY UEFI PC with Secure Boot off.
+#   ⇒ <folder>/coquille.iso, to write on a USB key (any image writer), started on ANY UEFI PC, Secure Boot on or off.
 # On the key, and nothing else:
 #   - a small Arch live (archiso, Arch's own tool) whose only screen is outils/cle-usb/assistant.sh;
 #   - EVERY package installer.sh can ask for, signed by Arch (paquets/), so the installation needs NO network;
 #   - the coquille's signed repository (depot/): the newest coquille and tools, judged fresh HERE (the key cannot);
+#   - Fedora's signed shim, GRUB and kernel to start it (cle-usb/demarrage-signe.sh), nothing to enrol first;
 #   - the PUBLIC tree of the repository (outils/publier-public.sh --arbre) as ONE commit by a neutral author.
 # 🛑 NEVER the working folder, its history, its author nor a file of publication-privee.txt: the key leaves this PC.
 # 🛑 `copytoram=n` in the boot line: on a PC with enough memory archiso copies itself to RAM then UNMOUNTS the key, and
@@ -18,7 +19,7 @@ ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
 refus() { echo "REFUSED: $*"; exit 2; }
 # The live's own packages: the commands installer.sh, choix.sh and assistant.sh call (proven by essai.sh).
 VIVANT="base linux mkinitcpio mkinitcpio-archiso gptfdisk dosfstools btrfs-progs arch-install-scripts parted git gnupg
-pacman-contrib gettext sbsigntools libarchive binutils openssl curl kmod efibootmgr libxkbcommon gum kbd"
+pacman-contrib gettext sbsigntools libarchive binutils openssl curl kmod efibootmgr libxkbcommon gum kbd mokutil"
 MIROIR='https://geo.mirror.pkgbuild.com/$repo/os/$arch'
 
 conf_cle() {   # conf_cle <folder of the packages> <folder of the coquille's repository>: the live's pacman.conf
@@ -83,16 +84,18 @@ arbre_public() {   # arbre_public <target>: the public tree, one commit, neutral
   # What leaves is what was declared: the same tree, byte for byte.
   [ "$(git -C "$1" rev-parse 'HEAD^{tree}')" = "$a" ] || refus "the tree on the key is not the public tree"
 }
-profil() {   # profil <target> <public tree's folder is made inside>: archiso's profile
+profil() {   # profil <target> <repository of the signed kernel>: archiso's profile (the public tree is made inside)
   r=$1/airootfs; mkdir -p "$r/etc/mkinitcpio.conf.d" "$r/etc/systemd/system/getty@tty1.service.d" "$r/etc/pacman.d" "$r/root" "$r/var/lib/coquille" "$r/var/cache/shim" "$1/efiboot/loader/entries"
   printf '%s\n' '# shellcheck shell=bash disable=SC2034' 'iso_name=coquille' 'iso_label=COQUILLE' 'iso_publisher=coquille' 'iso_application="coquille installation"' \
     'iso_version=1' 'install_dir=arch' "buildmodes=('iso')" "bootmodes=('uefi.systemd-boot')" 'pacman_conf=pacman.conf' 'airootfs_image_type=erofs' \
     "airootfs_image_tool_options=('-zlz4hc' -E 'ztailpacking')" 'file_permissions=(["/etc/shadow"]="0:0:400" ["/root"]="0:0:750")' > "$1/profiledef.sh"
   printf '%s\n' "$VIVANT" | tr ' ' '\n' > "$1/packages.x86_64"
-  printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' '[core]' "Server = $MIROIR" '[extra]' "Server = $MIROIR" > "$1/pacman.conf"
+  # `cle` FIRST: its `linux` (Fedora's signed kernel, checked by sha256) is the one the live gets, never Arch's.
+  printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' '[cle]' 'SigLevel = Never' "Server = file://$2" \
+    '[core]' "Server = $MIROIR" '[extra]' "Server = $MIROIR" > "$1/pacman.conf"
   printf 'timeout 2\ndefault 01-coquille.conf\n' > "$1/efiboot/loader/loader.conf"
   printf '%s\n' 'title   coquille' 'linux   /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux' 'initrd  /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img' \
-    'options archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% copytoram=n nomodeset systemd.firstboot=off quiet loglevel=3' > "$1/efiboot/loader/entries/01-coquille.conf"
+    'options archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% copytoram=n nomodeset fbcon=nodefer systemd.firstboot=off quiet loglevel=3' > "$1/efiboot/loader/entries/01-coquille.conf"
   echo 'HOOKS=(base udev modconf archiso block filesystems)' > "$r/etc/mkinitcpio.conf.d/archiso.conf"
   echo 'root::14871::::::' > "$r/etc/shadow"; echo coquille > "$r/etc/hostname"; echo 'LANG=C.UTF-8' > "$r/etc/locale.conf"
   # The mirrors of the INSTALLED system (pacstrap copies this file); the live itself only knows the key.
@@ -105,9 +108,7 @@ profil() {   # profil <target> <public tree's folder is made inside>: archiso's 
   : > "$r/root/.hushlogin"
   arbre_public "$r/root/coquille-os"
   # Microsoft's shim: outils/poser-shim.sh takes its pinned package from there instead of the network, and checks it.
-  u=$(sed -n 's/^url=//p' "$ici/poser-shim.sh"); s=$(sed -n 's/^sha=//p' "$ici/poser-shim.sh"); f=/var/cache/shim/$(basename "$u")
-  mkdir -p /var/cache/shim; [ -f "$f" ] || curl -sfL -o "$f" "$u" || refus "shim download impossible ($u)"
-  echo "$s  $f" | sha256sum -c - >/dev/null 2>&1 || refus "unexpected shim sha256 ($f)"
+  f=$(sh "$ici/cle-usb/demarrage-signe.sh" prendre "$(sed -n 's/^sha=//p' "$ici/poser-shim.sh")" "$(sed -n 's/^url=//p' "$ici/poser-shim.sh")") || refus "shim not available"
   install -m 644 "$f" "$r/var/cache/shim/"
 }
 faire() {   # faire <output folder>
@@ -117,11 +118,14 @@ faire() {   # faire <output folder>
   liberer; trap 's=$?; set +e; liberer; exit $s' EXIT
   mkdir -p "$w" "$sortie"
   echo "1/4 packages"; depot_frais "$w/depot"; paquets_figes "$w" "$paquets" "$w/depot"; prouver_ferme "$w" "$paquets" "$w/depot"
-  echo "2/4 live system"; profil "$w/profil"
+  echo "2/4 live system"; sh "$ici/cle-usb/demarrage-signe.sh" paquet "$w/signe"; profil "$w/profil" "$w/signe"
   # Beside the live's compressed image, never inside it: read straight from the key, packed once by Arch already.
   mkdir -p "$w/travail/iso/paquets" "$w/travail/iso/depot" "$w/iso"
+  # Placed before archiso runs: it copies the whole EFI folder of the image into the partition the PC starts from.
+  sh "$ici/cle-usb/demarrage-signe.sh" efi "$w/travail/iso/EFI/BOOT"
   mount --bind "$paquets" "$w/travail/iso/paquets"; mount --bind "$w/depot" "$w/travail/iso/depot"
   echo "3/4 image"; mkarchiso -w "$w/travail" -o "$sortie/neuve" "$w/profil" > "$sortie/mkarchiso.log" 2>&1 || refus "mkarchiso: $(tail -n 3 "$sortie/mkarchiso.log" | tr '\n' ' ')"
+  sh "$ici/cle-usb/demarrage-signe.sh" verifier "$(ls "$sortie"/neuve/*.iso)"
   echo "4/4 written"; mv -f "$sortie"/neuve/*.iso "$sortie/coquille.iso"; rmdir "$sortie/neuve"
   (cd "$sortie" && sha256sum coquille.iso > coquille.iso.sha256)
   install -m 644 "$ici/cle-usb/guide.txt" "$ici/cle-usb/guide.fr.txt" "$sortie/"   # handed out with the image
@@ -131,7 +135,7 @@ faire() {   # faire <output folder>
 # The job writes its own log: no redirection nor quoting crosses the door (WSL evaluates its command a second time).
 if [ "${1:-}" = --faire ]; then faire "$2" > "$2/fabrique.log" 2>&1; exit 0; fi
 sortie=${1:-/var/lib/coquille-cle}
-for p in mkarchiso mkfs.erofs xorriso mcopy pacman curl; do command -v "$p" >/dev/null || refus "$p missing on the PC that makes the key (pacman -S archiso)"; done
+for p in mkarchiso mkfs.erofs xorriso mcopy pacman curl bsdtar zstd sbverify sfdisk; do command -v "$p" >/dev/null || refus "$p missing on the PC that makes the key (pacman -S archiso)"; done
 [ -z "$(git -c safe.directory='*' -C "$depot" status --porcelain 2>/dev/null | head -n 1)" ] || [ "$ATELIER" = wsl ] || refus "uncommitted changes: the key carries HEAD"
 mkdir -p "$sortie"; journal=$sortie/fabrique.log; : > "$journal"
 # The package follows the code first (built, signed, published by the real installation's own tool), outside the door's job.

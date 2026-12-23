@@ -8,8 +8,8 @@
 // 🛑 The Sound card takes the height of its CONTENT (output, microphone, applications): never a hole under a single device;
 // Music takes the rest, content centred.
 import { Theme } from "../../theme/theme.slint";
-import { Card, Target, Targets, Glyph, Switch, TitleCard, Fit, Label } from "../../theme/components.slint";
-import { Track, DeviceUi, StartupUi, ServiceUi, Stat, Curve, Proc, Round, LineTrack, Action, GaugeSystem, Link, Tab, EnHeadColumn } from "parts.slint";
+import { Button, ButtonRound, Tab, Card, Target, Targets, Glyph, Switch, TitleCard, Fit, Label, TextStyle } from "../../theme/components.slint";
+import { Track, DeviceUi, StartupUi, ServiceUi, Stat, Curve, Proc, LineTrack, Action, GaugeSystem, Link, EnHeadColumn } from "parts.slint";
 import { ServicesCard } from "services.slint";
 export { Track, DeviceUi, StartupUi, ServiceUi, Stat, Proc } from "parts.slint";
 export { Targets }
@@ -110,13 +110,10 @@ export component Dashboard inherits Window {
 
     Label {
         fit: Fit.line;
+        look: TextStyle.title;
         x: root.margin;
         y: Theme.dim-22;
         text: @tr("Dashboard");
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-title;
-        font-weight: 600;
-        color: Theme.text;
     }
 
     HorizontalLayout {
@@ -176,37 +173,33 @@ export component Dashboard inherits Window {
             zd := TouchArea {}
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: Theme.dim-10;
                 y: Theme.dim-6;
                 width: parent.width - Theme.dim-300;
                 text: d.name;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: d.active ? Theme.text : Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.caption;
                 x: Theme.dim-10;
                 y: Theme.dim-24;
                 width: parent.width - Theme.dim-300;
                 text: d.command;
                 font-family: Theme.font-mono;
-                font-size: Theme.size-text-small;
-                color: Theme.gray;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.note;
                 x: parent.width - Theme.dim-250;
                 width: Theme.dim-100;
                 vertical-alignment: center;
                 text: d.origin;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-footnote;
                 color: Theme.text-soft;
             }
             Switch {
                 x: parent.width - Theme.dim-60;
-                y: (parent.height - self.height) / 2;
                 name: @tr("Start at login: {}", d.name);
                 active: d.active;
                 toggle => { root.startup-toggle(i); }
@@ -222,13 +215,12 @@ export component Dashboard inherits Window {
         }
         Label {
             fit: Fit.line;
+            look: TextStyle.note;
             x: Theme.dim-20;
             y: parent.height - Theme.dim-36;
             height: Theme.dim-24;
             vertical-alignment: center;
             text: root.startup-summary;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-footnote;
             color: Theme.text-soft;
         }
     }
@@ -256,23 +248,20 @@ export component Dashboard inherits Window {
             Curve { x: Theme.dim-10; y: Theme.dim-8; width: Theme.dim-64; height: Theme.dim-36; points: a.curve; }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: Theme.dim-86;
                 y: Theme.dim-8;
                 width: parent.width - Theme.dim-96;
                 text: a.title;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: a.chosen ? Theme.text : Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.note;
                 x: Theme.dim-86;
                 y: Theme.dim-28;
                 width: parent.width - Theme.dim-96;
                 text: a.summary;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-footnote;
-                color: Theme.gray;
             }
             zapp := TouchArea {
                 mouse-cursor: pointer;
@@ -289,26 +278,22 @@ export component Dashboard inherits Window {
         height: root.height - root.top-edge - root.margin;
         Label {
             fit: Fit.line;
+            look: TextStyle.title;
             x: Theme.dim-24;
             y: Theme.dim-18;
             text: root.detail-title;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-title;
-            font-weight: 600;
-            color: Theme.text;
         }
         Label {
             fit: Fit.line;
+            look: TextStyle.detail;
             x: Theme.dim-24;
             y: Theme.dim-46;
             text: root.detail-summary;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
-            color: Theme.text-soft;
         }
         Curve { x: Theme.dim-24; y: Theme.dim-76; width: parent.width - Theme.dim-48; height: Theme.dim-220; points: root.detail-curve; }
         if !root.detail-measure : Label {
             fit: Fit.line;
+            look: TextStyle.note;
             x: Theme.dim-24;
             y: Theme.dim-76;
             width: parent.width - Theme.dim-48;
@@ -316,9 +301,6 @@ export component Dashboard inherits Window {
             horizontal-alignment: center;
             vertical-alignment: center;
             text: @tr("No load reading for this device");
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-footnote;
-            color: Theme.gray;
         }
         for s[i] in root.stats : Rectangle {
             x: Theme.dim-24 + mod(i, 2) * (parent.width - Theme.dim-48) / 2;
@@ -327,12 +309,10 @@ export component Dashboard inherits Window {
             height: Theme.dim-40;
             Label {
                 fit: Fit.line;
+                look: TextStyle.caption;
                 x: 0;
                 y: 0;
                 text: s.name;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-small;
-                color: Theme.gray;
             }
             Label {
                 fit: Fit.elide;
@@ -340,9 +320,6 @@ export component Dashboard inherits Window {
                 y: Theme.dim-16;
                 width: parent.width;
                 text: s.value;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text;
-                color: Theme.text;
             }
         }
     }
@@ -384,11 +361,10 @@ export component Dashboard inherits Window {
             TitleCard { x: Theme.dim-20; y: root.sound-y-trait + Theme.dim-14; text: @tr("APPLICATIONS"); }
             if root.apps.length == 0 : Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: Theme.dim-20;
                 y: root.sound-y-trait + Theme.dim-40;
                 text: root.sound-message != "" ? root.sound-message : @tr("No application is playing sound.");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.gray;
             }
             for a[i] in root.apps : LineTrack {
@@ -422,35 +398,30 @@ export component Dashboard inherits Window {
             }
             if !root.a-music : Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: 0px;
                 y: parent.height / 2 + Theme.dim-16;
                 width: parent.width;
                 horizontal-alignment: center;
                 text: @tr("Nothing playing.");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.gray;
             }
             if root.a-music : Label {
                 fit: Fit.elide;
+                look: TextStyle.strong;
                 x: Theme.dim-20;
                 y: parent.height / 2 - Theme.dim-12;
                 width: parent.width - Theme.dim-180;
                 text: root.music-title;
-                font-family: Theme.font-interface;
                 font-size: Theme.size-text-glyph;
-                font-weight: 600;
-                color: Theme.text;
             }
             if root.a-music : Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: Theme.dim-20;
                 y: parent.height / 2 + Theme.dim-12;
                 width: parent.width - Theme.dim-180;
                 text: root.music-artist;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
             }
             if root.a-music : HorizontalLayout {
                 x: parent.width - Theme.dim-20 - self.width;
@@ -458,17 +429,16 @@ export component Dashboard inherits Window {
                 width: self.preferred-width;
                 height: Theme.dim-40;
                 spacing: Theme.space-small;
-                Round { glyph: "\u{F04AE}"; name: @tr("Previous track"); click => { root.music(0); } }
-                Round {
-                    width: Theme.dim-40;
-                    height: Theme.dim-40;
-                    border-radius: Theme.radius-pill;
+                ButtonRound { side: Theme.dim-32; glyph-size: Theme.size-text-large; glyph: "\u{F04AE}"; name: @tr("Previous track"); click => { root.music(0); } }
+                ButtonRound {
+                    side: Theme.dim-40;
+                    glyph-size: Theme.size-text-large;
                     bright: true;
                     glyph: root.music-reading ? "\u{F03E4}" : "\u{F040A}";
                     name: root.music-reading ? @tr("Pause") : @tr("Play");
                     click => { root.music(1); }
                 }
-                Round { glyph: "\u{F04AD}"; name: @tr("Next track"); click => { root.music(2); } }
+                ButtonRound { side: Theme.dim-32; glyph-size: Theme.size-text-large; glyph: "\u{F04AD}"; name: @tr("Next track"); click => { root.music(2); } }
             }
         }
 
@@ -523,29 +493,27 @@ export component Dashboard inherits Window {
             Glyph { x: Theme.dim-20; y: Theme.dim-16; width: Theme.dim-24; height: Theme.dim-24; text: "\u{F009B}"; }
             Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: Theme.dim-52;
                 y: Theme.dim-16;
                 height: Theme.dim-24;
                 vertical-alignment: center;
                 text: @tr("Do not disturb");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.text;
             }
-            Switch { x: parent.width - Theme.dim-60; y: Theme.dim-18; name: @tr("Do not disturb"); active: root.do-not-disturb; toggle => { root.toggle-ndd(); } }
+            Switch { x: parent.width - Theme.dim-60; y: Theme.dim-16; height: Theme.dim-24; name: @tr("Do not disturb"); active: root.do-not-disturb; toggle => { root.toggle-ndd(); } }
             Glyph { x: Theme.dim-20; y: Theme.dim-52; width: Theme.dim-24; height: Theme.dim-24; text: "\u{F0297}"; }
             Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: Theme.dim-52;
                 y: Theme.dim-52;
                 height: Theme.dim-24;
                 vertical-alignment: center;
                 text: @tr("Game mode");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.text;
             }
-            Switch { x: parent.width - Theme.dim-60; y: Theme.dim-54; name: @tr("Game mode"); active: root.mode-game; toggle => { root.toggle-game(); } }
+            Switch { x: parent.width - Theme.dim-60; y: Theme.dim-52; height: Theme.dim-24; name: @tr("Game mode"); active: root.mode-game; toggle => { root.toggle-game(); } }
         }
 
         // --- Presse-papiers
@@ -564,11 +532,10 @@ export component Dashboard inherits Window {
             }
             if root.recent.length == 0 : Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 x: Theme.dim-20;
                 y: Theme.dim-44;
                 text: @tr("Nothing copied recently.");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.gray;
             }
             for r[i] in root.recent : Rectangle {
@@ -580,13 +547,11 @@ export component Dashboard inherits Window {
                 background: zr.has-hover ? Theme.highlight : transparent;
                 Label {
                     fit: Fit.elide;
+                    look: TextStyle.detail;
                     x: Theme.dim-8;
                     width: parent.width - Theme.dim-16;
                     vertical-alignment: center;
                     text: r;
-                    font-family: Theme.font-interface;
-                    font-size: Theme.size-text-body;
-                    color: Theme.text-soft;
                 }
                 zr := TouchArea {
                     mouse-cursor: pointer;
@@ -617,57 +582,48 @@ export component Dashboard inherits Window {
             background: p.chosen ? Theme.highlight : zp.has-hover ? Theme.background : transparent;
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: Theme.dim-10;
                 width: root.col-cpu - Theme.dim-40;
                 vertical-alignment: center;
                 text: p.name;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: p.chosen ? Theme.text : Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: root.col-cpu - Theme.dim-10;
                 width: Theme.dim-100;
                 vertical-alignment: center;
                 horizontal-alignment: right;
                 text: p.cpu;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: root.col-mem - Theme.dim-10;
                 width: Theme.dim-100;
                 vertical-alignment: center;
                 horizontal-alignment: right;
                 text: p.memory;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: root.col-disk - Theme.dim-10;
                 width: Theme.dim-110;
                 vertical-alignment: center;
                 horizontal-alignment: right;
                 text: p.disk;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: root.col-card - Theme.dim-10;
                 width: Theme.dim-330;
                 vertical-alignment: center;
                 horizontal-alignment: right;
                 text: p.card;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
             }
             zp := TouchArea {
                 clicked => { root.choose(p.pid); }
@@ -684,47 +640,29 @@ export component Dashboard inherits Window {
         }
         if root.confirmation == "" : Label {
             fit: Fit.line;
+            look: TextStyle.note;
             x: Theme.dim-20;
             y: parent.height - Theme.dim-42;
             height: Theme.dim-30;
             vertical-alignment: center;
             text: root.summary;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-footnote;
-            color: Theme.gray;
         }
-        if root.confirmation == "" : Rectangle {
-            x: parent.width - Theme.dim-20 - Theme.dim-120;
+        if root.confirmation == "" : HorizontalLayout {
+            x: parent.width - Theme.dim-20 - self.width;
             y: parent.height - Theme.dim-44;
-            width: Theme.dim-120;
+            width: self.preferred-width;
             height: Theme.dim-32;
-            border-radius: Theme.radius-medium;
-            border-width: Theme.size-stroke;
-            border-color: root.a-chosen ? Theme.border : Theme.card;
-            background: root.a-chosen && zt.has-hover ? Theme.highlight : Theme.background;
-            Label {
-                fit: Fit.line;
-                text: @tr("End task…");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: root.a-chosen ? Theme.text : Theme.gray;
-            }
-            zt := TouchArea {
-                enabled: root.a-chosen;
-                clicked => { root.finish(); }
-            }
-            Target { name: @tr("End task…"); active: root.a-chosen; }
+            Button { text: @tr("End task…"); active: root.a-chosen; click => { root.finish(); } }
         }
         if root.confirmation != "" : Label {
             fit: Fit.elide;
+            look: TextStyle.detail;
             x: Theme.dim-20;
             y: parent.height - Theme.dim-42;
             width: parent.width - Theme.dim-300;
             height: Theme.dim-30;
             vertical-alignment: center;
             text: root.confirmation;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
             color: Theme.text;
         }
         if root.confirmation != "" : HorizontalLayout {
@@ -733,26 +671,8 @@ export component Dashboard inherits Window {
             width: self.preferred-width;
             height: Theme.dim-32;
             spacing: Theme.space-medium;
-            Rectangle {
-                width: Theme.dim-110;
-                border-radius: Theme.radius-medium;
-                border-width: Theme.size-stroke;
-                border-color: Theme.border;
-                background: za.has-hover ? Theme.highlight : Theme.background;
-                Label { fit: Fit.line; text: @tr("Cancel"); font-family: Theme.font-interface; font-size: Theme.size-text-body; color: Theme.text-soft; }
-                za := TouchArea { clicked => { root.confirm(false); } }
-                Target { name: @tr("Cancel"); }
-            }
-            Rectangle {
-                width: Theme.dim-110;
-                border-radius: Theme.radius-medium;
-                border-width: Theme.size-stroke;
-                border-color: Theme.red;
-                background: zo.has-hover ? Theme.highlight : Theme.background;
-                Label { fit: Fit.line; text: @tr("End task"); font-family: Theme.font-interface; font-size: Theme.size-text-body; font-weight: 600; color: Theme.red; }
-                zo := TouchArea { clicked => { root.confirm(true); } }
-                Target { name: @tr("End task"); }
-            }
+            Button { text: @tr("Cancel"); click => { root.confirm(false); } }
+            Button { text: @tr("End task"); danger: true; click => { root.confirm(true); } }
         }
     }
 }

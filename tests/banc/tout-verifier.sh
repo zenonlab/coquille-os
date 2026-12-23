@@ -25,7 +25,6 @@
 # ligne: replay-round | REPLAY ROUND
 # ligne: full-suite | Full suite green
 # ligne: os-gaps | OS gaps decided
-# ligne: rebuild-speed | SPEED: a full rebuild
 # ligne: arch-on-e | The Arch installed on E:
 # ligne: cold-bureau | COLD BUREAU
 # ligne: os-modifies-itself | The OS modifies ITSELF
@@ -166,7 +165,7 @@ fi
 # here: 20/12/2026 (pass 1797802078) a fake `.racine` was wiped by a give-back + restore, 0.92 s, nothing measured.
 # No « fingerprints dropped » line in the log = UNKNOWN, never a verdict on the crates. 🛑 LAST of the builds, the idle bench VM STOPPED first (19/12/2026, pass 1797693700:
 # run beside the VM, vmmemWSL 8 GB, the door granted 1 job, « 2m 27s » judged the free memory, not the crates).
-# The jobs forge granted are read and named: fewer than EXIGE_RECONSTRUCTION_JOBS = UNKNOWN, never a crate verdict.
+# The jobs forge granted are read and named: fewer than EXIGE_RECONSTRUCTION_JOBS over the time = UNKNOWN, never a crate verdict.
 c_cl=0 c_rb=0 fin="" jobs=0
 if a_jouer rebuild-speed; then
 section "clean rebuild"
@@ -224,10 +223,13 @@ else ligne commit-commun RED "cold checks exit $c_vf in $vf ms ($EXIGE_CONTROLES
 s=$(echo "$fin" | sed -n 's/.* in \([0-9]*m \)\{0,1\}\([0-9]*\)\(\.[0-9]*\)\{0,1\}s.*/\1 \2/p' | awk 'NF{m=0; if ($1 ~ /m$/) {m=$1+0; $1=""}; print m*60+$NF}')
 # 🛑 Fewer jobs than assumed judges the free memory, whether the build ended OR forge's budget cut it (code 6): 20/12,
 # pass 1797799739, 1 job cut at 600 s was read RED before the jobs were looked at. Any other failure stays RED.
-if [ "$c_cl" -eq 0 ] && { [ "$c_rb" -eq 0 ] || [ "$c_rb" -eq 6 ]; } && [ "${jobs:-0}" -lt "$EXIGE_RECONSTRUCTION_JOBS" ]; then ligne rebuild-speed UNKNOWN "${jobs:-no} job(s) granted by the memory door ($EXIGE_RECONSTRUCTION_JOBS assumed), build exit $c_rb: free memory judged, not the crates; $fin"
+# 🛑 A WHOLE rebuild within the requirement is GREEN on any job count (23/12/2026: 13.51 s for 30 on 4 jobs called
+# UNKNOWN): fewer jobs can only slow a build, they excuse a time over it, never a time under it. Guard 179.
+if [ "$c_cl" -eq 0 ] && [ "$c_rb" -eq 0 ] && [ -n "$s" ] && [ "$s" -le "$EXIGE_RECONSTRUCTION_S" ] && grep -q "clean rebuild asked: our crates' fingerprints dropped" "$out/rebuild.log"; then ligne rebuild-speed GREEN "$fin, ${jobs:-no} job(s)"
+elif [ "$c_cl" -eq 0 ] && { [ "$c_rb" -eq 0 ] || [ "$c_rb" -eq 6 ]; } && [ "${jobs:-0}" -lt "$EXIGE_RECONSTRUCTION_JOBS" ]; then ligne rebuild-speed UNKNOWN "${jobs:-no} job(s) granted by the memory door ($EXIGE_RECONSTRUCTION_JOBS assumed), build exit $c_rb: free memory judged, not the crates; $fin"
 elif [ "$c_rb" -eq 0 ] && ! grep -q "clean rebuild asked: our crates' fingerprints dropped" "$out/rebuild.log"; then ligne rebuild-speed UNKNOWN "our crates were never dropped (no « fingerprints dropped » line): a build of nothing, not a rebuild; $fin"
 elif [ "$c_cl" -ne 0 ] || [ "$c_rb" -ne 0 ] || [ -z "$s" ]; then ligne rebuild-speed RED "clean exit $c_cl, build exit $c_rb, « $fin »"
-elif [ "$s" -le "$EXIGE_RECONSTRUCTION_S" ]; then ligne rebuild-speed GREEN "$fin"; else ligne rebuild-speed RED "$fin ($EXIGE_RECONSTRUCTION_S s max)"; fi
+else ligne rebuild-speed RED "$fin ($EXIGE_RECONSTRUCTION_S s max)"; fi
 fl=$(grep -c . "$etat/assay/flaky" 2>/dev/null || true)
 ligne flaky-routes "$( [ "${fl:-0}" -eq 0 ] && echo UNKNOWN || echo RED)" "flaky list ${fl:-0}; 10 green passes in a row = 10 launches, this is one"
 grep -q '^background-copy' assay.conf && ligne frozen-queue GREEN "background-copy wired" || ligne frozen-queue RED "background-copy missing from assay.conf"

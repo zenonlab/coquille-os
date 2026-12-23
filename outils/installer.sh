@@ -305,7 +305,7 @@ if [ -z "$essai" ]; then
   git clone -q "$depot" "$m/home/$utilisateur/Desktop/arch-config"
   mkdir -p "$m/home/$utilisateur/.config/autostart"
   printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=First startup' 'Name[fr]=Premier démarrage' \
-    "Exec=foot sh /home/$utilisateur/Desktop/arch-config/outils/premier-demarrage.sh" > "$m/home/$utilisateur/.config/autostart/premier-demarrage.desktop"
+    "Exec=sh /home/$utilisateur/Desktop/arch-config/outils/premier-demarrage.sh" > "$m/home/$utilisateur/.config/autostart/premier-demarrage.desktop"
   arch-chroot "$m" chown -R "$utilisateur:$utilisateur" "/home/$utilisateur"
   # 🛑 The desktop FILES (hyprland.lua...) are placed HERE, before the 1st session: Hyprland reads its config ONCE at
   # start and only then runs `hyprland.start` (coquille.service = bar, dock). Placed by premier-demarrage.sh only
@@ -326,6 +326,7 @@ suite="choose the disk « $modele » in the PC's boot menu"
 if [ -n "$cle" ]; then
   if arch-chroot "$m" sh /usr/lib/coquille/demarrage.sh defaut linux; then suite="Linux starts by itself"
   else echo "NOTE: the PC refused the new boot entry"; fi
+  sh "$ici/cle-usb/cle-du-pc.sh" "$m/efi/MOK.cer"   # Secure Boot on: this PC's key, asked once at the first start
 fi
 sync; demonter "$m"
 echo "INSTALLED: restart, $suite."

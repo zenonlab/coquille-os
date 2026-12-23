@@ -531,18 +531,16 @@ pub fn render_rgb(window: &MinimalSoftwareWindow, l: u32, h: u32) -> Vec<slint::
     t
 }
 
-/// PPM of a render in the `APERCU` folder (absent = nothing written). ONE copy for every piece's test.
+/// PPM of a render in the `APERCU` folder (absent = nothing written). ONE copy for every piece's test. A name drawn again
+/// in the same run (one window judged in several states) is numbered: `2-<name>`, never written over (23/12/2026: 4
+/// of the dashboard's 5 sections were judged and never seen).
 pub fn write_ppm(t: &[slint::Rgb8Pixel], l: u32, h: u32, name: &str) {
-    if let Some(d) = folder() {
-        let mut ppm = Vec::with_capacity(t.len() * 3 + 20);
-        ppm.extend_from_slice(b"P6\n");
-        ppm.extend_from_slice(l.to_string().as_bytes());
-        ppm.push(b' ');
-        ppm.extend_from_slice(h.to_string().as_bytes());
-        ppm.extend_from_slice(b"\n255\n");
-        t.iter().for_each(|p| ppm.extend_from_slice(&[p.r, p.g, p.b]));
-        std::fs::write(d.join(name), ppm).expect("APERCU image");
-    }
+    static DRAWN: std::sync::Mutex<std::collections::BTreeMap<String, u32>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let Some(d) = folder() else { return };
+    let n = *DRAWN.lock().expect("drawn names").entry(name.into()).and_modify(|n| *n += 1).or_insert(1);
+    let mut ppm = format!("P6\n{l} {h}\n255\n").into_bytes();
+    t.iter().for_each(|p| ppm.extend_from_slice(&[p.r, p.g, p.b]));
+    std::fs::write(d.join(if n > 1 { format!("{n}-{name}") } else { name.into() }), ppm).expect("APERCU image");
 }
 
 /// 🛑 LAYOUT JUDGE of a rendered screen, ONE copy for every window (18/12/2026, operator: « nothing cut, nothing
@@ -775,7 +773,7 @@ mod tests {
         let c = std::fs::read_to_string(repo().join("coquille/theme/components.slint")).expect("components.slint");
         let round = c.split("export component ButtonRound").nth(1).expect("ButtonRound").split("\n}").next().unwrap();
         let side = ROUND_SIDE as u32;
-        assert!(round.contains(&format!("width: Theme.dim-{side};")) && round.contains(&format!("height: Theme.dim-{side};")), "ButtonRound is no longer {side}×{side}");
+        assert!(round.contains(&format!("<length> side: Theme.dim-{side};")) && round.contains(" width: root.side;") && round.contains(" height: root.side;"), "ButtonRound is no longer {side}×{side}");
     }
 
     /// The judge itself, seen RED on a leak of ONE byte per opening and green on a cycle that gives everything back

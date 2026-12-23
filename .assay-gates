@@ -11,6 +11,7 @@ english coquille/translations/ translation one catalogue per language (coquille-
 english outils/guide-premier-demarrage.fr.txt translation French first-startup guide
 english outils/cle-usb/textes.fr.txt translation French texts of the install USB key
 english outils/cle-usb/guide.fr.txt translation French guide of the install USB key
+english outils/essayer-os/textes.fr.txt translation French texts of the try-out window
 english coquille/coquille-reglages.desktop translation Name[fr], GenericName[fr], Keywords[fr] of the desktop entry
 english coquille/fr.coquille.camera.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.comptes.policy translation xml:lang="fr" messages of polkit

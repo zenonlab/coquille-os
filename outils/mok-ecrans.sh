@@ -16,6 +16,17 @@ mok_ecran() {
     *) return 1 ;;
   esac
 }
+# mok_marcher <first screen> <serial log> <monitor socket> <offset file> <seconds>: from that screen to the last one.
+# A key staged with « --timeout -1 » (outils/cle-usb/cle-du-pc.sh) has no countdown: its walk starts at screen 2.
+mok_marcher() {
+  _n=$1; while [ "$_n" -le "$MOK_ECRANS" ]; do mok_repondre "$_n" "$2" "$3" "$4" "$5" || { echo "MOK screen $_n not seen"; return 1; }; _n=$((_n + 1)); done
+}
+# mok_variables <target> [<json of variables>]: a virtual PC's firmware as sold, Microsoft's keys, Secure Boot on.
+mok_variables() {
+  [ -x /opt/virt-fw/bin/virt-fw-vars ] || { python -m venv /opt/virt-fw && /opt/virt-fw/bin/pip install -q virt-firmware; }
+  /opt/virt-fw/bin/virt-fw-vars -i /usr/share/edk2/x64/OVMF_VARS.4m.fd -o "$1" --enroll-microsoft --microsoft-db all --microsoft-kek all --sb \
+    ${2:+--set-json "$2"} >/dev/null 2>&1 || { echo "REFUSED: virt-fw-vars refused the variables"; return 2; }
+}
 # mok_moniteur <socket> <command>: one command at the QEMU monitor.
 mok_moniteur() {
   printf '%s\n' "$2" | timeout 5 python3 -c "import socket,sys,time;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);s.sendall(sys.stdin.buffer.read());time.sleep(0.3)" "$1" >/dev/null

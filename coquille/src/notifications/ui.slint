@@ -1,10 +1,11 @@
-// Notifications: one OPAQUE SURFACE per group (application) at the top right, and the history panel.
+// Notifications: one FLOATING surface (rounded, never see-through) per group (application) at the top right, and the history panel.
 // 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
-// 🛑 Opaque surfaces (Pareto law): square corners, 1 px neon edge (red + 3 px band if urgent).
+// 🛑 Frame = `Floating` (rounded, calm edge, red if urgent). NOTHING may touch its corners: the software renderer does not cut
+// a child to a rounded frame, so dividers and the countdown keep the inner margin.
 // Icons: Material Design of the Nerd font (U+F0000 and above), written by escape (never the U+E000–F8FF range).
 // Each surface's height follows the text: `height-wanted` (Slint layout) is read back by mod.rs.
 import { Theme } from "../../theme/theme.slint";
-import { Target, Targets, Glyph, Fit, Label } from "../../theme/components.slint";
+import { Button, ButtonRound, Divider, Floating, Switch, Target, Targets, Glyph, Fit, Label, TextStyle } from "../../theme/components.slint";
 // Targets: the centre (History) READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`), 30/11/2026.
 export { Targets }
 
@@ -43,20 +44,6 @@ export struct Line {
     missed: bool,
 }
 
-component ButtonIcon inherits Rectangle {
-    in property <string> glyph;
-    // Name read by the AI and the tests (empty = not exposed).
-    in property <string> name;
-    callback click();
-    width: Theme.dim-24;
-    height: Theme.dim-24;
-    border-radius: Theme.radius-small;
-    background: zone.has-hover ? Theme.highlight : transparent;
-    Glyph { text: root.glyph; font-size: Theme.size-text-large; color: zone.has-hover ? Theme.text : Theme.gray; }
-    zone := TouchArea { clicked => { root.click(); } }
-    Target { name: root.name; }
-}
-
 component Vignette inherits Rectangle {
     in property <image> icon;
     in property <bool> a-icon;
@@ -68,10 +55,8 @@ component Vignette inherits Rectangle {
     if root.a-icon : Image { width: parent.width; height: parent.height; source: root.icon; image-fit: contain; }
     if !root.a-icon : Label {
         fit: Fit.line;
+        look: TextStyle.title;
         text: root.initial;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-title;
-        font-weight: 600;
         color: Theme.neon;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -86,9 +71,11 @@ component BarReverse inherits Rectangle {
     // animated (measured on 28/11, empty bar). One-shot Slint timer (stops by itself), never polling.
     Timer { interval: 16ms; running: !root.part; triggered => { root.part = true; } }
     height: Theme.dim-2;
+    border-radius: Theme.radius-hair;
     background: Theme.border;
     Rectangle {
         x: 0px;
+        border-radius: Theme.radius-hair;
         width: root.part ? 0px : root.width * root.rest;
         background: Theme.neon;
         animate width { duration: root.remaining; easing: linear; }
@@ -107,83 +94,65 @@ component CardView inherits Rectangle {
     TouchArea { clicked => { root.clicked(root.c.id); } }
     Target { name: root.c.click-default ? @tr("Notification: {}", root.c.title) : ""; }
     VerticalLayout {
-        padding-left: Theme.space-large;
-        padding-right: Theme.space-medium;
-        padding-top: Theme.space-medium;
-        padding-bottom: root.c.timed ? Theme.space-none : Theme.space-medium;
-        spacing: Theme.space-compact;
+        padding: Theme.space-large;
+        spacing: Theme.space-snug;
         HorizontalLayout {
-            spacing: Theme.space-medium;
-            alignment: stretch;
+            spacing: Theme.space-large;
             VerticalLayout {
                 alignment: start;
                 Vignette { icon: root.c.icon; a-icon: root.c.a-icon; initial: root.c.initial; }
             }
             VerticalLayout {
-                spacing: Theme.space-micro;
+                spacing: Theme.space-tiny;
                 alignment: start;
+                horizontal-stretch: 1;
+                // Alone: the application names the card. In a group the header names it: the title takes this row.
                 HorizontalLayout {
-                    spacing: Theme.space-small;
-                    if root.show-app : Label {
+                    spacing: Theme.space-compact;
+                    Label {
                         fit: Fit.elide;
-                        text: root.app;
-                        font-family: Theme.font-interface;
-                        font-size: Theme.size-text-footnote;
-                        color: root.c.urgent ? Theme.red : Theme.neon;
+                        look: root.show-app ? TextStyle.note : TextStyle.strong;
+                        text: root.show-app ? root.app : root.c.title;
+                        color: root.c.urgent ? Theme.red : root.show-app ? Theme.neon : Theme.text;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
                         vertical-alignment: center;
                     }
                     Label {
                         fit: Fit.line;
+                        look: TextStyle.note;
                         text: root.c.hour;
-                        font-family: Theme.font-interface;
-                        font-size: Theme.size-text-footnote;
-                        color: Theme.gray;
-                        horizontal-stretch: 1;
                         vertical-alignment: center;
                     }
-                    ButtonIcon { glyph: "\u{F0156}"; name: @tr("Close: {}", root.c.title); click => { root.dismiss(root.c.id); } }
+                    ButtonRound {
+                        side: Theme.dim-24;
+                        glyph-size: Theme.size-text-large;
+                        quiet: true;
+                        glyph: "\u{F0156}";
+                        name: @tr("Close: {}", root.c.title);
+                        click => { root.dismiss(root.c.id); }
+                    }
                 }
-                Label {
+                if root.show-app : Label {
                     fit: Fit.wrap;
+                    look: TextStyle.strong;
                     text: root.c.title;
-                    font-family: Theme.font-interface;
-                    font-size: Theme.size-text;
-                    font-weight: 600;
-                    color: Theme.text;
                     max-height: Theme.dim-40;
                 }
                 if root.c.body != "" : Label {
                     fit: Fit.wrap;
+                    look: TextStyle.detail;
                     text: root.c.body;
-                    font-family: Theme.font-interface;
-                    font-size: Theme.size-text-body;
-                    color: Theme.text-soft;
                     max-height: Theme.dim-54;
                 }
                 if root.c.actions.length > 0 : HorizontalLayout {
-                    padding-top: Theme.space-small;
-                    spacing: Theme.space-small;
+                    padding-top: Theme.space-compact;
+                    spacing: Theme.space-compact;
                     alignment: start;
-                    for label[i] in root.c.actions : Rectangle {
-                        height: Theme.dim-26;
-                        border-radius: Theme.radius-small;
-                        border-width: Theme.size-stroke;
-                        border-color: bz.has-hover ? Theme.neon : Theme.border;
-                        background: bz.has-hover ? Theme.highlight : Theme.card;
-                        HorizontalLayout {
-                            padding-left: Theme.space-medium;
-                            padding-right: Theme.space-medium;
-                            Label {
-                                fit: Fit.line;
-                                text: label;
-                                font-family: Theme.font-interface;
-                                font-size: Theme.size-text-footnote;
-                                color: Theme.text;
-                                vertical-alignment: center;
-                            }
-                        }
-                        bz := TouchArea { clicked => { root.action(root.c.id, i); } }
-                        Target { name: label; }
+                    for label[i] in root.c.actions : Button {
+                        compact: true;
+                        text: label;
+                        click => { root.action(root.c.id, i); }
                     }
                 }
             }
@@ -215,30 +184,23 @@ export component GroupNotifs inherits Window {
     callback toggle(string);
     callback open-history();
     width: Theme.dim-380;
-    background: Theme.background-deep;
-    // Frame and urgency band OUTSIDE the layout (drawn below); `corps` is the laid-out child.
-    Rectangle {
-        border-width: Theme.size-stroke;
-        border-color: root.urgent ? Theme.red : Theme.neon;
-        background: Theme.background-deep;
-    }
-    if root.urgent : Rectangle { x: Theme.dim-1; y: Theme.dim-1; width: Theme.dim-4; height: root.height - Theme.dim-2; background: Theme.red; }
+    background: transparent;
+    Floating { alert: root.urgent; }
     wrapper := VerticalLayout {
         padding: Theme.space-hair;
         alignment: start;
         body := VerticalLayout {
             alignment: start;
             if root.number > 1 : Rectangle {
-                height: Theme.dim-34;
+                height: Theme.dim-44;
                 HorizontalLayout {
                     padding-left: Theme.space-large;
-                    padding-right: Theme.space-medium;
-                    spacing: Theme.space-small;
+                    padding-right: Theme.space-large;
+                    spacing: Theme.space-compact;
                     Label {
                         fit: Fit.line;
+                        look: TextStyle.detail;
                         text: root.app;
-                        font-family: Theme.font-interface;
-                        font-size: Theme.size-text-body;
                         font-weight: 600;
                         color: Theme.neon;
                         vertical-alignment: center;
@@ -252,9 +214,8 @@ export component GroupNotifs inherits Window {
                             background: Theme.highlight;
                             count := Label {
                                 fit: Fit.line;
+                                look: TextStyle.caption;
                                 text: root.number;
-                                font-family: Theme.font-interface;
-                                font-size: Theme.size-text-small;
                                 color: Theme.text-soft;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -262,14 +223,9 @@ export component GroupNotifs inherits Window {
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    VerticalLayout {
-                        alignment: center;
-                        ButtonIcon { glyph: root.open ? "\u{F0143}" : "\u{F0140}"; click => { root.toggle(root.key); } }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        ButtonIcon { glyph: "\u{F0156}"; name: @tr("Close group: {}", root.app); click => { root.close-group(root.key); } }
-                    }
+                    // Named by the header, which does the same.
+                    ButtonRound { side: Theme.dim-24; glyph-size: Theme.size-text-large; quiet: true; name: ""; glyph: root.open ? "\u{F0143}" : "\u{F0140}"; click => { root.toggle(root.key); } }
+                    ButtonRound { side: Theme.dim-24; glyph-size: Theme.size-text-large; quiet: true; name: @tr("Close group: {}", root.app); glyph: "\u{F0156}"; click => { root.close-group(root.key); } }
                 }
                 TouchArea {
                     width: parent.width - Theme.dim-70;
@@ -279,7 +235,7 @@ export component GroupNotifs inherits Window {
                 }
             }
             for c[i] in root.cards : VerticalLayout {
-                if i > 0 || root.number > 1 : Rectangle { height: Theme.dim-1; background: Theme.border; }
+                if i > 0 || root.number > 1 : Divider { inset: Theme.space-large; }
                 CardView {
                     c: c;
                     app: root.app;
@@ -290,16 +246,14 @@ export component GroupNotifs inherits Window {
                 }
             }
             if root.masks > 0 || root.wait > 0 : Rectangle {
-                height: Theme.dim-26;
-                Rectangle { y: 0px; height: Theme.dim-1; background: Theme.border; }
+                height: Theme.dim-36;
+                Divider { y: 0px; inset: Theme.space-large; }
                 Label {
                     fit: Fit.line;
+                    look: TextStyle.note;
                     text: (root.masks > 0 ? @tr("{n} other" | "{n} others" % root.masks) : "")
                         + (root.masks > 0 && root.wait > 0 ? " · " : "")
                         + (root.wait > 0 ? @tr("{} pending", root.wait) : "");
-                    font-family: Theme.font-interface;
-                    font-size: Theme.size-text-footnote;
-                    color: Theme.gray;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -343,20 +297,19 @@ export component History inherits Window {
                 spacing: Theme.space-small;
                 Label {
                     fit: Fit.line;
+                    look: TextStyle.strong;
                     text: @tr("Notifications");
-                    font-family: Theme.font-interface;
                     font-size: Theme.size-text-large;
-                    font-weight: 600;
-                    color: Theme.text;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                ButtonIcon { name: @tr("Clear all"); glyph: "\u{F05E9}"; click => { root.erase(); } }
-                ButtonIcon { name: @tr("Close"); glyph: "\u{F0156}"; click => { root.dismiss(); } }
+                ButtonRound { side: Theme.dim-28; glyph-size: Theme.size-text-large; quiet: true; name: @tr("Clear all"); glyph: "\u{F05E9}"; click => { root.erase(); } }
+                ButtonRound { side: Theme.dim-28; glyph-size: Theme.size-text-large; quiet: true; name: @tr("Close"); glyph: "\u{F0156}"; click => { root.dismiss(); } }
             }
             // « Do not disturb » toggle: switch, full-screen state said plainly.
             Rectangle {
                 height: Theme.dim-44;
+                TouchArea { clicked => { root.toggle-dnd(); } }
                 HorizontalLayout {
                     padding-left: Theme.space-large;
                     padding-right: Theme.space-large;
@@ -365,38 +318,20 @@ export component History inherits Window {
                     VerticalLayout {
                         alignment: center;
                         horizontal-stretch: 1;
-                        Label { fit: Fit.line; text: @tr("Do not disturb"); font-family: Theme.font-interface; font-size: Theme.size-text-body; color: Theme.text; }
-                        if root.fullscreen-on : Label { fit: Fit.line; text: @tr("On while a window is full screen"); font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.gray; }
+                        Label { fit: Fit.line; look: TextStyle.detail; text: @tr("Do not disturb"); color: Theme.text; }
+                        if root.fullscreen-on : Label { fit: Fit.line; look: TextStyle.caption; text: @tr("On while a window is full screen"); }
                     }
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: Theme.dim-36;
-                            height: Theme.dim-20;
-                            border-radius: Theme.radius-medium;
-                            background: root.do-not-disturb ? Theme.neon : Theme.inactive;
-                            Rectangle {
-                                x: root.do-not-disturb ? parent.width - Theme.dim-18 : Theme.dim-2;
-                                y: Theme.dim-2;
-                                width: Theme.dim-16;
-                                height: Theme.dim-16;
-                                border-radius: Theme.radius-soft;
-                                background: root.do-not-disturb ? Theme.background-deep : Theme.text-soft;
-                                animate x { duration: Theme.duration-animation; }
-                            }
-                        }
-                    }
+                    // Named by the row, which does the same.
+                    Switch { name: ""; active: root.do-not-disturb; toggle => { root.toggle-dnd(); } }
                 }
-                TouchArea { clicked => { root.toggle-dnd(); } }
                 Target { name: @tr("Do not disturb"); }
             }
-            Rectangle { height: Theme.dim-1; background: Theme.border; }
+            Divider { }
             if root.total == 0 : Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 vertical-stretch: 1;
                 text: @tr("No notifications");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.gray;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -414,8 +349,8 @@ export component History inherits Window {
                                 padding-right: Theme.space-medium;
                                 padding-top: Theme.space-compact;
                                 spacing: Theme.space-small;
-                                Label { fit: Fit.line; text: l.app; font-family: Theme.font-interface; font-size: Theme.size-text-footnote; font-weight: 600; color: Theme.neon; vertical-alignment: center; }
-                                Label { fit: Fit.line; text: l.number; font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.gray; vertical-alignment: center; horizontal-stretch: 1; }
+                                Label { fit: Fit.line; look: TextStyle.note; text: l.app; font-weight: 600; color: Theme.neon; vertical-alignment: center; }
+                                Label { fit: Fit.line; look: TextStyle.caption; text: l.number; vertical-alignment: center; horizontal-stretch: 1; }
                                 Glyph { text: l.collapsed ? "\u{F0140}" : "\u{F0143}"; width: Theme.dim-24; font-size: Theme.size-text-large; color: Theme.gray; }
                             }
                             TouchArea { clicked => { root.toggle(l.key); } }
@@ -441,21 +376,19 @@ export component History inherits Window {
                                         spacing: Theme.space-small;
                                         Label {
                                             fit: Fit.elide;
+                                            look: TextStyle.detail;
                                             text: l.title;
-                                            font-family: Theme.font-interface;
-                                            font-size: Theme.size-text-body;
                                             font-weight: 600;
                                             color: l.urgent ? Theme.red : Theme.text;
                                             horizontal-stretch: 1;
                                         }
-                                        if l.missed : Label { fit: Fit.line; text: @tr("missed"); font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.violet; }
-                                        Label { fit: Fit.line; text: l.hour; font-family: Theme.font-interface; font-size: Theme.size-text-small; color: Theme.gray; }
+                                        if l.missed : Label { fit: Fit.line; look: TextStyle.caption; text: @tr("missed"); color: Theme.violet; }
+                                        Label { fit: Fit.line; look: TextStyle.caption; text: l.hour; }
                                     }
                                     if l.body != "" : Label {
                                         fit: Fit.wrap;
+                                        look: TextStyle.note;
                                         text: l.body;
-                                        font-family: Theme.font-interface;
-                                        font-size: Theme.size-text-footnote;
                                         color: Theme.text-soft;
                                         max-height: Theme.dim-34;
                                     }

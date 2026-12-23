@@ -1,6 +1,6 @@
 // Services section of the dashboard: search, list, and what can be done to the chosen service.
 import { Theme } from "../../theme/theme.slint";
-import { Button, Card, Target, Switch, Fit, Label } from "../../theme/components.slint";
+import { FieldSearch, Button, Card, Target, Switch, Fit, Label, TextStyle } from "../../theme/components.slint";
 import { ServiceUi, EnHeadColumn } from "parts.slint";
 
 export component ServicesCard inherits Card {
@@ -16,36 +16,14 @@ export component ServicesCard inherits Card {
     callback act(int);
     clip: true;
     // Search (name or description).
-    Rectangle {
+    FieldSearch {
         x: Theme.dim-20;
-        y: Theme.dim-12;
+        y: Theme.dim-10;
         width: Theme.dim-280;
-        height: Theme.dim-30;
-        border-radius: Theme.radius-small;
-        background: Theme.background;
-        border-width: Theme.size-stroke;
-        border-color: field.has-focus ? Theme.neon : Theme.border;
-        field := TextInput {
-            x: Theme.dim-10;
-            width: parent.width - Theme.dim-20;
-            height: parent.height;
-            vertical-alignment: center;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
-            color: Theme.text;
-            edited => { root.search(self.text); }
-        }
-        if field.text == "" : Label {
-            fit: Fit.line;
-            x: Theme.dim-10;
-            height: parent.height;
-            vertical-alignment: center;
-            text: @tr("Search for a service");
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
-            color: Theme.gray;
-        }
-        Target { name: @tr("Search for a service"); genre: 1; }
+        height: Theme.dim-34;
+        name: @tr("Search for a service");
+        hint: @tr("Search for a service");
+        edited(t) => { root.search(t); }
     }
     EnHeadColumn { x: Theme.dim-20; y: Theme.dim-54; text: @tr("SERVICE"); }
     EnHeadColumn { x: parent.width - Theme.dim-420; y: Theme.dim-54; text: @tr("STATUS"); }
@@ -67,52 +45,47 @@ export component ServicesCard inherits Card {
             Target { name: s.name; }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 x: Theme.dim-10;
                 y: Theme.dim-4;
                 width: parent.width - Theme.dim-440;
                 text: s.name;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: s.chosen ? Theme.text : Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.caption;
                 x: Theme.dim-10;
                 y: Theme.dim-20;
                 width: parent.width - Theme.dim-440;
                 text: s.unit;
                 font-family: Theme.font-mono;
-                font-size: Theme.size-text-small;
-                color: Theme.gray;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.note;
                 x: parent.width - Theme.dim-410;
                 width: Theme.dim-120;
                 vertical-alignment: center;
                 text: s.state;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-footnote;
                 color: s.failure ? Theme.red : s.in-progress ? Theme.green : Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.note;
                 x: parent.width - Theme.dim-280;
                 width: Theme.dim-140;
                 vertical-alignment: center;
                 text: s.startup;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-footnote;
                 color: Theme.text-soft;
             }
             Label {
                 fit: Fit.elide;
+                look: TextStyle.note;
                 x: parent.width - Theme.dim-130;
                 width: Theme.dim-110;
                 vertical-alignment: center;
                 text: s.place;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-footnote;
                 color: Theme.text-soft;
             }
         }
@@ -126,14 +99,13 @@ export component ServicesCard inherits Card {
     }
     Label {
         fit: Fit.elide;
+        look: TextStyle.note;
         x: Theme.dim-20;
         y: parent.height - Theme.dim-44;
         height: Theme.dim-30;
         width: parent.width - Theme.dim-520;
         vertical-alignment: center;
         text: root.summary;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
         color: Theme.text-soft;
     }
     HorizontalLayout {
@@ -148,19 +120,15 @@ export component ServicesCard inherits Card {
         Rectangle { width: Theme.dim-8; }
         Label {
             fit: Fit.line;
+            look: TextStyle.note;
             vertical-alignment: center;
             text: @tr("At startup");
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-footnote;
             color: root.toggleable ? Theme.text-soft : Theme.gray;
         }
-        VerticalLayout {
-            alignment: center;
-            Switch {
-                name: @tr("Start the service at boot");
-                active: root.auto;
-                toggle => { if (root.toggleable) { root.act(root.auto ? 4 : 3); } }
-            }
+        Switch {
+            name: @tr("Start the service at boot");
+            active: root.auto;
+            toggle => { if (root.toggleable) { root.act(root.auto ? 4 : 3); } }
         }
     }
 }

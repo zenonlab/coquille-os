@@ -1,0 +1,10 @@
+# Texts of the try-out window (outils/essayer-os.ps1): <name>=<text>, {0} = the detail.
+title=Try the OS
+shortcut=Try the OS
+refused=The window did not open.\n\n{0}
+waiting=The PC has no room left for the window yet: it opens by itself as soon as there is some, within ten minutes. Closing a big program helps.
+preparing=First start: the window is being prepared (about a minute). It opens by itself.
+no_key=The install key is not made yet.
+already=The window is already open.
+gave_up=Not enough free memory. Close a big program, then try again.
+stopped=The window was closed to make room for another task: the PC had no memory left. What was saved in it is kept.

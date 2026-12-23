@@ -2,7 +2,7 @@
 # executed the changed lines; a line without a counter (constant, type, addition outside a function) ⇒ everything; comment or
 # tests module ⇒ nothing; route never measured ⇒ always replayed. Toy repository in a temporary folder.
 # couvre: tests/banc tests/ci .github/workflows/file-de-fond.yml
-# sabotage: a copy of carte.sh that no longer looks at the executed lines (every measured route ignored) ; a git per route ; a map that no longer tells a missing programme from a programme without counters ; a counters witness on a renamed file ; a map that looks for a remote run's counters on this machine
+# sabotage: a copy of carte.sh that no longer looks at the executed lines (every measured route ignored) ; a git per route ; a map that no longer tells a missing programme from a programme without counters ; a counters witness on a renamed file ; a map that looks for a remote run's counters on this machine ; a map that judges a file that never ships
 . "$(dirname "$0")/commun.sh"
 t=$(mktemp -d)
 mkdir -p "$t/tests/vm" "$t/tests/banc" "$t/coquille/src" "$t/coquille/outils"
@@ -42,11 +42,15 @@ cas() {
   [ "$(impact 2 '// changed comment')" = "03-c" ] || echo "comment: « $(impact 2 '// changed comment') »"
   [ "$(impact 1 'const DELAI: u32 = 6;')" = "tout" ] || echo "constant: « $(impact 1 'const DELAI: u32 = 6;') » instead of tout"
   [ "$(impact 11 'mod tests { fn t2() {} }')" = "03-c" ] || echo "tests module: « $(impact 11 'mod tests { fn t2() {} }') »"
+  # A file assay names as never shipped (one path per line) is set aside; another file's name sets nothing aside.
+  [ "$(jamais_livre)" = "03-c" ] || echo "file never shipped: « $(jamais_livre) » instead of « 03-c »"
   # A NEW file and its `mod` line run nothing by themselves (only a changed call site reaches them); `use` stays everything.
   [ "$(nouveau 'mod y;')" = "03-c" ] || echo "new file + mod: « $(nouveau 'mod y;') » instead of « 03-c »"
   [ "$(nouveau 'pub(crate) mod y;')" = "03-c" ] || echo "new file + pub mod: « $(nouveau 'pub(crate) mod y;') »"
   [ "$(nouveau 'use y::nouveau;')" = "tout" ] || echo "use line: « $(nouveau 'use y::nouveau;') » instead of tout"
 }
+# The line without a counter (everything), in a file named second among those that never ship.
+jamais_livre() { ASSAY_TESTS_ONLY=$(printf 'coquille/src/z.rs\ncoquille/src/x.rs') impact 1 'const DELAI: u32 = 6;'; }
 # nouveau <line put first in x.rs>: adds the new file y.rs, gives the selection, removes y.rs
 nouveau() {
   git -C "$t" -c safe.directory='*' show "$A:coquille/src/x.rs" | awk -v s="$1" 'NR == 1 {print s} {print}' > "$t/coquille/src/x.rs"
@@ -55,12 +59,14 @@ nouveau() {
   sh "$t/tests/banc/carte.sh" impact "$t" "$B" | tr '\n' ' ' | sed 's/ $//'
 }
 d=$(cas)
-[ -z "$d" ] && ok "map: only the routes that execute the line; constant = everything; comment, tests = nothing; not measured = always" || ko "map: $(echo "$d" | tr '\n' ';')"
+[ -z "$d" ] && ok "map: only the routes that execute the line; constant = everything; comment, tests, never shipped = nothing; not measured = always" || ko "map: $(echo "$d" | tr '\n' ';')"
 sed 's/^    (\$0 in avant) /    (0) /' "$racine/tests/banc/carte.sh" > "$t/tests/banc/carte.sh"
 # The FIRST case alone decides (it asks which route executed a changed line): the 7 others would replay the same red.
 [ "$(impact 4 '    un_autre();')" != "01-a 03-c" ] && ok "map guard seen red on a map that ignores the executed lines" || ko "map guard BLIND"
 sed 's/saute = neuf/saute = 0/' "$racine/tests/banc/carte.sh" > "$t/tests/banc/carte.sh"
 [ "$(nouveau 'mod y;')" = "tout" ] && ok "new file guard seen red on a map that judges a new file" || ko "new file guard BLIND"
+sed 's/ || (fic in jamais)//' "$racine/tests/banc/carte.sh" > "$t/tests/banc/carte.sh"
+[ "$(jamais_livre)" = "tout" ] && ok "never shipped guard seen red on a map that judges such a file" || ko "never shipped guard BLIND"
 # 🛑 The git calls never grow with the ROUTES (23/12/2026, pass 1797995399: 2 git per route on Windows' disk = 17 min
 # before the first route): counted by a `git` put first on the PATH, for 3 routes then for 30 of the same measured tree.
 vrai=$(command -v git); mkdir -p "$t/bin"
@@ -94,7 +100,7 @@ retour() {   # retour <carte.sh> <with|without maps>: « 01-a's header|its lines
   [ "$2" = without ] || { printf 'ffff\nnew 2\n' > "$t/ram/distant-7/01-a"; echo 'new 2' > "$t/ram/distant-7/instr"; }
   printf 'remote: GitHub run 7\n-- 01-a\n-- 02-b\n' > "$t/sortie"
   CARTE_PROGRAMME=/bin/true sh "$1" enregistrer "$t" bbbb "$t/sortie" > /dev/null 2>&1
-  ( cd "$t/.git/banc/carte" && echo "$(tr '\n' ' ' < 01-a 2>/dev/null)|$([ -e 02-b ] && echo there)|$(head -1 03-c 2>/dev/null)|$(ls instr-* 2>/dev/null | tr '\n' ' ')" )
+  ( cd "$t/.git/banc/carte" && echo "$(tr '\n' ' ' 2>/dev/null < 01-a)|$([ -e 02-b ] && echo there)|$(head -1 03-c 2>/dev/null)|$(ls instr-* 2>/dev/null | tr '\n' ' ')" )
 }
 cp "$racine/tests/banc/carte.sh" "$t/tests/banc/carte.sh"
 a=$(retour "$t/tests/banc/carte.sh" with); s=$(retour "$t/tests/banc/carte.sh" without)

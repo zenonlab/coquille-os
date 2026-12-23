@@ -5,7 +5,7 @@
 // 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
 // 🛑 Launcher icon = 3×3 ROUND DOTS (drawing of icone-lanceur.svg), NEVER a grid of squares (Windows logo).
 import { Theme } from "../../theme/theme.slint";
-import { Target, Targets, Fit, Label } from "../../theme/components.slint";
+import { Target, Targets, Fit, Label, TextStyle } from "../../theme/components.slint";
 // Targets: every cell READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`, guard 130), 08/12/2026.
 export { Targets }
 
@@ -135,13 +135,12 @@ export component Dock inherits Window {
                         // Number of windows when there are several: UNDER the icon (6..42), right of the active bar, never on it.
                         Label {
                             fit: Fit.line;
+                            look: TextStyle.strong;
                             visible: c.windows > 1;
                             x: Theme.dim-32;
                             y: Theme.dim-42;
                             text: c.windows;
                             font-size: Theme.size-text-caption;
-                            font-family: Theme.font-interface;
-                            font-weight: 600;
                             color: Theme.neon;
                         }
                         zone := TouchArea {

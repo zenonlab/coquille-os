@@ -34,7 +34,7 @@ pub(super) fn typing_next(busy: bool, file_empty: bool, set: bool, listening: bo
 pub const STOP: &str = "arret";
 
 pub fn spec() -> SpecSurface {
-    let mut s = SpecSurface::new("coquille-dictee", SurfaceLayer::Superposition, Anchor::BOTTOM, WIDTH, HEIGHT);
+    let mut s = SpecSurface::floating("coquille-dictee", Anchor::BOTTOM, WIDTH, HEIGHT);
     s.margins = [0, 0, MARGIN_BOTTOM, 0];
     s
 }
@@ -50,7 +50,7 @@ pub const CAPTIONS_NAME: &str = "coquille-sous-titres";
 /// Caption bar: bottom centre, at the pill's place (never both at once: one session at a time), OPAQUE, never
 /// the keyboard (the user keeps typing in their window).
 pub fn captions_spec() -> SpecSurface {
-    let mut s = SpecSurface::new(CAPTIONS_NAME, SurfaceLayer::Superposition, Anchor::BOTTOM, CAPTION_WIDTH, CAPTION_HEIGHT);
+    let mut s = SpecSurface::floating(CAPTIONS_NAME, Anchor::BOTTOM, CAPTION_WIDTH, CAPTION_HEIGHT);
     s.margins = [0, 0, MARGIN_BOTTOM, 0];
     s
 }

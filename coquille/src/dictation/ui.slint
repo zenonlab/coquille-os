@@ -3,7 +3,7 @@
 // when the piece sets `level` (at the microphone's pace, only during dictation).
 // Geometry shared with mod.rs (LARGEUR, HAUTEUR): SAME values on both sides.
 import { Theme } from "../../theme/theme.slint";
-import { Target, Targets, Fit, Glyph, Label } from "../../theme/components.slint";
+import { Floating, Target, Targets, Fit, Glyph, Label, TextStyle } from "../../theme/components.slint";
 export { Targets }
 
 // LIVE CAPTIONS bar (Super+Ctrl+L, Settings > Accessibility): the last words heard from the sound OUTPUT, two lines at
@@ -15,22 +15,18 @@ export component Captions inherits Window {
     in property <bool> listening;
     width: Theme.dim-720;
     height: Theme.dim-72;
-    background: Theme.background-deep;
+    background: transparent;
 
-    Rectangle {
-        border-width: Theme.size-stroke;
-        border-color: root.listening ? Theme.neon : Theme.border;
-        background: Theme.background-deep;
+    Floating {
+        lively: root.listening;
 
         Label {
             fit: Fit.wrap;
+            look: TextStyle.title; font-weight: 400;
             x: Theme.space-large;
             width: parent.width - 2 * Theme.space-large;
             height: parent.height;
             text: root.text;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-title;
-            color: Theme.text;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
@@ -51,12 +47,11 @@ export component Badge inherits Window {
     out property <length> width-wanted: row.preferred-width;
     width: root.box-width;
     height: Theme.dim-44;
-    background: Theme.background-deep;
+    background: transparent;
 
-    Rectangle {
-        border-width: Theme.size-stroke;
-        border-color: root.listening ? Theme.neon : Theme.border;
-        background: Theme.background-deep;
+    Floating {
+        border-radius: Theme.radius-pill;
+        lively: root.listening;
 
         row := HorizontalLayout {
             padding-left: Theme.space-large;
@@ -67,10 +62,8 @@ export component Badge inherits Window {
             Glyph {
                 horizontal-alignment: left;
                 text: root.micro;
-                font-family: Theme.font-mono;
                 font-size: Theme.size-text-heading;
                 color: root.listening ? Theme.neon : Theme.gray;
-                vertical-alignment: center;
             }
 
             // Five bars, the middle one highest; height = level × weight (no timer).
@@ -91,10 +84,8 @@ export component Badge inherits Window {
 
             Label {
                 fit: Fit.elide;
+                look: TextStyle.detail;
                 text: root.state;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                color: Theme.text-soft;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }

@@ -85,9 +85,12 @@ mod tests {
 
     /// Pareto law: only the dock declares transparent corners (exception granted by the operator).
     #[test]
-    fn only_the_dock_has_transparent_corners() {
+    fn the_bar_is_opaque_what_floats_is_rounded() {
         assert_eq!(coquille_bar::spec().corners, Corners::Opaques);
-        assert!(matches!(coquille_dock::spec().corners, Corners::Rounded(_)));
+        for s in [coquille_dock::spec(), coquille_osd::spec(), coquille_bar::spec_menu(100, 10)] {
+            assert!(matches!(s.corners, Corners::Rounded(_)), "{}", s.name);
+            assert_eq!(s.validate(), Ok(()));
+        }
         assert_eq!(coquille_bar::spec().validate(), Ok(()));
         assert_eq!(coquille_dock::spec().validate(), Ok(()));
     }

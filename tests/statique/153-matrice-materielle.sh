@@ -11,7 +11,7 @@
 # - a profile with NO display device (`-vga none`: no real PC has none; the boot loader spun in the BIOS, 15/12), a
 #   profile boot not bounded within the step's limit, or a step that can end without stopping its VM.
 # couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh
-# sabotage: clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+# sabotage: green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
 km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$0")
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
@@ -37,8 +37,29 @@ tourne() {   # tourne <profil.sh>: the profile chosen with a never green, then w
 }
 v=$(tourne "$racine/tests/banc/assay/profil.sh")
 [ "$v" = "b c" ] && ok "rotation: never green first, then the oldest green" || ko "rotation gave « $v », expected « b c »"
-sed 's/| sort -n |/| sort |/; s/echo "${t:-0} $n"/echo "$n ${t:-0}"/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+sed 's/| sort -n |/| sort |/; s/echo "${t:-0} ${q:--} $n"/echo "$n - $n"/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
 [ "$(tourne "$d/sab.sh")" != "b c" ] && ok "seen red: rotation by name" || ko "guard BLIND: rotation by name"
+# 23/12/2026: a profile green on the SAME program, desktop and packaging is never played again; one of them changed =
+# all stale again. EXECUTED in a small repository with stand-ins for the two owners of a fingerprint.
+rejoue() {   # rejoue <profil.sh>: all green on this key, then the program changed, then the desktop, then no tree given
+  rm -rf "$d/k"; mkdir -p "$d/k/tests/vm" "$d/k/tests/banc/assay" "$d/k/coquille/outils"; cp "$racine/coquille/outils/lieux.sh" "$d/k/coquille/outils/"
+  printf 'a|||||\nb|||||\n' > "$d/k/tests/vm/profils.txt"; cp "$1" "$d/k/tests/banc/assay/profil.sh"
+  echo 'cat "$(dirname "$0")/desk"' > "$d/k/vm_copier_theme.sh"; echo 'echo pack' > "$d/k/tests/banc/assay/emballage.sh"
+  : > "$d/k/vm_demarrer.sh"; : > "$d/k/vm_coquille.sh"; echo one > "$d/k/coquille/x"; echo d1 > "$d/k/desk"
+  ( cd "$d/k" && k() { git -c safe.directory='*' -c core.excludesFile= "$@"; } && k init -q . && k add -A && ASSAY_TREE=$(k write-tree) && export ASSAY_TREE || exit 1
+    q=$(sed -n '/^cle() (/,/^  echo .*)$/p' tests/banc/assay/profil.sh; echo cle); q=$(r=$PWD sh -c "r=$PWD; $q")
+    mkdir -p .git/banc/profils; echo "200 green $q" > .git/banc/profils/a; echo "100 green $q" > .git/banc/profils/b
+    c() { sh tests/banc/assay/profil.sh choisir 2>/dev/null; }
+    printf '%s/' "$(c)"; echo two > coquille/x; k add -A; ASSAY_TREE=$(k write-tree); printf '%s/' "$(c)"
+    echo one > coquille/x; echo d2 > desk; k add -A; ASSAY_TREE=$(k write-tree); printf '%s/' "$(c)"
+    ASSAY_TREE=; printf '%s' "$(c)" )
+}
+v=$(rejoue "$racine/tests/banc/assay/profil.sh")
+[ "$v" = "/b/b/b" ] && ok "a profile green on this program and desktop is not replayed; either changed, or no tree: played" || ko "replay of a green profile: « $v », expected « /b/b/b »"
+sed 's/(k == "" || $2 != k) && !n/!n/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ "$(rejoue "$d/sab.sh")" = "b/b/b/b" ] && ok "seen red: green profile replayed on the same key" || ko "guard BLIND: green profile replayed on the same key"
+sed 's/a=$(g coquille && /a=$(/' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ "$(rejoue "$d/sab.sh")" = "//b/b" ] && ok "seen red: key ignoring the program" || ko "guard BLIND: key ignoring the program « $(rejoue "$d/sab.sh") »"
 instantane() {   # instantane <vm_demarrer.sh>: empty when a profile boot carries -snapshot
   grep -q '^    l=$(grep "^$VM_PROFIL|"' "$1" && grep -q 'extra="-snapshot ' "$1" && grep -q '^  vm_qemu arch-apercu .* \$extra ' "$1" \
     || echo "profile boot without -snapshot"
@@ -60,7 +81,7 @@ vide() { tourne "$1" >/dev/null; sed -i "s|^VM_PID=.*|VM_PID=$d/pid|" "$d/r/coqu
   (cd "$d/r" && sh "$1" 2>&1); }
 case "$(vide "$racine/tests/banc/assay/profil.sh")" in *"profile b UNKNOWN"*) ok "no name from assay ⇒ the profile is chosen, never refused" ;;
   *) ko "profil.sh without a name: $(vide "$racine/tests/banc/assay/profil.sh" | tr '\n' ' ' | cut -c1-200)" ;; esac
-sed "s|^  '') set -- .*|  '') echo usage; exit 2 ;;|" "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+sed "s|^  '') n=.*|  '') echo usage; exit 2 ;;|" "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
 case "$(vide "$d/sab.sh")" in *"profile b UNKNOWN"*) ko "guard BLIND: empty name refused" ;; *) ok "seen red: empty name refused" ;; esac
 # The profile places the bench program AFTER its boot and BEFORE judging; vm_coquille.sh keeps a handed-down lock.
 pose() { awk '/^[^#]*VM_PROFIL=\$n timeout [0-9]+ sh "\$r\/vm_demarrer.sh"/ { b = NR } /^[^#]*sh "\$r\/vm_coquille.sh"/ && b && !p { p = NR }

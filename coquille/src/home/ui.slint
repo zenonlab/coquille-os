@@ -3,7 +3,7 @@
 // file draws NO frame). 🛑 No colour written here: everything comes from Theme. Enter = log in.
 // Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 440 × 460.
 import { Theme } from "../../theme/theme.slint";
-import { Button, ButtonRound, FieldPwd, Target, Targets, Glyph, Fit, Label } from "../../theme/components.slint";
+import { Button, ButtonRound, FieldPwd, Target, Targets, Glyph, Fit, Label, TextStyle } from "../../theme/components.slint";
 export { Targets }
 
 export component Home inherits Window {
@@ -30,7 +30,7 @@ export component Home inherits Window {
     VerticalLayout {
         padding: Theme.space-vast;
         spacing: Theme.space-roomy;
-        Label { fit: Fit.line; text: root.hour; font-size: Theme.size-text-clock-small; font-weight: 300; color: Theme.text; horizontal-alignment: center; }
+        Label { fit: Fit.line; text: root.hour; font-size: Theme.size-text-clock-small; font-weight: 300; horizontal-alignment: center; }
         HorizontalLayout {
             alignment: center;
             spacing: Theme.space-snug;
@@ -44,10 +44,10 @@ export component Home inherits Window {
             name: @tr("Account: {}", root.login);
             VerticalLayout {
                 spacing: Theme.space-micro;
-                Label { fit: Fit.line; text: root.name; font-size: Theme.size-text-title; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                Label { fit: Fit.line; look: TextStyle.title; text: root.name; horizontal-alignment: center; }
                 // Login name in small type ONLY if it differs from the name shown (without a full name, « arch » was written
                 // twice, screenshot of 30/11).
-                if root.login != root.name: Label { fit: Fit.line; text: root.login; font-size: Theme.size-text-footnote; color: Theme.gray; horizontal-alignment: center; }
+                if root.login != root.name: Label { fit: Fit.line; look: TextStyle.note; text: root.login; horizontal-alignment: center; }
             }
         }
         // Identity and field = ONE group (like Windows 11 and macOS); the free space goes UNDER the field, the power

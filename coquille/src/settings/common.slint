@@ -3,7 +3,7 @@
 // into another (i-slint-compiler 1.19.1 generator/rust.rs: `embed_component` returns false), so the
 // Settings window shows ONE group window at a time (bridge views, piece settings).
 import { Theme } from "../../theme/theme.slint";
-import { Button, ButtonRound, Card, FieldPwd, FieldText, Choice, Target, Targets, Cursor, Glyph, InfoText, Switch, TitleCard, Fit, Label } from "../../theme/components.slint";
+import { FieldSearch, Button, ButtonRound, Card, FieldPwd, FieldText, Choice, Target, Targets, Cursor, Glyph, InfoText, Switch, TitleCard, Fit, Label, TextStyle } from "../../theme/components.slint";
 export { Targets }
 export { Theme }
 
@@ -68,42 +68,17 @@ export component SearchList inherits VerticalLayout {
     callback find(string);
     callback choose(string);
     spacing: Theme.space-medium;
-    Rectangle {
-        height: Theme.dim-40;
-        border-radius: Theme.radius-medium;
-        background: Theme.background-deep;
-        border-width: Theme.size-stroke;
-        border-color: search.has-focus ? Theme.neon : Theme.border;
-        HorizontalLayout {
-            padding-left: Theme.space-large;
-            padding-right: Theme.space-large;
-            Rectangle {
-                search := TextInput {
-                    text <=> root.text;
-                    color: Theme.text;
-                    font-size: Theme.size-text;
-                    vertical-alignment: center;
-                    single-line: true;
-                    edited => { root.find(self.text); }
-                    accepted => { if (root.results.length > 0) { root.choose(root.results[0].code); } }
-                }
-                Label {
-                    fit: Fit.line;
-                    x: 0;
-                    text: root.hint;
-                    color: Theme.gray;
-                    font-size: Theme.size-text;
-                    vertical-alignment: center;
-                    visible: root.text == "";
-                }
-                Target { name: root.name; genre: 1; }
-            }
-        }
+    FieldSearch {
+        name: root.name;
+        hint: root.hint;
+        text <=> root.text;
+        edited(t) => { root.find(t); }
+        accepted => { if (root.results.length > 0) { root.choose(root.results[0].code); } }
     }
     for l in root.results: HorizontalLayout {
         height: Theme.dim-36;
         spacing: Theme.space-medium;
-        Label { fit: Fit.elide; text: l.code; font-size: Theme.size-text-footnote; color: Theme.gray; vertical-alignment: center; width: Theme.dim-220;}
+        Label { fit: Fit.elide; look: TextStyle.note; text: l.code; vertical-alignment: center; width: Theme.dim-220; }
         Rectangle { horizontal-stretch: 1; }
         Button { text: l.name; active: !l.current; click => { root.choose(l.code); } }
     }
@@ -115,24 +90,22 @@ export component EnHead inherits VerticalLayout {
     spacing: Theme.space-small;
     Label {
         fit: Fit.line;
+        look: TextStyle.strong;
         text: root.title;
         font-size: Theme.size-text-title-large;
-        font-weight: 600;
-        color: Theme.text;
     }
     // 🛑 `wrap` MANDATORY: without it, a long help imposes ITS width on the page, which overflows the window;
     // the buttons on the right fall outside the window, unfindable for the click (paid on 30/11, Updates).
     Label {
         fit: Fit.wrap;
+        look: TextStyle.detail;
         text: root.help;
-        font-size: Theme.size-text-body;
-        color: Theme.text-soft;
     }
 }
 
 export component Empty inherits Label {
     fit: Fit.wrap;
-    font-size: Theme.size-text-body;
+    look: TextStyle.detail;
     color: Theme.gray;
 }
 
@@ -177,22 +150,20 @@ export component LineVolume inherits Rectangle {
                 Label {
                     fit: Fit.elide;
                     text: root.l.title;
-                    font-size: Theme.size-text;
                     color: root.l.default || !root.choice-default ? Theme.text : Theme.text-soft;
                     horizontal-stretch: 0;
                 }
                 Label {
                     fit: Fit.elide;
+                    look: TextStyle.note;
                     text: root.l.sub-title;
-                    font-size: Theme.size-text-footnote;
-                    color: Theme.gray;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
                 Label {
                     fit: Fit.line;
+                    look: TextStyle.note;
                     text: root.l.mute ? @tr("Muted") : round(root.l.volume * 100) + "\u{202F}%";
-                    font-size: Theme.size-text-footnote;
                     color: root.l.mute ? Theme.gray : Theme.text-soft;
                     vertical-alignment: center;
                     horizontal-alignment: right;
@@ -230,14 +201,11 @@ export component LineVolume inherits Rectangle {
                 }
             }
         }
-        VerticalLayout {
-            alignment: center;
-            ButtonRound {
-                glyph: root.l.mute ? "\u{F0581}" : "\u{F057E}";
-                name: root.l.mute ? @tr("Unmute {}", root.l.title) : @tr("Mute {}", root.l.title);
-                on: false;
-                click => { root.mute(); }
-            }
+        ButtonRound {
+            glyph: root.l.mute ? "\u{F0581}" : "\u{F057E}";
+            name: root.l.mute ? @tr("Unmute {}", root.l.title) : @tr("Mute {}", root.l.title);
+            on: false;
+            click => { root.mute(); }
         }
     }
     // Value read by name (genre 3, never activated): Text is not AT-SPI.
@@ -278,14 +246,12 @@ export component LineChoiceDictation inherits Rectangle {
             Label {
                 fit: Fit.wrap;
                 text: root.l.label;
-                font-size: Theme.size-text;
                 color: root.l.chosen ? Theme.text : Theme.text-soft;
             }
             if root.l.detail != "": Label {
                 fit: Fit.elide;
+                look: TextStyle.note;
                 text: root.l.detail;
-                font-size: Theme.size-text-footnote;
-                color: Theme.gray;
             }
         }
     }
@@ -335,10 +301,14 @@ export component SettingsFrame inherits HorizontalLayout {
     in property <string> status;
     callback section-chosen(int);
 
-    // Chosen entry brought back to the middle of the side list (46 px per entry: 42 + 4 of gap).
     // Chosen entry brought into view ONLY if it leaves it (like Windows and macOS): centring it again hid « Sound »
     // when opening Power (seen on capture on 30/11). Step of one entry = 46 px (42 + 4 of gap).
-    changed section => {
+    changed section => { root.show-chosen(); }
+    // 🛑 Also when the LIST gets shorter: the status line below takes its place, the chosen entry was hidden under it
+    // (21 pages rendered, 9 without their entry, seen on 23/12/2026).
+    property <length> list-height: list-flick.height;
+    changed list-height => { root.show-chosen(); }
+    function show-chosen() {
         list-flick.content-y = max(list-flick.height - list-flick.content-height,
             min(0px, max(-root.section * Theme.dim-46, min(list-flick.content-y, list-flick.height - root.section * Theme.dim-46 - Theme.dim-42))));
     }
@@ -352,10 +322,9 @@ export component SettingsFrame inherits HorizontalLayout {
                 spacing: Theme.space-tiny;
                 Label {
                     fit: Fit.line;
+                    look: TextStyle.strong;
                     text: @tr("Settings");
                     font-size: Theme.size-text-heading;
-                    font-weight: 600;
-                    color: Theme.text;
                 }
                 Rectangle { height: Theme.dim-22; }
                 // 🛑 SCROLLING list: 12 sections exceed the 640 px window (30/11/2026). The chosen entry is
@@ -405,7 +374,6 @@ export component SettingsFrame inherits HorizontalLayout {
                         Label {
                             fit: Fit.elide;
                             text: e.n;
-                            font-size: Theme.size-text;
                             color: root.section == i ? Theme.text : Theme.text-soft;
                             vertical-alignment: center;
                             horizontal-stretch: 1;

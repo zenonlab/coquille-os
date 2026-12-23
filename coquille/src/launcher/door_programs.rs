@@ -49,7 +49,7 @@ fn every_window_of_the_piece_is_square() {
     }, [720, 528]);
     crate::preview_memory::window_judged_square("Launcher", crate::Launcher::new, |l| {
         fill(l, 2);
-        let power = |title: &str| crate::Line { title: title.into(), glyph: "\u{F0425}".into(), ..Default::default() };
-        l.set_lines(slint::ModelRc::new(slint::VecModel::from(vec![power("Lock"), power("Sign out"), power("Restart"), power("Shut down")])));
+        let power = |title: &str, digit: &str| crate::Line { title: title.into(), detail: digit.into(), glyph: "\u{F0425}".into(), ..Default::default() };
+        l.set_lines(slint::ModelRc::new(slint::VecModel::from(vec![power("Lock", "1"), power("Sign out", "2"), power("Restart", "3"), power("Shut down", "4")])));
     }, [720, 528]);
 }

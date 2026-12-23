@@ -54,7 +54,7 @@ use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecMode
 use crate::bus::dbus::Genre;
 use crate::bus::{Announcement, CHECK_DND_SCHEDULE, TOGGLE_DO_NOT_DISTURB, Event, EventHypr, Message, WhichBus, Value};
 use crate::piece::prelude::*;
-use crate::bridge::spec::{Anchor, SurfaceLayer, SpecWindow, SpecSurface};
+use crate::bridge::spec::{Anchor, SpecWindow, SpecSurface};
 use request::{Delay, Request, Icon, Pixels, Urgency};
 use state::{State, Group, Notif, Reason};
 
@@ -87,7 +87,7 @@ const MAX_BYTES_EXCEPTIONS: u64 = 64 * 1024;
 
 fn spec_group(i: usize) -> SpecSurface {
     const NAMES: [&str; state::MAX_GROUPS_VISIBLE] = ["coquille-notif-1", "coquille-notif-2", "coquille-notif-3"];
-    let mut s = SpecSurface::new(NAMES[i], SurfaceLayer::Superposition, Anchor::TOP_RIGHT, WIDTH, HEIGHT_TEMPORARY);
+    let mut s = SpecSurface::floating(NAMES[i], Anchor::TOP_RIGHT, WIDTH, HEIGHT_TEMPORARY);
     s.margins = [MARGIN_TOP, MARGIN_RIGHT, 0, 0];
     s
 }

@@ -405,6 +405,7 @@ mod tests {
         window.set_size(slint::PhysicalSize::new(l, h));
         ui.show().expect("show");
         ui.set_message("An application wants to change the date, the time and the language of this computer for every account.".into());
+        ui.set_count("Account: alice".into());
         ui.set_error("Wrong password.".into());
         ui.set_pwd("secret".into());
         let reading = Rc::new(std::cell::RefCell::new(Vec::<crate::preview_memory::Seen>::new()));

@@ -40,9 +40,7 @@ case ${1:-} in
     hex() { od -An -v -tx1 "$1" | tr -d ' \n'; }
     printf '{"version":2,"variables":[{"name":"MokNew","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokAuth","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"}]}\n' \
       "$(hex "$w/MokNew.bin")" "$(hex "$w/MokAuth.bin")" > "$w/mok.json"
-    [ -x /opt/virt-fw/bin/virt-fw-vars ] || refus "virt-fw-vars missing: sh outils/essai-disque.sh demarrer ms installs it"
-    /opt/virt-fw/bin/virt-fw-vars -i /usr/share/edk2/x64/OVMF_VARS.4m.fd -o "$w/vars.fd" \
-      --enroll-microsoft --microsoft-db all --microsoft-kek all --sb --set-json "$w/mok.json" >/dev/null 2>&1 || refus "virt-fw-vars refused the variables"
+    mok_variables "$w/vars.fd" "$w/mok.json" || refus "no firmware variables"
     : > "$w/serie.log"; echo 0 > "$w/lu"; echo 0 > "$w/etape"
     coeurs=2   # ONE number: QEMU's -smp and the cores the door counts
     lancer_par_porte essai-mok "MOK proof VM" 2600 "$coeurs" \

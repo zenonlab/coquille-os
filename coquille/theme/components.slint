@@ -16,8 +16,21 @@ import { Theme } from "theme.slint";
 // too small) stays judged by the render: `preview_memory::judge_window`.
 export enum Fit { line, elide, wrap }
 
+// 🛑 THE styles of the coquille's texts (23/12/2026: font, size, weight and colour were written again at ~230 texts).
+// A piece NAMES its style (`look: TextStyle.note`), never a font nor one of these sizes (guard 213); a `color:` at the call
+// says a MEANING (failure, chosen), a `font-size:` only a size no style has (a clock).
+//   body 14 text · strong 14 bold · detail 13 soft · note 12 gray · caption 11 gray · title 18 bold
+export enum TextStyle { body, strong, detail, note, caption, title }
+
 export component Label inherits Text {
     in property <Fit> fit;
+    in property <TextStyle> look: TextStyle.body;
+    font-family: Theme.font-interface;
+    font-size: root.look == TextStyle.detail ? Theme.size-text-body : root.look == TextStyle.note ? Theme.size-text-footnote
+        : root.look == TextStyle.caption ? Theme.size-text-small : root.look == TextStyle.title ? Theme.size-text-title : Theme.size-text;
+    font-weight: root.look == TextStyle.strong || root.look == TextStyle.title ? 600 : 400;
+    color: root.look == TextStyle.detail ? Theme.text-soft
+        : root.look == TextStyle.note || root.look == TextStyle.caption ? Theme.gray : Theme.text;
     wrap: root.fit == Fit.wrap ? TextWrap.word-wrap : TextWrap.no-wrap;
     overflow: root.fit == Fit.line ? TextOverflow.clip : TextOverflow.elide;
 }
@@ -41,14 +54,35 @@ export component Card inherits Rectangle {
     border-color: root.put-en-before ? Theme.neon : Theme.border;
 }
 
-// Petit titre de carte en capitales.
+// 🛑 THE frame of what FLOATS above the windows (notification, gauge, dictation, captions, tray menu), 23/12/2026,
+// operator: « the notification box is square ». Round, calm edge; `lively` = neon (it listens), `alert` = red. Its window
+// is `background: transparent` and its surface `SpecSurface::floating` (a floating surface with square corners is refused).
+export component Floating inherits Rectangle {
+    in property <bool> lively;
+    in property <bool> alert;
+    background: Theme.background-deep;
+    border-radius: Theme.radius-large;
+    border-width: Theme.size-stroke;
+    border-color: root.alert ? Theme.red : root.lively ? Theme.neon : Theme.border;
+}
+
+// Hairline between two parts; `inset` = kept away from both edges (a rounded frame is never touched).
+export component Divider inherits Rectangle {
+    in property <length> inset;
+    height: Theme.dim-1;
+    Rectangle {
+        x: root.inset;
+        width: root.width - 2 * root.inset;
+        background: Theme.border;
+    }
+}
+
+// Small title of a card, in capitals.
 export component TitleCard inherits Label {
     fit: Fit.line;
-    font-family: Theme.font-interface;
-    font-size: Theme.size-text-small;
+    look: TextStyle.caption;
     font-weight: 600;
     letter-spacing: Theme.size-tracking-normal;
-    color: Theme.gray;
 }
 
 // Switch: neon when on (the desktop's SINGLE accent). Callback `toggle()`.
@@ -142,90 +176,193 @@ export component InfoText inherits Rectangle {
     // 🛑 The layout gives the text the width of the box: a Label placed bare keeps its one-line width, centred, and runs out
     // of both sides (23/12/2026, « Ethernet unavailable… » cut on the left of the Settings sidebar).
     VerticalLayout {
-        Label { fit: Fit.wrap; text: root.text; font-size: Theme.size-text-footnote; color: root.tone; vertical-alignment: top; }
+        Label { fit: Fit.wrap; look: TextStyle.note; text: root.text; color: root.tone; vertical-alignment: top; }
     }
     Target { name: root.text; genre: 3; }
 }
 
-// 🛑 `nom` REQUIRED as soon as it is used: it is through it that an AI or a test actions it (AT-SPI, `coquille ordi`).
+// 🛑 Switch, Button and ButtonRound CENTRE THEMSELVES in the row that holds them (23/12/2026, seen on the captures: arrows,
+// switches and buttons 3 to 8 px above the text of their row): the root takes the height of the row, the drawn box keeps
+// its own. NEVER a fixed `height:` on the root again: a layout puts a fixed height at the TOP.
+
+// 🛑 `name` REQUIRED as soon as it is used: it is through it that an AI or a test actions it (AT-SPI, `coquille ordi`).
 export component Switch inherits Rectangle {
     in property <bool> active;
     in property <string> name;
     callback toggle();
     width: Theme.dim-42;
-    height: Theme.dim-24;
-    border-radius: Theme.radius-medium;
-    background: root.active ? Theme.neon : Theme.inactive;
+    min-height: Theme.dim-24;
+    preferred-height: Theme.dim-24;
+    vertical-stretch: 0;
     Rectangle {
-        width: Theme.dim-18;
-        height: Theme.dim-18;
-        y: Theme.dim-4;
-        x: root.active ? Theme.dim-22 : Theme.dim-4;
-        border-radius: Theme.radius-medium;
-        background: root.active ? Theme.background-deep : Theme.text-soft;
-        animate x { duration: Theme.duration-animation; easing: ease-out; }
+        height: Theme.dim-24;
+        border-radius: Theme.radius-pill;
+        background: root.active ? Theme.neon : Theme.inactive;
+        animate background { duration: Theme.duration-animation; }
+        Rectangle {
+            width: Theme.dim-18;
+            height: Theme.dim-18;
+            x: root.active ? Theme.dim-22 : Theme.dim-2;
+            border-radius: Theme.radius-pill;
+            background: root.active ? Theme.background-deep : Theme.text-soft;
+            animate x { duration: Theme.duration-animation; easing: ease-out; }
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.toggle(); }
+        }
+        Target { name: root.visible ? root.name : ""; }
     }
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.toggle(); }
-    }
-    Target { name: root.visible ? root.name : ""; }
 }
 
-// Pill button; `principal` = full neon. Callback `click()`.
+// Head of a card that turns something on or off: its title and its switch on ONE row, as low as a head without switch.
+export component TitleSwitch inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> name;
+    in property <bool> active;
+    callback toggle();
+    height: Theme.dim-24;
+    TitleCard { text: root.text; vertical-alignment: center; horizontal-stretch: 1; }
+    Switch { active: root.active; name: root.name; toggle => { root.toggle(); } }
+}
+
+// Pill button; `main` = full neon, `compact` = inside a card (notification). Callback `click()`.
 export component Button inherits Rectangle {
     in property <string> text;
     // AT-SPI name: the text by default; MUST differ when several buttons with the same text sit side by side (list).
     in property <string> name: root.text;
     in property <bool> main;
+    in property <bool> compact;
+    // What it does cannot be undone (end a task): red words.
+    in property <bool> danger;
     in property <bool> active: true;
     callback click();
-    height: Theme.dim-32;
-    min-width: label.preferred-width + Theme.dim-32;
-    border-radius: self.height / 2;
-    background: !root.active ? Theme.highlight : root.main ? (zone.has-hover ? Theme.neon.brighter(0.12) : Theme.neon) : (zone.has-hover ? Theme.border : Theme.highlight);
-    HorizontalLayout {
-        padding-left: Theme.space-roomy;
-        padding-right: Theme.space-roomy;
+    min-height: root.compact ? Theme.dim-26 : Theme.dim-32;
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    min-width: label.preferred-width + (root.compact ? Theme.dim-24 : Theme.dim-32);
+    Rectangle {
+        height: root.min-height;
+        border-radius: Theme.radius-pill;
+        background: !root.active ? Theme.highlight : root.main ? (zone.has-hover ? Theme.neon.brighter(0.12) : Theme.neon) : (zone.has-hover ? Theme.border : Theme.highlight);
+        animate background { duration: Theme.duration-animation; }
         label := Label {
             fit: Fit.line;
+            look: root.compact ? TextStyle.note : TextStyle.detail;
             text: root.text;
-            font-size: Theme.size-text-body;
             font-weight: 600;
-            color: !root.active ? Theme.gray : root.main ? Theme.background-deep : Theme.text;
+            color: !root.active ? Theme.gray : root.main ? Theme.background-deep : root.danger ? Theme.red : Theme.text;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
+        zone := TouchArea {
+            enabled: root.active;
+            mouse-cursor: pointer;
+            clicked => { root.click(); }
+        }
+        // 🛑 `active` MUST follow the TouchArea's `enabled`: otherwise an AI or a route activates a dead button.
+        Target { name: root.visible ? root.name : ""; active: root.active; }
     }
-    zone := TouchArea {
-        enabled: root.active;
-        mouse-cursor: pointer;
-        clicked => { root.click(); }
-    }
-    // 🛑 `active` MUST follow the TouchArea's `enabled`: otherwise an AI or a route activates a dead button.
-    Target { name: root.visible ? root.name : ""; active: root.active; }
 }
 
-// Round glyph button (arrows, eye, mute...): `nom` REQUIRED (check 28, read by AT-SPI). Moved up from
-// Settings on 29/11/2026 (shared with the password window).
+// Round glyph button (arrows, eye, mute, close, music): `name` REQUIRED (check 28, read by AT-SPI). Another size = `side`
+// (the dashboard and the notifications each had their own copy until 23/12/2026).
 export component ButtonRound inherits Rectangle {
     in property <string> name;
     in property <string> glyph;
     in property <bool> on;
+    // The main one of its row (play).
+    in property <bool> bright;
+    // Quiet: gray until the pointer comes (close, fold).
+    in property <bool> quiet;
+    in property <length> side: Theme.dim-34;
+    in property <length> glyph-size: Theme.size-text-title;
     callback click();
-    width: Theme.dim-34;
-    height: Theme.dim-34;
-    border-radius: Theme.radius-pill;
-    background: zone.has-hover ? Theme.highlight : transparent;
-    Glyph {
-        text: root.glyph;
-        color: root.on ? Theme.neon : Theme.text-soft;
+    width: root.side;
+    min-height: root.side;
+    preferred-height: root.side;
+    vertical-stretch: 0;
+    Rectangle {
+        height: root.side;
+        border-radius: Theme.radius-pill;
+        background: zone.has-hover ? Theme.highlight : transparent;
+        Glyph {
+            text: root.glyph;
+            font-size: root.glyph-size;
+            color: root.on ? Theme.neon : root.bright ? Theme.text : root.quiet ? (zone.has-hover ? Theme.text : Theme.gray) : Theme.text-soft;
+        }
+        zone := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.click(); }
+        }
+        Target { name: root.visible ? root.name : ""; }
+    }
+}
+
+// Tab of a panel (dashboard, launcher): the text in full light, the neon under it. `name` = AT-SPI name.
+export component Tab inherits Rectangle {
+    in property <string> text;
+    in property <string> name: root.text;
+    in property <bool> active;
+    callback click();
+    width: t.preferred-width + Theme.dim-8;
+    height: Theme.dim-32;
+    t := Label {
+        fit: Fit.line;
+        x: Theme.dim-4;
+        y: Theme.dim-4;
+        text: root.text;
+        font-weight: root.active ? 600 : 400;
+        color: root.active || zone.has-hover ? Theme.text : Theme.text-soft;
+    }
+    Rectangle {
+        x: Theme.dim-4;
+        y: Theme.dim-28;
+        width: t.preferred-width;
+        height: Theme.dim-2;
+        border-radius: Theme.radius-hair;
+        background: root.active ? Theme.neon : transparent;
     }
     zone := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.click(); }
     }
     Target { name: root.visible ? root.name : ""; }
+}
+
+// Search field: magnifier, hint while empty (keyboard layouts, services). The launcher keeps its own: it IS the window.
+export component FieldSearch inherits Rectangle {
+    in property <string> name;
+    in property <string> hint;
+    in-out property <string> text;
+    callback edited(string);
+    callback accepted();
+    height: Theme.dim-40;
+    border-radius: Theme.radius-medium;
+    background: Theme.background-deep;
+    border-width: Theme.size-stroke;
+    border-color: input.has-focus ? Theme.neon : Theme.border;
+    HorizontalLayout {
+        padding-left: Theme.space-medium;
+        padding-right: Theme.space-large;
+        spacing: Theme.space-small;
+        Glyph { text: "\u{F0349}"; font-size: Theme.size-text-large; width: Theme.dim-20; color: input.has-focus ? Theme.neon : Theme.gray; }
+        Rectangle {
+            horizontal-stretch: 1;
+            input := TextInput {
+                text <=> root.text;
+                color: Theme.text;
+                font-family: Theme.font-interface;
+                font-size: Theme.size-text;
+                vertical-alignment: center;
+                single-line: true;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(); }
+            }
+            Label { fit: Fit.elide; x: 0; width: parent.width; text: root.hint; color: Theme.gray; vertical-alignment: center; visible: root.text == ""; }
+            Target { name: root.visible ? root.name : ""; genre: 1; }
+        }
+    }
 }
 
 // « ‹ value › » selector: ONE copy (30/11/2026: 7 copies in Settings, the value in cyan on Applications and
@@ -257,7 +394,6 @@ export component Choice inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 text: root.value;
-                font-size: Theme.size-text;
                 color: root.dimmed ? Theme.gray : Theme.text;
                 vertical-alignment: center;
                 horizontal-alignment: center;
@@ -280,8 +416,8 @@ export component AdvancedHeader inherits Rectangle {
         spacing: Theme.space-compact;
         Label {
             fit: Fit.line;
+            look: TextStyle.detail;
             text: (root.open ? "\u{F0140}" : "\u{F0142}") + "  " + @tr("Advanced");
-            font-size: Theme.size-text-body;
             color: zone.has-hover ? Theme.neon : Theme.text-soft;
             vertical-alignment: center;
         }
@@ -343,7 +479,6 @@ export component FieldText inherits Rectangle {
                 x: 0;
                 text: root.prompt;
                 color: Theme.gray;
-                font-size: Theme.size-text;
                 vertical-alignment: center;
                 visible: root.text == "";
             }
@@ -414,7 +549,6 @@ export component FieldPwd inherits VerticalLayout {
                     x: 0;
                     text: root.prompt;
                     color: Theme.gray;
-                    font-size: Theme.size-text;
                     vertical-alignment: center;
                     visible: root.pwd == "";
                 }
@@ -437,9 +571,9 @@ export component FieldPwd inherits VerticalLayout {
         spacing: Theme.space-medium;
         Label {
             fit: Fit.line;
+            look: TextStyle.note;
             text: root.error;
             color: Theme.red;
-            font-size: Theme.size-text-footnote;
             vertical-alignment: center;
             horizontal-stretch: 1;
         }

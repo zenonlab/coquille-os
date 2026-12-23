@@ -44,7 +44,7 @@ linux() {   # linux <outils folder>: the Linux half played with a stand-in claud
   [ -e "$h/.local/state/${nom:-x}" ] && echo "claude-demarrage.sh: hand-over file kept (Claude would restart on the goal at every startup)"
   [ "$(HOME=$h XDG_STATE_HOME= sh "$1/claude-demarrage.sh")" = "args=0:" ] || echo "claude-demarrage.sh: plain start broken after the hand-over"
   rm -rf "$h"
-  tail -4 "$1/premier-demarrage.sh" | grep -q "claude-passage\"\$" && tail -3 "$1/premier-demarrage.sh" | grep -qF 'exec sh "$ici/claude-demarrage.sh"' ||
+  grep -q "claude-passage\"\$" "$1/premier-demarrage.sh" && tail -3 "$1/premier-demarrage.sh" | grep -qF 'exec sh "$ici/claude-demarrage.sh"' ||
     echo "premier-demarrage.sh: the first session never starts Claude on the hand-over"
 }
 d=$(juge "$f")$(linux "$racine/outils")$(retour "$racine/outils/passage-linux.sh")

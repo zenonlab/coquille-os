@@ -38,10 +38,10 @@ fn escape_unbound_while_typing_and_never_two_evals_in_flight() {
 }
 
 #[test]
-fn opaque_spec_valid_bottom_center() {
+fn rounded_spec_valid_bottom_center() {
     let s = spec();
     assert_eq!(s.validate(), Ok(()));
-    assert_eq!(s.corners, crate::bridge::spec::Corners::Opaques);
+    assert!(matches!(s.corners, crate::bridge::spec::Corners::Rounded(_)));
     assert_eq!(s.keyboard, crate::bridge::spec::Keyboard::None, "the pill NEVER takes the keyboard: wtype types into the active window");
     assert_eq!((s.width, s.height), (WIDTH, HEIGHT));
 }
@@ -120,10 +120,10 @@ fn captions_switch_and_sessions() {
 }
 
 #[test]
-fn captions_spec_opaque_valid_without_keyboard() {
+fn captions_spec_rounded_valid_without_keyboard() {
     let s = captions_spec();
     assert_eq!(s.validate(), Ok(()));
-    assert_eq!(s.corners, crate::bridge::spec::Corners::Opaques);
+    assert!(matches!(s.corners, crate::bridge::spec::Corners::Rounded(_)));
     assert_eq!(s.keyboard, crate::bridge::spec::Keyboard::None, "the user keeps typing in their window");
     assert_eq!((s.width, s.height), (CAPTION_WIDTH, CAPTION_HEIGHT));
     assert_eq!(s.name, CAPTIONS_NAME);

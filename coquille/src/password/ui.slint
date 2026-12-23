@@ -3,7 +3,7 @@
 // draws NO frame). 🛑 No colour written here: everything comes from Theme. Enter = confirm, Escape = cancel.
 // Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 480 × 300.
 import { Theme } from "../../theme/theme.slint";
-import { Button, FieldPwd, Targets, Glyph, Fit, Label } from "../../theme/components.slint";
+import { Button, FieldPwd, Targets, Glyph, Fit, Label, TextStyle } from "../../theme/components.slint";
 export { Targets }
 
 export component Password inherits Window {
@@ -46,14 +46,13 @@ export component Password inherits Window {
                 VerticalLayout {
                     alignment: center;
                     spacing: Theme.space-micro;
-                    Label { fit: Fit.line; text: @tr("Authentication required"); font-size: Theme.size-text-title; font-weight: 600; color: Theme.text; }
-                    Label { fit: Fit.line; text: root.count; font-size: Theme.size-text-footnote; color: Theme.gray; }
+                    Label { fit: Fit.line; look: TextStyle.title; text: @tr("Authentication required"); }
+                    Label { fit: Fit.line; look: TextStyle.note; text: root.count; }
                 }
             }
             Label {
                 fit: Fit.wrap;
                 text: root.message;
-                font-size: Theme.size-text;
                 color: Theme.text-soft;
             }
             Rectangle { vertical-stretch: 1; }

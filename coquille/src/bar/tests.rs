@@ -1,12 +1,12 @@
 use super::*;
 
 #[test]
-fn specs_valid_and_opaque() {
+fn bar_opaque_menu_rounded() {
     use crate::bridge::spec::Corners;
     assert_eq!(spec().validate(), Ok(()));
     let m = spec_menu(200, 40);
     assert_eq!(m.validate(), Ok(()));
-    assert_eq!(m.corners, Corners::Opaques, "square-cornered menu: no transparency");
+    assert!(matches!(m.corners, Corners::Rounded(_)), "a menu floats: rounded");
     assert_eq!(spec_menu(0, 0).height, 1, "never a height 0 (stretched) without top+bottom anchoring");
     assert_eq!(spec_menu(100, 0).adjustment_valid(&spec_menu(300, 80), false), Ok(()), "the menu follows its icon");
 }

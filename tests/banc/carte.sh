@@ -14,6 +14,7 @@
 #   - route without a map (never measured, red, coquille restarted during it, programme without counters) ⇒ replayed;
 #   - changed line executed by it ⇒ replayed; changed line WITHOUT a counter (type, constant, object signature, `use`,
 #     addition outside a function, macro) ⇒ « tout »; comments, blank lines and final `#[cfg(test)]` module ⇒ ignored;
+#   - file named by $ASSAY_TESTS_ONLY (assay `tests-only`: never in the shipped programme) ⇒ ignored; not set = none;
 #   - NEW file and hunks that only add `mod x;` ⇒ ignored (reached only through a changed call site, judged above).
 #   Tests of this file: tests/statique/22-carte.sh (fixed cases + sabotage).
 set -u
@@ -152,7 +153,7 @@ while read -r a src; do
     # code before main, new code is reached only through a CHANGED call site, judged by its own counters (16/12: one
     # new socle file replayed every route). `use` and every other declaration stay « tout ». Guard 22.
     function lire(l,   o, s) {
-      if (l ~ /^\+\+\+ /) { juger(); fic = substr(l, 7); saute = neuf }
+      if (l ~ /^\+\+\+ /) { juger(); fic = substr(l, 7); saute = neuf || (fic in jamais) }
       else if (l ~ /^--- /) neuf = (l == "--- /dev/null")
       else if (l ~ /^@@ /) { juger(); split(l, s, " "); b = split(s[2], o, ",") > 1 ? o[2] + 0 : 1; a = substr(o[1], 2) + 0
         h = 1; seul_commentaires = 1; seul_mod = 1; m = 0; delete moins }
@@ -161,6 +162,7 @@ while read -r a src; do
         if (!vide(l) && l !~ /^[[:space:]]*(pub(\([a-z]+\))?[[:space:]]+)?mod[[:space:]]+[a-z_0-9]+;[[:space:]]*$/) seul_mod = 0 }
     }
     BEGIN {
+      n = split(ENVIRON["ASSAY_TESTS_ONLY"], z, "\n"); for (i = 1; i <= n; i++) jamais[z[i]] = 1
       while ((getline l < tm) > 0) { split(l, z, " "); test[z[1]] = z[2] }
       while ((getline l < diff) > 0) lire(l)
       juger()

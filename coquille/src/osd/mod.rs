@@ -29,7 +29,7 @@ pub use coquille_osd_ui::{Gauge};
 use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 use crate::piece::prelude::*;
-use crate::bridge::spec::{Anchor, SurfaceLayer, SpecSurface};
+use crate::bridge::spec::{Anchor, SpecSurface};
 use crate::pw::sound::StateSound;
 
 pub const DURATION_MS: u64 = 1_400;
@@ -45,7 +45,7 @@ const SINK: &str = "@DEFAULT_AUDIO_SINK@";
 pub const MARGIN_BOTTOM: i32 = 96;
 
 pub fn spec() -> SpecSurface {
-    let mut s = SpecSurface::new("coquille-osd", SurfaceLayer::Superposition, Anchor::BOTTOM, WIDTH, HEIGHT);
+    let mut s = SpecSurface::floating("coquille-osd", Anchor::BOTTOM, WIDTH, HEIGHT);
     s.margins = [0, 0, MARGIN_BOTTOM, 0];
     s
 }
@@ -331,9 +331,10 @@ mod tests {
     }
 
     #[test]
-    fn opaque_surface_without_keyboard() {
+    fn rounded_surface_without_keyboard() {
         let s = spec();
-        assert_eq!((s.corners, s.keyboard, s.validate()), (Corners::Opaques, Keyboard::None, Ok(())));
+        assert!(matches!(s.corners, Corners::Rounded(_)));
+        assert_eq!((s.keyboard, s.validate()), (Keyboard::None, Ok(())));
         assert_eq!(DURATION_MS, 1_400);
     }
 }

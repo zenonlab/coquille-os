@@ -85,7 +85,7 @@ const MENU_UNSHOWN: u32 = 1;
 
 /// Tray menu: Overlay layer, under the bar (it respects its reserved zone), exclusive keyboard (Esc).
 pub fn spec_menu(height: u32, right: u32) -> SpecSurface {
-    let mut s = SpecSurface::new("coquille-barre-menu", SurfaceLayer::Superposition, Anchor::TOP_RIGHT, MENU_WIDTH, height.max(1));
+    let mut s = SpecSurface::floating("coquille-barre-menu", Anchor::TOP_RIGHT, MENU_WIDTH, height.max(1));
     s.zone = Zone::None;
     s.keyboard = Keyboard::Exclusive;
     s.margins = [4, right as i32, 0, 0];

@@ -2,7 +2,7 @@
 # offers, what it carries and what it writes are PLAYED here on throwaway trees and disks (files), never judged by eye.
 # The real trial (a brand-new virtual PC without network): outils/cle-usb/essai.sh.
 # couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh
-# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement
+# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement
 . "$(dirname "$0")/commun.sh"
 u=$racine/outils/cle-usb; f=$racine/outils/cle-usb.sh; i=$racine/outils/installer.sh
 km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
@@ -47,10 +47,12 @@ porte() {   # porte <cle-usb.sh>: the live's pacman reads the key alone, and the
   echo "$c" | grep -E '^Server' | grep -vq 'file:///k/' && echo "a server outside the key"
   has "$c" "SigLevel = Required" && [ "$(echo "$c" | grep -c '^Server')" = 2 ] || echo "signatures or repositories missing"
   appelle "$1" 'archisosearchuuid.*copytoram=n' || echo "the key may be copied to memory and unmounted with its packages"
+  appelle "$1" 'archisosearchuuid.* fbcon=nodefer ' || echo "the assistant would start before the screen: no accents, tiny text on a 4K laptop"
 }
 v=$(porte "$f"); [ -z "$v" ] && ok "key: packages read from the key alone, signatures required, key kept mounted" || ko "cle-usb.sh: $v"
 sed 's|"Server = file://$1" .\[extra\].*|"Server = $MIROIR"|' "$f" > "$d/s"; s "$(MIROIR=https://x porte "$d/s")" "network address"
 sed 's/ copytoram=n//' "$f" > "$d/s"; s "$(porte "$d/s")" "key copied to memory"
+sed 's/ fbcon=nodefer//' "$f" > "$d/s"; s "$(porte "$d/s")" "font asked before the screen is there"
 # 4. What it writes: installer.sh's own lines, PLAYED on disks that are files (sgdisk and blkid read them as disks).
 { echo 'set -eu; modele=m; disque=$1; cle=$2; refus() { echo "refused"; exit 2; }; blockdev() { echo 512; }'
   echo "ici=$d"; } > "$d/tete"

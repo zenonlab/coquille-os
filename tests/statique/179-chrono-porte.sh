@@ -5,7 +5,7 @@
 # `chrono_porte`, which names ADMIT_WAIT_REPORT, then `porte_ms` takes the waits off); the build before the timed test
 # is `test --no-run`; `porte_ms` is EXECUTED on a report (closed wait + open one) and cargo's « 1m 33s » reads as 93.
 # couvre: tests/banc/tout-verifier.sh coquille/outils/lieux.sh vm_instantane.sh coquille/outils/compiler.sh
-# sabotage: timed test back on compiler_coquille ; build --tests before the test ; porte_ms ignoring open waits ; a requirement back to a number ; rebuild beside the VM ; rebuild judged on fewer jobs ; budget cut on fewer jobs judged RED ; zone marker for the rebuild ; rebuild of nothing judged ; compiler.sh ignoring the rebuild request
+# sabotage: timed test back on compiler_coquille ; build --tests before the test ; porte_ms ignoring open waits ; a requirement back to a number ; rebuild beside the VM ; rebuild judged on fewer jobs ; budget cut on fewer jobs judged RED ; zone marker for the rebuild ; rebuild of nothing judged ; compiler.sh ignoring the rebuild ; rebuild in time on fewer jobs called UNKNOWN ; slow rebuild called GREEN request
 . "$(dirname "$0")/commun.sh"
 cd "$racine" || exit 1
 f=tests/banc/tout-verifier.sh
@@ -49,6 +49,19 @@ peu() { awk '!/^[[:space:]]*#/ && index($0, "-lt \"$EXIGE_RECONSTRUCTION_JOBS\" 
   !/^[[:space:]]*#/ && index($0, "then ligne rebuild-speed RED \"clean exit") { r = NR } END { print (u && r && u < r) ? "ok" : "ko" }' "$1"; }
 [ "$(peu "$f")" = ok ] && ok "a rebuild on fewer jobs than assumed is UNKNOWN, cut by forge's budget or not" || ko "a rebuild on fewer jobs is judged on the crates"
 sed 's/ || \[ "\$c_rb" -eq 6 \]//' "$f" > "$t/e6.sh"; [ "$(peu "$t/e6.sh")" = ko ] && ok "jobs guard seen red on the budget cut judged RED" || ko "jobs guard BLIND to a budget cut on fewer jobs"
+# 23/12: the verdict lines themselves PLAYED on every case. A whole rebuild in time is GREEN on any job count.
+juge() {   # juge <tout-verifier.sh>: verdicts of: 4 jobs in time ; 1 job slow ; 1 job cut ; 7 jobs slow ; nothing rebuilt ; failed
+  { echo 'ligne() { printf "%s " "$2"; }; EXIGE_RECONSTRUCTION_S=30 EXIGE_RECONSTRUCTION_JOBS=7 c_cl=0 fin=x'
+    echo 'cas() { jobs=$1 s=$2 c_rb=$3; echo "$4" > "$out/rebuild.log"'; sed -n '/^if .*rebuild-speed GREEN/,/rebuild-speed RED "[$]fin/p' "$1"; echo '}'
+    echo "d=\"clean rebuild asked: our crates' fingerprints dropped\""
+    echo 'cas 4 13 0 "$d"; cas 1 147 0 "$d"; cas 1 "" 6 "$d"; cas 7 60 0 "$d"; cas 7 1 0 none; cas 7 13 1 "$d"'; } > "$t/j.sh"
+  out=$t sh "$t/j.sh" 2>&1; }
+v=$(juge "$f"); w="GREEN UNKNOWN UNKNOWN RED UNKNOWN RED "
+[ "$v" = "$w" ] && ok "rebuild verdict: in time = green on any jobs, over it on few jobs = unknown, otherwise red" || ko "rebuild verdict: « $v », expected « $w »"
+sed 's/^if \(.*\) && \(grep .*ligne rebuild-speed GREEN\)/if \1 \&\& [ "$jobs" -ge 7 ] \&\& \2/' "$f" > "$t/j1.sh"
+case "$(juge "$t/j1.sh")" in UNKNOWN*) ok "seen red: rebuild in time on fewer jobs called UNKNOWN" ;; *) ko "guard BLIND: rebuild in time on fewer jobs « $(juge "$t/j1.sh") »" ;; esac
+sed '/rebuild-speed GREEN/s/ && \[ "$s" -le "$EXIGE_RECONSTRUCTION_S" \]//' "$f" > "$t/j2.sh"
+case "$(juge "$t/j2.sh")" in "GREEN GREEN"*) ok "seen red: slow rebuild called GREEN" ;; *) ko "guard BLIND: slow rebuild called GREEN" ;; esac
 # 20/12 (pass 1797802078): a fake `.racine` written into the zone was wiped by a give-back + restore, the « clean »
 # rebuild compiled nothing in 0.92 s. The rebuild is ASKED of compiler.sh (COQUILLE_RECONSTRUIRE, done under the zone
 # lock once restored) and a log without « fingerprints dropped » is UNKNOWN, never a verdict.

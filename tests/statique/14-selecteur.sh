@@ -2,7 +2,7 @@
 # socle replays everything; a desktop file replays only its routes and its checks; a .md replays neither Rust nor VM.
 # The rules live in tests/banc/assay/regles-rust.txt and regles-vm.txt; assay applies them, never a shell copy.
 # couvre: tests/banc tests/statique tests/vm assay.conf coquille/src/pieces.rs coquille/src/main.rs
-# sabotage: the rule that gives a piece its own -p removed ; the infrastructure rule turned from smoke to all
+# sabotage: the rule that gives a piece its own -p removed ; the infrastructure rule turned from smoke to all ; the marks of the files that never ship removed
 . "$(dirname "$0")/commun.sh"
 # Asked of the tree this check judges: the mirror names it (`.arbre-miroir`, the tree being committed, rules files
 # included); a check read outside the mirror asks HEAD. ONE call per step, one case per line (`--each`, paths split by
@@ -30,7 +30,8 @@ cas_rust() {
 # Words a selection must hold or must not hold; `tout` is the all-word.
 cas_vm() {
   printf '%s\n' README.md coquille/src/bridge/mod.rs vm_demarrer.sh vm_capture.sh coquille/theme/tokens.txt \
-    coquille/outils/chantier.sh coquille/src/dashboard/mod.rs hyprland.lua | sel vm "$1" | awk '
+    coquille/outils/chantier.sh coquille/src/dashboard/mod.rs hyprland.lua \
+    coquille/src/settings/tests.rs coquille/src/preview_memory.rs | sel vm "$1" | awk '
     NR == 1 && $0 != "" { print "vm .md: " $0 }
     NR == 2 && $0 != "tout" { print "vm socle: " $0 }
     NR == 3 && (" " $0 " ") !~ / 01-coquille / { print "vm_demarrer.sh without smoke: " $0 }
@@ -38,7 +39,8 @@ cas_vm() {
     NR == 7 && ((" " $0 " ") !~ / 16-tableau / || (" " $0 " ") !~ / 20-relance /) { print "vm task manager: " $0 }
     NR == 7 && (" " $0 " ") ~ / 02-lanceur / { print "vm dashboard replays the launcher" }
     NR == 8 && (" " $0 " ") !~ / 13-mode-jeu / { print "vm hyprland.lua without game mode: " $0 }
-    END { if (NR != 8) print "vm: " NR " lines for 8 cases" }'
+    NR >= 9 && $0 != "" { print "vm: a file that never ships (case " NR ") replays: " $0 }
+    END { if (NR != 10) print "vm: " NR " lines for 10 cases" }'
 }
 # Static: a touched check replays alone (+ those that cover everything); the library or the runner = everything;
 # a file replays the checks one of whose `# couvre:` names it (patterns included: *.css).
@@ -54,7 +56,7 @@ cas_statique() {
     NR == 5 && (" " $0 " ") !~ / 03-icones / { print ".md without the icons check: " $0 }
     END { if (NR != 5) print "static: " NR " lines for 5 cases" }'
 }
-# 🛑 The five questions (three selections, two sabotages) are independent: asked SIDE BY SIDE, judged once all are back
+# 🛑 The six questions (three selections, three sabotages) are independent: asked SIDE BY SIDE, judged once all are back
 # (23/12/2026, pass 1797986914: one after the other, 5.5 s of the static step's 4.5 s budget). A question that never
 # answered leaves no `.fini` file: named, never read as « no fault found ».
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
@@ -81,8 +83,9 @@ arbre_avec() {  # <file> <sed>: the judged tree with <file> rewritten by <sed>; 
 poser rust cas_rust "$T"; poser vm cas_vm "$T"; poser statique cas_statique "$T"
 poser sab-piece saboter cas_rust tests/banc/assay/regles-rust.txt '/^path coquille\/src\/{unit}\/\* unit$/d'
 poser sab-infra saboter cas_vm tests/banc/assay/regles-vm.txt 's/^path vm_\*\.sh smoke$/path vm_*.sh all/'
+poser sab-jamais saboter cas_vm tests/banc/assay/regles-vm.txt '/^tests-only /d'
 wait
-c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 22 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
+c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 24 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
 vu() {  # <answer> <sabotage> <what the guard would miss>
   case $(lire "$1") in
     'not placed'*) ko "sabotage « $2 » not placed (its rules file changed shape)" ;;
@@ -93,4 +96,5 @@ vu() {  # <answer> <sabotage> <what the guard would miss>
 }
 vu sab-piece "piece rule removed" "a piece taken for the socle"
 vu sab-infra "infrastructure replays all" "infrastructure replaying all"
+vu sab-jamais "marks of the files that never ship removed" "a test tool replaying the routes"
 exit $rouge

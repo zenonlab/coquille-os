@@ -1,9 +1,9 @@
-// Gauge (OSD): volume, muted, « do not disturb », brightness. OPAQUE surface (opacity 1, never 0.97), square corners,
+// Gauge (OSD): volume, muted, « do not disturb », brightness. Opaque PILL (opacity 1, never 0.97),
 // 1 px edge. Disappears 1.4 s after the last value (timer in mod.rs).
 // 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
 // Icons: Material Design of the Nerd font (U+F0000 and above), by escape (never the U+E000–F8FF area).
 import { Theme } from "../../theme/theme.slint";
-import { Fit, Glyph, Label } from "../../theme/components.slint";
+import { Floating, Fit, Glyph, Label, TextStyle } from "../../theme/components.slint";
 
 export component Gauge inherits Window {
     // 0 = volume, 1 = do not disturb, 2 = brightness (focused screen).
@@ -13,21 +13,16 @@ export component Gauge inherits Window {
     in property <bool> active;
     width: Theme.dim-300;
     height: Theme.dim-52;
-    background: Theme.background-deep;
-    Rectangle {
-        border-width: Theme.size-stroke;
-        border-color: Theme.border;
-        background: Theme.background-deep;
+    background: transparent;
+    Floating {
+        border-radius: Theme.radius-pill;
         HorizontalLayout {
-            padding-left: Theme.space-large;
-            padding-right: Theme.space-large;
+            padding-left: Theme.space-wide;
+            padding-right: Theme.space-wide;
             spacing: Theme.space-medium;
             Glyph {
                 width: Theme.dim-26;
-                font-family: Theme.font-mono;
                 font-size: Theme.size-text-heading;
-                vertical-alignment: center;
-                horizontal-alignment: center;
                 color: root.genre == 1 ? (root.active ? Theme.neon : Theme.text-soft) : (root.mute ? Theme.gray : Theme.neon);
                 text: root.genre == 1
                     ? (root.active ? "\u{F009B}" : "\u{F009A}")
@@ -53,10 +48,9 @@ export component Gauge inherits Window {
             }
             if root.genre != 1 : Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 min-width: Theme.dim-44;
                 text: root.mute ? @tr("muted") : root.percent + " %";
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: Theme.text;
                 horizontal-alignment: right;
                 vertical-alignment: center;
@@ -65,16 +59,12 @@ export component Gauge inherits Window {
                 fit: Fit.line;
                 horizontal-stretch: 1;
                 text: @tr("Do not disturb");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text;
-                color: Theme.text;
                 vertical-alignment: center;
             }
             if root.genre == 1 : Label {
                 fit: Fit.line;
+                look: TextStyle.detail;
                 text: root.active ? @tr("on") : @tr("off");
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
                 color: root.active ? Theme.neon : Theme.gray;
                 vertical-alignment: center;
             }

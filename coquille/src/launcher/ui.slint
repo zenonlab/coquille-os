@@ -11,7 +11,7 @@ import { Theme } from "../../theme/theme.slint";
 // Keys the launcher answers, typed: Rust receives the key, never a string to compare.
 export enum LauncherKey { up, down, page-up, page-down, enter, escape, tab }
 // Targets: each tab and each row READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`), 30/11/2026.
-import { Target, Targets, Fit, Glyph, Label } from "../../theme/components.slint";
+import { Tab, Target, Targets, Fit, Glyph, Label, TextStyle } from "../../theme/components.slint";
 export { Targets }
 
 export struct Line {
@@ -81,7 +81,6 @@ export component Launcher inherits Window {
             text: root.prompt;
             visible: root.request == "";
             color: Theme.gray;
-            font-family: Theme.font-interface;
             font-size: Theme.size-text-large;
         }
         FocusScope {
@@ -120,33 +119,12 @@ export component Launcher inherits Window {
 
     // Mode tabs (click = change mode; with the keyboard: « / » prefix).
     HorizontalLayout {
-        x: root.margin + Theme.dim-4;
-        y: Theme.dim-74;
-        height: Theme.dim-28;
-        spacing: Theme.space-wide;
+        x: root.margin;
+        y: Theme.dim-72;
+        height: Theme.dim-32;
+        spacing: Theme.space-roomy;
         alignment: start;
-        for name[i] in root.modes : Rectangle {
-            width: t.preferred-width;
-            t := Label {
-                fit: Fit.line;
-                y: 0px;
-                height: Theme.dim-24;
-                vertical-alignment: center;
-                text: name;
-                color: i == root.mode-active ? Theme.neon : Theme.text-soft;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text-body;
-                font-weight: i == root.mode-active ? 600 : 400;
-            }
-            Rectangle {
-                y: Theme.dim-26;
-                height: Theme.dim-2;
-                border-radius: Theme.radius-hair;
-                background: i == root.mode-active ? Theme.neon : transparent;
-            }
-            TouchArea { clicked => { root.tab(i); } }
-            Target { name: @tr("Mode: {}", name); }
-        }
+        for name[i] in root.modes : Tab { text: name; name: @tr("Mode: {}", name); active: i == root.mode-active; click => { root.tab(i); } }
     }
 
     // Rows (lists, help, emojis).
@@ -180,8 +158,6 @@ export component Launcher inherits Window {
                 x: Theme.dim-10;
                 width: Theme.dim-36;
                 height: parent.height;
-                horizontal-alignment: center;
-                vertical-alignment: center;
                 text: l.glyph;
                 font-size: root.genre == 3 ? Theme.size-text-title-large : Theme.size-text-title;
                 font-family: root.genre == 3 ? Theme.font-emoji : Theme.font-mono;
@@ -196,8 +172,6 @@ export component Launcher inherits Window {
                 vertical-alignment: center;
                 text: l.title;
                 color: Theme.neon;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text;
             }
             if root.genre == 1 : Label {
                 fit: Fit.elide;
@@ -206,9 +180,6 @@ export component Launcher inherits Window {
                 height: parent.height;
                 vertical-alignment: center;
                 text: l.detail;
-                color: Theme.text;
-                font-family: Theme.font-interface;
-                font-size: Theme.size-text;
             }
             if root.genre != 1 : HorizontalLayout {
                 x: (l.a-icon || l.glyph != "") ? Theme.dim-58 : Theme.dim-16;
@@ -220,18 +191,15 @@ export component Launcher inherits Window {
                     horizontal-stretch: 0;
                     vertical-alignment: center;
                     text: l.title;
-                    color: Theme.text;
-                    font-family: Theme.font-interface;
                     font-size: Theme.size-text-glyph;
                 }
                 Label {
                     fit: Fit.elide;
+                    look: TextStyle.detail;
                     horizontal-stretch: 1;
                     vertical-alignment: center;
                     text: l.detail;
                     color: Theme.gray;
-                    font-family: Theme.font-interface;
-                    font-size: Theme.size-text-body;
                 }
             }
             TouchArea { clicked => { root.click(i); } }
@@ -264,23 +232,19 @@ export component Launcher inherits Window {
                 background: Theme.background;
                 Label {
                     fit: Fit.line;
+                    look: TextStyle.note;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     text: l.detail;
                     color: Theme.text-soft;
-                    font-family: Theme.font-interface;
-                    font-size: Theme.size-text-footnote;
                 }
             }
             Glyph {
                 y: Theme.dim-52;
                 width: parent.width;
                 height: Theme.dim-70;
-                horizontal-alignment: center;
-                vertical-alignment: center;
                 text: l.glyph;
                 color: i == root.chosen ? Theme.neon : Theme.text;
-                font-family: Theme.font-mono;
                 font-size: Theme.size-text-number;
             }
             Label {
@@ -293,7 +257,6 @@ export component Launcher inherits Window {
                 vertical-alignment: center;
                 text: l.title;
                 color: l.bright ? Theme.neon : Theme.text;
-                font-family: Theme.font-interface;
                 font-size: Theme.size-text-glyph;
                 font-weight: 500;
             }
@@ -312,10 +275,9 @@ export component Launcher inherits Window {
         content-y: min(0px, self.height - rep.preferred-height);
         rep := Label {
             fit: Fit.wrap;
+            y: 0;
             width: parent.width;
             text: root.reply;
-            color: Theme.text;
-            font-family: Theme.font-interface;
             font-size: Theme.size-text-glyph;
         }
     }
@@ -323,18 +285,17 @@ export component Launcher inherits Window {
     // Footer: keyboard help on the left, count on the right.
     Label {
         fit: Fit.elide;
+        look: TextStyle.note;
         x: root.margin + Theme.dim-4;
         y: root.height - root.margin - Theme.dim-22;
         width: root.width - 2 * root.margin - Theme.dim-160;
         height: Theme.dim-22;
         vertical-alignment: center;
         text: root.foot;
-        color: Theme.gray;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
     }
     Label {
         fit: Fit.elide;
+        look: TextStyle.note;
         x: root.width - root.margin - Theme.dim-154;
         y: root.height - root.margin - Theme.dim-22;
         width: Theme.dim-150;
@@ -342,8 +303,5 @@ export component Launcher inherits Window {
         horizontal-alignment: right;
         vertical-alignment: center;
         text: root.count;
-        color: Theme.gray;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
     }
 }

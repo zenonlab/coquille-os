@@ -15,14 +15,15 @@ L'installation n'a pas besoin d'Internet ; elle garde Windows et vos fichiers.
 
 3. DÉMARRER LE PC SUR LA CLÉ
    Dans Windows, gardez Maj enfoncée en cliquant sur « Redémarrer », puis « Utiliser un périphérique », et
-   choisissez la clé USB. Si un message rouge ou bleu dit que la clé n'est pas sûre, coupez « Secure Boot » dans
-   les réglages du PC (Dépannage, Options avancées, Changer les paramètres du microprogramme UEFI), puis
-   redémarrez sur la clé.
+   choisissez la clé USB. Laissez « Secure Boot » activé : la clé démarre avec. Seulement si un message dit que la
+   clé n'est pas sûre, coupez-le dans les réglages du PC (Dépannage, Options avancées, Changer les paramètres du
+   microprogramme UEFI), puis redémarrez sur la clé.
 
 4. RÉPONDRE À SIX QUESTIONS
    Langue, clavier, fuseau horaire, votre nom et mot de passe, le disque, puis « Installer ».
    Rien n'est écrit sur le disque avant « Installer ». Échap revient à la question d'avant.
 
 5. REDÉMARRER
-   Retirez la clé quand le PC redémarre. Windows reste là : au démarrage dans le menu du PC, ou depuis le
-   bureau, bouton d'alimentation, « Redémarrer sur Windows ».
+   Si le dernier écran montre un code, notez-le. Retirez la clé quand le PC redémarre. Un écran bleu demande alors
+   ce code, une seule fois : Enroll MOK, Continue, Yes, le code, Reboot (flèches et Entrée).
+   Windows reste là : au démarrage dans le menu du PC, ou depuis le bureau, bouton d'alimentation, « Redémarrer sur Windows ».

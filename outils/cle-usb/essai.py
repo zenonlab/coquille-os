@@ -6,10 +6,13 @@ still plugged in (so the default start is proven too), logs in on the welcome sc
 A picture of each screen is written: they are LOOKED AT, a machine only judges that each one came.
 
 Waits are asked of the SCREEN (the only thing this PC shows): a band of it changed, then stayed. Polls declared, bounded.
-Usage: python essai.py <qmp socket> <folder of the pictures>       exit 0 = the desktop answered to the end
+Usage: python essai.py <qmp socket> <folder of the pictures> [mok]     exit 0 = the desktop answered to the end
+mok = Secure Boot is on: the code is READ on the last screen, like its owner does, then typed in MokManager.
 """
 
+import gzip
 import json
+import os
 import re
 import socket
 import struct
@@ -21,7 +24,40 @@ import zlib
 LINE = 16  # height of a console line (eurlatgr 8x16)
 CURSOR = 32  # lines of dots a blinking text cursor may move without the screen being another one
 TITLE = bytes.fromhex("7dcfff")
+FONT = "/usr/share/kbd/consolefonts/eurlatgr.psfu.gz"  # the font assistant.sh sets
+# The console's own cursor on an empty cell (an underline that blinks for ever), never a letter of another font: a good
+# screen was refused every other time (23/12/2026).
+CURSOR_CELL = bytes(LINE - 2) + b"\xff\xff"
+UNKNOWN = "\ufffd"  # a cell drawn in another font than the one asked
 USER, PASSWORD = "camille", "azerty7x"
+
+
+def glyphs(font):
+    """Drawing of a cell => its character, read in the console font itself (PSF1: 16 rows of 8 dots, then for each
+    drawing its characters in UTF-16, ended by FFFF). 🛑 Another format is refused by name: read as this one it
+    recognised nothing, and the essay said the screen was empty (23/12/2026)."""
+    if font[:2] != b"\x36\x04" or font[3] != LINE or not font[2] & 2:
+        raise SystemExit(f"KEY-OS RED: {FONT} is not a PSF1 font with its characters, 8x{LINE}")
+    count = 512 if font[2] & 1 else 256
+    names, out, at = font[4 + count * LINE:].decode("utf-16-le", "replace").split("\uffff"), {}, 4
+    for i in range(count):
+        out.setdefault(font[at:at + LINE], names[i][:1] or "?")
+        at += LINE
+    out.setdefault(CURSOR_CELL, " ")
+    return out
+
+
+def words(w, h, rgb, known):
+    """The lines of a console screen, each cell compared with the drawings of its font."""
+    ground, lines = rgb[:3], []
+    for y in range(0, h - LINE + 1, LINE):
+        line = ""
+        for x in range(0, w - 7, 8):
+            cell = bytes(sum((rgb[(r * w + x + b) * 3:(r * w + x + b) * 3 + 3] != ground) << (7 - b) for b in range(8))
+                         for r in range(y, y + LINE))
+            line += known.get(cell, UNKNOWN)
+        lines.append(line.strip())
+    return lines
 
 
 class Pc:
@@ -51,6 +87,9 @@ class Pc:
         data = open(path, "rb").read()
         m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
         return int(m[1]), int(m[2]), data[m.end():]
+
+    def text(self):
+        return words(*self.screen(), glyphs(gzip.open(FONT).read()))
 
     def picture(self, name):
         w, h, rgb = self.screen()
@@ -159,7 +198,24 @@ def main():
     t = time.monotonic()
     pc.question("installed", b, 900)
     print(f"KEY-OS OK installation ended in {time.monotonic() - t:.0f} s", flush=True)
+    shown = pc.text()
+    if not any("coquille" in x for x in shown) or UNKNOWN in "".join(shown):
+        raise SystemExit("KEY-OS RED: the screen is not in the font the assistant asks (letters of other languages lost)")
+    mok = sys.argv[3:] == ["mok"]
+    if mok:
+        code = [x for x in shown if re.fullmatch(r"[bcdefghknprstuvx]{8}", x)]
+        if len(code) != 1:
+            raise SystemExit(f"KEY-OS RED: the last screen shows no startup code ({len(code)} found)")
     pc.press("ret")
+    if mok:
+        d = os.path.dirname(sys.argv[1])
+        walk = '. "$0"; mok_mdp=$1 && mok_marcher 2 "$2/serie.log" "$2/moniteur" "$2/lu" 120'
+        here = os.path.dirname(os.path.abspath(__file__))
+        r = subprocess.run(["sh", "-c", walk, here + "/../mok-ecrans.sh", code[0], d], capture_output=True, text=True)
+        if r.returncode:
+            pc.picture("RED-startup-code")
+            raise SystemExit(f"KEY-OS RED: the startup code: {r.stdout.strip()[-200:]}")
+        print("KEY-OS OK the PC asked for the code once and took it", flush=True)
     t = time.monotonic()
     welcome = pc.until("welcome screen", 180, pc.drawn, settled)
     pc.picture("welcome-screen")
@@ -174,9 +230,10 @@ def main():
     pc.until("desktop", 120, desktop, settled)
     pc.picture("desktop")
     print(f"KEY-OS OK desktop in {time.monotonic() - t:.0f} s", flush=True)
-    time.sleep(20)  # DECLARED time: the first startup's window (settings, end message) is looked at once finished
+    time.sleep(20)  # DECLARED time: the first startup works unseen: the desktop is looked at once it is over, no window left on it
     pc.picture("desktop-first-startup")
     pc.ask("system_powerdown")
 
 
-main()
+if __name__ == "__main__":
+    main()

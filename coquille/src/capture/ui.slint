@@ -4,7 +4,7 @@
 // 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
 // 🛑 1 image pixel = 1 surface pixel (scale = 1, declared): coordinates come back as integers.
 import { Theme } from "../../theme/theme.slint";
-import { Target, Targets, Fit, Glyph, Label } from "../../theme/components.slint";
+import { Target, Targets, Fit, Glyph, Label, TextStyle } from "../../theme/components.slint";
 // Targets: the toolbar READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`, guard 130), 08/12/2026. The selection
 // itself is a DRAWN zone (typed exception of guard 130): by name, an agent picks « Full screen » or « Window ».
 export { Targets }
@@ -15,27 +15,26 @@ component Tool inherits Rectangle {
     in property <bool> active;
     callback click();
     height: Theme.dim-36;
-    width: line.preferred-width + Theme.dim-24;
+    width: line.preferred-width;
     border-radius: Theme.radius-medium;
     background: root.active ? Theme.highlight : zone.has-hover ? Theme.background : transparent;
     line := HorizontalLayout {
-        x: Theme.dim-12;
+        // 🛑 The margin is the row's padding, never `x:`: a row moved by `x:` keeps the width of its box and sticks out.
+        padding-left: Theme.space-snug;
+        padding-right: Theme.space-snug;
         spacing: Theme.space-compact;
         alignment: center;
         Glyph {
             horizontal-alignment: left;
-            vertical-alignment: center;
             text: root.glyph;
-            font-family: Theme.font-mono;
             font-size: Theme.size-text-large;
             color: root.active ? Theme.text : Theme.text-soft;
         }
         Label {
             fit: Fit.line;
+            look: TextStyle.detail;
             vertical-alignment: center;
             text: root.text;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
             font-weight: root.active ? 600 : 400;
             color: root.active ? Theme.text : Theme.text-soft;
         }
@@ -115,9 +114,8 @@ export component Capture inherits Window {
         background: Theme.card;
         size := Label {
             fit: Fit.line;
+            look: TextStyle.note;
             text: root.sl + " × " + root.sh;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-footnote;
             color: Theme.text-soft;
             vertical-alignment: center;
             horizontal-alignment: center;
@@ -156,7 +154,7 @@ export component Capture inherits Window {
     bar := Rectangle {
         y: Theme.dim-24;
         x: (root.width - self.width) / 2;
-        width: tools.preferred-width + Theme.dim-12;
+        width: tools.preferred-width;
         height: Theme.dim-48;
         border-radius: Theme.radius-large;
         background: Theme.card;
@@ -165,9 +163,7 @@ export component Capture inherits Window {
         // Absorbs clicks: a click on the bar never starts an area.
         TouchArea { }
         tools := HorizontalLayout {
-            x: Theme.dim-6;
-            y: Theme.dim-6;
-            height: Theme.dim-36;
+            padding: Theme.space-small;
             spacing: Theme.space-micro;
             Tool { glyph: "\u{F019E}"; text: @tr("Area"); active: root.mode == 0; click => { root.mode-chosen(0); } }
             Tool { glyph: "\u{F05AF}"; text: @tr("Window"); active: root.mode == 1; click => { root.mode-chosen(1); } }
@@ -182,11 +178,10 @@ export component Capture inherits Window {
 
     Label {
         fit: Fit.line;
+        look: TextStyle.note;
         y: bar.y + bar.height + Theme.dim-10;
         x: (root.width - self.width) / 2;
         text: root.mode == 1 ? @tr("Click a window  ·  Esc to cancel") : @tr("Drag to select an area  ·  Enter to capture  ·  Esc to cancel");
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
         color: Theme.text-soft;
     }
 }

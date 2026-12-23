@@ -7,6 +7,11 @@ not-unit socle
 unit-strip -ui
 # Socle Rust code: the routes that EXECUTE the changed lines (coverage map, tests/banc/carte.sh); failed = everything.
 coverage sh tests/banc/carte.sh impact {root} {tree}
+# A module declared under one of these lines only is never in the shipped programme: no route judges it, whatever its
+# path (23/12/2026: a retouch of preview_memory.rs replayed 104 routes). `essais` = the test tools; the routes'
+# development programme carries them, the package never does. The mark decides, never a file name.
+tests-only #[cfg(test)]
+tests-only #[cfg(any(test, feature = "essais"))]
 path *.md skip
 # A piece BEFORE the socle's patterns (`*` crosses `/`: coquille/src/launcher/mod.rs would fall into *.rs, 29/11).
 path coquille/src/{unit}/* covers

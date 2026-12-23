@@ -14,13 +14,15 @@ The installation needs no Internet connection and keeps Windows and your files.
 
 3. START THE PC ON THE KEY
    In Windows, hold Shift while you click « Restart », then « Use a device », and choose the USB key.
-   If a red or blue message says that the key is not trusted, turn « Secure Boot » off in the PC's settings
-   (Troubleshoot, Advanced options, UEFI Firmware Settings), then start on the key again.
+   Leave « Secure Boot » on: the key starts with it. Only if a message says that the key is not trusted, turn it
+   off in the PC's settings (Troubleshoot, Advanced options, UEFI Firmware Settings), then start on the key again.
 
 4. ANSWER SIX QUESTIONS
    Language, keyboard, time zone, your name and password, the disk, then « Install ».
    Nothing is written on the disk before « Install ». Escape goes back to the question before.
 
 5. RESTART
-   Remove the key when the PC restarts. Windows stays available: at startup in the PC's own menu, or from the
+   If the last screen shows a code, write it down. Remove the key when the PC restarts. A blue screen then asks for
+   that code, once: Enroll MOK, Continue, Yes, the code, Reboot (arrows and Enter).
+   Windows stays available: at startup in the PC's own menu, or from the
    desktop, power button, « Restart on Windows ».

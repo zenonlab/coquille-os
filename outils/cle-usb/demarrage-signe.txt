@@ -1,0 +1,7 @@
+# Signed files of the install key's startup (demarrage-signe.sh): <word> <sha256> <url>. Official Fedora packages only.
+# grub: the newest one Fedora published, at its permanent address. The kernel serves the installation only: the system
+# installed on the PC is Arch's own, signed on that PC. A new version = its line here, then outils/cle-usb/essai.sh.
+grub 48f7552d68046caca4fd8f88bb7b4862f77e7caffabab89d47cefec5b50aadf2 https://kojipkgs.fedoraproject.org/packages/grub2/2.12/84.fc45/x86_64/grub2-efi-x64-2.12-84.fc45.x86_64.rpm
+noyau 2d9ea2afa2da4937390f8cc381695db7a1f0b6672d759e75fdde6ca76230aa6a https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os/Packages/k/kernel-core-7.2.11-300.fc45.x86_64.rpm
+noyau 1fa16541f23ff1547ffa4fd7b40dbc4460389e3d97c3bf3856296981253360e0 https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os/Packages/k/kernel-modules-core-7.2.11-300.fc45.x86_64.rpm
+noyau 905833535f5c8592403c0455438c8bae52deaad4177cb5547f6ec6a01e412e35 https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os/Packages/k/kernel-modules-7.2.11-300.fc45.x86_64.rpm

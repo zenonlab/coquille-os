@@ -4,7 +4,7 @@
 // 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
 // Geometry (MUST follow LARGEUR/HAUTEUR of mod.rs): 880 × 620; margin 20; title 28; details 20; footer 22.
 import { Theme } from "../../theme/theme.slint";
-import { Fit, Glyph, Label } from "../../theme/components.slint";
+import { Fit, Glyph, Label, TextStyle } from "../../theme/components.slint";
 
 // Keys the preview answers, typed: Rust receives the key, never a string to compare.
 export enum PreviewKey { space, escape, enter }
@@ -42,26 +42,21 @@ export component Preview inherits Window {
 
     Label {
         fit: Fit.elide;
+        look: TextStyle.title;
         x: root.margin;
         y: Theme.dim-20;
         width: root.width - 2 * root.margin;
         height: Theme.dim-28;
         text: root.heading;
-        color: Theme.text;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-title;
-        font-weight: 600;
     }
     Label {
         fit: Fit.elide;
+        look: TextStyle.detail;
         x: root.margin;
         y: Theme.dim-50;
         width: root.width - 2 * root.margin;
         height: Theme.dim-20;
         text: root.infos;
-        color: Theme.text-soft;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-body;
     }
     // Thin neon line under the header (the desktop's single accent).
     Rectangle {
@@ -99,46 +94,39 @@ export component Preview inherits Window {
             content-height: max(self.height, content.preferred-height);
             content := Label {
                 fit: Fit.wrap;
+                look: TextStyle.detail;
                 width: parent.width;
                 text: root.text;
                 color: Theme.text;
                 font-family: Theme.font-mono;
-                font-size: Theme.size-text-body;
             }
         }
         if root.genre == 0 : Glyph {
             width: parent.width;
             height: parent.height - Theme.dim-40;
-            horizontal-alignment: center;
-            vertical-alignment: center;
             text: root.glyph;
-            color: Theme.text-soft;
-            font-family: Theme.font-mono;
             font-size: Theme.size-text-hero;
         }
         if root.genre == 0 : Label {
             fit: Fit.line;
+            look: TextStyle.detail;
             y: parent.height - Theme.dim-64;
             width: parent.width;
             height: Theme.dim-24;
             horizontal-alignment: center;
             text: root.wait;
             color: Theme.gray;
-            font-family: Theme.font-interface;
-            font-size: Theme.size-text-body;
         }
     }
 
     Label {
         fit: Fit.line;
+        look: TextStyle.note;
         x: root.margin + Theme.dim-4;
         y: root.height - root.margin - Theme.dim-22;
         width: root.width - 2 * root.margin;
         height: Theme.dim-22;
         vertical-alignment: center;
         text: @tr("Space or Esc: close   ·   Enter: open");
-        color: Theme.gray;
-        font-family: Theme.font-interface;
-        font-size: Theme.size-text-footnote;
     }
 }

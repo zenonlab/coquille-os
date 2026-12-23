@@ -15,7 +15,9 @@ tab=$(printf '\t')
 if [ "$(tty)" = /dev/tty1 ]; then
   for c in 01a1b26 1f7768e 29ece6a 3e0af68 47aa2f7 5bb9af7 67dcfff 7c0caf5 8878fb4 9f7768e a9ece6a be0af68 c7aa2f7 dbb9af7 e7dcfff fc0caf5; do printf '\033]P%s' "$c"; done
   # A font with accents, twice as large on a big screen (a 4K laptop shows 480 columns of unreadable text otherwise).
-  if [ "$(stty size | cut -d' ' -f2)" -gt 200 ]; then setfont -d eurlatgr; else setfont eurlatgr; fi 2>/dev/null
+  # 🛑 Both need the screen to be THERE: the kernel starts on a dummy console of 80 columns that takes no font, and
+  #    leaves it only after the first word written, too late (23/12/2026). Hence `fbcon=nodefer` (cle-usb.sh).
+  if [ "$(stty size | cut -d' ' -f2)" -gt 200 ]; then setfont -d eurlatgr; else setfont eurlatgr; fi 2>/run/console-font.log
 fi
 export GUM_FILTER_PADDING="1 4" GUM_CHOOSE_PADDING="1 4" GUM_INPUT_PADDING="1 4" GUM_CONFIRM_PADDING="1 4"
 export GUM_FILTER_HEADER_FOREGROUND=7 GUM_CHOOSE_HEADER_FOREGROUND=7 GUM_INPUT_HEADER_FOREGROUND=7
@@ -137,7 +139,13 @@ installer() {
   if [ "$code" = 0 ]; then
     ecran; echo; ligne "$(t fini)"; echo; ligne "$(t fini1)"
     # shellcheck disable=SC2059
-    if grep -q '^NOTE: the PC refused' "$journal"; then ligne "$(printf "$(t fini3)" "$modele")"; else ligne "$(t fini2)"; fi
+    if grep -q '^NOTE: the PC refused the new boot entry' "$journal"; then ligne "$(printf "$(t fini3)" "$modele")"; else ligne "$(t fini2)"; fi
+    # Secure Boot on: the PC asks for a code ONCE, on a screen that speaks English only: its words are shown as they are.
+    code=$(sed -n 's/^NOTE: startup code //p' "$journal")
+    if [ -n "$code" ]; then
+      echo; ligne "$(t code)"; printf '\n          \033[1;36m%s\033[0m\n\n' "$code"; ligne "$(t code1)"; echo
+      ligne "  Enroll MOK  >  Continue  >  Yes  >  $(t code2)  >  Reboot"
+    elif grep -q '^NOTE: the PC refused the startup key' "$journal"; then echo; ligne "$(t code3)"; fi
     read -r _; systemctl reboot; exit 0
   fi
   ecran; echo; ligne "$(t echec)"; echo
