@@ -43,10 +43,11 @@ if [ "${1:-}" = --frais ]; then exit 0; fi
 # 🛑 The VM can be off (the memory door stopped it for a job that needed the room): without this start (no effect if it runs), scp
 #    waited ENDLESSLY for a VM that was off (30/11). Same door as tests/vm/lancer.sh.
 sh "$ici/vm_demarrer.sh" || { echo "ERROR: preview VM not started (vm_demarrer.sh)"; exit 3; }
-o="-F $VM_SSH_CONF"
 # 🛑 A refused copy is NAMED (sshpass exits silent: 5 password refused, 6 host key; 20/12/2026: a profile red « not placed »
 #    with an empty output, the cause unseen).
-_c=$(sshpass -p arch scp $o "$bin" arch-apercu:/tmp/coquille.neuve 2>&1) || { echo "ROUGE: program not copied to the VM (sshpass code $?: 5 = password refused, as while /run/nologin stands; scp: ${_c:-no output})"; exit 3; }
+# 🛑 Sent COMPRESSED (23/12/2026: 198 MB of development program, 0.7 to 5.5 s by scp, 0.3 s this way; a hardware profile
+#    over its 20 s budget): zstd is in every Arch (pacman needs it). A cut or refused copy fails in the VM's own zstd.
+_c=$(zstd -q -1 -T0 -c "$bin" | sh "$ici/vm_ssh.sh" 'zstd -dqf -o /tmp/coquille.neuve' 2>&1) || { echo "ROUGE: program not copied to the VM (ssh code $?: 5 = password refused, as while /run/nologin stands; said: ${_c:-no output})"; exit 3; }
 # 🛑 FINGERPRINT of the placed program (size + date in the VM) kept in .git/banc/programme-vm: tests/vm/lancer.sh
 #    compares it before EACH series of routes. Paid on 02/12: a gesture outside the bench (vm_theme.sh played by hand for a
 #    measurement) reinstalled the PACKAGE over the placed program; the background queue played 19, 21, 36 on another program

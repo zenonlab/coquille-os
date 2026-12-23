@@ -28,12 +28,13 @@ sh "$ici/vm_ssh.sh" 'rm -rf /tmp/emballage && mkdir -p /tmp/emballage'
 # shellcheck disable=SC2046
 sshpass -p arch scp $o $(echo "$poses" | awk -v c="$c" '{ print c "/" $2 }') ${inst:+"$c/$inst"} arch-apercu:/tmp/emballage/
 # scp places each file under its NAME alone: a source outside the folder (`../outils/revenir.sh`) is read there by its name.
-cmd=$(echo "$poses" | awk '{ n = split($2, p, "/"); printf "sudo -n install -Dm%s /tmp/emballage/%s %s || exit 4\n", $1, p[n], $3 }')
+cmd=$(echo "$poses" | awk '{ n = split($2, p, "/"); printf "install -Dm%s /tmp/emballage/%s %s || exit 4\n", $1, p[n], $3 }')
+# One sudo for every file (23/12/2026: 55 sudo, 0.7 s), one reload of systemd after the script (guard 197).
 sh "$ici/vm_ssh.sh" "set -e
 m=\$(pacman -T $deps || true)
 if [ -n \"\$m\" ]; then sudo -n pacman -S --needed --noconfirm \$m >/tmp/emballage-deps.txt 2>&1 || { tail -3 /tmp/emballage-deps.txt; echo \"ERROR: dependencies not installed: \$m\"; exit 5; }; echo \"dependencies installed: \$m\"; fi
 k=\$(cat /usr/lib/coquille/pc.lua 2>/dev/null | md5sum)
-$cmd
+sudo -n sh -c '$cmd'
 ${inst:+sudo -n sh -c '. /tmp/emballage/$inst; post_upgrade'}
 sudo -n systemctl daemon-reload
 export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user daemon-reload

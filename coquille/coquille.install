@@ -4,8 +4,11 @@
 #    the VM on 01/12): it would reindex the WHOLE disk every day, at rest. The coquille's search builds ITS
 #    index of the home folder on demand (lanceur/search.rs). Only `mask` stops a « static » timer
 #    (systemctl(1)); route 50 = guard (red if the timer is active).
+# 🛑 Every enable, disable and mask here says `--no-reload` (23/12/2026): without it EACH one reloads the whole of systemd
+#    (measured: 0.2 s, up to 1.6 s on a busy PC, eight times per update). The caller reloads ONCE after the script:
+#    pacman's own hook (30-systemd-daemon-reload-system.hook), vm_emballage.sh in the bench. Guard 197.
 reglages_systeme() {
-  systemctl mask --now plocate-updatedb.timer >/dev/null 2>&1
+  systemctl --no-reload mask --now plocate-updatedb.timer >/dev/null 2>&1
   # `sudo revenir` (set by outils/installer.sh, before any package) becomes a LINK to the package's copy: a single
   # living version, updated with the coquille. Never created if it did not exist (system not installed by us).
   if [ -e /usr/local/bin/revenir ] && [ ! -L /usr/local/bin/revenir ]; then ln -sf /usr/lib/coquille/revenir.sh /usr/local/bin/revenir; fi
@@ -20,7 +23,7 @@ reglages_systeme() {
 #    At rest: bluetoothd only runs with an adapter (its own condition), cupsd only starts when asked (cups.socket).
 services_systeme() {
   for s in bluetooth.service systemd-timesyncd.service cups.socket avahi-daemon.service; do
-    systemctl -q enable "$s" || echo "coquille: $s NOT enabled (systemctl enable $s)"
+    systemctl -q --no-reload enable "$s" || echo "coquille: $s NOT enabled (systemctl enable $s)"
     systemd-detect-virt -q --chroot || systemctl -q --no-block start "$s" || echo "coquille: $s NOT started"
   done
 }
@@ -30,7 +33,7 @@ services_systeme() {
 #    programs before the first files are laid, and EVERY start waited 2.6 s for it (measured: 8.6 s, then 6.0 s without).
 #    `disable`, never `mask`: whoever wants such containers turns the socket on, and no later update turns it off again.
 services_inutiles() {
-  systemctl -q disable systemd-nsresourced.socket systemd-nsresourced.service \
+  systemctl -q --no-reload disable systemd-nsresourced.socket systemd-nsresourced.service \
     || echo "coquille: systemd-nsresourced still on (2.6 s at each start: systemctl disable systemd-nsresourced.socket)"
 }
 
@@ -45,7 +48,7 @@ post_install() {
   services_inutiles
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
-  systemctl -q enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
+  systemctl -q --no-reload enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
 }
 
 # Update: rules of the NEW package reloaded ONLY if the firewall runs (never turned back on). 🛑 Never
@@ -61,5 +64,5 @@ post_upgrade() {
   if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
-  systemctl -q enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
+  systemctl -q --no-reload enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
 }

@@ -14,4 +14,4 @@ if [ ! -f /etc/snapper/configs/root ]; then
   snapper --no-dbus -c root create-config / || { echo "coquille: snapper could not create the root config"; exit 0; }
 fi
 snapper --no-dbus -c root set-config NUMBER_LIMIT=10 NUMBER_LIMIT_IMPORTANT=4 TIMELINE_CREATE=no ALLOW_GROUPS=wheel SYNC_ACL=yes
-systemctl enable --now snapper-cleanup.timer >/dev/null 2>&1 || true
+systemctl --no-reload enable --now snapper-cleanup.timer >/dev/null 2>&1 || true
