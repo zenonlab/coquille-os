@@ -39,12 +39,15 @@ pub use coquille_launcher_ui::{Targets, LauncherKey, Launcher, Line};
 use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 /// Applications of the launcher: the SINGLE `.desktop` reader is in the CORE (`coquille_foundation::apps`, shared with the dock); here
-/// only the launcher's choice: `inside_the_launcher` (visible, not setting tools of another program), sorted by name. ⚠️ NEVER put a reader of its own back here.
+/// only the launcher's choice: `inside_the_launcher` (visible, not setting tools of another program), without the tools
+/// that came along as a part of another program (`pacman::side_apps`), sorted by name. ⚠️ NEVER put a reader of its own back here.
 pub mod apps {
     pub use coquille_foundation::apps::*;
 
     pub fn load() -> Vec<App> {
+        let side = coquille_foundation::pacman::side_apps();
         let mut r: Vec<App> = coquille_foundation::apps::load().into_iter().filter(coquille_foundation::apps::inside_the_launcher).collect();
+        r.retain(|a| !side.contains(&a.id));
         r.sort_by_key(|a| super::blur::fold(&a.name));
         r
     }

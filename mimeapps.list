@@ -1,8 +1,15 @@
 # 🛑 SINGLE SOURCE of the desktop's default apps (freedesktop « MIME Applications Associations » specification),
 # installed by vm_theme.sh in ~/.config/mimeapps.list. Read by GIO: the launcher's `gio open` (recent files),
 # Thunar, the apps' links. An app cited here MUST be in paquets.txt (tests/statique/09-paquets.sh).
+# Browser: Firefox (operator's plan of 29/11, doc navigateurs-servo-firefox.md; its categories are Settings' own).
+# Text: Mousepad (GTK 3, 461 kB, 23/12/2026): before, no program at all opened a text file or a link.
 # Choices measured on 28/11 (doc hyprland-applis-dock.md): Loupe (images), Papers (PDF), mpv (video, sound), Thunar.
 [Default Applications]
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop
+text/plain=org.xfce.mousepad.desktop
 inode/directory=thunar.desktop
 image/png=org.gnome.Loupe.desktop
 image/jpeg=org.gnome.Loupe.desktop

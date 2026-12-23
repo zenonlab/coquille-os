@@ -60,17 +60,6 @@ pub fn read_search(output: &str) -> Vec<Software> {
     v
 }
 
-/// `files` file of a package of the local database (`/var/lib/pacman/local/<name-version>/files`) ⇒ ids of the
-/// `.desktop` files it installs (`usr/share/applications/x.desktop` ⇒ `x.desktop`).
-pub fn apps_of_package(files: &str) -> Vec<String> {
-    files
-        .lines()
-        .filter_map(|l| l.strip_prefix("usr/share/applications/"))
-        .filter(|f| f.ends_with(".desktop") && !f.contains('/'))
-        .map(String::from)
-        .collect()
-}
-
 /// Categories of the default applications (Windows 11's order: browser first). The 1st type of each list is
 /// the one READ; the same application is WRITTEN for all (one category = one choice).
 pub const CATEGORYS: [(&str, &[&str]); 8] = [
@@ -189,11 +178,6 @@ mod tests {
                 assert_eq!(crate::programs::allowed(&argv[1]), Ok(()), "{argv:?}");
             }
         }
-    }
-
-    #[test]
-    fn package_and_apps_from_local_database() {
-        assert_eq!(apps_of_package("%FILES%\nusr/\nusr/share/applications/gimp.desktop\nusr/share/applications/x/y.desktop\nusr/bin/gimp\n"), ["gimp.desktop"]);
     }
 
     #[test]

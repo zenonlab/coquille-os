@@ -25,6 +25,8 @@
 //!   --server`, « Foot Client » = `footclient`, « Bulk Rename » = `thunar --bulk-rename`) is not shown in the
 //!   launcher when the MAIN entry (program alone, without option) is visible. General rule, never a list of
 //!   names: a future application of the same kind is covered. The dock keeps everything (a window keeps its icon).
+//!   Same icon but ANOTHER program (23/12/2026): hidden when it carries the main entry's whole name plus a word and
+//!   does nothing more (no `Categories` of its own): « KDE Connect Indicator » goes, « KDE Connect SMS » (messaging) stays.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -50,6 +52,8 @@ pub struct App {
     pub types: Vec<String>,
     /// Setting tool (`Categories` contains `Settings`): never in the launcher, except the shell (see the header).
     pub setting: bool,
+    /// Every `Categories` entry: a variant that does something of its own has one more (`hide_variants`).
+    pub categories: Vec<String>,
 }
 
 impl App {
@@ -223,6 +227,7 @@ pub fn parse(id: &str, text: &str, frame: &Frame) -> Option<App> {
     let trial_ok = raw("TryExec").is_none_or(|t| (frame.exists)(&unescape(t)));
     let name = local("Name").unwrap_or_default();
     let argv = exec_argv(&unescape(raw("Exec")?), &name)?;
+    let categories = raw("Categories").map(list).unwrap_or_default();
     Some(App {
         id: id.to_string(),
         generic: local("GenericName").unwrap_or_default(),
@@ -234,7 +239,8 @@ pub fn parse(id: &str, text: &str, frame: &Frame) -> Option<App> {
         visible: !real("NoDisplay") && only_ok && step_ok && trial_ok && !name.is_empty(),
         for_ce_desktop: only_ok && step_ok && trial_ok,
         types: raw("MimeType").map(list).unwrap_or_default(),
-        setting: raw("Categories").is_some_and(|c| list(c).iter().any(|x| x.as_str() == "Settings")),
+        setting: categories.iter().any(|x| x == "Settings"),
+        categories,
         argv,
         name,
     })
@@ -376,15 +382,26 @@ fn program(a: &App) -> Option<(&str, usize)> {
     Some((p.rsplit('/').next().unwrap_or(p), a.argv.len() - 1))
 }
 
+/// `name` holds all of `short`, as whole words, plus something (« Indicateur de KDEConnect » holds « KDEConnect »). PURE.
+fn words_within(short: &str, name: &str) -> bool {
+    name != short && !short.is_empty() && format!(" {name} ").contains(&format!(" {short} "))
+}
+
 /// Hides from the LAUNCHER the variants of an application (see the header). PURE on the list; O(N) per icon (hash
 /// table), never a pairwise comparison over the whole list.
 pub fn hide_variants(apps: &mut [App]) {
     use std::collections::HashMap;
     // Main entry of an icon = visible entry whose command is the program ALONE (`foot`, `thunar %U`).
     let mut mains: HashMap<String, String> = HashMap::new();
+    // Shortest name of an icon, with its categories: the entry the others are named after.
+    let mut shortest: HashMap<String, (String, Vec<String>)> = HashMap::new();
     for a in apps.iter().filter(|a| a.visible && !a.icon.is_empty()) {
         if let Some((p, 0)) = program(a) {
             mains.entry(a.icon.clone()).or_insert_with(|| p.to_string());
+            let s = shortest.entry(a.icon.clone()).or_insert_with(|| (a.name.clone(), a.categories.clone()));
+            if a.name.len() < s.0.len() {
+                *s = (a.name.clone(), a.categories.clone());
+            }
         }
     }
     for a in apps.iter_mut().filter(|a| a.visible) {
@@ -392,7 +409,10 @@ pub fn hide_variants(apps: &mut [App]) {
         let Some((p, n)) = program(a) else { continue };
         let same = p == main.as_str() && n > 0;
         let extends = p != main.as_str() && p.starts_with(main.as_str());
-        if same || extends {
+        let named_after = shortest
+            .get(&a.icon)
+            .is_some_and(|(n, c)| words_within(n, &a.name) && a.categories.iter().all(|x| c.contains(x)));
+        if same || extends || named_after {
             a.visible = false;
         }
     }
@@ -525,6 +545,26 @@ mod tests {
         hide_variants(&mut v);
         let visible_items: Vec<&str> = v.iter().filter(|a| a.visible).map(|a| a.name.as_str()).collect();
         assert_eq!(visible_items, ["Foot", "Thunar File Manager", "Moniteur A", "Outil B", "Seul"]);
+    }
+
+    /// REAL entries of KDE Connect (Arch, 23/12/2026): the tray indicator says nothing more, the messages do.
+    #[test]
+    fn a_namesake_that_adds_nothing_is_hidden() {
+        let e = |name: &str, exec: &str, icon: &str, categories: &str| {
+            read(&format!("{exec}.desktop"), &format!("[Desktop Entry]\nType=Application\nName={name}\nExec={exec}\nIcon={icon}\nCategories={categories}\n"))
+        };
+        let mut v = vec![
+            e("Indicateur de KDEConnect", "kdeconnect-indicator", "kdeconnect", "Qt;KDE;Network;"),
+            e("KDEConnect", "kdeconnect-app", "kdeconnect", "Qt;KDE;Network"),
+            e("SMS par KDEConnect", "kdeconnect-sms", "kdeconnect", "Qt;KDE;Network;InstantMessaging"),
+            // The name inside another word, or a generic icon shared by strangers: both stay.
+            e("KDEConnecteur", "autre", "kdeconnect", "Network"),
+            e("Notes", "notes", "text-editor", "Utility"),
+            e("Carnet", "carnet", "text-editor", "Utility"),
+        ];
+        hide_variants(&mut v);
+        let shown: Vec<&str> = v.iter().filter(|a| a.visible).map(|a| a.name.as_str()).collect();
+        assert_eq!(shown, ["KDEConnect", "SMS par KDEConnect", "KDEConnecteur", "Notes", "Carnet"]);
     }
 
     #[test]

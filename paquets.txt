@@ -120,6 +120,11 @@ gvfs
 ffmpegthumbnailer
 loupe
 papers
+# Text files (plain, without a tab bar nor a project): opened by default (mimeapps.list)
+mousepad
+# Web browser by default (mimeapps.list) and its French interface
+firefox
+firefox-i18n-fr
 mpv
 file-roller
 # Japanese, Chinese, Korean fonts (web pages, anime titles); emojis typed in the active window

@@ -19,7 +19,7 @@ base="systemd bash coreutils procps-ng"
 # Packages of THIS repository (coquille: its own signed repository, never paquets.txt).
 nous="coquille"
 # Default application (`.desktop` of mimeapps.list): its package.
-applis="thunar.desktop:thunar org.gnome.Loupe.desktop:loupe org.gnome.Papers.desktop:papers mpv.desktop:mpv"
+applis="thunar.desktop:thunar org.gnome.Loupe.desktop:loupe org.gnome.Papers.desktop:papers mpv.desktop:mpv firefox.desktop:firefox org.xfce.mousepad.desktop:mousepad"
 # 1st word of each command of a shell script (line start, after `{`, `&&`, `||`, `;`, `$(`), outside the shell's words
 # and assignments (`x=`). What is started elsewhere (argument) is not there: reading simple on purpose.
 mots_shell="case esac if then else elif fi for while until do done in exit echo kill sleep set export return true false"

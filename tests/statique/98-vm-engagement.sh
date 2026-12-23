@@ -63,7 +63,7 @@ rapport() {
   _b=$(mktemp -d); printf '#!/bin/sh\necho "$@"\n' > "$_b/systemd-run"; printf '#!/bin/sh\n' > "$_b/systemctl"; chmod +x "$_b/systemd-run" "$_b/systemctl"
   awk '/^lancer_par_porte\(\) \{/,/^\}/' "$1" > "$_b/f"
   joue() ( PATH="$_b:$PATH"; ATELIER=wsl; PORTE_RANG=0; ADMIT_WAIT_REPORT=$1; PORTE_RAPPORT=$2
-    porte_memoire() { echo /bin/true; }; rendre_memoire_hote() { :; }; unite_porte() { :; }; hote_linux() { :; }
+    porte_memoire() { echo /bin/true; }; alleger_memoire_hote() { :; }; unite_porte() { :; }; hote_linux() { :; }
     . "$_b/f"; lancer_par_porte u n 9 1 x 2>&1 )
   has "$(joue /r/step '')" '--setenv=ADMIT_WAIT_REPORT=/r/step ' || echo "lancer_par_porte: the wait report of the bench step is lost (a door wait judged as the step's own time)"
   has "$(joue /r/step /r/own)" '--setenv=ADMIT_WAIT_REPORT=/r/own ' || echo "lancer_par_porte: the caller's own wait report does not win"

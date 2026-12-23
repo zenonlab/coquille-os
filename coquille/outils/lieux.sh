@@ -251,7 +251,7 @@ fi
 #    trial VM died with the trial unit). The unit lives as long as the command: the command MUST stay in the
 #    foreground (never -daemonize: admit would hand the room back while the VM still runs).
 #  - the command gets NO environment from here (WSL: it runs through wsl.exe): pass it with `env VAR=x command`.
-#  - root: WSL's clean cache goes back to Windows first (rendre_memoire_hote), like every heavy start.
+#  - root: WSL's clean cache goes back to Windows first when it is BIG (alleger_memoire_hote).
 #  - PORTE_BESOIN=<ledger name>: a job of the door this one NEEDS (the trial VM needs « fake PC disk », a lease that
 #    would otherwise be released as idle the moment the VM waits for room: admit DESIGN.md section 12).
 #  - <cores> = the processors the job keeps busy (a VM's -smp: the caller writes ONE variable in both places). The
@@ -289,6 +289,15 @@ arreter_unites() {
   done
   [ -z "$_au_reste" ] || { echo "ROUGE: still running after its stop:$_au_reste"; return 1; }
 }
+# alleger_memoire_hote: the host gets WSL's file cache back before a heavy start ONLY when that cache is worth it: over a
+# sixteenth of this Linux's memory (its own size, never a number written here). 🛑 NEVER an unconditional drop at each
+# start: 23/12/2026 (pass 1798001450, bench RED slow), every VM copy emptied the cache just before starting, so QEMU's
+# files and the VM's disk were read cold again for EACH route. When room is really missing, forge's make-room
+# (rendre-cache.sh) and the zone's lease still drop all of it. MEMINFO: the guard's fake. Guard 99 runs it.
+alleger_memoire_hote() {
+  awk '/^MemTotal:/ { t = $2 } /^(Buffers|Cached):/ { c += $2 } /^Shmem:/ { s = $2 } END { exit !((c - s) * 16 > t) }' "${MEMINFO:-/proc/meminfo}" || return 0
+  rendre_memoire_hote
+}
 lancer_par_porte() {
   _lpp_unite=$1 _lpp_nom=$2 _lpp_max=$3 _lpp_coeurs=$4 _lpp_rang=${PORTE_RANG:-0}; shift 4
   case $_lpp_coeurs in ''|*[!0-9]*|0) echo "ROUGE: $_lpp_nom: no core count for the door (« $_lpp_coeurs »): not started"; return 1;; esac
@@ -297,7 +306,7 @@ lancer_par_porte() {
   case ${PORTE_CEDE:-} in ''|1) ;; *) echo "ROUGE: $_lpp_nom: PORTE_CEDE « $PORTE_CEDE » (empty or 1): not started"; return 1;; esac
   _lpp_porte=$(porte_memoire)
   [ -n "$_lpp_porte" ] && [ -x "$_lpp_porte" ] || { echo "ROUGE: memory door (admit) missing at ${_lpp_porte:-?}: $_lpp_nom not started"; return 1; }
-  rendre_memoire_hote 2>/dev/null || true
+  alleger_memoire_hote 2>/dev/null || true
   systemctl reset-failed "$_lpp_unite.service" 2>/dev/null || true
   # shellcheck disable=SC2046 # hote_linux and unite_porte are word lists on purpose (empty under native Linux)
   # PORTE_RAPPORT=<file>: admit writes its door waits there (porte_ms reads them); without one, the report of the bench

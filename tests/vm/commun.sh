@@ -159,7 +159,7 @@ extrait_fichier() { if [ -r "$1" ]; then _xf=$1; shift; extrait "$@" < "$_xf"; e
 # read again without error (35, 36).
 # Declared DIFFERENT (same audit, one line each, no logic copied): `cliquer_nom coquille-motdepasse
 # "Annuler"` (38, 40, 41: helper call); `arreter foot; ouvrir notifications fermer-tout` and the wait for the
-# capture layer (15, 26: helper calls); `pacman -Rns mousepad` (42, 43: clean-up of THIS route); modprobe of the simulated
+# capture layer (15, 26: helper calls); `pacman -Rns l3afpad` (42, 43: clean-up of THIS route); modprobe of the simulated
 # stick (14, 34: own image and options); CloseNotification "${id}" (06, 52: own identifier).
 thunar_images() { mkdir -p ~/Images; fermer_fenetre thunar; attendre '! pgrep -x thunar'
   hyprctl dispatch 'hl.dsp.exec_cmd("thunar /home/arch/Images")' >/dev/null; attendre 'hyprctl clients | grep -q "title: Images - Thunar"'; }

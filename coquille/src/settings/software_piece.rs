@@ -79,8 +79,8 @@ impl PieceSettings {
         let apps = crate::apps::load();
         let mut owner: std::collections::HashMap<String, String> = std::collections::HashMap::new();
         for (package, files) in crate::pacman::installed(|_| true) {
-            for id in software::apps_of_package(&files) {
-                owner.insert(id, package.clone());
+            for id in crate::pacman::apps_of_package(&files) {
+                owner.insert(id.to_string(), package.clone());
             }
         }
         let mut inst: Vec<Installed> =
