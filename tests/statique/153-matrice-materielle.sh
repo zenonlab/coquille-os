@@ -2,29 +2,64 @@
 # HARDWARE MATRIX (14/12/2026, doc coquille-matrice-materielle.md): tests/vm/profils.txt lists virtual PCs, the bench's
 # `profil` step plays ONE per bench (tests/banc/assay/profil.sh) by booting the bench VM's disk as that PC
 # (vm_demarrer.sh VM_PROFIL). This check refuses:
-# - a profile line without its 6 fields, or without an expected verdict (a profile nobody can call green or red);
+# - a profile line without its 8 fields, or without an expected verdict (a profile nobody can call green or red);
 # - a rotation that does not play a never-green profile first, then the oldest green (one profile played forever);
 # - a profile boot WITHOUT -snapshot (the bench VM's disk written by a foreign PC's boot);
 # - a profile step that stops the VM while routes are still queued for it (background queue made INCONNU);
 # - a profile judged on the disk's PACKAGE instead of the bench program (15/12: old package, `sante` unknown, red),
 #   or a vm_coquille.sh that reopens the lock its caller hands down (it would wait for itself);
 # - a profile with NO display device (`-vga none`: no real PC has none; the boot loader spun in the BIOS, 15/12), a
-#   profile boot not bounded within the step's limit, or a step that can end without stopping its VM.
-# couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh
-# sabotage: green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+#   profile boot not bounded within the step's limit, or a step that can end without stopping its VM;
+# - a PC size (memory, processors) written in a profile and never given to QEMU, a guest counted at the memory door for
+#   less than it may touch, or a user's gesture (`@x`) whose red, or a program ended for lack of memory, is not the
+#   profile's red (23/12/2026: every profile had 2 GB and 4 processors, no other size was ever tried).
+# couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh
+# sabotage: PC size ignored ; guest under-counted ; gesture red ignored ; host peak ignored ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
-km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$0")
+km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$0")
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
 forme() {   # forme <profils.txt>: faulty lines
-  grep -vE '^[[:space:]]*(#|$)' "$1" | awk -F'|' 'NF != 6 || $1 == "" || $5 == "" { print "line « " $0 " »" }
+  grep -vE '^[[:space:]]*(#|$)' "$1" | awk -F'|' 'NF != 8 || $1 == "" || $5 == "" || ($7 $8) !~ /^[0-9]*$/ || ($7 == "") != ($8 == "") { print "line « " $0 " »" }
     $2 ~ /-vga none/ { print "no display device in « " $1 " » (a card without driver = a device Linux cannot drive)" }'
 }
 f=$(forme "$racine/tests/vm/profils.txt")
-[ -z "$f" ] && ok "every profile has its 6 fields and an expected verdict" || ko "profils.txt: $f"
-d=$(mktemp -d); printf 'x|a|||healthy|\n' > "$d/p.txt"; printf 'y|a|||\n' >> "$d/p.txt"
+[ -z "$f" ] && ok "every profile has its 8 fields and an expected verdict" || ko "profils.txt: $f"
+d=$(mktemp -d); printf 'x|a|||healthy|||\n' > "$d/p.txt"; printf 'y|a|||\n' >> "$d/p.txt"
 [ -n "$(forme "$d/p.txt")" ] && ok "seen red: field missing" || ko "guard BLIND: field missing"
-printf 'z|-vga none|||text-login|\n' > "$d/p2.txt"
+printf 'z|-vga none|||text-login|||\n' > "$d/p2.txt"
 [ -n "$(forme "$d/p2.txt")" ] && ok "seen red: no display device" || ko "guard BLIND: no display device"
+# The PC's size, PLAYED: vm_demarrer.sh's own profile lines with the real lieux.sh, then what vm_qemu asks the door and
+# QEMU for. A guest told more than PROFIL_TOUCHE_MB is counted for that, and the kernel's peak is judged after.
+taille() {   # taille <vm_demarrer.sh> <lieux.sh>: « <place> <cores> <-m> <-smp> » of a small, a big and a bench-sized PC
+  rm -rf "$d/v"; mkdir -p "$d/v/tests/vm"; printf 's|||||g|2048|1\nb|||||g|16384|8\nn|||||||\n' > "$d/v/tests/vm/profils.txt"
+  { echo ". '$2'; ATELIER=essai; lancer_par_porte() { p=\$3; c=\$4; m=; q=; while [ \$# -gt 0 ]; do case \$1 in -m) m=\$2 ;; -smp) q=\$2 ;; esac; shift; done; printf '%s %s %s %s/' \$((p - VM_PLACE_PLUS)) \$c \$m \$q; }; d=$d/v"
+    echo 'VM_PLACE_PLUS=$((VM_PLACE_MB - 2600))'
+    sed -n '/^  if \[ -n "[$]{VM_PROFIL:-}" \]; then$/,/^  fi$/p' "$1"; echo 'vm_qemu u s m p d'; } > "$d/v/joue.sh"
+  for _t in s b n; do VM_PROFIL=$_t sh "$d/v/joue.sh" 2>/dev/null; done
+}
+juste='2600 1 2048M 1/3624 8 16384M 8/2600 4 2048M 4/'
+v=$(taille "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh")
+[ "$v" = "$juste" ] && ok "a profile's memory and processors reach QEMU and the memory door" || ko "PC size: « $v », expected « $juste »"
+grep -v '^    machine_profil ' "$racine/vm_demarrer.sh" > "$d/sab.sh"
+[ "$(taille "$d/sab.sh" "$racine/coquille/outils/lieux.sh")" != "$juste" ] && ok "seen red: PC size ignored" || ko "guard BLIND: PC size ignored"
+sed 's/^PROFIL_TOUCHE_MB=3072/PROFIL_TOUCHE_MB=1024/' "$racine/coquille/outils/lieux.sh" > "$d/sab.sh"
+[ "$(taille "$racine/vm_demarrer.sh" "$d/sab.sh")" != "$juste" ] && ok "seen red: guest under-counted" || ko "guard BLIND: guest under-counted"
+geste() {   # geste <profil.sh>: its own lines PLAYED, « <gesture red> <host peak red> » (empty = not the profile's red)
+  mkdir -p "$d/g/tests/vm"; : > "$d/g/tests/vm/commun.sh"; echo x > "$d/g/tests/vm/profil-x.sh"; echo "exit \$SORTIE" > "$d/g/vm_ssh.sh"
+  { echo "r=$d/g; n=x; mo=; coeurs=; geste=@x; part() { :; }; machine_profil() { VM_PLACE_MB=2600; }; pic_porte() { echo \$PIC; }"
+    sed -n "/^fait=''; rate=''$/,/^esac$/p; /^machine_profil /,/^\\[ \"[$]{pic:-0}\" /p" "$1"; echo 'echo "<$rate>"'; } > "$d/g/joue.sh"
+  for _g in '0 2000' '1 2000' '0 2601'; do SORTIE=${_g% *} PIC=${_g#* } sh "$d/g/joue.sh" 2>&1 | sed -n 's/^<\(.*\)>$/\1/p' | cut -c1-8 | tr ' \n' '_/'; done
+}
+v=$(geste "$racine/tests/banc/assay/profil.sh")
+[ "$v" = "/the_user/the_host/" ] && grep -q '^\[ -z "[$]rate" \] || .*exit 1' "$racine/tests/banc/assay/profil.sh" && ok "a red gesture and a guest over its count are the profile's red" || ko "profile gesture: « $v »"
+sed 's/ || rate="the user.*$//' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ "$(geste "$d/sab.sh")" != "/the_user/the_host/" ] && ok "seen red: gesture red ignored" || ko "guard BLIND: gesture red ignored"
+grep -v '^\[ "[$]{pic:-0}" -le' "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"
+[ "$(geste "$d/sab.sh")" != "/the_user/the_host/" ] && ok "seen red: host peak ignored" || ko "guard BLIND: host peak ignored"
+tues() { ligne=$(grep '^\[ "[$]_tues" = 0 \]' "$1"); _tues=3 sh -c "ko() { echo \"RED \$1\"; }; $ligne"; }
+has "$(tues "$racine/tests/vm/profil-navigateur.sh")" "RED 3 program" && ok "a program ended for lack of memory is a red" || ko "profil-navigateur.sh: an oom_kill is not a red"
+grep -v '^\[ "[$]_tues" = 0' "$racine/tests/vm/profil-navigateur.sh" > "$d/sab.sh"
+has "$(tues "$d/sab.sh")" "RED 3 program" && ko "guard BLIND: program ended for lack of memory unsaid" || ok "seen red: program ended for lack of memory unsaid"
 # Rotation EXECUTED in a fake root (the real lieux.sh copied, guard 64): b never green ⇒ b; all green ⇒ the oldest.
 tourne() {   # tourne <profil.sh>: the profile chosen with a never green, then with all green
   rm -rf "$d/r"; mkdir -p "$d/r/tests/vm" "$d/r/.git/banc/profils" "$d/r/coquille/outils"

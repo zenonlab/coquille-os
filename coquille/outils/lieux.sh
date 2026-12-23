@@ -53,6 +53,9 @@ VM_DISQUE=/var/lib/arch-apercu/disque.qcow2
 # The bench VM's size: ONE number each, QEMU's -m/-smp AND what the memory door counts (lancer_par_porte), for the VM,
 # its copies and the trial VM alike (a copy MUST have the frozen VM's exact machine, or QEMU refuses its state).
 VM_PLACE_MB=2600
+# The guest's own memory, in MB (QEMU's -m). A hardware profile (tests/vm/profils.txt) replaces it, VM_COEURS and
+# VM_PLACE_MB for ONE boot, through machine_profil ONLY: the bench VM and its copies never change.
+VM_GUEST_MB=2048
 # 4 vCPUs, ONE copy (16/12/2026, measured): copies at once x VM_COEURS stay within the physical cores minus 2 for the
 # host (guard 162 rule 7). 3 x 4 ran routes 2.4-3.4 times slower (15/12); 2 x 2 ran 24, 27, 54 about twice their
 # estimate (pass 1797441298) and 32-fond-video 10,069 ms against 4,305 on one copy of 4: no throughput won, reds lost.
@@ -85,6 +88,15 @@ abandon_verrou() { echo "UNKNOWN: $1 lock held $ATTENTE_MAX_S s by another holde
 vm_ssh_conf() {
   printf 'Host arch-apercu\n  User arch\n  ProxyCommand nc -U %s\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n  ConnectTimeout 5\n' "${1:-$VM_SSH_SOCKET}" > "${2:-$VM_SSH_CONF}"
 }
+# machine_profil <guest MB> <cores>: the PC a hardware profile boots (23/12/2026, operator: « on nearly every kind of
+# configuration »). Empty = the bench's own. 🛑 The door counts what the guest may TOUCH, never what it is told it has:
+# a page nobody touched costs nothing (free page reporting gives the others back), so a guest told 16 GB is counted
+# PROFIL_TOUCHE_MB plus QEMU's own part. A profile that takes more is RED (profil.sh reads the kernel's peak, pic_porte).
+PROFIL_TOUCHE_MB=3072
+machine_profil() {
+  _mp=$((VM_PLACE_MB - VM_GUEST_MB)); VM_GUEST_MB=${1:-$VM_GUEST_MB}; VM_COEURS=${2:-$VM_COEURS}
+  if [ "$VM_GUEST_MB" -gt "$PROFIL_TOUCHE_MB" ]; then VM_PLACE_MB=$((PROFIL_TOUCHE_MB + _mp)); else VM_PLACE_MB=$((VM_GUEST_MB + _mp)); fi
+}
 # vm_qemu <unit> <ssh socket> <monitor> <ready fifo> <-drive options> [more QEMU arguments]: THE one QEMU command of the
 # bench VM, for the VM itself (vm_demarrer.sh) and for every copy of its frozen state (vm_instantane.sh). 🛑 ONE copy:
 # a copy started with another machine, memory, processor count or device list is REFUSED by QEMU when it loads the
@@ -93,7 +105,7 @@ vm_qemu() {
   _q_u=$1 _q_s=$2 _q_m=$3 _q_p=$4 _q_d=$5; shift 5
   # shellcheck disable=SC2086 # VM_ECRANS is a QEMU word list on purpose
   lancer_par_porte "$_q_u" "bench VM" $VM_PLACE_MB $VM_COEURS \
-    qemu-system-x86_64 -name "$_q_u" -machine q35,accel=kvm -cpu host -smp $VM_COEURS -m 2G \
+    qemu-system-x86_64 -name "$_q_u" -machine q35,accel=kvm -cpu host -smp $VM_COEURS -m ${VM_GUEST_MB}M \
     -device virtio-balloon-pci,free-page-reporting=on \
     -drive "$_q_d" \
     -nic "user,model=virtio-net-pci${VM_NIC:-},hostfwd=unix:$_q_s-:22" \
@@ -183,6 +195,8 @@ if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ]; then
   # porte_passee <unit> <monitor>: the door let the QEMU of this unit start. Here its scope appears (hote_linux).
   # 🛑 The scope exists under WSL ONLY: every other script asks THIS function, never `-hote.scope` (guard 162 rule 13).
   porte_passee() { systemctl is-active --quiet "$1-hote.scope"; }
+  # pic_porte <unit>: the most memory this unit's job ever held, in MB, read from the kernel (its scope's cgroup).
+  pic_porte() { echo $(( $(cat "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1-hote.scope")/memory.peak") / 1048576 )); }
   # vers_linux: a command run BY WINDOWS' admit back in this distro, as root (a lease's release, bail_porte). `-e`:
   # no shell reparses the words (`--` would hand them to the default shell, doc wsl.exe).
   vers_linux() { echo "C:/Windows/System32/wsl.exe -d $(wslpath -w / | cut -d'\' -f4) -u root -e"; }
@@ -228,6 +242,8 @@ else
   # Native: no scope, admit starts QEMU itself: its monitor answers. Paid on 22/12/2026 (GitHub run 51091289309): the
   # WSL scope waited for on native Linux, a copy never started, the first route silent until the run was cancelled.
   porte_passee() { [ -n "$(moniteur "$2" 'info status')" ]; }
+  # Native: the job lives under admit's own scope, whose kernel ceiling IS the door's count: over it, QEMU is ended.
+  pic_porte() { echo 0; }
   # Native: admit's ceiling is the KERNEL's on QEMU itself, and a copy writes its disk overlay to /dev/shm, charged to
   # it: 1000 MB counted for it (declared; what a route really wrote is printed by lancer.sh, « overlay N MB »).
   VM_PLACE_MB=$((VM_PLACE_MB + 1000))

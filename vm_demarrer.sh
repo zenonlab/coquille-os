@@ -82,6 +82,7 @@ if ! { [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }; then
     l=$(grep "^$VM_PROFIL|" "$d/tests/vm/profils.txt") || { echo "ROUGE: hardware profile « $VM_PROFIL » not in tests/vm/profils.txt"; exit 1; }
     e=$(echo "$l" | cut -d'|' -f2); VM_NIC=$(echo "$l" | cut -d'|' -f3); extra="-snapshot $(echo "$l" | cut -d'|' -f4)"
     [ -z "$e" ] || VM_ECRANS=$e
+    machine_profil "$(echo "$l" | cut -d'|' -f7)" "$(echo "$l" | cut -d'|' -f8)"
   fi
   # THE QEMU command: vm_qemu (lieux.sh), the same for the frozen VM's copies (vm_instantane.sh).
   # shellcheck disable=SC2086 # $extra is a QEMU word list on purpose

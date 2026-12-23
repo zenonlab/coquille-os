@@ -15,7 +15,7 @@ liste=$r/tests/vm/profils.txt; marques=$etat/banc/profils
 # read from its ONE owner), the PCs and the way they boot. Nothing readable (no ASSAY_TREE, a file missing) = no key.
 cle() ( [ -n "${ASSAY_TREE:-}" ] || exit 0
   g() { git -C "$r" -c safe.directory='*' rev-parse --verify --quiet "$ASSAY_TREE:$1"; }
-  a=$(g coquille && g tests/vm/profils.txt && g tests/banc/assay/profil.sh && g vm_demarrer.sh && g vm_coquille.sh) || exit 0
+  a=$(g coquille && g tests/vm/profils.txt && g tests/banc/assay/profil.sh && g vm_demarrer.sh && g vm_coquille.sh && { git -C "$r" -c safe.directory='*' ls-tree "$ASSAY_TREE" tests/vm/ | grep "profil-" || true; }) || exit 0
   b=$(sh "$r/vm_copier_theme.sh" empreinte "$ASSAY_TREE" 2>/dev/null) || exit 0
   c=$(sh "$r/tests/banc/assay/emballage.sh" empreinte 2>/dev/null) || exit 0
   [ -n "$b" ] && [ -n "$c" ] || exit 0
@@ -40,6 +40,7 @@ esac
 n=$1
 l=$(grep "^$n|" "$liste") || { echo "ROUGE: profile « $n » not in tests/vm/profils.txt"; exit 1; }
 attendu=$(echo "$l" | cut -d'|' -f5); geste=$(echo "$l" | cut -d'|' -f6)
+mo=$(echo "$l" | cut -d'|' -f7); coeurs=$(echo "$l" | cut -d'|' -f8)
 # One player on the VM (lancer.sh, vm_run.sh, vm_coquille.sh take the same lock).
 exec 9>"$VERROU_VM"
 flock -n 9 || sh "$r/tests/banc/vm-occupee.sh"; flock -w 60 9 || { echo "profile $n UNKNOWN: the VM lock stayed held 60 s"; exit 3; }
@@ -112,7 +113,16 @@ part placed
 # A health run that fails says WHY (its own `sick: …` line), never systemctl's bare « control process exited » (18/12,
 # pass 1797554758: unit failed, verdict healthy later, cause unread). Guard 153.
 sh "$r/vm_ssh.sh" 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart coquille-sante.service 2>/dev/null || { echo "session health run again failed: $(XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -u coquille-sante.service -n 3 -o cat | tr "\n" " ")"; exit 1; }' || echo "profile $n: session health not run again (coquille-sante.service)"
-[ -z "$geste" ] || sh "$r/vm_ssh.sh" "$geste" || echo "profile $n: command before judging failed: $geste"
+# `@x`: a gesture of the user (tests/vm/profil-x.sh, commun.sh in front, like a route): its red is the profile's.
+fait=''; rate=''
+case $geste in
+  '') ;;
+  @*) g=$r/tests/vm/profil-${geste#@}.sh
+    fait=$(sh "$r/vm_ssh.sh" "$(cat "$r/tests/vm/commun.sh"; echo "_mo=$mo _coeurs=$coeurs"; cat "$g"; printf '\nexit $rouge\n')" 2>&1) || rate="the user's gesture $geste"
+    echo "$fait" ;;
+  *) sh "$r/vm_ssh.sh" "$geste" || echo "profile $n: command before judging failed: $geste" ;;
+esac
+part gesture
 # In the VM: the session marks itself reached (coquille sante, share::session_marks::REACHED); the report is made INSIDE
 # the session (its Hyprland environment, imported by systemd --user), then read back.
 # `text-login` (no graphics device): no session can come up, the welcome screen's fallback is the verdict: tuigreet
@@ -126,14 +136,20 @@ else
     cat ~/.local/state/coquille/sante-rapport 2>/dev/null || echo "no report: coquille sante --rapport code $c: $(echo "$s" | tail -2 | tr "\n" " ")"' 2>&1)
 fi
 part judged
+# 🛑 What the PC really took from the host, read from the kernel before its end: more than the memory door counted = RED
+# (machine_profil, lieux.sh: a guest is told more than it is counted for).
+machine_profil "$mo" "$coeurs"; pic=$(pic_porte arch-apercu 2>/dev/null)
+echo "profile $n: took ${pic:-unknown} MB of the host, $VM_PLACE_MB counted at the memory door"
+[ "${pic:-0}" -le "$VM_PLACE_MB" ] || rate="${rate:+$rate, }the host gave $pic MB for $VM_PLACE_MB counted at the memory door"
 sh "$r/vm_arreter.sh" --jetable >/dev/null 2>&1   # the profile VM: -snapshot, nothing to save
 part stop-again
 mkdir -p "$marques"
 echo "profile $n parts (ms):$parts"
 premiere=$(echo "$v" | sed -n 1p)
 echo "profile $n: $(echo "$v" | tr '\n' ';' | cut -c1-300)"
+[ -z "$rate" ] || { echo "ROUGE: profile $n: $rate"; exit 1; }
 if [ "$premiere" = "$attendu" ]; then
-  { echo "$(date +%s) green $(cle)"; echo "$v"; echo "parts (ms):$parts"; } > "$marques/$n"
+  { echo "$(date +%s) green $(cle)"; echo "$v"; echo "$fait" | grep "^machine: "; echo "parts (ms):$parts"; } > "$marques/$n"
   echo "profile $n GREEN: $attendu"; exit 0
 fi
 echo "ROUGE: profile $n: the report says « $premiere », expected « $attendu »"; exit 1

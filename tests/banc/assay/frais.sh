@@ -25,9 +25,9 @@ git -C "$src" rev-parse --git-dir >/dev/null 2>&1 || { echo "stale-check: no ass
 e=$(empreinte) || { echo "stale-check: assay sources unreadable ($src)" >&2; exit 1; }
 [ "${1:-}" = empreinte ] && { echo "$e"; exit 0; }
 if [ "${1:-}" = reparer ]; then
-  # Memory door included (forge); release build into /dev/shm/assay (forge-linux.conf of assay), then installed.
-  (cd "$src" && forge --conf forge-linux.conf build --release -q) || { echo "ROUGE  stale-repair: assay did not build"; exit 1; }
-  install -m 755 /dev/shm/assay/release/assay "$bin" && echo "$e" > "$ASSAY_EMPREINTE" || { echo "ROUGE  stale-repair: assay not installed in $bin"; exit 1; }
+  # Memory door included (forge); release build into /dev/shm/assay-linux (`forge --linux`), then installed.
+  (cd "$src" && forge --linux build --release -q) || { echo "ROUGE  stale-repair: assay did not build"; exit 1; }
+  install -m 755 /dev/shm/assay-linux/release/assay "$bin" && echo "$e" > "$ASSAY_EMPREINTE" || { echo "ROUGE  stale-repair: assay not installed in $bin"; exit 1; }
   echo "assay rebuilt and installed (sources $e)"
   exit 0
 fi

@@ -50,7 +50,7 @@ reprendre() {
 #    into a 2-vCPU QEMU, « ended while loading the frozen state », bench UNKNOWN). Its signature = the machine's numbers
 #    and vm_qemu's own text (lieux.sh), written beside it by figer; `valide` forgets a state of another machine (cold
 #    start), never hands it to QEMU. Guard 162.
-machine() { { echo "$VM_COEURS $VM_PLACE_MB"; sed -n '/^vm_qemu()/,/^}/p' "$d/coquille/outils/lieux.sh"; } | sha256sum | cut -c1-16; }
+machine() { { echo "$VM_COEURS $VM_PLACE_MB $VM_GUEST_MB"; sed -n '/^vm_qemu()/,/^}/p' "$d/coquille/outils/lieux.sh"; } | sha256sum | cut -c1-16; }
 # demarrer_copie <n>: copy n asked of the door, its state loading; it stays paused until `reprendre`. Sets _t0, _h0.
 demarrer_copie() {
   # The QEMU scope (lancer_par_porte, `<unit>-hote.scope`, WSL only) dies AFTER its unit: both are stopped and waited

@@ -17,14 +17,14 @@ t=$(mktemp -d)
 # 2 and 3: shape guards, each replayed on its sabotage
 joue_tout() { grep -v '^[[:space:]]*#' "$1" | grep 'vm/lancer.sh' | grep -v '"\$@"'
   grep -q '^run sh tests/banc/assay/parcours.sh {tests}$' "$racine/assay.conf" || echo "assay.conf: the vm step does not play the bounded selection ({tests})"; }
-vm_lourde() { grep -q -- '-m 2G' "$1" && grep -q 'free-page-reporting=on' "$1" || echo "VM without 2 GB or without balloon"
+vm_lourde() { grep -q '^VM_GUEST_MB=2048$' "$1" && grep -q -- '-m [$]{VM_GUEST_MB}M ' "$1" && grep -q 'free-page-reporting=on' "$1" || echo "VM without 2 GB or without balloon"
   # Own unit = lancer_par_porte (lieux.sh, 07/12/2026: its systemd-run --unit is judged by guard 98).
   grep -v '^[[:space:]]*#' "$1" | grep -Eq '^ *lancer_par_porte (arch-apercu|"\$_q_u") ' || echo "QEMU child of the caller (killed with banc-fond.service, 30/11; inherited lock, 29/11)"
   grep -v '^[[:space:]]*#' "$1" | grep -q -- '-daemonize' && echo "QEMU daemonised outside its systemd unit"; }
 [ -z "$(joue_tout "$racine/tests/banc/assay/parcours.sh")" ] && ok "the bench plays only the bounded foreground" || ko "the bench plays routes over budget: $(joue_tout "$racine/tests/banc/assay/parcours.sh")"
 [ -z "$(vm_lourde "$racine/coquille/outils/lieux.sh")" ] && ok "2 GB VM that gives its free pages back (vm_qemu, the one QEMU command)" || ko "lieux.sh vm_qemu: $(vm_lourde "$racine/coquille/outils/lieux.sh")"
 sed 's|lancer.sh "$@"|lancer.sh tests/vm/*.sh|' "$racine/tests/banc/assay/parcours.sh" > "$t/banc.sh"
-sed 's/-m 2G/-m 4G/' "$racine/coquille/outils/lieux.sh" > "$t/vm.sh"
+sed 's/^VM_GUEST_MB=2048$/VM_GUEST_MB=4096/' "$racine/coquille/outils/lieux.sh" > "$t/vm.sh"
 sed 's/^ *lancer_par_porte "\$_q_u" .*\\$/  \\/' "$racine/coquille/outils/lieux.sh" > "$t/vm-herite.sh"
 [ -n "$(vm_lourde "$t/vm-herite.sh")" ] && ok "guard seen red on a QEMU child of the caller" || ko "guard BLIND (QEMU child of the caller)"
 [ -n "$(joue_tout "$t/banc.sh")" ] && [ -n "$(vm_lourde "$t/vm.sh")" ] && ok "guards seen red on their sabotages" || ko "guard BLIND (full bench or heavy VM)"
