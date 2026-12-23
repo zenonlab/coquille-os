@@ -185,6 +185,14 @@ if [ "$(cat /etc/systemd/system/vm-pret.service 2>/dev/null)" != "$_u" ]; then
     || { echo "ROUGE: vm-pret.service not enabled in the VM (startup by blind SSH tries)"; exit 1; }
   rm -f /tmp/vm-pret.service
 fi
+# 🛑 VM ONLY: the VM is ready as soon as it has its IPv4 address (23/12/2026: 1.0 to 1.6 s of each cold boot, a hardware
+# profile 1.1 s over its budget, waited for the kernel to check that no other machine holds eth0's IPv6 address, on
+# QEMU's private network where there is none). The address is still given; only the check is skipped. Guard 127.
+if [ "$(cat /etc/sysctl.d/90-banc-vm.conf 2>/dev/null)" != 'net.ipv6.conf.eth0.accept_dad = 0' ]; then
+  echo 'net.ipv6.conf.eth0.accept_dad = 0' > /tmp/90-banc-vm.conf
+  echo arch | sudo -S install -Dm 644 /tmp/90-banc-vm.conf /etc/sysctl.d/90-banc-vm.conf 2>/dev/null || { echo "ROUGE: /etc/sysctl.d/90-banc-vm.conf not placed"; exit 1; }
+  rm -f /tmp/90-banc-vm.conf
+fi
 # 🛑 VM ONLY: the development program is mounted in memory OVER /usr/bin/coquille (vm_coquille.sh);
 # pacman cannot replace a mounted file (rename refused) ⇒ this hook unmounts it BEFORE any installation or
 # removal of the coquille package: the installed package takes over again, as the old `install` on the disk did.
@@ -216,6 +224,10 @@ fi
 poste reglages-vm
 sh $T/poser-bureau.sh $T
 poste fichiers
+# 🛑 VM ONLY: pacman touches /usr, the NEXT boot then rebuilds the library cache pacman's own hook has just rebuilt
+# (systemd-update-done.service(8)). A profile boots this disk on a -snapshot: it paid those 0.4 s at EVERY boot, never
+# written back. Said done here, after the last package. Guard 127.
+echo arch | sudo -S /usr/lib/systemd/systemd-update-done 2>/dev/null || { echo "ROUGE: the update was not marked done in the bench VM"; exit 1; }
 echo arch | sudo -S systemctl restart getty@tty1
 poste session
 echo theme-ok

@@ -3,7 +3,7 @@
 # « demarrer » step went over its budget. vm_theme.sh enables vm-pret.service in the VM, which writes on the virtio
 # port once sshd is READY; vm_demarrer.sh gives QEMU that port and reads its FIFO BEFORE any SSH try.
 # couvre: vm_demarrer.sh vm_theme.sh coquille/outils/lieux.sh
-# sabotage: port name changed on one side only; the FIFO read removed from vm_demarrer.sh; ready said before logins
+# sabotage: port name changed on one side only; the FIFO read removed from vm_demarrer.sh; ready said before logins; a boot that waits for nothing
 . "$(dirname "$0")/commun.sh"
 # juge <vm_demarrer> <vm_theme>: empty = sound, else the defect.
 # The port is given to QEMU by vm_qemu (lieux.sh, 15/12/2026: the VM and its frozen copies): read there ($3, default
@@ -16,6 +16,9 @@ juge() {
   grep -q 'systemctl enable vm-pret.service' "$2" || { echo "vm_theme.sh does not enable vm-pret.service"; return; }
   # 20/12/2026: ready said before logins are allowed (/run/nologin) = a cold boot's copy refused in silence.
   grep -q "'After=sshd.service[^']*systemd-user-sessions.service" "$2" || { echo "vm-pret.service says ready before systemd-user-sessions.service (logins still refused)"; return; }
+  # 23/12/2026: nothing a -snapshot boot waits for and nobody needs (address check of a private network, library cache).
+  grep -v '^[[:space:]]*#' "$2" | grep -q 'install .*/etc/sysctl[.]d/90-banc-vm[.]conf' && grep -q "accept_dad = 0' >" "$2" || { echo "vm_theme.sh no longer skips the IPv6 address check: 1 s more at each boot"; return; }
+  grep -v '^[[:space:]]*#' "$2" | awk '/pacman .*-S / { p = NR } /systemd-update-done/ { u = NR } END { exit !(p && u > p) }' || { echo "vm_theme.sh does not mark the update done after its last package: library cache rebuilt at every profile boot"; return; }
   # The read of the FIFO comes BEFORE the first SSH try.
   awk '/read -r -t [0-9]+ _l <&3/ && !s { r = NR } /until sh "\$d\/vm_ssh.sh"/ && !s { s = NR } END { exit !(r && s && r < s) }' "$1" \
     || echo "vm_demarrer.sh tries SSH before reading the VM's ready line"
@@ -31,5 +34,9 @@ sed 's/ systemd-user-sessions.service//' "$racine/vm_theme.sh" > "$d/e"
 s1=$(juge "$racine/vm_demarrer.sh" "$racine/vm_theme.sh" "$d/a"); s2=$(juge "$d/b" "$racine/vm_theme.sh"); s3=$(juge "$racine/vm_demarrer.sh" "$d/c")
 [ -n "$s1" ] && [ -n "$s2" ] && [ -n "$s3" ] && ok "VM ready guard seen red on its 3 sabotages (port, read, unit)" \
   || ko "VM ready guard BLIND (port: ${s1:-green}; read: ${s2:-green}; unit: ${s3:-green})"
+grep -v 'accept_dad = 0. >' "$racine/vm_theme.sh" > "$d/f"; grep -v '/systemd-update-done 2' "$racine/vm_theme.sh" > "$d/g"
+s4=$(juge "$racine/vm_demarrer.sh" "$d/f"); s5=$(juge "$racine/vm_demarrer.sh" "$d/g")
+has "$s4" 'IPv6 address check' && has "$s5" 'mark the update done' && ok "VM ready guard seen red on a boot that waits for nothing (address check, library cache)" \
+  || ko "VM ready guard BLIND (address check: ${s4:-green}; library cache: ${s5:-green})"
 rm -rf "$d"
 exit $rouge

@@ -282,8 +282,10 @@ for p in "$@"; do
   #    machine, not to the route. 22/12/2026, pass 1797960774: the PC slept 5 h 35 while a copy waited, 68-diaporama was
   #    kept at 20 131 231 ms for ~5 000: a false regression, and an estimate false for three passes. The wait stays SAID
   #    on the « vm phases » line, and the foreground's own budget still counts it. Guard 65.
+  # The last number = the part of it that is the copy's: assay plans on the whole and judges « regressed » on the rest
+  #    (23/12/2026, pass 1798003693: a copy resumed in 2.6 s instead of 0.2, 01-coquille and 00-services accused).
   pms=$(attente_copies "$_d/$p.parts")
-  echo "assay: $p $(case "$etat" in vert) echo green ;; INCONNU) echo unknown ;; *) echo red ;; esac) $((ms + kms + jms + tms - pms))"
+  echo "assay: $p $(case "$etat" in vert) echo green ;; INCONNU) echo unknown ;; *) echo red ;; esac) $((ms + kms + jms + tms - pms)) $((kms + jms + tms - pms))"
   { tail -n 1999 "$_ages" 2>/dev/null; echo "$(date +%F_%T) $p $ms $(( ${_u:-0} + $(date +%s) - _t0 ))"; } > "$_ages.n" && mv "$_ages.n" "$_ages"
 done
 wait
