@@ -61,19 +61,23 @@ conf=$VM_SSH_CONF; copie=
 # 🛑 The zone's program judged FRESH by vm_coquille.sh (the same lines as the placement: cargo's input list) IS the
 #    program of this tree: taken as is, no throwaway copy of the frozen VM (18/12/2026, pass 1797554758: take-back
 #    3,257 ms of a 21,319 ms step over its 20,000 budget). The take-back stays for a zone given back (16/12). Guard 153.
-if sh "$r/vm_coquille.sh" --frais >/dev/null 2>&1; then frais=1; else frais=; fi
+# 🛑 And it is SET ASIDE at once (garder_programme, lieux.sh, the rust step's own way), placed from there: the profile
+#    PC's start asks the memory door for room, the door has the build zone given back, and a program left in the zone is
+#    gone before its placement (23/12/2026, pass 1797989967: judged fresh, « missing » 40 s later, profile RED). A copy
+#    that fails (zone going away right now) = not fresh, the take-back below. Guard 153 plays these lines, zone emptied.
+if sh "$r/vm_coquille.sh" --frais >/dev/null 2>&1 && { [ ! -x "$ZONE/debug/coquille" ] || garder_programme "$ZONE" >/dev/null 2>&1; } && [ -r "$PROGRAMME_GARDE/coquille.d" ]; then frais=1; else frais=; fi
 if [ -z "$frais" ] && ! sh "$r/vm_ssh.sh" true >/dev/null 2>&1 && c=$(sh "$r/vm_instantane.sh" cloner 9 2>&1 | tail -1) && [ -f "$c" ]; then conf=$c; copie=9; fi
 [ -n "$frais" ] || vu=$(VM_SSH_CONF=$conf sh "$r/vm_ssh.sh" 'stat -c "%s %Y" /usr/bin/coquille' 2>&1 | tail -1)
-if [ -n "$frais" ]; then reprise="zone program fresh, placed as is"
+if [ -n "$frais" ]; then reprise="zone program fresh, set aside then placed"
 elif [ -z "$empreinte" ]; then reprise="no programme fingerprint in the bench state (banc/programme-vm)"
 elif [ "$vu" != "$empreinte" ]; then reprise="bench VM program « $vu » is not the placed one « $empreinte »"
 elif ! e=$(sshpass -p arch scp -F "$conf" arch-apercu:/usr/bin/coquille "$prog" 2>&1); then reprise="scp failed: $e"
 else reprise=taken; echo "$prog:" > "$prog.d"; fi   # no input to compare: its freshness was judged when the bench placed it
 if [ -n "$copie" ]; then sh "$r/vm_instantane.sh" jeter "$copie"; fi
 [ "$reprise" = taken ] || { rm -f "$prog"; prog=; }
-# 🛑 The zone program is HANDED as COQUILLE_PROGRAMME, never placed by an empty one: an empty one is the bench VM's
-#    placement (fingerprint rewritten, frozen state forgotten) done in a -snapshot PC. Never removed after (rm $prog).
-pose=$prog; [ -z "$frais" ] || pose=$ZONE/debug/coquille
+# 🛑 The program set aside is HANDED as COQUILLE_PROGRAMME, never placed by an empty one: an empty one is the bench VM's
+#    placement (fingerprint rewritten, frozen state forgotten) done in a -snapshot PC. Removed once placed, with the taken back one.
+pose=$prog; [ -z "$frais" ] || pose=$PROGRAMME_GARDE/coquille
 part take-back
 fin
 part stop
@@ -87,8 +91,8 @@ part start
 #    no report, profile red « sante-rapport: No such file »). The bench program lives in a tmpfs over
 #    /usr/bin/coquille (vm_coquille.sh), gone at every boot: placed again here under the lock held above (handed
 #    down on fd 9), then the session health run again by the program judged. Guard 153.
-COQUILLE_PROGRAMME=$pose sh "$r/vm_coquille.sh" > /tmp/banc-profil-pose.txt 2>&1 || { rm -f "$prog" "$prog.d"; tail -3 /tmp/banc-profil-pose.txt; echo "ROUGE: profile $n: the bench program was not placed (take-back: $reprise) (vm_coquille.sh)"; fin; exit 1; }
-rm -f "$prog" "$prog.d"
+COQUILLE_PROGRAMME=$pose sh "$r/vm_coquille.sh" > /tmp/banc-profil-pose.txt 2>&1 || { rm -rf "$prog" "$prog.d" "$PROGRAMME_GARDE"; tail -3 /tmp/banc-profil-pose.txt; echo "ROUGE: profile $n: the bench program was not placed (take-back: $reprise) (vm_coquille.sh)"; fin; exit 1; }
+rm -rf "$prog" "$prog.d" "$PROGRAMME_GARDE"
 part placed
 # A health run that fails says WHY (its own `sick: …` line), never systemctl's bare « control process exited » (18/12,
 # pass 1797554758: unit failed, verdict healthy later, cause unread). Guard 153.

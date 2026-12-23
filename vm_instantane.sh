@@ -95,7 +95,7 @@ cloner)
   # for (arreter_unites), here and in jeter, or a copy cloned again under this number finds a name still taken.
   arreter_unites "$c_u" "$c_u-hote.scope" >&2; rm -f "$c_s" "$c_o" "$c_p.in" "$c_p.out"
   qemu-img create -q -f qcow2 -F qcow2 -b "$VM_DISQUE" "$c_o" || { echo "ROUGE: overlay of copy $2 not created"; exit 1; }
-  mkfifo "$c_p.in" "$c_p.out"; vm_ssh_conf "$c_s" "$c_c"; _t0=$(date +%s%N)
+  mkfifo "$c_p.in" "$c_p.out"; vm_ssh_conf "$c_s" "$c_c"; _t0=$(date +%s%N); _h0=$(head -n 1 /proc/stat)
   # 🛑 The door's OWN wait (its report), told apart from starting admit and wsl.exe (20/12/2026: « door 767 ms » judged
   #    as a wait; 415 and 612 ms measured by hand with nothing to wait for). Guard 65.
   : > "$c_p.porte"; PORTE_RAPPORT=$c_p.porte; export PORTE_RAPPORT
@@ -117,7 +117,12 @@ cloner)
     _top='top -bn2 -d 0.2 -o %CPU | awk "/^top -/ { n++ } n == 2 && \$1 ~ /^[0-9]+\$/ { printf \"%s %s%%, \", \$12, \$9; if (++k == 4) exit }"'
     _l="; slow resume, host: $(sh -c "$_top" 2>&1 | cut -c1-160) guest: $(VM_SSH_CONF=$c_c sh "$d/vm_ssh.sh" "cut -d' ' -f1-3 /proc/loadavg; $_top" 2>&1 | tr '\n' ' ' | cut -c1-200)"
   fi
-  echo "clone parts: door and state loaded $(( (_t1 - _t0) / 1000000 )) ms (door $(( (_td - _t0) / 1000000 )) ms, waited $(porte_ms "$c_p.porte") ms), resumed with SSH back $_r ms after $((i + 1)) tries$_l"
+  # 🛑 Every copy says how busy the host was WHILE it was made (kernel counters, no process): busy cores, and the time
+  # Windows took from WSL (steal). 23/12/2026 (pass 1797989967): each part 3 times slower than by hand (1.45 s, six
+  # copies in a row), resume just under 2 s, so nothing named what held the machine. Guard 65.
+  _h=$(printf '%s\n' "$_h0" "$(head -n 1 /proc/stat)" | awk -v c="$(nproc)" '{ i = $5 + $6; s = $9; t = 0; for (k = 2; k <= 9; k++) t += $k }
+    NR == 1 { i0 = i; s0 = s; t0 = t } END { d = t - t0; if (d < 1) d = 1; printf "%.1f of %d cores busy, steal %d %%", (d - i + i0 - s + s0) * c / d, c, (s - s0) * 100 / d }')
+  echo "clone parts: door and state loaded $(( (_t1 - _t0) / 1000000 )) ms (door $(( (_td - _t0) / 1000000 )) ms, waited $(porte_ms "$c_p.porte") ms), resumed with SSH back $_r ms after $((i + 1)) tries, host $_h$_l"
   echo "$c_c" ;;
 jeter)
   copie "${2:?copy number}"

@@ -11,7 +11,7 @@
 # - a profile with NO display device (`-vga none`: no real PC has none; the boot loader spun in the BIOS, 15/12), a
 #   profile boot not bounded within the step's limit, or a step that can end without stopping its VM.
 # couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh
-# sabotage: clone although fresh ; zone program not handed ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+# sabotage: clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
 km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$0")
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
@@ -96,12 +96,22 @@ grep -v '|| bin=\$COQUILLE_PROGRAMME' "$racine/vm_coquille.sh" > "$d/sab2.sh"
 # 1797554758: take-back 3,257 ms of a 21,319 ms step), and never an empty COQUILLE_PROGRAMME (bench VM's placement).
 zone() { appelle "$1" 'vm_coquille[.]sh" --frais.*frais=1' || echo "zone freshness not asked"
   grep -q '^if \[ -z "\$frais" \] && ! sh "\$r/vm_ssh.sh" true' "$1" || echo "frozen VM cloned although the zone program is fresh"
-  appelle "$1" '^pose=.*[$]frais.*pose=[$]ZONE/debug/coquille' || echo "fresh zone program not handed"; }
-[ -z "$(zone "$racine/tests/banc/assay/profil.sh")" ] && ok "a fresh zone program is handed as is, no clone" || ko "profil.sh: $(zone "$racine/tests/banc/assay/profil.sh" | tr '\n' ';')"
+  survit "$1" || echo "fresh program gone with the build zone (the profile PC's start has it given back), or not handed"; }
+# survit <profil.sh>: its OWN lines (freshness asked, program chosen) PLAYED on a fake zone judged fresh, then the zone
+# emptied as the memory door does when the profile PC asks for room: the program handed over must still be there.
+survit() { rm -rf "$d/z" "$d/garde" "$d/fr"; mkdir -p "$d/z/debug" "$d/fr"; printf 'exit 0\n' > "$d/fr/vm_coquille.sh"
+  printf 'x\n' > "$d/z/debug/coquille"; chmod +x "$d/z/debug/coquille"; printf 'coquille:\n' > "$d/z/debug/coquille.d"
+  { echo ". '$racine/coquille/outils/lieux.sh'; ZONE=$d/z; PROGRAMME_GARDE=$d/garde; r=$d/fr; prog="
+    grep -E '^if sh "[$]r/vm_coquille[.]sh" --frais|^pose=' "$1"
+    echo 'rm -rf "$ZONE"/*; [ -n "$pose" ] && [ -x "$pose" ] && [ -r "$pose.d" ]'; } > "$d/survit.sh"
+  sh "$d/survit.sh" >/dev/null 2>&1; }
+[ -z "$(zone "$racine/tests/banc/assay/profil.sh")" ] && ok "a fresh zone program is set aside and handed, no clone, even with the zone given back meanwhile" || ko "profil.sh: $(zone "$racine/tests/banc/assay/profil.sh" | tr '\n' ';')"
 sed 's/^if \[ -z "\$frais" \] && /if /' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
 [ -n "$(zone "$d/sab5.sh")" ] && ok "seen red: clone although fresh" || ko "guard BLIND: clone although fresh"
 grep -v '^pose=' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
 [ -n "$(zone "$d/sab5.sh")" ] && ok "seen red: zone program not handed" || ko "guard BLIND: zone program not handed"
+sed 's|pose=\$PROGRAMME_GARDE/coquille|pose=$ZONE/debug/coquille|' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
+[ -n "$(zone "$d/sab5.sh")" ] && ok "seen red: program left in the build zone" || ko "guard BLIND: program left in the build zone"
 # A take-back refused is NAMED on the red (16/12, pass 1797379245: three silent conditions, cause lost with the VM).
 nomme() { grep -q '^[^#]*ROUGE: profile \$n: the bench program was not placed (take-back: \$reprise)' "$1" || echo "take-back refusal not named on the red"; }
 [ -z "$(nomme "$racine/tests/banc/assay/profil.sh")" ] && ok "a refused take-back is named on the red" || ko "$(nomme "$racine/tests/banc/assay/profil.sh")"

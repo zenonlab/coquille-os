@@ -7,7 +7,7 @@
 #  3. VM busy in silence: vm_run.sh, vm_capture.sh and tests/vm/lancer.sh (17/12) say who holds it (tests/banc/vm-occupee.sh) then
 #     wait as before.
 # couvre: tests/banc/assay/parcours.sh tests/banc/vm-occupee.sh vm_run.sh vm_capture.sh tests/vm/lancer.sh vm_instantane.sh
-# sabotage: a parcours.sh that no longer passes on the reds ; a mute flock ; a mute flock in lancer.sh ; no « vm phases » line ; copies untimed ; clone parts unsaid ; door wait not apart ; route alone given to assay ; slow resume unsaid ; door's own wait unsaid ; door's wait charged to the route
+# sabotage: a parcours.sh that no longer passes on the reds ; a mute flock ; a mute flock in lancer.sh ; no « vm phases » line ; copies untimed ; clone parts unsaid ; door wait not apart ; route alone given to assay ; slow resume unsaid ; host load unsaid ; door's own wait unsaid ; door's wait charged to the route
 . "$(dirname "$0")/commun.sh"
 defauts() {   # defauts <parcours.sh> <vm_run.sh> <vm_capture.sh> <lancer.sh> <vm_instantane.sh>
   grep -v '^[[:space:]]*#' "$1" | grep -q '/^ROUGE  / .*print "assay-red: " p' || echo "recall of the reds missing before the verdict (parcours.sh does not pass « assay-red: »)"
@@ -23,12 +23,18 @@ defauts() {   # defauts <parcours.sh> <vm_run.sh> <vm_capture.sh> <lancer.sh> <v
   grep -v '^[[:space:]]*#' "$5" | grep -q '^  echo "clone parts: door and state loaded .* (door \$(( (_td - _t0)' || echo "vm_instantane.sh does not say where a copy's time went (clone parts, door apart)"
   # 20/12/2026: a first copy answered in ~6.7 s in two passes, 0.2 s by hand: a slow resume names the host and guest load.
   grep -v '^[[:space:]]*#' "$5" | grep -q 'ms, waited \$(porte_ms "\$c_p.porte") ms)' || echo "vm_instantane.sh does not say the door's own wait (admit's report) apart from starting it"
+  # 23/12/2026: every part 3 times slower in a pass than by hand, nothing named it: each copy says the host's load.
+  charge "$5" | grep -q '^3.0 of 4 cores busy, steal 10 %$' || echo "vm_instantane.sh does not say how busy the host was while a copy was made"
   grep -v '^[[:space:]]*#' "$5" | grep -q '_l="; slow resume, host: .* guest: ' || echo "vm_instantane.sh does not name what held the machine during a slow resume"
 }
+# charge <vm_instantane.sh>: its OWN counters' line played on two known readings (4 cores: 1,000 ticks, 150 idle, 100 stolen).
+charge() { grep -q ' tries, host \$_h' "$1" || return 0
+  sed -n '/^  _h=\$(printf /,/steal %d %%"/p' "$1" | sed 's|"\$(head -n 1 /proc/stat)"|"$_h1"|; s|\$(nproc)|4|' > "$t/h.sh"
+  _h0='cpu 0 0 0 0 0 0 0 0 0 0' _h1='cpu 700 0 50 100 50 0 0 100 0 0' sh -c '. "$1"; echo "$_h"' sh "$t/h.sh" 2>&1; }
+t=$(mktemp -d)
 P="$racine/tests/banc/assay/parcours.sh"; L="$racine/tests/vm/lancer.sh"; I="$racine/vm_instantane.sh"
 d=$(defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$I")
 [ -z "$d" ] && ok "bench: reds passed on for the final recall, busy VM named, copies timed by part" || ko "bench: $(echo "$d" | tr '\n' ';')"
-t=$(mktemp -d)
 sed 's/print "assay-red: " p/print "x " p/' "$P" > "$t/b"
 sed 's/flock -n 9 || sh [^;]*;//' "$racine/vm_run.sh" > "$t/c"
 sed 's/flock -n 9 || sh [^;]*;//' "$L" > "$t/l"; sed '/^echo "vm phases: /d' "$L" > "$t/p"; sed '/^echo "vm phases: after/d' "$L" > "$t/q"
@@ -44,7 +50,9 @@ defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$t/j" | grep -q '
 defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$t/a" "$I" | grep -q 'lane time' && n=$((n+1))
 defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$t/r" | grep -q 'slow resume' && n=$((n+1))
 defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$t/w" | grep -q "door's own wait" && n=$((n+1))
-[ "$n" -eq 10 ] && ok "lost time guard seen red on its ten sabotages" || ko "lost time guard BLIND ($n sabotages seen out of 10)"
+sed 's/ tries, host \$_h/ tries/' "$I" > "$t/o"
+defauts "$P" "$racine/vm_run.sh" "$racine/vm_capture.sh" "$L" "$t/o" | grep -q 'how busy the host was' && n=$((n+1))
+[ "$n" -eq 11 ] && ok "lost time guard seen red on its eleven sabotages" || ko "lost time guard BLIND ($n sabotages seen out of 11)"
 # The wait of every copy of a route is taken off, EXECUTED on the line vm_instantane.sh prints (22/12/2026: the PC slept
 # 5 h 35 while a copy waited, charged to 68-diaporama). Two tries = both waits; no copy = 0.
 attente_dite() { l=$(grep '^attente_copies() {' "$1"); [ -n "$l" ] || { echo "attente_copies gone from lancer.sh"; return; }

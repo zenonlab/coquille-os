@@ -3,7 +3,10 @@
 # (~/.config/autostart/premier-demarrage.desktop), as the user, session open (bus, network, user systemd).
 # 1. desktop: poser-bureau.sh (single door, the same as the VM);
 # 2. Claude's environment: outils/repliquer.sh --avec-secrets from the Windows home, DISCOVERED (never hard-coded):
-#    each NTFS partition is mounted READ-ONLY by udisks until Users/<name>/.claude is found;
+#    each NTFS partition is mounted READ-ONLY by udisks until a home that HOLDS this environment is found: `.claude`
+#    beside `Desktop/ctxroute-release` (what repliquer.sh rebuilds). 🛑 None (another person's PC, no Windows) = said,
+#    and the first startup ENDS: refused there, its entry stayed and an error window opened at every session
+#    (23/12/2026, read before the OS goes to other people). Guard 200;
 # 3. the startup entry erases itself: this script never runs by itself again;
 # 4. a hand-over from Windows waiting (~/.local/state/claude-passage) ⇒ Claude starts on it at once.
 # 🛑 Nothing is written on Windows: read-only mounts (-o ro), unmounted at the end.
@@ -18,12 +21,15 @@ for dev in $(sh "$ici/disque-gpt.sh" partitions | awk -F'\t' '$3=="ntfs"{print $
   point=$(udisksctl mount -b "$dev" -o ro --no-user-interaction 2>/dev/null | sed -n 's/.* at \(.*\)$/\1/p' | sed 's/\.$//')
   [ -n "$point" ] || continue
   montes="$montes $dev"
-  for c in "$point"/Users/*/.claude; do [ -d "$c" ] && { trouve=$(dirname "$c"); break 2; }; done
+  for c in "$point"/Users/*/.claude; do
+    [ -d "$c" ] && [ -d "$(dirname "$c")/Desktop/ctxroute-release" ] && { trouve=$(dirname "$c"); break 2; }
+  done
 done
-[ -n "$trouve" ] || { echo "REFUSED: no Windows home with .claude found on the NTFS partitions"; exit 2; }
-nom=$(basename "$trouve")
-echo "  Windows home found: $trouve"
-sh "$ici/repliquer.sh" --avec-secrets "$trouve" "C:/Users/$nom" "D:/Screenshots=$HOME/Captures"
+if [ -n "$trouve" ]; then
+  nom=$(basename "$trouve")
+  echo "  Windows home found: $trouve"
+  sh "$ici/repliquer.sh" --avec-secrets "$trouve" "C:/Users/$nom" "D:/Screenshots=$HOME/Captures"
+else echo "  none on this PC: nothing to bring over"; fi
 for dev in $montes; do udisksctl unmount -b "$dev" --no-user-interaction >/dev/null 2>&1 || true; done
 
 echo "Secure Boot: our keys + Microsoft's (Windows and graphics cards stay valid)"
@@ -41,4 +47,5 @@ rm -f "$HOME/.config/autostart/premier-demarrage.desktop"
 # startup entry placed by repliquer.sh only fires from the next session on.
 passage="${XDG_STATE_HOME:-$HOME/.local/state}/claude-passage"
 [ -f "$passage" ] && exec sh "$ici/claude-demarrage.sh"
-echo "READY. Close this window: Claude will open by itself at each startup."
+if [ -n "$trouve" ]; then echo "READY. Close this window: Claude will open by itself at each startup."
+else echo "READY. Close this window."; fi
