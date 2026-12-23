@@ -6,7 +6,7 @@
 # TYPED exceptions (closed list, dead = RED): technique (term of the trade unknown to en_US), abreviation, anglais
 # (an English word fr_FR also knows).
 # couvre: coquille/src coquille/crates coquille/theme coquille/proto-slint coquille/proto-gtk4 coquille/commun
-# sabotage: a French function name ; a trap word (appel) ; a dead exception
+# sabotage: a French function name (a color code beside it is no name) ; a trap word (appel) ; a dead exception
 . "$(dirname "$0")/commun.sh"
 EXCEPTIONS="alloc:technique api:technique chrono:technique conf:technique config:technique ascii:technique
 configs:technique dyn:technique env:technique http:technique perf:technique tesseract:technique vad:technique
@@ -35,8 +35,8 @@ mots() {   # mots <folder…>: the words of every identifier of the .rs/.slint c
   # ONE perl for every file (a process per file cost the static budget, 05/12): `-` joins identifiers in .slint only.
   find "$@" \( -name target -prune \) -o \( -name '*.rs' -o -name '*.slint' \) -type f -print0 | xargs -0 -r perl -0777 -ne '
       my $id = $ARGV =~ /\.slint$/ ? qr/[A-Za-z_][A-Za-z0-9_-]*/ : qr/[A-Za-z_][A-Za-z0-9_]*/; my %v;
-      while (m{(//[^\n]*|/\*.*?\*/|r(#*)".*?"\2|b?"(?:[^"\\]|\\.)*"|b?\x27(?:[^\x27\\]|\\.)\x27|$id)}gs) {
-        my $t = $1; next if $t =~ m{^(//|/\*|r#*"|b?"|b?\x27)}; next if $v{$t}++;
+      while (m{(//[^\n]*|\#[0-9A-Fa-f]{3,8}\b|/\*.*?\*/|r(#*)".*?"\2|b?"(?:[^"\\]|\\.)*"|b?\x27(?:[^\x27\\]|\\.)\x27|$id)}gs) {
+        my $t = $1; next if $t =~ m{^(//|\#|/\*|r#*"|b?"|b?\x27)}; next if $v{$t}++;
         $t =~ s/([a-z0-9])([A-Z])/$1 $2/g; $t =~ s/([A-Z]+)([A-Z][a-z])/$1 $2/g;
         for my $w (split /[_\s-]+/, lc $t) { print "$w\n" if $w =~ /^[a-z]{3,}$/ } }' | sort -u
 }
@@ -71,6 +71,9 @@ printf 'fn afficher_fenetre() {}\n// fn commentaire_libre() {}\nconst X: &str = 
 s=$(juger "" "$t")
 has "$s" ': afficher' && has "$s" ': fenetre' && ! echo "$s" | grep -q 'commentaire\|libre' \
   && ok "English names guard seen red on a French function name (comment and string free)" || ko "English names guard BLIND"
+# A color is data (23/12/2026: « #761bec » read as the French word bec); the name beside it is still judged.
+printf 'c: #761bec; fenetre: #fff;\n' > "$t/b.slint"; s=$(juger "" "$t"); rm -f "$t/b.slint"
+has "$s" ': fenetre' && ! has "$s" ': bec' && ok "English names: a color code is no name, the name beside it is" || ko "English names: a color code read as a name (or its line skipped)"
 printf 'let appel = 1;\n' > "$t/a.rs"
 juger "" "$t" | grep -q ': appel' && ok "English names guard seen red on a trap word (appel)" || ko "English names guard BLIND (trap word)"
 juger "zzz:technique" "$t" | grep -q 'dead exception: zzz' && ok "English names guard: dead exception RED" || ko "English names guard BLIND (dead exception)"

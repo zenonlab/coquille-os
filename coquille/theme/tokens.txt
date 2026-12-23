@@ -22,7 +22,7 @@ color neon          #7dcfff
 color red         #f7768e
 color pink          #ff9eb0
 color text-soft    #a9b1d6
-color gray          #565f89
+color gray          #878fb4
 color highlight  #24283b
 color terminal-black #15161e
 color green          #9ece6a
@@ -39,17 +39,17 @@ light card         #eceef3
 light border       #c4c8da
 light inactive       #a8aecb
 light text         #343b58
-light blue          #2e7de9
-light violet        #9854f1
-light neon          #007197
-light red         #f52a65
-light pink          #d20065
-light text-soft    #4c5579
-light gray          #6172b0
+light blue          #1359b7
+light violet        #761bec
+light neon          #006385
+light red         #b8093c
+light pink          #b60058
+light text-soft    #4a5275
+light gray          #435186
 light highlight  #c4c8da
 light terminal-black #e9e9ed
-light green          #587539
-light yellow         #8c6c3e
+light green          #4b6330
+light yellow         #715732
 
 # Shapes and rhythm: CLOSED scales (21/12/2026). A piece writes Theme.<kind>-<name>, never a px literal
 # (guard 187). A missing step is added HERE, never written in a piece.

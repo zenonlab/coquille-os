@@ -157,6 +157,7 @@ pic=$(mktemp); depart=$(mktemp)
 ecrit_mb() { r=$recharge; [ "$code" -ne 0 ] || r=0; if [ -n "${PLAFOND_SHMEM_MB:-}" ]; then echo $((r + PLAFOND_SHMEM_MB)); else e=$((apres - avant - recharge + r)); echo $((e > 0 ? e : 0)); fi; }
 refaites() { find "$zone" \( -path '*/.fingerprint/*' -o -path '*/build/*/*/fingerprint/*' \) -type f \( -newer "$depart" -printf 'N %h\n' -o -printf 'O %h\n' \) 2>/dev/null | awk '/^N/ && !vu[$0]++ { n++ } END { if (NR) print n + 0 }'; }
 # shellcheck disable=SC2086 # the cargo command is split into words, on purpose (like $Commande.Split(' ') of compiler.ps1)
+PLAFOND_SURVEILLE=1   # a build starved under its ceiling is stopped and started again with more room (lieux.sh)
 sous_plafond_porte env "$@" /usr/bin/time -q -f %M -o "$pic" cargo $commande
 code=$?
 apres=$(occupe)

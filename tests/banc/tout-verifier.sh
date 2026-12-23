@@ -28,9 +28,7 @@
 # ligne: rebuild-speed | SPEED: a full rebuild
 # ligne: arch-on-e | The Arch installed on E:
 # ligne: cold-bureau | COLD BUREAU
-# ligne: os-gaps-13-15 | OS gaps 13 to 15
 # ligne: os-modifies-itself | The OS modifies ITSELF
-# ligne: proof-only | PROOF ONLY
 {
 r=$(cd "$(dirname "$0")/../.." && pwd); cd "$r" || exit 2
 # 🛑 The launch plays a FROZEN copy of the COMMITTED tree (the way a CI tests a commit; operator 18/12/2026: no valid
@@ -273,7 +271,7 @@ case $bl in
   *) ligne smart-memory-door UNKNOWN "${bl:-${pas:-no lease check (chain code $c_fpc)}}" ;;
 esac
 ligne replication UNKNOWN "a Claude Code session inside the bench VM has no launcher yet"
-for k in os-gaps os-gaps-13-15 proof-only; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
+for k in os-gaps; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")
 echo "LINES: $g green, $rr red, $u unknown, $sk skipped"

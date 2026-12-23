@@ -391,12 +391,37 @@ bail_porte() {
 # The exit code of a job killed at the door's ceiling. ⚠️ THE ONE copy in the workshop: forge reads it as
 # `ceiling-exit` in forge.conf (another file format, so written twice) and guard 134 holds both equal.
 CODE_PLAFOND=12
+# A build STARVED under its ceiling is not killed: the kernel drops its file pages and reads them again, without end and
+# without a word (23/12/2026: 11 s of CPU in 257 s, 297 028 stops at the ceiling, 6.5 GB free; WSL has no PSI, so forge
+# cannot see it there; native Linux: forge reads PSI and cuts by itself).
+# etouffe <cpu us> <seconds> <stops at the ceiling>: true when the job got under a tenth of ONE core while the kernel
+# stopped it at its ceiling more than 100 times a second. BOTH: a busy build at its ceiling is healthy, an idle one too.
+etouffe() { [ "$1" -lt $(($2 * 100000)) ] && [ "$3" -gt $(($2 * 100)) ]; }
+# surveiller_plafond <cgroup> <witness> <step s> <steps>: runs INSIDE the scope, ends as soon as its parent closes the pipe
+# on its input. Starved for every step in a row = witness written, then the job killed as the kernel does at a ceiling
+# (every process of the scope but its parent, which still writes the count).
+surveiller_plafond() {
+  _sp_n=0 _sp_c= _sp_m=
+  while :; do
+    _sp_cpu=$(awk '$1 == "usage_usec" { print $2 }' "$1/cpu.stat"); _sp_max=$(awk '$1 == "max" { print $2 }' "$1/memory.events")
+    if [ -n "$_sp_c" ] && etouffe $((_sp_cpu - _sp_c)) "$3" $((_sp_max - _sp_m)); then _sp_n=$((_sp_n + 1)); else _sp_n=0; fi
+    if [ "$_sp_n" -ge "$4" ]; then
+      echo "$(($3 * $4))" > "$2"
+      for _sp_p in $(cat "$1/cgroup.procs"); do [ "$_sp_p" = "$$" ] || [ "$_sp_p" = "$BASHPID" ] || kill -KILL "$_sp_p" 2>/dev/null; done
+      return 0
+    fi
+    _sp_c=$_sp_cpu _sp_m=$_sp_max
+    read -r -t "$3" _; [ $? -gt 128 ] || return 0 # DECLARED time: undecidable (slow or starved), a rate needs two looks
+  done
+}
 # sous_plafond_porte <command...>: runs a heavy job ADMITTED BY FORGE (cargo, makepkg) under the ceiling the memory
 # door counted for it, as a hard kernel ceiling. THE ONE copy (compiler.sh, paquet.sh; guard 12).
 #  - WSL (POWERSHELL set): Windows' job object cannot reach WSL's memory, so the job runs in a systemd scope with
 #    MemoryMax = ADMIT_CEILING_MB, no swap: it can never take more than Windows counted (06/12/2026: PC frozen twice).
 #    No number (started outside forge) = REFUSED, code 11; killed at the ceiling = code 12 (forge's `ceiling-exit`).
 #  - Native Linux: forge's door already holds the caller in its scope: the command runs as is.
+#  - PLAFOND_SURVEILLE=1 (a build ONLY: it starts again at no loss): starved for 30 s = the same code 12, so forge starts it
+#    again with more room. 🛑 NEVER for installer.sh: a half installed PC, and pacstrap waits on its disk at its ceiling.
 sous_plafond_porte() {
   [ -n "${POWERSHELL:-}" ] || { "$@"; return; }
   case ${ADMIT_CEILING_MB:-} in ''|*[!0-9]*) echo "REFUSED: no memory ceiling from the door (ADMIT_CEILING_MB): build only through compiler.ps1 or forge."; return 11;; esac
@@ -415,13 +440,20 @@ sous_plafond_porte() {
   # 🛑 PLAFOND_SHMEM_MB = the RAM disk pages the kernel charged to THIS job (memory.stat, empty = not said): a file
   #    rewritten in a tmpfs is new memory for the job and frees an older job's, so the disk's own growth reads 0
   #    (23/12/2026: a build that wrote « 0 MB » killed at 1 324 MB with 2 jobs of 417). compiler.sh reports it to forge.
-  _spp_noyau=$(mktemp) PLAFOND_SHMEM_MB=
+  _spp_noyau=$(mktemp) PLAFOND_SHMEM_MB= _spp_pas=0; [ -z "${PLAFOND_SURVEILLE:-}" ] || _spp_pas=${PLAFOND_PAS_S:-5}
   systemd-run --scope --quiet --unit="$_spp_unite" --property="MemoryMax=${ADMIT_CEILING_MB}M" --property=MemorySwapMax=0 -- \
-    sh -c 'trap : TERM; t=$1; shift; "$@"; c=$?; g=/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup); cat "$g/memory.events" "$g/memory.stat" > "$t"; exit $c' plafond "$_spp_noyau" "$@"
+    bash -c "$(declare -f etouffe surveiller_plafond)"'
+      trap : TERM; t=$1 pas=$2 tours=$3; shift 3; g=/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)
+      if [ "$pas" = 0 ]; then "$@"; c=$?
+      else exec {w}> >(surveiller_plafond "$g" "$t.etouffe" "$pas" "$tours"); v=$!; "$@" {w}>&-; c=$?; exec {w}>&-; wait "$v"; fi
+      cat "$g/memory.events" "$g/memory.stat" > "$t"; exit $c' plafond "$_spp_noyau" "$_spp_pas" "${PLAFOND_TOURS:-6}" "$@"
   _spp_code=$?
   _spp_tues=$(awk '$1 == "oom_kill" { print $2 }' "$_spp_noyau")
   PLAFOND_SHMEM_MB=$(awk '$1 == "shmem" { print int(($2 + 1048575) / 1048576) }' "$_spp_noyau"); rm -f "$_spp_noyau"
-  if [ "${_spp_tues:-0}" -gt 0 ] || [ "$(systemctl show -P Result "$_spp_unite.scope" 2>/dev/null)" = oom-kill ]; then
+  if [ -s "$_spp_noyau.etouffe" ]; then
+    echo "STARVED UNDER ITS MEMORY CEILING: $1 got almost no CPU for $(cat "$_spp_noyau.etouffe") s under $ADMIT_CEILING_MB MB, reading its own files back: stopped, to start again with more room (code $CODE_PLAFOND)."; _spp_code=$CODE_PLAFOND
+    rm -f "$_spp_noyau.etouffe"
+  elif [ "${_spp_tues:-0}" -gt 0 ] || [ "$(systemctl show -P Result "$_spp_unite.scope" 2>/dev/null)" = oom-kill ]; then
     echo "OVER ITS MEMORY CEILING: $1 killed at the $ADMIT_CEILING_MB MB the door gave it (code $CODE_PLAFOND)."; _spp_code=$CODE_PLAFOND
   fi
   # 🛑 `|| true`: after a SUCCESS the scope can already be gone, and reset-failed of an absent unit returns 1: a `set -e`

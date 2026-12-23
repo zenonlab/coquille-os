@@ -417,7 +417,7 @@ export component Dashboard inherits Window {
                 width: Theme.dim-32;
                 height: Theme.dim-36;
                 font-size: Theme.size-text-display-small;
-                color: Theme.inactive;
+                color: Theme.gray;
                 text: "\u{F075A}";
             }
             if !root.a-music : Label {
@@ -707,7 +707,7 @@ export component Dashboard inherits Window {
                 text: @tr("End task…");
                 font-family: Theme.font-interface;
                 font-size: Theme.size-text-body;
-                color: root.a-chosen ? Theme.text : Theme.inactive;
+                color: root.a-chosen ? Theme.text : Theme.gray;
             }
             zt := TouchArea {
                 enabled: root.a-chosen;

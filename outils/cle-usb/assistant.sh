@@ -13,7 +13,7 @@ journal=/run/installation.log
 tab=$(printf '\t')
 # The desktop's colours on the bare console (Tokyo Night, same accent): console_codes(4), ESC ] P <index> <rrggbb>.
 if [ "$(tty)" = /dev/tty1 ]; then
-  for c in 01a1b26 1f7768e 29ece6a 3e0af68 47aa2f7 5bb9af7 67dcfff 7c0caf5 8565f89 9f7768e a9ece6a be0af68 c7aa2f7 dbb9af7 e7dcfff fc0caf5; do printf '\033]P%s' "$c"; done
+  for c in 01a1b26 1f7768e 29ece6a 3e0af68 47aa2f7 5bb9af7 67dcfff 7c0caf5 8878fb4 9f7768e a9ece6a be0af68 c7aa2f7 dbb9af7 e7dcfff fc0caf5; do printf '\033]P%s' "$c"; done
   # A font with accents, twice as large on a big screen (a 4K laptop shows 480 columns of unreadable text otherwise).
   if [ "$(stty size | cut -d' ' -f2)" -gt 200 ]; then setfont -d eurlatgr; else setfont eurlatgr; fi 2>/dev/null
 fi

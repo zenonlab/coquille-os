@@ -27,8 +27,8 @@
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --accent-color: #007197;
-    --accent-bg-color: #007197;
+    --accent-color: #006385;
+    --accent-bg-color: #006385;
     --accent-fg-color: #d0d5e3;
     --window-bg-color: #e1e2e7;
     --window-fg-color: #343b58;

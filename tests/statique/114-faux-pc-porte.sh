@@ -8,7 +8,7 @@
 #  3. installer-trouver.sh runs installer.sh ONLY under sous_plafond_porte (systemd scope MemoryMax = ADMIT_CEILING_MB
 #     inside WSL, where Windows' job never reaches; no ceiling = refused).
 # couvre: outils/installer-linux.ps1 outils/essai-faux-pc.ps1 outils/installer-trouver.sh coquille/outils/lieux.sh
-# sabotage: the scope not named to the door, the refusal removed, the door launched without --beside, the door asked before rendre-cache.sh, installer.sh started outside the ceiling, the ceiling cleanup without || true (live), a kill at the ceiling read from systemd's Result alone (live)
+# sabotage: the scope not named to the door, the refusal removed, the door launched without --beside, the door asked before rendre-cache.sh, installer.sh started outside the ceiling, the ceiling cleanup without || true (live), a kill at the ceiling read from systemd's Result alone (live), a starved build never stopped, a busy or idle one stopped (live), a starved build said stopped but left running (live), the install watched
 . "$(dirname "$0")/commun.sh"
 juge() {
   i=$(awk '/File Backed Virtual/ && /ADMIT_CEILING_MB/ && /Refus/ && !/^[[:space:]]*#/' "$1/outils/installer-linux.ps1")
@@ -57,6 +57,24 @@ if grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ] && [ "$(id -u)"
   [ "$(ecrit "$racine/coquille/outils/lieux.sh")" = 30 ] && ok "sous_plafond_porte says the RAM disk its job wrote (played live)" || ko "RAM disk written by a job unsaid: « $(ecrit "$racine/coquille/outils/lieux.sh") » MB for 30"
   sed 's/\[ "\${_spp_tues:-0}" -gt 0 \] || //' "$racine/coquille/outils/lieux.sh" > "$t/lieux-sab.sh"
   [ "$(tue "$t/lieux-sab.sh")" = "0 7" ] && ok "live kill guard seen red on systemd's Result alone" || ko "live kill guard BLIND (or sabotage not applied)"
+fi
+# 7. A build STARVED under its ceiling (23/12/2026: 4 minutes, no message) ends as one killed there. The judge on that day's
+#    own figures, then the whole path LIVE: cat reads a file bigger than its ceiling, a stand-in judge calls it starved.
+jugement() { sh -c '. "$1"; for x in "11000000 257 297028" "60000000 30 40000" "100000 30 0" "2900000 30 3001" "3000000 30 3001" "0 30 3000"; do etouffe $x && printf 1 || printf 0; done' _ "$1" 2>/dev/null; }
+[ "$(jugement "$racine/coquille/outils/lieux.sh")" = 100100 ] && ok "starved = almost no CPU AND stopped at the ceiling (23/12's figures; busy, idle and both limits)" || ko "starved build judged wrong: $(jugement "$racine/coquille/outils/lieux.sh")"
+sed 's/ && \[ "\$3" -gt \$((\$2 \* 100)) \]; }/; }/' "$racine/coquille/outils/lieux.sh" > "$t/lieux-sab.sh"
+[ "$(jugement "$t/lieux-sab.sh")" != 100100 ] && ok "starved judge seen red without the ceiling's count" || ko "starved judge BLIND (or sabotage not applied)"
+surveilles=$(cd "$racine" && grep -l '^PLAFOND_SURVEILLE=1' coquille/outils/*.sh outils/*.sh | tr '\n' ' ')
+[ "$surveilles" = "coquille/outils/compiler.sh coquille/outils/paquet.sh " ] && ok "only builds are watched for starvation, never the install" || ko "watched for starvation: « $surveilles », only the two builds may be (a stopped install = a half installed PC)"
+if grep -qi microsoft /proc/version 2>/dev/null && [ "$(id -u)" = 0 ] && [ -d /run/systemd/system ]; then
+  # etouffee <lieux.sh> <judge>: the exit code, « S » when it was said, « L » when the job lived on; then a plain failure's code.
+  etouffee() { sh -c '. "$1"; eval "etouffe() { $2; }"; ADMIT_CEILING_MB=64 PLAFOND_SURVEILLE=1 PLAFOND_PAS_S=1 PLAFOND_TOURS=1
+    s=$(sous_plafond_porte sh -c "timeout 2 tail -f /dev/null; echo LIVED; exit 5"); a=$?; case $s in *STARVED*) a="$a S" ;; esac; case $s in *LIVED*) a="$a L" ;; esac
+    sous_plafond_porte sh -c "exit 7"; echo "$a $?"' _ "$1" "$2" 2>/dev/null; }
+  l="$racine/coquille/outils/lieux.sh"; e=$(etouffee "$l" true); [ "$e" = "12 S 7" ] && ok "a starved build is stopped, said, and answers the ceiling's code (played live)" || ko "a starved build is not stopped as one: « $e »"
+  e=$(etouffee "$l" false); [ "$e" = "5 L 7" ] && ok "a build that is not starved is left alone (played live)" || ko "a healthy build is touched: « $e »"
+  sed '/for _sp_p in /d' "$l" > "$t/lieux-sab.sh"
+  e=$(etouffee "$t/lieux-sab.sh" true); [ "$e" = "12 S L 7" ] && ok "live starvation guard seen red on a job said stopped but left running" || ko "live starvation guard BLIND (or sabotage not applied): « $e »"
 fi
 rm -rf "$t"
 exit $rouge
