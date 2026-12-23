@@ -22,6 +22,7 @@
 # guard 176: a line without a key, or a key whose line is gone, is RED). A new line ⇒ its row AND its verdict below.
 # ligne: flaky-routes | FLAKY ROUTES FIRST
 # ligne: replication | REPLICATION RE-PROVEN
+# ligne: nekora-on-os | NEKORA BUILT AND STARTED
 # ligne: replay-round | REPLAY ROUND
 # ligne: full-suite | Full suite green
 # ligne: os-gaps | OS gaps decided
@@ -274,6 +275,7 @@ case $bl in
 esac
 ligne replication UNKNOWN "a Claude Code session inside the bench VM has no launcher yet"
 for k in os-gaps; do ligne "$k" "$(case $full in "green $arbre"*) echo GREEN ;; *) echo UNKNOWN ;; esac)" "judged by the full suite on this tree (routes + preuves.txt), never waited for"; done
+ligne nekora-on-os UNKNOWN "no route builds and starts Nekora in the VM yet"
 for k in arch-on-e os-modifies-itself desktop-memory; do echo "LINE $k: SKIPPED real PC" >> "$verdicts"; done
 g=$(grep -c ': GREEN ' "$verdicts"); rr=$(grep -c ': RED ' "$verdicts"); u=$(grep -c ': UNKNOWN ' "$verdicts"); sk=$(grep -c ': SKIPPED ' "$verdicts")
 echo "LINES: $g green, $rr red, $u unknown, $sk skipped"

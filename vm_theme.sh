@@ -174,9 +174,15 @@ if systemctl is-enabled -q systemd-time-wait-sync.service 2>/dev/null; then
 fi
 # 🛑 VM ONLY: GRUB's menu waited 1 s at each cold start for a key nobody presses (23/12/2026; the runner's own disk,
 # outils/image-banc.sh, already starts at once). Real machine: never touched here, its menu holds the snapshots.
-if grep -q '^GRUB_TIMEOUT=[1-9]' /etc/default/grub 2>/dev/null; then
-  echo arch | sudo -S sh -c "sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /etc/default/grub && grub-mkconfig -o /boot/grub/grub.cfg" >/dev/null 2>&1 \
-    || { echo "ROUGE: GRUB's menu still waits in the VM (slow start)"; exit 1; }
+# 🛑 VM ONLY: GRUB no longer loads the processor's microcode (17 MB of the 52 it read through the BIOS at each cold start):
+# a virtual processor takes none, the host's own is already applied. `none` = a file that does not exist. The real OS
+# keeps its microcode (paquets.txt, guard 150). Guard 127.
+_g="GRUB_EARLY_INITRD_LINUX_STOCK='none'"
+if [ -f /etc/default/grub ] && { grep -q '^GRUB_TIMEOUT=[1-9]' /etc/default/grub || ! grep -qxF "$_g" /etc/default/grub; }; then
+  printf '%s\n' "$_g" > /tmp/grub-banc
+  echo arch | sudo -S sh -c "sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/; /^GRUB_EARLY_INITRD_LINUX_STOCK=/d' /etc/default/grub && cat /tmp/grub-banc >> /etc/default/grub && grub-mkconfig -o /boot/grub/grub.cfg" >/dev/null 2>&1 \
+    || { echo "ROUGE: GRUB still waits or loads the microcode in the VM (slow start)"; exit 1; }
+  rm -f /tmp/grub-banc
 fi
 # 🛑 VM ONLY: the bench VM carries the REPLICATED AI environment (proof of 01/12, outils/repliquer.sh). At each boot
 # it started a real Claude Code session (foot + node + its hooks) and mcp-switchboard, DURING the bench's placements
@@ -209,6 +215,28 @@ if [ "$(cat /etc/systemd/system/vm-pret.service 2>/dev/null)" != "$_u" ]; then
   echo arch | sudo -S sh -c 'install -m 644 /tmp/vm-pret.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable vm-pret.service' >/dev/null 2>&1 \
     || { echo "ROUGE: vm-pret.service not enabled in the VM (startup by blind SSH tries)"; exit 1; }
   rm -f /tmp/vm-pret.service
+fi
+# 🛑 VM ONLY: a PC of the hardware matrix STARTS with the bench program (23/12/2026: sent and the shell restarted after the
+# start cost 2.7 to 6 s per profile, and its 198 MB were counted as the desktop's memory). vm_demarrer.sh gives the
+# folder (VM_PROGRAMME, 9p tag « programme »); this unit mounts it over /usr/bin/coquille before the login screen,
+# read on demand, never copied. No such folder (every other start) = nothing done. Guard 153.
+_u=$(printf '%s\n' '[Unit]' 'Description=Bench program given by the host, before the session (bench)' 'After=local-fs.target' \
+  'Before=greetd.service getty@tty1.service systemd-user-sessions.service' '[Service]' 'Type=oneshot' 'RemainAfterExit=yes' \
+  'ExecStart=/usr/local/lib/banc-vm/programme-donne' '[Install]' 'WantedBy=multi-user.target')
+_p=$(cat <<'FIN'
+#!/bin/sh
+modprobe -q 9pnet_virtio
+grep -qa programme /sys/bus/virtio/drivers/9pnet_virtio/*/mount_tag 2>/dev/null || exit 0
+mkdir -p /run/coquille-dev
+mount -t 9p -o trans=virtio,version=9p2000.L,ro,cache=loose,msize=1048576 programme /run/coquille-dev
+mount --bind /run/coquille-dev/coquille /usr/bin/coquille
+FIN
+)
+if [ "$(cat /etc/systemd/system/banc-programme.service 2>/dev/null)" != "$_u" ] || [ "$(cat /usr/local/lib/banc-vm/programme-donne 2>/dev/null)" != "$_p" ]; then
+  printf '%s\n' "$_u" > /tmp/banc-programme.service; printf '%s\n' "$_p" > /tmp/programme-donne
+  echo arch | sudo -S sh -c 'install -Dm 755 /tmp/programme-donne /usr/local/lib/banc-vm/programme-donne && install -m 644 /tmp/banc-programme.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable banc-programme.service' >/dev/null 2>&1 \
+    || { echo "ROUGE: banc-programme.service not enabled in the VM (a profile would start on the package)"; exit 1; }
+  rm -f /tmp/banc-programme.service /tmp/programme-donne
 fi
 # 🛑 VM ONLY: the VM is ready as soon as it has its IPv4 address (23/12/2026: 1.0 to 1.6 s of each cold boot, a hardware
 # profile 1.1 s over its budget, waited for the kernel to check that no other machine holds eth0's IPv6 address, on

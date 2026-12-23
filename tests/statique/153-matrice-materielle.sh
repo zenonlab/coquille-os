@@ -13,10 +13,10 @@
 # - a PC size (memory, processors) written in a profile and never given to QEMU, a guest counted at the memory door for
 #   less than it may touch, or a user's gesture (`@x`) whose red, or a program ended for lack of memory, is not the
 #   profile's red (23/12/2026: every profile had 2 GB and 4 processors, no other size was ever tried).
-# couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh
-# sabotage: PC size ignored ; guest under-counted ; gesture red ignored ; host peak ignored ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
+# couvre: tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh vm_theme.sh
+# sabotage: program sent after the start ; program dropped under a running PC ; another program believed ; folder not given to QEMU ; mounted after the login screen ; PC size ignored ; guest under-counted ; gesture red ignored ; host peak ignored ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
-km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$0")
+km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$racine/vm_theme.sh" "$0")
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
 forme() {   # forme <profils.txt>: faulty lines
   grep -vE '^[[:space:]]*(#|$)' "$1" | awk -F'|' 'NF != 8 || $1 == "" || $5 == "" || ($7 $8) !~ /^[0-9]*$/ || ($7 == "") != ($8 == "") { print "line « " $0 " »" }
@@ -183,6 +183,35 @@ fige() { grep -q '^[^#]*vm_instantane.sh" cloner 9' "$1" && grep -q 'scp -F "\$c
 [ -z "$(fige "$racine/tests/banc/assay/profil.sh")" ] && ok "a frozen bench VM gives its program through a throwaway copy" || ko "$(fige "$racine/tests/banc/assay/profil.sh")"
 grep -v 'vm_instantane.sh" cloner 9' "$racine/tests/banc/assay/profil.sh" > "$d/sab4.sh"
 [ -n "$(fige "$d/sab4.sh")" ] && ok "seen red: frozen bench VM read as running" || ko "guard BLIND: frozen bench VM read as running"
+# The PC STARTS with the bench program (23/12/2026: 2.7 to 6 s per profile to send it and restart the shell). profil.sh's
+# own lines PLAYED, from the start to « placed », on stand-ins: « <given at the start> <sent after> <still there while the
+# PC runs> <dropped at its stop> » when the PC runs the program given, then when it runs another one.
+donne() {   # donne <profil.sh>
+  rm -rf "$d/n"; mkdir -p "$d/n/garde"; echo 'ls "$VM_PROGRAMME/coquille" >/dev/null 2>&1 && echo given >> "$(dirname "$0")/dit"' > "$d/n/vm_demarrer.sh"
+  echo 'case $1 in *findmnt*) echo "$PC" ;; esac' > "$d/n/vm_ssh.sh"; echo 'echo sent >> "$(dirname "$0")/dit"' > "$d/n/vm_coquille.sh"; : > "$d/n/vm_arreter.sh"
+  { echo "r=$d/n; n=x; reprise=; PROGRAMME_GARDE=$d/n/garde; pose=$d/n/garde/coquille; part() { :; }"
+    sed -n '/^servi=; fin() /p; /^servi=1; /,/^part placed$/p' "$1" | sed "s|/dev/shm/banc-profil |$d/n/pris |"
+    echo '[ -e "$pose" ] && echo kept >> "$r/dit"; fin; [ -e "$pose" ] || echo dropped >> "$r/dit"'; } > "$d/n/joue.sh"
+  for _pc in same other; do
+    : > "$d/n/dit"; mkdir -p "$d/n/garde"; echo x > "$d/n/garde/coquille"
+    if [ $_pc = same ]; then _pc="9p $(stat -c '%s %Y' "$d/n/garde/coquille")"; else _pc="btrfs 12 34"; fi
+    PC=$_pc sh "$d/n/joue.sh" >/dev/null 2>&1; tr '\n' ' ' < "$d/n/dit"; printf /
+  done; }
+juste='given kept dropped /given sent kept dropped /'
+v=$(donne "$racine/tests/banc/assay/profil.sh")
+[ "$v" = "$juste" ] && ok "a profile PC starts with the bench program, sent after only when it runs another" || ko "program given: « $v », expected « $juste »"
+sab_donne() { sed "$2" "$racine/tests/banc/assay/profil.sh" > "$d/sab.sh"; [ "$(donne "$d/sab.sh")" != "$juste" ] && ok "seen red: $1" || ko "guard BLIND: $1"; }
+sab_donne "program sent after the start" 's/^servi=1; .*/servi=1/'
+sab_donne "program dropped under a running PC" 's|^part placed$|rm -rf "$PROGRAMME_GARDE"\n&|'
+sab_donne "another program believed" 's/ || \[ "$vu" != "9p .*; then$/; then/'
+tag() {   # tag <vm_demarrer.sh> <vm_theme.sh>: the folder reaches QEMU, and its tag is mounted before the login screen
+  appelle "$1" 'VM_PROGRAMME:[+]-virtfs local,path=[$]VM_PROGRAMME,mount_tag=programme,.*readonly=on' || echo "folder not given to QEMU"
+  appelle "$2" 'mount -t 9p .*ro,.* programme /run/coquille-dev' && appelle "$2" 'systemctl enable banc-programme[.]service' || echo "folder not mounted by the VM"
+  appelle "$2" "'Before=greetd[.]service " || echo "mounted after the login screen"; }
+v=$(tag "$racine/vm_demarrer.sh" "$racine/vm_theme.sh"); [ -z "$v" ] && ok "the folder given is mounted before the login screen" || ko "program given: $(echo "$v" | tr '\n' ';')"
+grep -v 'mount_tag=programme' "$racine/vm_demarrer.sh" > "$d/sab.sh"; sed "s/'Before=greetd.service /'Before=/" "$racine/vm_theme.sh" > "$d/sab2.sh"
+[ -n "$(tag "$d/sab.sh" "$racine/vm_theme.sh")" ] && ok "seen red: folder not given to QEMU" || ko "guard BLIND: folder not given to QEMU"
+[ -n "$(tag "$racine/vm_demarrer.sh" "$d/sab2.sh")" ] && ok "seen red: mounted after the login screen" || ko "guard BLIND: mounted after the login screen"
 # The step ends in its limit (120 s) and always stops its VM: boot bounded, trap on the signals assay sends.
 borne() { grep -q '^VM_PROFIL=\$n timeout [0-9][0-9]* sh "\$r/vm_demarrer.sh"' "$1" || echo "profile boot unbounded"
   grep -q "^trap 'fin; exit 1' HUP INT TERM\$" "$1" || echo "no stop when the step is cut"

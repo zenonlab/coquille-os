@@ -19,6 +19,7 @@ juge() {
   # 23/12/2026: nothing a -snapshot boot waits for and nobody needs (address check of a private network, library cache).
   grep -v '^[[:space:]]*#' "$2" | grep -q 'install .*/etc/sysctl[.]d/90-banc-vm[.]conf' && grep -q "accept_dad = 0' >" "$2" || { echo "vm_theme.sh no longer skips the IPv6 address check: 1 s more at each boot"; return; }
   grep -v '^[[:space:]]*#' "$2" | awk '/pacman .*-S / { p = NR } /systemd-update-done/ { u = NR } END { exit !(p && u > p) }' || { echo "vm_theme.sh does not mark the update done after its last package: library cache rebuilt at every profile boot"; return; }
+  grep -v '^[[:space:]]*#' "$2" | grep -q "^_g=.GRUB_EARLY_INITRD_LINUX_STOCK='none'" || { echo "vm_theme.sh lets GRUB load the microcode: 17 MB more read at each boot"; return; }
   # The read of the FIFO comes BEFORE the first SSH try.
   awk '/read -r -t [0-9]+ _l <&3/ && !s { r = NR } /until sh "\$d\/vm_ssh.sh"/ && !s { s = NR } END { exit !(r && s && r < s) }' "$1" \
     || echo "vm_demarrer.sh tries SSH before reading the VM's ready line"
@@ -38,5 +39,7 @@ grep -v 'accept_dad = 0. >' "$racine/vm_theme.sh" > "$d/f"; grep -v '/systemd-up
 s4=$(juge "$racine/vm_demarrer.sh" "$d/f"); s5=$(juge "$racine/vm_demarrer.sh" "$d/g")
 has "$s4" 'IPv6 address check' && has "$s5" 'mark the update done' && ok "VM ready guard seen red on a boot that waits for nothing (address check, library cache)" \
   || ko "VM ready guard BLIND (address check: ${s4:-green}; library cache: ${s5:-green})"
+grep -v '^_g=.GRUB_EARLY' "$racine/vm_theme.sh" > "$d/h"
+has "$(juge "$racine/vm_demarrer.sh" "$d/h")" 'load the microcode' && ok "VM ready guard seen red on the microcode loaded" || ko "VM ready guard BLIND to the microcode loaded"
 rm -rf "$d"
 exit $rouge

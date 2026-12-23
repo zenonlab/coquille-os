@@ -73,6 +73,8 @@ if ! { [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }; then
   # Garde : tests/statique/26-file-banc.sh.
   # VM_PARTAGE=<folder> (replication proof, goal of 01/12 step 6): this folder is seen by the VM READ-ONLY
   # (9p tag « windows »), like the real Arch sees the Windows partition. Missing = bench start unchanged.
+  # VM_PROGRAMME=<folder> (profil.sh, 23/12/2026): the bench program, seen READ-ONLY too (9p tag « programme ») and mounted
+  # by the VM's banc-programme.service (vm_theme.sh) BEFORE its session: the PC starts with it, like a user's.
   # HARDWARE PROFILE (matrix, 14/12/2026, doc coquille-matrice-materielle.md): VM_PROFIL=<name> of tests/vm/profils.txt
   # replaces the screens, adds a network option and extra devices for ONE boot of the SAME disk, on a -snapshot (nothing
   # written back: the bench VM is untouched). Started only by tests/banc/assay/profil.sh, which stopped the bench VM
@@ -88,6 +90,7 @@ if ! { [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }; then
   # shellcheck disable=SC2086 # $extra is a QEMU word list on purpose
   vm_qemu arch-apercu "$VM_SSH_SOCKET" "$VM_MONITEUR" "$VM_PRET" "file=$disque,if=virtio,cache=none,discard=unmap" $extra \
     ${VM_PARTAGE:+-virtfs local,path=$VM_PARTAGE,mount_tag=windows,security_model=none,readonly=on} \
+    ${VM_PROGRAMME:+-virtfs local,path=$VM_PROGRAMME,mount_tag=programme,security_model=none,readonly=on} \
     -pidfile $pid || { echo "ROUGE: QEMU did not start the preview VM (unit arch-apercu refused)"; exit 1; }
   # 🛑 Sentence read by assay's demarrer step (tests/banc/assay/demarrer.sh): a FRESH VM lost its placements (/tmp,
   # /run), the bench MUST redo them in the same pass (05/12: a whole bench INCONNU). Guard 101. Do not reword it.

@@ -53,7 +53,8 @@ p=$(cat "$VM_PID" 2>/dev/null)
 if [ -s "$etat/assay/queued" ] && [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then
   f=$(sh "$r/vm_instantane.sh" figer 2>&1) || { echo "profile $n UNKNOWN: the bench VM could not be frozen for the queued routes: $f"; exit 3; }
 fi
-fin() { sh "$r/vm_arreter.sh" >/dev/null 2>&1; }
+# `servi` = the profile PC may be reading the program from this host: dropped only once that PC is stopped.
+servi=; fin() { sh "$r/vm_arreter.sh" >/dev/null 2>&1; [ -z "$servi" ] || rm -rf /dev/shm/banc-profil "$PROGRAMME_GARDE"; }
 # 🛑 The profile VM is STOPPED whatever ends this step: assay cutting it at its `limit` left a profile VM spinning in
 #    its boot loader at 100 % of a core (15/12/2026, sans-pilote: 4 min after the bench, SSH « banner exchange »).
 trap 'fin; exit 1' HUP INT TERM
@@ -63,7 +64,7 @@ trap 'fin; exit 1' HUP INT TERM
 #    program the bench placed after judging it fresh. Otherwise the zone's, judged fresh by vm_coquille.sh. Guard 153.
 # 🛑 Each refusal of the take-back is NAMED in `reprise` and printed with a red (16/12, pass 1797379245: taken back
 #    nothing, three silent conditions, cause unmeasurable once the VM stopped).
-prog=/dev/shm/banc-profil-coquille; rm -f "$prog" "$prog.d"
+prog=/dev/shm/banc-profil/coquille; rm -rf /dev/shm/banc-profil; mkdir -p /dev/shm/banc-profil
 # Each PART timed (16/12/2026, pass 1797387083: 23,410 ms for 20,000, no part named): `part <name>` adds the time since
 # the previous mark to the line `profile <n> parts:` printed with the verdict, so the costliest part is read, never guessed.
 t_part=$(date +%s%N); parts=
@@ -92,7 +93,7 @@ else reprise=taken; echo "$prog:" > "$prog.d"; fi   # no input to compare: its f
 if [ -n "$copie" ]; then sh "$r/vm_instantane.sh" jeter "$copie"; fi
 [ "$reprise" = taken ] || { rm -f "$prog"; prog=; }
 # 🛑 The program set aside is HANDED as COQUILLE_PROGRAMME, never placed by an empty one: an empty one is the bench VM's
-#    placement (fingerprint rewritten, frozen state forgotten) done in a -snapshot PC. Removed once placed, with the taken back one.
+#    placement (fingerprint rewritten, frozen state forgotten) done in a -snapshot PC. Removed once the PC is stopped.
 pose=$prog; [ -z "$frais" ] || pose=$PROGRAMME_GARDE/coquille
 part take-back
 fin
@@ -100,6 +101,9 @@ part stop
 # 🛑 A PC that does not boot is RED within the step's limit (120 s): boot bounded to 60 s (a profile boots in ~10 s),
 #    stop ≤ 35 s (vm_arreter.sh cuts a silent VM after 30 s). Unbounded, vm_demarrer.sh tried SSH for 90 s and assay
 #    killed the step first: no verdict, no stop (15/12). Guard 153.
+# 🛑 GIVEN BEFORE THE START (23/12/2026, smallest PC 31,452 ms for 20,000): the PC mounts this folder over its own program
+#    before the login screen (vm_theme.sh, banc-programme.service), so it starts once, on the program judged, like a user's.
+servi=1; if [ -n "$pose" ]; then VM_PROGRAMME=$(dirname "$pose"); export VM_PROGRAMME; fi
 VM_PROFIL=$n timeout 60 sh "$r/vm_demarrer.sh" || { echo "ROUGE: profile $n: the VM did not start as that PC within 60 s"; fin; exit 1; }
 part start
 # 🛑 The BENCH program, never the package on the disk (15/12/2026, measured in the carte-son PC: the package of
@@ -107,12 +111,17 @@ part start
 #    no report, profile red « sante-rapport: No such file »). The bench program lives in a tmpfs over
 #    /usr/bin/coquille (vm_coquille.sh), gone at every boot: placed again here under the lock held above (handed
 #    down on fd 9), then the session health run again by the program judged. Guard 153.
-COQUILLE_PROGRAMME=$pose sh "$r/vm_coquille.sh" > /tmp/banc-profil-pose.txt 2>&1 || { rm -rf "$prog" "$prog.d" "$PROGRAMME_GARDE"; tail -3 /tmp/banc-profil-pose.txt; echo "ROUGE: profile $n: the bench program was not placed (take-back: $reprise) (vm_coquille.sh)"; fin; exit 1; }
-rm -rf "$prog" "$prog.d" "$PROGRAMME_GARDE"
+# Since 23/12 only when the PC does not run the program given to it at its start (a disk placed before that unit): READ in
+#    the PC (file system, size and date), and said, so a slow placement is explained.
+vu=$(sh "$r/vm_ssh.sh" 'echo "$(findmnt -rno FSTYPE /usr/bin/coquille) $(stat -c "%s %Y" /usr/bin/coquille)"' 2>&1 | tail -1)
+if [ -z "$pose" ] || [ "$vu" != "9p $(stat -c '%s %Y' "$pose")" ]; then
+  echo "profile $n: program placed after the start, the PC had « $vu »"
+  COQUILLE_PROGRAMME=$pose sh "$r/vm_coquille.sh" > /tmp/banc-profil-pose.txt 2>&1 || { tail -3 /tmp/banc-profil-pose.txt; echo "ROUGE: profile $n: the bench program was not placed (take-back: $reprise) (vm_coquille.sh)"; fin; exit 1; }
+  # A health run that fails says WHY (its own `sick: …` line), never systemctl's bare « control process exited » (18/12,
+  # pass 1797554758: unit failed, verdict healthy later, cause unread). Guard 153.
+  sh "$r/vm_ssh.sh" 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart coquille-sante.service 2>/dev/null || { echo "session health run again failed: $(XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -u coquille-sante.service -n 3 -o cat | tr "\n" " ")"; exit 1; }' || echo "profile $n: session health not run again (coquille-sante.service)"
+fi
 part placed
-# A health run that fails says WHY (its own `sick: …` line), never systemctl's bare « control process exited » (18/12,
-# pass 1797554758: unit failed, verdict healthy later, cause unread). Guard 153.
-sh "$r/vm_ssh.sh" 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart coquille-sante.service 2>/dev/null || { echo "session health run again failed: $(XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -u coquille-sante.service -n 3 -o cat | tr "\n" " ")"; exit 1; }' || echo "profile $n: session health not run again (coquille-sante.service)"
 # `@x`: a gesture of the user (tests/vm/profil-x.sh, commun.sh in front, like a route): its red is the profile's.
 fait=''; rate=''
 case $geste in
@@ -142,6 +151,7 @@ machine_profil "$mo" "$coeurs"; pic=$(pic_porte arch-apercu 2>/dev/null)
 echo "profile $n: took ${pic:-unknown} MB of the host, $VM_PLACE_MB counted at the memory door"
 [ "${pic:-0}" -le "$VM_PLACE_MB" ] || rate="${rate:+$rate, }the host gave $pic MB for $VM_PLACE_MB counted at the memory door"
 sh "$r/vm_arreter.sh" --jetable >/dev/null 2>&1   # the profile VM: -snapshot, nothing to save
+rm -rf /dev/shm/banc-profil "$PROGRAMME_GARDE"
 part stop-again
 mkdir -p "$marques"
 echo "profile $n parts (ms):$parts"

@@ -42,7 +42,7 @@ fautes "$t/s4" | grep -q '^first install.*left on' && fautes "$t/s5" | grep -q '
 fautes "$t/s1" | grep -q '^first install' && fautes "$t/s2" | grep -q 'turned back on' && fautes "$t/s3" | grep -q 'started on the host' \
   && ok "delivered services guard seen red on its 3 sabotages" || ko "guard 197 BLIND (install, update or chroot)"
 # A system service enabled by the VM's script alone = green in the VM, missing on the real system. VM-only units: named here.
-vm_seule() { grep -v '^[[:space:]]*#' "$1" | grep -oE 'systemctl enable( --now)? [a-z.-]+' | awk '{ print $NF }' | grep -vxE 'vm-pret\.service|var-log-journal\.mount'; }
+vm_seule() { grep -v '^[[:space:]]*#' "$1" | grep -oE 'systemctl enable( --now)? [a-z.-]+' | awk '{ print $NF }' | grep -vxE 'banc-programme\.service|vm-pret\.service|var-log-journal\.mount'; }
 v=$(vm_seule "$racine/vm_theme.sh")
 [ -z "$v" ] && ok "no service enabled in the VM alone" || ko "enabled by vm_theme.sh alone, missing on a real installation: $v (list: services_systeme)"
 echo 'echo arch | sudo -S systemctl enable --now bluetooth >/dev/null' > "$t/v"; [ -n "$(vm_seule "$t/v")" ] || ko "guard 197 BLIND: a service enabled by the VM alone"
