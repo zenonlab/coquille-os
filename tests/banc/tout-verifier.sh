@@ -86,18 +86,12 @@ echo "bench pass: exit $code_banc in $tour s"
 # --- 2. The full suite is NOT waited for (operator 20/12/2026): assay plays it alone in its background queue (C12);
 # its answer is `assay proven`, asked by publier.sh before `main` moves.
 
-# --- 3. One sabotage per route 42 to 54: RED expected (the route sees its defect), code put back by the bench.
-# A route already seen red is never sabotaged again (sabotage:<route> in lignes-prouvees).
-touch "$out/sabotages" "$out/profils"
-if a_jouer sabotages-42-54; then
-  section "sabotages 42 to 54"
-  for f in tests/vm/4[2-9]-*.sh tests/vm/5[0-4]-*.sh; do
-    n=$(basename "$f" .sh)
-    if d=$(deja "sabotage:$n"); then echo "sabotage $n: seen red on $d, not replayed"; echo "$n 1" >> "$out/sabotages"; continue; fi
-    sh "$r/tests/banc.sh" --sabotage "$n" > "$out/sabotage-$n.log" 2>&1; c=$?
-    echo "sabotage $n: exit $c"; echo "$n $c" >> "$out/sabotages"; [ "$c" -eq 1 ] && prouver "sabotage:$n"
-  done
-fi
+# --- 3. Every route of sabotages.txt seen RED on its real defect (24/12/2026: thirteen blind answers were written as
+# proven here, no defect placed). A route already seen red is never played again: sabotages.sh reads lignes-prouvees.
+touch "$out/profils"
+section "one real defect per route"
+sh "$r/tests/banc/sabotages.sh" > "$out/sabotages" 2>&1; code_sabotages=$?
+grep -E '^(MUTATION|ROUGE)' "$out/sabotages"
 
 # --- 4. Every hardware profile once; a profile already green is never replayed (profil:<name>).
 if a_jouer hardware-matrix; then
@@ -195,9 +189,8 @@ if [ "$code_banc" -ne 0 ]; then ligne replay-round UNKNOWN "bench pass not green
 elif [ "$tour" -le "$EXIGE_TOUR_S" ]; then ligne replay-round GREEN "bench pass $tour s, $froide"
 elif grep -q '^== demarrer' "$out/banc.log"; then ligne replay-round UNKNOWN "bench pass $tour s, $froide: judged on a warm VM only"
 else ligne replay-round RED "bench pass $tour s on a warm VM ($EXIGE_TOUR_S max)"; fi
-ok=$(awk '$2 == 1' "$out/sabotages" | wc -l); tous=$(wc -l < "$out/sabotages")
-aveugles=$(awk '$2 != 1 { printf "%s(%s) ", $1, $2 }' "$out/sabotages")
-[ "$ok" -eq "$tous" ] && ligne sabotages-42-54 GREEN "$ok of $tous seen red" || ligne sabotages-42-54 RED "$ok of $tous red; not red: $aveugles"
+if [ "$code_sabotages" -eq 0 ]; then ligne routes-seen-red GREEN "every route of sabotages.txt seen red on its defect"
+else ligne routes-seen-red RED "$(tail -n 1 "$out/sabotages")"; fi
 pv=$(awk '$2 == 0' "$out/profils" | wc -l); pt=$(wc -l < "$out/profils")
 pr=$(awk '$2 != 0 { printf "%s(%s) ", $1, $2 }' "$out/profils")
 [ "$pv" -eq "$pt" ] && ligne hardware-matrix GREEN "$pv of $pt profiles green" || ligne hardware-matrix RED "$pv of $pt green; others: $pr"

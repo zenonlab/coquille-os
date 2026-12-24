@@ -61,8 +61,12 @@ sudo -n faillock --user "$(id -un)" --reset || ko "faillock: failed-password cou
 # 🛑 The successful command is NEVER replayed: its code IS the answer. Paid on 30/11: the old ending replayed the
 # command once more to return its code; on an ACTION (`coquille ordi activer`), each click went TWICE
 # 24 ms apart (« Compte suivant » ×2 = back to the same account, 51 red for 2 days). Guard 47-attendre.sh.
+# 🛑 The ceiling is a TIME, not only a number of tries: a slow command made the 50 tries of « 5 s » last 50 s, and 47 was
+# cut at its limit instead of naming its red (24/12/2026). No new try starts past twice the ceiling (plus 1 s): a slow
+# machine keeps its margin. Guard 47-attendre.sh.
 attendre() { _a_n=0; _a_m=${2:-50}; [ "$rouge" -ne 0 ] && [ "$_a_m" -gt 10 ] && _a_m=10
-  while :; do sh -c "$1" >/dev/null 2>&1 && return 0; [ $_a_n -ge "$_a_m" ] && return 1; sleep 0.1; _a_n=$((_a_n+1)); done; }
+  _a_fin=$((SECONDS + _a_m / 5 + 1))
+  while :; do sh -c "$1" >/dev/null 2>&1 && return 0; { [ $_a_n -ge "$_a_m" ] || [ "$SECONDS" -ge "$_a_fin" ]; } && return 1; sleep 0.1; _a_n=$((_a_n+1)); done; }
 ouvrir() { busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Ouvrir ss "$1" "$2" >/dev/null; }
 # One MCP session of `coquille ordi mcp`: initialize, then ONE tool call; prints the call's answer line (id 2).
 # mcp_un <tool> <arguments JSON> (routes 73, 85; guard 13: never redefined in a route).

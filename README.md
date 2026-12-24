@@ -22,8 +22,8 @@ the graphics card stays free for games and local AI.
 Used and tested in virtual machines at every change, on GitHub runners included. Not yet proven on a range of real
 machines: treat it as a preview, and back up your files before installing it anywhere.
 
-Known limits of the installation key: it needs free space on the disk (it neither shrinks Windows nor erases a disk), and
-Secure Boot has to be off while starting on it.
+The installation key starts with Secure Boot on or off. Known limit: it needs free space on the disk (it neither shrinks
+Windows nor erases a disk).
 
 ## Building
 

@@ -5,6 +5,7 @@
 #   sh tests/banc.sh                         static + Rust tests of the ONLY pieces touched since the last green
 #   sh tests/banc.sh --vm                    + VM preparation (what changed) + touched VM routes
 #   sh tests/banc.sh --sabotage <route>      plays THIS route on the sabotaged code: RED expected (nothing is marked)
+#   sh tests/banc.sh --sabotages             every route of tests/banc/sabotages.txt not yet seen red, on its real defect
 #   sh tests/banc.sh --sabotage auto         the bench ITSELF breaks a line of the retouch, plays the routes that
 #                                            go through it, requires a red, puts the code back
 #   sh tests/banc.sh --instable-corrige <route> "<cause>"   only way out of a FLAKY one: its cause written
@@ -25,6 +26,7 @@ while [ $# -gt 0 ]; do
     --sabotage) [ -n "${2:-}" ] || { echo "usage: sh tests/banc.sh --sabotage <route>|auto"; exit 2; }; mutation=$2; etapes=""; shift ;;
     --instable-corrige) [ -n "${2:-}" ] && [ "$(printf '%s' "${3:-}" | wc -w)" -ge 4 ] || { echo "usage: sh tests/banc.sh --instable-corrige <route> \"<cause found and fixed, 4 words or more>\""; exit 2; }
       exec assay flaky-fixed "$2" "$3" ;;
+    --sabotages) exec sh "$racine/tests/banc/sabotages.sh" ;;   # every route of sabotages.txt on its real defect (24/12/2026)
     --lignes) exec sh "$racine/tests/banc/tout-verifier.sh" ;;   # every line of a-faire.txt in ONE launch (18/12/2026)
     # --again <step>:<test>[,...]: replay on UNCHANGED code (assay C1, 19/12): a proof whose conditions changed.
     --again) [ -n "${2:-}" ] || { echo "usage: sh tests/banc.sh --again <step>:<test>[,...]"; exit 2; }; again=$2; shift ;;

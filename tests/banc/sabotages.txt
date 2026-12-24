@@ -1,0 +1,18 @@
+# ONE REAL DEFECT PER VM ROUTE, played by tests/banc/sabotages.sh (guard 176).
+#   <route> @@ <file> @@ <text found EXACTLY once in the file> @@ <text put in its place>
+# The defect must still COMPILE and change what the user gets, never only a message.
+42-applications @@ coquille/src/settings/software.rs @@ ["pkexec", "pacman", "-S", "--noconfirm", "--", name].iter() @@ ["pkexec", "pacman", "-Sp", "--noconfirm", "--", name].iter()
+43-stockage @@ coquille/src/settings/space.rs @@ ["rm", "-rf", "--", thumbnails] @@ ["rm", "-d", "--", thumbnails]
+44-sauvegarde @@ coquille/sauvegarde.sh @@ "$c" "$sv" "$m/sauvegardes/$c" @@ "$c" "$sv" "$m/sauvegardes"
+45-confidentialite @@ coquille/camera.sh @@ rm -f "$R" @@ rm -f "$R.gone"
+46-reseau-prive @@ coquille/parefeu.sh @@ priority filter; policy drop; @@ priority filter; policy accept;
+47-imprimantes @@ coquille/src/settings/printers.rs @@ ["lpadmin", "-x", name] @@ ["lpstat", "-p", name]
+48-comptes @@ coquille/comptes.sh @@ userdel -r "$l" @@ userdel "$l"
+49-accessibilite @@ coquille/src/settings/access.rs @@ ["gsettings", "set", schema, key, value] @@ ["gsettings", "get", schema, key, value]
+50-recherche-fichiers @@ coquille/src/launcher/search.rs @@ ["plocate", "-d", index, "-i", @@ ["plocate", "-c", "-d", index, "-i",
+51-connexion @@ coquille/src/home/greetd.rs @@ "success" => Ok(Reply::Success), @@ "success" => Ok(Reply::Question(Question::Info, String::new())),
+52-notifications-veilleuse @@ coquille/src/notifications/rules.rs @@ [self.allowed, self.banners, self.priority] @@ [self.allowed, self.priority, self.banners]
+53-ordi-mcp @@ coquille/src/computer_mcp.rs @@ Some("ordi_voir") => match @@ Some("ordi_voir_gone") => match
+# 54: never the `Replace` arm of polkit::registration. Since 02/12 the coquille restarts WITH its session (PartOf, guard 79):
+# its agent starts from nothing, the arm is out of this route (played blind on 24/12) and judged by its own Rust test.
+54-session-relancee @@ coquille/src/password/mod.rs @@ c.first().and_then(text).unwrap_or("") @@ c.last().and_then(text).unwrap_or("")

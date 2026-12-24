@@ -8,7 +8,7 @@
 # (4) no fixed idle timer stops the bench VM (assay.conf without `idle-seconds`): only the memory door does (operator
 #     18/12: « if there is memory it stays on; if there is none left, that is automatic »);
 # (5) detacher.sh etat relays the verdict lines (`LINE `, `LINES: `).
-# couvre: tests/banc/tout-verifier.sh tests/banc/a-faire.txt assay.conf tests/banc/detacher.sh tests/banc.sh tests/banc/charge-sonde.sh coquille/outils/lieux.sh tests/banc/faux-pc-porte.sh outils/essai-banc.sh outils/essai-faux-pc.ps1 outils/paquet-frais.sh tests/banc/assay/rust.sh
+# couvre: tests/banc/tout-verifier.sh tests/banc/a-faire.txt assay.conf tests/banc/detacher.sh tests/banc.sh tests/banc/charge-sonde.sh coquille/outils/lieux.sh tests/banc/faux-pc-porte.sh outils/essai-banc.sh outils/essai-faux-pc.ps1 outils/paquet-frais.sh tests/banc/assay/rust.sh tests/banc/sabotages.sh tests/banc/sabotages.txt coquille/src coquille/*.sh
 # sabotage: a row removed, a row for a line gone, idle-seconds put back, the frozen copy bypassed, --again dropped, the forced route removed, the probe at rank 0, --yields dropped, the chain not started, « not in this launch » back, the lease check dropped, the evict-idle pass dropped, the probe left alive by arreter, a door give-up turned RED, a stale package left unbuilt, the fresh package not asked before the fake PC, a pass that does not declare its VM, the fake PC disk left undeclared between the jobs, cold checks judged beside load, bureau judged beside load, the background queue waited for, a green proof replayed, a costly proof out of a_jouer
 . "$(dirname "$0")/commun.sh"
 tv=$racine/tests/banc/tout-verifier.sh; af=$racine/tests/banc/a-faire.txt
@@ -200,20 +200,60 @@ besoin() {
     !/^[[:space:]]*#/ && /^ligne\(\) \{/ { inl = 1 }
     inl && index($0, "deja \"$1\"") { reads = 1 }
     inl && /^\}/ { inl = 0 }
-    /^if a_jouer sabotages-42-54; then/ { s = 1 }
     /^if a_jouer hardware-matrix; then/ { h = 1 }
     /^if a_jouer memory-door-real-arch smart-memory-door; then/ { f = 1 }
     /^if a_jouer rebuild-speed; then/ { b = 1 }
     END {
       if (wait) print "the launch waits for the background queue (the full suite is the automatism of assay, never waited for)"
       if (!reads) print "a proof seen green is judged again (ligne() does not read lignes-prouvees)"
-      if (!(s && h && f && b)) print "a costly proof is replayed though proven (sabotages, profiles, fake PC or rebuild not behind a_jouer)"
+      if (!(h && f && b)) print "a costly proof is replayed though proven (profiles, fake PC or rebuild not behind a_jouer)"
     }' "$1"
 }
 d=$(besoin "$tv")
 [ -z "$d" ] && ok "only the needed proofs: no queue wait, a green proof never replayed" || ko "$(echo "$d" | tr '\n' ';')"
-sed 's/^touch "\$out\/sabotages" "\$out\/profils"$/while systemctl is-active --quiet banc-fond; do :; done; &/' "$tv" > "$t/w"; besoin "$t/w" | grep -q 'waits for the background queue' && ok "queue waited for again: seen red" || ko "guard BLIND to the queue drain put back"
+sed 's/^touch "\$out\/profils"$/while systemctl is-active --quiet banc-fond; do :; done; &/' "$tv" > "$t/w"; besoin "$t/w" | grep -q 'waits for the background queue' && ok "queue waited for again: seen red" || ko "guard BLIND to the queue drain put back"
 sed '/^ligne() {/,/^}/s/deja "\$1"/false/' "$tv" > "$t/x"; besoin "$t/x" | grep -q 'judged again' && ok "green proof replayed: seen red" || ko "guard BLIND to a green proof replayed"
 sed 's/^if a_jouer hardware-matrix; then/if true; then/' "$tv" > "$t/y"; besoin "$t/y" | grep -q 'replayed though proven' && ok "profiles replayed though proven: seen red" || ko "guard BLIND to a costly proof replayed"
+# (9) one REAL defect per route (24/12/2026: from 20/12 thirteen routes were written « seen red » on thirteen BLIND
+# answers, no defect placed and assay's exit 1 read as a red). Every row still has its place, and sabotages.sh is PLAYED on
+# a small repository with a bench that answers seen red, blind, or red for another reason: only the first is a proof.
+sab=$racine/tests/banc/sabotages.sh; table=$racine/tests/banc/sabotages.txt
+lignes_mortes() {   # lignes_mortes <table>: one line per row that proves nothing
+  grep -v '^#' "$1" | while IFS= read -r l; do
+    n=${l%% @@ *}; m=${l#* @@ }; f=${m%% @@ *}; m=${m#* @@ }
+    [ -f "$racine/tests/vm/$n.sh" ] || echo "$n: no such route"
+    [ "${m%% @@ *}" != "${m#* @@ }" ] || echo "$n: a defect that changes nothing"
+    [ -f "$racine/$f" ] && cp "$racine/$f" "$t/defaut" && sh "$sab" poser "$t/defaut" "${m%% @@ *}" "${m#* @@ }" || echo "$n: its text is not there exactly once in $f"
+  done
+}
+d=$(lignes_mortes "$table")
+[ -z "$d" ] && ok "every defect of sabotages.txt still has its place" || ko "$(echo "$d" | tr '\n' ';')"
+sed 's/ @@ userdel -r/ @@ userdel -z/' "$table" > "$t/table"
+has "$(lignes_mortes "$t/table")" '48-comptes' && ok "a dead defect: seen red" || ko "guard BLIND to a defect with no place left"
+essai_sabotages() {   # essai_sabotages <script> <sentence> <code>: what lignes-prouvees holds after one route
+  rm -rf "$t/depot" "$t/copie"; mkdir -p "$t/depot/tests/banc" "$t/depot/coquille/outils"
+  cp "$1" "$t/depot/tests/banc/sabotages.sh"; cp "$racine/tests/banc/miroir.sh" "$t/depot/tests/banc/"; cp "$racine/coquille/outils/lieux.sh" "$t/depot/coquille/outils/"
+  echo sain > "$t/depot/f"; echo 'essai @@ f @@ sain @@ casse' > "$t/depot/tests/banc/sabotages.txt"
+  # The fake bench reads what the compile door reads: a copy still marked as the commit's tree is compiled WITHOUT its defect.
+  printf 'if [ -f "%s/copie/.arbre-miroir" ]; then echo healthy; else cat "%s/copie/f"; fi > "%s/vu"; echo "%s"; exit %s\n' "$t" "$t" "$t" "$2" "$3" > "$t/faux-banc"
+  git -C "$t/depot" init -q; git -C "$t/depot" add -A; git -C "$t/depot" -c user.name=t -c user.email=t@t commit -qm t
+  SABOTAGES_COPIE=$t/copie SABOTAGES_BANC=$t/faux-banc sh "$t/depot/tests/banc/sabotages.sh" > "$t/sortie" 2>&1
+  echo "$? $(cat "$t/vu") $(cut -d' ' -f1 "$t/depot/.git/banc/lignes-prouvees")"
+}
+vu=$(essai_sabotages "$sab" 'MUTATION SEEN RED (essai): put the code back' 0)
+aveugle=$(essai_sabotages "$sab" 'MUTATION BLIND (essai, code 0): not seen' 1)
+autre=$(essai_sabotages "$sab" 'BENCH GREEN' 0)
+coupe=$(essai_sabotages "$sab" 'ROUGE  essai cut: no end after 75 s
+MUTATION SEEN RED (essai): put the code back' 0)
+[ "$coupe" = "1 casse " ] && ok "a route cut at its limit is no proof" || ko "sabotages.sh: a cut route written as seen red « $coupe »"
+[ "$vu" = "0 casse sabotage:essai" ] && [ "$aveugle" = "1 casse " ] && [ "$autre" = "1 casse " ] \
+  && ok "a route is proven only by its defect placed AND assay's own « seen red »" || ko "sabotages.sh: seen red « $vu », blind « $aveugle », no verdict « $autre » ($(tail -n 2 "$t/sortie" | tr '\n' ' '))"
+sed 's/if \[ "\$c" -eq 0 \] && grep .*; then$/if [ "$c" -eq 1 ]; then/' "$sab" > "$t/inverse"
+[ "$(essai_sabotages "$t/inverse" 'MUTATION BLIND (essai, code 0): not seen' 1)" != "1 casse " ] && ok "blind read as seen red (the 20/12 defect): seen red" || ko "guard BLIND to a blind answer written as a proof"
+sed 's/^  if grep -aq .* cut: .*; then$/  if false; then/' "$sab" > "$t/coupe"
+[ "$(essai_sabotages "$t/coupe" 'ROUGE  essai cut: no end after 75 s
+MUTATION SEEN RED (essai): put the code back' 0)" != "1 casse " ] && ok "a cut read as a proof: seen red" || ko "guard BLIND to a cut written as a proof"
+sed '/^  rm -f "\$copie\/[.]arbre-miroir"$/d' "$sab" > "$t/marque"
+[ "$(essai_sabotages "$t/marque" 'MUTATION SEEN RED (essai): put the code back' 0)" = "0 healthy sabotage:essai" ] && ok "defect placed in a copy still marked as the commit's tree: seen red" || ko "guard BLIND to a Rust defect that is never compiled"
 rm -rf "$t"
 exit $rouge
