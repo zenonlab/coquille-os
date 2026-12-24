@@ -11,7 +11,7 @@ pret() {
     && [ "$(systemctl --user is-active coquille.service)" = active ] \
     && busctl --user call fr.coquille.Coquille /fr/coquille/Coquille fr.coquille.Coquille Pieces >/dev/null 2>&1
 }
-attendre() { _a_n=0; until sh -c "$1" >/dev/null 2>&1 || [ $_a_n -ge "$2" ]; do sleep 0.1; _a_n=$((_a_n+1)); done; sh -c "$1" >/dev/null 2>&1; }
+attendre() { _e2_attendre "$@"; }   # tests/vm/ecran2.sh, sent in front of this text by lancer.sh
 # 🛑 BENCH SSH = session of class `background` (measured on 02/12, systemd 262): in class `user`, logind ELECTS the
 # SSH connection that plays the route as the user's « display » as soon as the graphical session closes
 # (`user_elect_display`, logind-user.c: `SESSION_CLASS_CAN_DISPLAY`), and the new tty1 session does not dethrone it

@@ -24,4 +24,7 @@ ecran2_rode() {
 }
 # A try is written ~94 times per second while it loops: half a second of journal says it.
 _e2_boucle() { _e2a=$(grep -c 'No renderer attached' "$_e2l"); sleep 0.5; [ "$(grep -c 'No renderer attached' "$_e2l")" -gt "$_e2a" ]; }   # DECLARED time: the measuring window of a rate, no event
-_e2_attendre() { _e2n=0; until sh -c "$1" >/dev/null 2>&1 || [ $_e2n -ge 50 ]; do sleep 0.1; _e2n=$((_e2n + 1)); done; }
+# _e2_attendre <command> [tries of 0.1 s, 50]: the ONE wait of the preparation (preparer.sh's `attendre` is this one). Like
+# commun.sh's: a success is never replayed, and the ceiling is a TIME (24/12/2026: a command of 1 s made « 5 s » last 56). Guard 47.
+_e2_attendre() { _e2n=0; _e2m=${2:-50}; _e2fin=$((SECONDS + _e2m / 5 + 1))
+  while :; do sh -c "$1" >/dev/null 2>&1 && return 0; { [ $_e2n -ge "$_e2m" ] || [ "$SECONDS" -ge "$_e2fin" ]; } && return 1; sleep 0.1; _e2n=$((_e2n + 1)); done; }
