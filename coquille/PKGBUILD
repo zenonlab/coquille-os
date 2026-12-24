@@ -11,7 +11,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc='Hyprland desktop shell: bar, dock, launcher, notifications, gauge, settings (Slint, software rendering)'
 arch=('x86_64')
-url='https://localhost/arch-config'
+url='https://github.com/zenonlab/coquille-os'
 license=('LicenseRef-prive')
 # System libraries called directly (ldd of the binary, 28/11) + the files read at run time.
 depends=('glibc' 'gcc-libs' 'dbus' 'libxkbcommon' 'libpipewire' 'fontconfig' 'freetype2' 'papirus-icon-theme' 'inter-font' 'hyprland'
@@ -35,6 +35,8 @@ build() {
 package() {
   cd "${COQUILLE_DEPOT:-$startdir}"
   install -Dm755 "${CARGO_TARGET_DIR:-$srcdir/target}/${COQUILLE_PROFIL:-release}/coquille" "$pkgdir/usr/bin/coquille"
+  # The notices of the libraries inside the binary travel with it (guard 218).
+  sh ../outils/licences-tierces.sh "$pkgdir/usr/share/licenses/coquille/THIRD-PARTY"
   install -Dm644 coquille.service "$pkgdir/usr/lib/systemd/user/coquille.service"
   install -Dm644 coquille-sante.service "$pkgdir/usr/lib/systemd/user/coquille-sante.service"
   install -Dm644 coquille-nettoyage.service "$pkgdir/usr/lib/systemd/user/coquille-nettoyage.service"

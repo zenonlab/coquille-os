@@ -18,7 +18,8 @@ the graphics card stays free for games and local AI.
 - **Try before installing.** The key opens the real desktop; the kernel keeps the PC's disks read-only meanwhile.
 - **Your data, protected.** The whole disk can be encrypted at installation, and Settings names the installed programs
   that have a known security flaw, without sending anything about your PC.
-- **Updates that can be undone.** Btrfs snapshots before each update, listed in the start menu.
+- **Updates that can be undone.** Btrfs snapshots before each update, listed in the start menu. The system's own
+  packages come signed from this repository's releases; when they cannot be reached, everything else still updates.
 
 ## State
 
@@ -53,4 +54,7 @@ The key only carries packages signed by a repository key you hold: `outils/depot
 
 ## Licence
 
-Not chosen yet: until a `LICENSE` file is here, all rights are reserved.
+Not chosen yet: until a `LICENSE` file is here, all rights are reserved. The libraries inside the program keep theirs:
+their notices are installed in `/usr/share/licenses/coquille/THIRD-PARTY`.
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)

@@ -32,6 +32,8 @@ DEPOT_NOM=coquille-depot
 # DEPOT_LOCAL: copy of the repository on the Linux disk, READ by pacman (coquille/depot-local.sh: D: absent never blocks
 # the updates).
 DEPOT_LOCAL=/var/lib/coquille/depot
+# DEPOT_EN_LIGNE: the same signed repository on GitHub, files only (outils/depot-en-ligne.sh): no server of ours.
+DEPOT_EN_LIGNE=https://github.com/zenonlab/coquille-os/releases/latest/download
 # OUTILS_RUST: Rust tools of the guards (slint-tr-extractor, at the Slint version of coquille/Cargo.lock), installed by
 # tests/outils/installer.sh. 🛑 LINUX disk, never /mnt/c (measured on 02/12/2026: a tool started from drvfs 5.1 s).
 OUTILS_RUST=/var/lib/arch-config/outils-rust

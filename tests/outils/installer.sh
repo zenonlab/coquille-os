@@ -8,7 +8,7 @@ set -eu
 ici=$(cd "$(dirname "$0")" && pwd); . "$ici/../../coquille/outils/lieux.sh"
 # hunspell + en_US + fr_FR: dictionaries of the English names guard (110); gptfdisk: the installer's disks, played on
 # files (202). System packages, official repositories.
-command -v pacman > /dev/null && pacman -S --needed --noconfirm hunspell hunspell-en_us hunspell-fr gptfdisk mtools > /dev/null
+command -v pacman > /dev/null && pacman -S --needed --noconfirm hunspell hunspell-en_us hunspell-fr gptfdisk mtools jq > /dev/null
 # cargo's INDEX of the crates coquille/Cargo.lock names (31 MB, no crate downloaded): guard 199 judges the lock offline.
 cargo update --quiet --workspace --locked --manifest-path "$ici/../../coquille/Cargo.toml"
 # slint-tr-extractor: Slint's official extractor of the `@tr` texts (translation guard). 🛑 Its version IS the Slint

@@ -12,7 +12,8 @@
 #                                         package (zenonlab-outils) as recent as its packaging AND the published tools;
 #                                         last line = folder of the repository (code 0) or named REFUSAL (code 2)
 #   sh outils/depot-paquets.sh verifier signatures   the same WITHOUT the freshness: the BENCH VM only (see verifier)
-#   sh outils/depot-paquets.sh conf [d]   [coquille] block of pacman.conf (folder d, default: local copy of the installed system)
+#   sh outils/depot-paquets.sh conf [d]   [coquille] block of pacman.conf (folder d, default: local copy of the installed
+#                                         system; `en-ligne`: the online repository first, then that copy)
 # 🛑 The SECRET key ONLY lives in $CLE_DEPOT (secrets folder, machine to machine); it is only imported into
 #    a THROWAWAY keyring in memory (/dev/shm or $TMPDIR) for the time of signing, then erased. Never in the git repository.
 # 🛑 The fingerprint is written nowhere: it is READ in coquille-depot.asc (one single source).
@@ -113,6 +114,11 @@ conf)
   # ONLY writing of the repository's pacman block (installer: pacstrap AND installed system; bench VM). Without an argument:
   # the LOCAL COPY of the installed system ($DEPOT_LOCAL, refreshed from D: by coquille/depot-local.sh).
   # 🛑 SigLevel = Required: database AND packages must be signed (altered package = refused by pacman). Guard 74.
-  printf '\n[coquille]\nSigLevel = Required\nServer = file://%s\n' "${2:-$DEPOT_LOCAL}" ;;
-*) refus "usage: depot-paquets.sh cle|publier|verifier|conf [folder]" ;;
+  # `conf en-ligne` (24/12/2026): the PC of ANOTHER person, installed from the key: no D: ever refreshes its copy. The
+  #    online repository is asked first ($DEPOT_EN_LIGNE, outils/depot-en-ligne.sh), the copy answers when it cannot
+  #    (pacman tries the servers in order): GitHub out of reach never blocks an update. The operator's own PC keeps the
+  #    copy alone, refreshed from D:. Guards 74 and 218.
+  s=; [ "${2:-}" != en-ligne ] || { s="Server = $DEPOT_EN_LIGNE\n"; shift; }
+  printf '\n[coquille]\nSigLevel = Required\n%bServer = file://%s\n' "$s" "${2:-$DEPOT_LOCAL}" ;;
+*) refus "usage: depot-paquets.sh cle|publier|verifier|conf [en-ligne|folder]" ;;
 esac

@@ -223,12 +223,13 @@ if [ -z "$essai" ]; then
   # then follows every update like the coquille. Never built from source here.
   pacstrap -C "$conf_coquille" "$m" coquille zenonlab-outils >/dev/null
   rm -f "$conf_coquille"
-  # Updates LOCALLY (operator, 02/12: « it's private », nothing online): the installed system's pacman reads the LOCAL
+  # From the key (another person's PC): the ONLINE repository first, this copy when it does not answer (24/12/2026).
+  # From Windows (the operator's PC): the copy alone. The installed system's pacman reads the LOCAL
   # COPY ($DEPOT_LOCAL), placed here then refreshed from D: at each startup (coquille-depot.service, package).
   # 🛑 Never D: directly in pacman.conf: missing file:// repository = ALL pacman -Syu fail (measured 02/12, VM).
   # D: mounted READ-ONLY (ntfs3; nofail + automount: missing, startup does not wait). Guard 74.
   sh "$depot/coquille/depot-local.sh" "$d_paquets" "$m$DEPOT_LOCAL" >/dev/null
-  sh "$ici/depot-paquets.sh" conf >> "$m/etc/pacman.conf"
+  sh "$ici/depot-paquets.sh" conf ${cle:+en-ligne} >> "$m/etc/pacman.conf"
   mkdir -p "$m$MONTAGE_PAQUETS"
   [ -n "$cle" ] || printf 'PARTUUID=%s %s ntfs3 ro,nofail,noauto,x-systemd.automount,x-systemd.device-timeout=5s 0 0\n' \
     "$DEPOT_PARTUUID" "$MONTAGE_PAQUETS" >> "$m/etc/fstab"

@@ -12,8 +12,7 @@ o=$racine/tests/outils/installer.sh
 km=$(memo_cle "$racine"/tests/statique/*.sh "$o" "$racine/paquets.txt" "$racine/outils/installer.sh" "$racine/outils/zenonlab-outils/PKGBUILD" "$racine/coquille/PKGBUILD")
 [ "$(memo_lire outils-controles "$km")" = vert ] && { ok "tools of the static checks: kept result"; exit $rouge; }
 # <program>|<type>|<reason>: `text` = a word of a pattern, never started; `windows` = started only beside Windows (guard 133).
-hors='wslpath|windows|guards 111 and 122 ask it under WSL only
-jq|text|a word of the patterns of guard 09'
+hors='wslpath|windows|guards 111 and 122 ask it under WSL only'
 t=$(mktemp -d)
 # Pacman's databases as ONE reduced text (name, provides, dependencies), read once: every known package, installed or
 # not (WSL and a runner do not install the whole desktop).

@@ -66,6 +66,7 @@ juge "first startup over, nothing asked" '$j | grep -q "3/3 done"'
 juge "no unit failed at startup" '! $j | grep -E "^Failed to start|Failed with result" | grep -v "coquille-depot" | tee "$photos/failed.txt" | grep -q .'
 juge "the installed system calls itself healthy" '$j | grep "coquille sante:" | tee "$photos/health.txt" | grep -q "healthy"'
 grep -h "sick" "$photos/health.txt" || true
+juge "updates of the OS asked online first, the local copy behind" 'grep -A3 "^.coquille.$" "$m/etc/pacman.conf" | grep "^Server" | tr "\n" " " | grep -q "^Server = https://.* Server = file://"'
 juge "packages of the key only (none left to update from it)" '[ -z "$(ls "$m/var/lib/pacman/sync" | grep -vE "^(core|extra|coquille)[.]")" ]'
 echo "KEY-OS disk used: $(du -m "$d/disque.img" | cut -f1) MB, packages: $(ls "$m/var/lib/pacman/local" | wc -l)"
 umount -R "$m"; [ -z "$luks" ] || cryptsetup close essai-cle

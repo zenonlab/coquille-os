@@ -21,7 +21,7 @@ juger() {   # juger <installer.sh> <depot-paquets.sh> <coquille-depot.asc> <lieu
   for f in "$1" "$6"; do sans_comm "$f" | grep -qF '[coquille]' && echo "$(basename "$f"): [coquille] block copied (only depot-paquets.sh conf writes it)"; done
   sans_comm "$6" | grep -qF 'pacman -U' && echo "vm_theme.sh: coquille placed by pacman -U (VM outside the installed system's signed route)"
   has "$i" 'depot-paquets.sh" conf "$d_paquets" >> "$conf_coquille"' || echo "installer.sh: pacstrap without the block of depot-paquets.sh conf"
-  has "$i" 'depot-paquets.sh" conf >> "$m/etc/pacman.conf"' || echo "installer.sh: installed system without the local repository"
+  has "$i" 'depot-paquets.sh" conf ${cle:+en-ligne} >> "$m/etc/pacman.conf"' || echo "installer.sh: installed system without the local repository"
   has "$i" 'depot-local.sh" "$d_paquets" "$m$DEPOT_LOCAL"' || echo "installer.sh: initial local copy missing"
   echo "$i" | grep -qE "PARTUUID=%s %s ntfs3 ro,nofail," || echo "installer.sh: D: not mounted read-only (ro,nofail)"
   has "$i" 'pacman-key --gpgdir "$m/etc/pacman.d/gnupg" --add' || echo "installer.sh: repository key outside the target's keyring"
