@@ -21,6 +21,7 @@ hl.config({
   animations = { enabled = false },
   misc = { force_default_wallpaper = 0, disable_hyprland_logo = true, disable_splash_rendering = true, background_color = "rgb(16161e)",
     disable_watchdog_warning = true },  -- started bare on purpose (accueil.sh judges its end): no red line on the login screen,
+  ecosystem = { no_update_news = true, no_donation_nag = true },
   input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options },
 })
 

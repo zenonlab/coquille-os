@@ -2,7 +2,7 @@
 # offers, what it carries and what it writes are PLAYED here on throwaway trees and disks (files), never judged by eye.
 # The real trial (a brand-new virtual PC without network): outils/cle-usb/essai.sh.
 # couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh
-# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has
+# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has ; image started without room ; session right handed down
 . "$(dirname "$0")/commun.sh"
 u=$racine/outils/cle-usb; f=$racine/outils/cle-usb.sh; i=$racine/outils/installer.sh
 km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/essayer.sh" "$racine/paquets.txt" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
@@ -111,15 +111,29 @@ sed 's/ && \[ "$(blockdev --getro "$x")" = 1 \]//' "$u/essayer.sh" > "$d/s"; [ "
 essai_sur() {   # essai_sur <essayer.sh> <cle-usb.sh>: closed before the session, the clock never set, no package left out by a dead name
   avant "$1" '^  proteger "' 'systemd-run .*essai-session' || echo "the session starts before the disks are closed"
   appelle "$2" 'for u in systemd-timesyncd[.]service .*ln -s /dev/null' || echo "the key may set the PC's clock"
+  appelle "$1" 'exec setpriv --inh-caps=-all --ambient-caps=-all start-hyprland' || echo "the session hands a right to every program: the image sandbox refuses to start"
   # systemd refuses the WHOLE `restart A B` for one masked unit: hiding hypridle hid the bar and the dock (24/12).
   ! appelle "$1" '/dev/null .*[.]service' || echo "a masked unit: the session's restart of the coquille is refused with it"
   for p in $(sed -n 's/^SANS_ESSAI="\(.*\)"$/\1/p' "$2"); do grep -qx "$p" "$racine/paquets.txt" || echo "SANS_ESSAI names $p, which the desktop does not have"; done
 }
 v=$(essai_sur "$u/essayer.sh" "$f"); [ -z "$v" ] && ok "key: disks closed before the session, the PC's clock left alone" || ko "trial from the key: $v"
 sed 's/^  proteger "\$cle"$//' "$u/essayer.sh" > "$d/s"; s "$(essai_sur "$d/s" "$f")" "session before the lock"
+sed 's/setpriv --inh-caps=-all --ambient-caps=-all //' "$u/essayer.sh" > "$d/s"; s "$(essai_sur "$d/s" "$f")" "session right handed down"
 sed 's/for u in systemd-timesyncd.service /for u in /' "$f" > "$d/s"; s "$(essai_sur "$u/essayer.sh" "$d/s")" "clock writable"
 sed 's|^ *mkdir -p "$c/systemd/user/hypridle.*|ln -sfn /dev/null "$c/systemd/user/hypridle.service"|' "$u/essayer.sh" > "$d/s"; s "$(essai_sur "$d/s" "$f")" "unit masked"
 sed 's/^SANS_ESSAI="/&nopackage /' "$f" > "$d/s"; s "$(essai_sur "$u/essayer.sh" "$d/s")" "dead name left out"
+# 7. Memory is measured before anything is made: PLAYED short, then given back by the bench VM's door, then short for good.
+place_dite() {   # place_dite <cle-usb.sh> <MB free> <MB free once the VM gave way>: what is decided
+  mkdir -p "$d/p/tests/banc"; echo "MemAvailable: $(($2 * 1024)) kB" > "$d/mem"
+  echo "echo 'MemAvailable: $(($3 * 1024)) kB' > '$d/mem'; echo asked" > "$d/p/tests/banc/vm-idle-stop.sh"
+  { echo "set -eu; depot=$d/p"; grep '^refus() ' "$1"; awk '/^TRAVAIL_MO=|^memoire_libre\(\) /; /^assez_de_place\(\) /, /^}/' "$1"; echo 'assez_de_place; echo made'; } > "$d/pl.sh"
+  MEMINFO=$d/mem sh "$d/pl.sh" 2>&1 | cut -c1-7 | tr '\n' ' '
+}
+places() { echo "$(place_dite "$1" 9000 9000)/ $(place_dite "$1" 5000 9000)/ $(place_dite "$1" 5000 6000)"; }
+veut="made / asked made / asked REFUSED "
+v=$(places "$f"); [ "$v" = "$veut" ] && avant "$f" '^  mkdir -p "[$]w" .*assez_de_place|^assez_de_place$' '^sh .*paquet-frais[.]sh' \
+  && ok "key: memory measured before anything is made, the idle bench VM gives way first" || ko "cle-usb.sh, memory: « $v »"
+sed 's/^  l=\$(memoire_libre); .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [image started without room]"
 rm -rf "$d"
 [ -z "$a" ] && ok "install key guard seen red on its sabotages" || ko "install key guard BLIND:$a"
 [ "$rouge" = 0 ] && memo_garder cle-usb "$km" vert

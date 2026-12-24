@@ -9,7 +9,7 @@
 # - an installer chain that no longer carries the cards (ps1 ⇒ installer-trouver.sh ⇒ installer.sh ⇒ the script);
 # - a Windows id converted to anything but the kernel's modalias form (pci-sysfs.c), run in Windows' PowerShell.
 # couvre: outils/pilotes-graphiques.sh outils/pilotes-graphiques.txt outils/cartes-modalias.ps1 outils/installer.sh outils/installer-trouver.sh outils/installer-linux.ps1
-# sabotage: network used from the install key ; profile file not laid ; second answer skipped ; removal despite another card ; lts kernel asked ; installer without the call ; subsystem ids swapped
+# sabotage: Vulkan and video decoding left out ; network used from the install key ; profile file not laid ; second answer skipped ; removal despite another card ; lts kernel asked ; installer without the call ; subsystem ids swapped
 . "$(dirname "$0")/commun.sh"
 . "$racine/coquille/outils/lieux.sh"
 km=$(memo_cle "$racine/outils/pilotes-graphiques.sh" "$racine/outils/pilotes-graphiques.txt" "$racine/outils/cartes-modalias.ps1" \
@@ -27,16 +27,18 @@ case "\$6" in
   neuve) [ -e "$d/installe" ] && echo nvidia || echo nouveau ;;
   vieille) echo nouveau ;;
   autre) echo autre_module ;;
+  accompagnee) echo module_accompagne ;;
 esac
 EOF
 cat > "$d/chroot" <<EOF
 #!/bin/sh
 echo "\$*" >> "$d/journal"
-case "\$3" in -S) touch "$d/installe" ;; -Rns) rm -f "$d/installe" ;; esac
+case "\$3 \$*" in *vulkan*|*compagnon*) ;; -S*) touch "$d/installe" ;; -Rns*) rm -f "$d/installe" ;; esac
 EOF
 printf '#!/bin/sh\necho "$*" > "%s/cle"; touch "%s/installe"\n' "$d" "$d" > "$d/pacstrap"
 chmod +x "$d/modprobe" "$d/chroot" "$d/pacstrap"
 cp "$racine/outils/pilotes-graphiques.txt" "$racine/outils/profil-compositeur-tas-video.json" "$d/"
+echo 'avec module_accompagne paquet-compagnon' >> "$d/pilotes-graphiques.txt"
 profil="$d/r/etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json"
 juger() {   # juger <script> : faults of the 4 cases, one per line
   cp "$1" "$d/pg.sh"
@@ -54,6 +56,10 @@ juger() {   # juger <script> : faults of the 4 cases, one per line
   essai autre
   [ -e "$d/journal" ] && echo "card with its own in-kernel module: pacman called ($(cat "$d/journal"))"
   echo "$o" | grep -q "in-kernel driver kept (autre_module" || echo "card with its own module: not said ($o)"
+  essai accompagnee
+  has "$(cat "$d/journal" 2>/dev/null)" 'pacman -S --needed --noconfirm paquet-compagnon' || echo "a card's companions (Vulkan, video) not installed ($o)"
+  essai vieille
+  has "$(tail -n 1 "$d/journal" 2>/dev/null)" 'vulkan-nouveau' || echo "old card: the companions are not those of the module kept in the end ($o)"
   essai neuve vieille
   { [ -e "$d/installe" ] && echo "$o" | grep -q "WITHOUT DRIVER"; } || echo "modern + old: the modern card's driver removed or the old one not said ($o)"
 }
@@ -61,6 +67,12 @@ f=$(juger "$racine/outils/pilotes-graphiques.sh")
 [ -z "$f" ] && ok "kernel asked twice: kept when it takes the card, removed when not, shared packages kept" || ko "pilotes-graphiques.sh: $(echo "$f" | tr '\n' ';')"
 # Sabotages, each must be seen red.
 s="$d/sab.sh"
+sed 's/^  avec=.*/  avec=/' "$racine/outils/pilotes-graphiques.sh" > "$s"
+[ -n "$(juger "$s")" ] && ok "seen red: Vulkan and video decoding left out" || ko "guard BLIND: companions left out"
+# Every family the kernel can bind has its Vulkan: a card without one finds neither games nor local AI.
+for f in amdgpu i915 xe nouveau; do
+  grep -q "^avec $f .*vulkan" "$racine/outils/pilotes-graphiques.txt" || ko "pilotes-graphiques.txt: no Vulkan beside $f"
+done
 sed "/^       grep -E \"^fichier/,/^       done ;;/c\\       ;;" "$racine/outils/pilotes-graphiques.sh" > "$s"
 [ -n "$(juger "$s")" ] && ok "seen red: profile file of the kept module not laid" || ko "guard BLIND: profile file not laid"
 sed 's/^  case " $(prend "$carte") " in$/  case " $apres " in/' "$racine/outils/pilotes-graphiques.sh" > "$s"

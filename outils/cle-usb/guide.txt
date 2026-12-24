@@ -23,7 +23,10 @@ The installation needs no Internet connection and keeps Windows and your files.
    sound, the Wi-Fi. Nothing can be written on the PC meanwhile. The first icon of the dock goes on to the installation.
 
 5. ANSWER THE OTHER QUESTIONS
-   Time zone, your name and password, the disk, then « Install ».
+   Time zone, your name and password, the disk, its encryption, then « Install ».
+   Encrypting the disk: if the PC is stolen, nobody can read your files. In return, the PC asks for a passphrase at
+   each startup. Write it down somewhere safe: lost, your files are lost too, nobody can find it for you.
+   Typed wrong three times, the PC stops on a black screen: turn it off and on, then type it again.
    Nothing is written on the disk before « Install ». Escape goes back to the question before.
 
 6. RESTART

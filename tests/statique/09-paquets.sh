@@ -8,7 +8,7 @@
 # couvre: hyprland.lua fond.sh paquets.txt coquille/src/programs.rs mimeapps.list
 # sabotage: an unknown programme started (hyprland.lua or fond.sh), a replaced package put back in paquets.txt, a default application without package
 . "$(dirname "$0")/commun.sh"
-table="coquille:coquille foot:foot thunar:thunar hyprlock:hyprlock swaybg:swaybg hypridle:hypridle systemctl:systemd busctl:systemd
+table="systemd-cat:systemd coquille:coquille foot:foot thunar:thunar hyprlock:hyprlock swaybg:swaybg hypridle:hypridle systemctl:systemd busctl:systemd
 wl-paste:wl-clipboard wl-copy:wl-clipboard cliphist:cliphist ddcutil:ddcutil brightnessctl:brightnessctl wtype:wtype hyprsunset:hyprsunset
 xdg-user-dirs-update:xdg-user-dirs grim:grim playerctl:playerctl wpctl:wireplumber loupe:loupe hyprctl:hyprland
 sh:bash env:coreutils gio:glib2 satty:satty wf-recorder:wf-recorder curl:curl sha256sum:coreutils tar:tar tesseract:tesseract

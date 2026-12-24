@@ -178,6 +178,10 @@ class Pc:
         print(f"KEY-OS OK desktop opened from the key in {time.monotonic() - t:.0f} s", flush=True)
         time.sleep(25)  # DECLARED time: its own first settings work unseen, then the welcome sentence shows
         self.picture("tried-later")
+        w, h, rgb = self.screen()  # left half, between the bar and the dock: the wallpaper alone (24/12: black, seen by eye only)
+        part = b"".join(rgb[y * w * 3:(y * w + w // 2) * 3] for y in range(h // 8, h * 3 // 4, 4))
+        if len({part[i:i + 3] for i in range(0, len(part), 3)}) < 20:
+            raise SystemExit("KEY-OS RED: no wallpaper in the desktop tried from the key")
         self.press("ctrl", "alt", "f2")
         self.until("second console", 20, lambda: None if self.drawn() else self.band(0, 20), settled)
         for line in ("root", "dd if=/dev/zero of=/dev/nvme0n1 count=8 oflag=direct"):

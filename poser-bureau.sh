@@ -8,8 +8,8 @@ set -e
 T=${1:?"source folder (flat copy of the arch-config repository)"}
 H=~/.config/hypr
 # 🛑 A file appears WHOLE or not at all, and an unchanged one is never touched: this door also runs INSIDE an open session,
-# beside the programs that read these files. Copied in place, the wallpaper was read empty and painted black for the whole
-# session (24/12, desktop tried from the key). `cp` itself is this function here: no line below can go around it.
+# beside the programs that read these files. Copied in place, a program that opens one at that
+# moment reads it empty or cut (guard 68 plays it). `cp` itself is this function here: no line below can go around it.
 entier() {   # entier <new file> <its place>
   if [ -f "$2" ] && [ "$(sha256sum < "$1")" = "$(sha256sum < "$2")" ]; then rm -f "$1"; else mv -f "$1" "$2"; fi
 }

@@ -155,7 +155,8 @@ q_disque() {
 q_accord() {
   ecran 6; echo; ligne "$(t resume)"; echo
   for l in langue:"$(dit "$langue" langues)" clavier:"$(dit "$choix" claviers "$pays" "$langue")" fuseau:"$fuseau" nom:"$nom" disque:"$modele ($disque)" chiffre:"$(t "chiffre_$choisi")"; do
-    printf '    %-12s \033[36m%s\033[0m\n' "$(t "r_${l%%:*}")" "${l#*:}"
+    # Column 18 named to the console: `%-12s` counts bytes, an accent shifted its line.
+    printf '    %s\033[18G\033[36m%s\033[0m\n' "$(t "r_${l%%:*}")" "${l#*:}"
   done
   # The PC's own parts, asked of the kernel that will be INSTALLED (pilotes-du-pc.sh): said before, never found out after.
   echo

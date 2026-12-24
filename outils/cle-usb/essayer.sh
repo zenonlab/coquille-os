@@ -46,10 +46,13 @@ ouvrir() {
   proteger "$cle"
   # The console first: a session that starts on a console nobody looks at is given no screen (logind).
   chvt 3
+  # 🛑 `setpriv`: systemd hands this session one right of its own (wake_alarm, by PAM), which every program of the desktop would
+  # inherit; the sandbox that opens images (bwrap) then refuses to start: black wallpaper, no thumbnail, no picture
+  # (24/12, « Unexpected capabilities but not setuid »). greetd drops it for the installed system.
   # greetd's way without greetd (its unit stops the console the assistant lives on): a login session on console 3.
   systemd-run --quiet --collect --unit=essai-session --working-directory="/home/$compte" -p "User=$compte" -p PAMName=login \
     -p TTYPath=/dev/tty3 -p TTYReset=yes -p TTYVHangup=yes -p StandardInput=tty -p StandardOutput=journal \
-    -E XDG_SEAT=seat0 -E XDG_VTNR=3 -E XDG_SESSION_TYPE=wayland -E XDG_SESSION_CLASS=user -E "LANG=$langue" /bin/sh -lc 'exec start-hyprland'
+    -E XDG_SEAT=seat0 -E XDG_VTNR=3 -E XDG_SESSION_TYPE=wayland -E XDG_SESSION_CLASS=user -E "LANG=$langue" /bin/sh -lc 'exec setpriv --inh-caps=-all --ambient-caps=-all start-hyprland'
   p=$(systemctl show -p MainPID --value essai-session.service); n=0
   # DECLARED time: 90 s, a graphics driver that hangs says nothing. The desktop itself says when it is open (session).
   while [ ! -e "$E/ouvert" ] && [ "$p" != 0 ] && kill -0 "$p" 2>/dev/null; do
@@ -77,7 +80,7 @@ case ${1:-} in
     sh "$arbre/poser-bureau.sh" "$arbre"
     # The bar shows it: its name on the bus is waited for (an event), 30 s at most, a desktop without it says so by itself.
     gdbus wait --session --timeout 30 org.freedesktop.Notifications
-    notify-send -i system-software-install coquille "$(cat "$HOME/.config/coquille/essai-mot")" ;;
+    notify-send -a coquille -i system-software-install "$(sed -n 's/^Name=//p' /usr/share/applications/coquille-installer.desktop)" "$(cat "$HOME/.config/coquille/essai-mot")" ;;
   installer) : > "$E/installer"; exec hyprctl dispatch 'hl.dsp.exit()' ;;
   *) echo "usage: sh $0 ouvrir <locale> <keyboard> <disk of the key>"; exit 2 ;;
 esac

@@ -63,7 +63,7 @@ VM_COEURS=4
 # FROZEN VM (vm_instantane.sh, 15/12/2026, operator: « make this whole class of slowness impossible »): the prepared
 # VM's memory (~0.9 GB, RAM only, evicted with the VM by vm-idle-stop.sh), the probe read on it, and the coverage
 # counters fetched from each throw-away copy (read by tests/banc/carte.sh). Copies playing at once: `lanes` of the vm step in assay.conf (ASSAY_LANES).
-VM_ETAT=/dev/shm/arch-apercu.etat
+: "${VM_ETAT:=/dev/shm/arch-apercu.etat}"
 VM_COUVERTURE=/dev/shm/banc-couverture
 # BENCH FACTS shared by several scripts: written HERE only (10/12/2026: the lock path was written in 8 files, guard 138).
 # VERROU_VM = ONE VM, ONE player (lancer.sh, vm_run.sh, vm_coquille.sh, vm_emballage.sh, vm_capture.sh, vm-idle-stop.sh,

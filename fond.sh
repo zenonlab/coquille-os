@@ -59,7 +59,9 @@ case "$cible" in
     ;;
   *)
     vieux=$(pgrep -x swaybg)
-    swaybg -i "$cible" -m fill >/dev/null 2>&1 &
+    # Its words go to the journal (`journalctl -t coquille-wallpaper`): an image it cannot open leaves the screen BLACK and
+    # swaybg alive; silent, that took four probes to find (24/12/2026).
+    systemd-cat -t coquille-wallpaper swaybg -i "$cible" -m fill &
     [ -n "$vieux" ] && kill $vieux
     # Daemon no longer answering (« Broken pipe »): stopped by its EXACT name, never left in memory.
     pgrep -x awww-daemon >/dev/null && { awww kill 2>/dev/null || pkill -x awww-daemon; }

@@ -8,6 +8,7 @@
 #    module refuses would then have NO driver (black screen at the 1st boot, nothing on screen to repair it).
 # 🛑 NEVER name a maker, a model or a module here: the table is the data (guard 150 judges this file).
 # CONF_PACMAN (from the install USB key, installer.sh): packages taken by pacstrap with that config, never the network.
+# Then, for the module that takes the card in the END, its companions (« avec » lines: Vulkan, video decoding).
 # Test seams (guard 151 only): MODPROBE, CHROOT and PACSTRAP replace modprobe, arch-chroot and pacstrap.
 set -eu
 m=$1; shift
@@ -24,11 +25,14 @@ poser() {   # poser <packages...>: into the target, from the key's packages (CON
   else "$chroot_" "$m" pacman -S --needed --noconfirm "$@" >/dev/null; fi
 }
 prend() { "$modprobe_" -d "$m" -S "$noyau" -R "$1" 2>/dev/null | tr '\n' ' '; }   # prend <modalias>: modules, one line
+compagnons() {   # compagnons <modalias>: packages the table wants beside the module that takes this card now
+  for mod in $(prend "$1"); do sed -n "s/^avec $mod //p" "$table"; done | tr '\n' ' '
+}
 gardes=''
 for carte in "$@"; do
   avant=$(prend "$carte")
   # First table line whose first word is one of the modules the kernel binds today.
-  ligne=$(grep -vE '^[[:space:]]*(#|$)|^fichier ' "$table" | while read -r mod reste; do
+  ligne=$(grep -vE '^[[:space:]]*(#|$)|^(fichier|avec) ' "$table" | while read -r mod reste; do
     case " $avant " in *" $mod "*) echo "$mod $reste"; break ;; esac
   done)
   if [ -z "$ligne" ]; then echo "graphics $carte: in-kernel driver kept (${avant:-no module})"; continue; fi
@@ -50,4 +54,10 @@ for carte in "$@"; do
             echo "graphics $carte: $apres does not take this card, packages removed, in-kernel driver kept (${avant})" ;;
        esac ;;
   esac
+done
+# Once every card has its module: a card's companions never depend on the order of the cards.
+for carte in "$@"; do
+  avec=$(compagnons "$carte")
+  # shellcheck disable=SC2086
+  [ -z "$avec" ] || { poser $avec; echo "graphics $carte: with $avec"; }
 done

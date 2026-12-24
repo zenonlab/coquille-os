@@ -16,7 +16,9 @@ cd "$(dirname "$0")/../.." || exit 1
 . coquille/outils/lieux.sh   # VERROU_VM, BANC_VM_DEMARRE (bench facts, guard 138)
 bench=; short=
 for a in "$@"; do case $a in bench) bench=1 ;; short) short=1 ;; *) echo "vm-idle-stop: unknown argument « $a »" >&2; exit 2 ;; esac; done
-systemctl is-active -q arch-apercu || exit 0   # resource down: nothing to free (C33 `up`)
+# 🛑 A FROZEN VM is off but its state still holds memory (24/12/2026: 1,506 MB of /dev/shm that nobody could ask back, the
+# install key died of « No space left on device »): it counts as up. Off and no state = nothing to free (C33 `up`).
+systemctl is-active -q arch-apercu || [ -e "$VM_ETAT" ] || exit 0
 # 🛑 While the foreground bench runs (banc-vm) and HAS STARTED ITS VM (demarrer step: the marker holds this bench's
 # InvocationID), the VM is NEVER stopped: the restart lost every placement (07/12/2026, $VM_ARRETS: three stops
 # by make-room 40 s after each start, demarrer 34-47 s for 20, bench INCONNU). « bench »: only the queue yields, if short.

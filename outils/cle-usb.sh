@@ -13,7 +13,7 @@
 # 🛑 `copytoram=n` in the boot line: on a PC with enough memory archiso copies itself to RAM then UNMOUNTS the key, and
 #    the packages with it. Two entries: the PC's own graphics driver, then `nomodeset` (« simple display », the firmware's
 #    screen) for a PC whose driver shows nothing. GRUB lists the highest file name first: 01 before 00.
-# The live, desktop included, is laid out in memory: give back the bench's frozen VM first (vm_arreter.sh) on a PC short of it.
+# The live, desktop included, is laid out in memory: `assez_de_place` measures it first and has the idle bench VM give way.
 # 🛑 Heavy (packing): through the memory door (lancer_par_porte). Space: ONE image kept, the previous one replaced; the
 #    packages are hard links to pacman's cache (no second copy). Work in memory. Guard 202. Trial: outils/cle-usb/essai.sh.
 set -eu
@@ -128,12 +128,25 @@ profil() {   # profil <target> <repository of the signed kernel> <the coquille's
   f=$(sh "$ici/cle-usb/demarrage-signe.sh" prendre "$(sed -n 's/^sha=//p' "$ici/poser-shim.sh")" "$(sed -n 's/^url=//p' "$ici/poser-shim.sh")") || refus "shim not available"
   install -m 644 "$f" "$r/var/cache/shim/"
 }
+# What the image is laid out in, in memory (said at the end of each run, « laid out in memory »). 🛑 MEASURED before anything
+# is made: /dev/shm is shared (the bench's frozen VM alone held 1.5 GB), and an image out of room dies after minutes with a
+# bare « No space left on device » (24/12/2026). The idle bench VM is asked to give way first, by its own door.
+# 8,004 MiB measured on 24/12/2026, and room for the desktop to grow.
+TRAVAIL_MO=8800
+memoire_libre() { awk '/^MemAvailable:/ { print int($2 / 1024) }' "${MEMINFO:-/proc/meminfo}"; }
+assez_de_place() {
+  [ "$(memoire_libre)" -lt "$TRAVAIL_MO" ] || return 0
+  sh "$depot/tests/banc/vm-idle-stop.sh" short
+  l=$(memoire_libre); [ "$l" -ge "$TRAVAIL_MO" ] || refus "$l MiB of memory free, the image is laid out in $TRAVAIL_MO: close what holds it, then start again"
+}
 faire() {   # faire <output folder>
   sortie=$1; w=/dev/shm/coquille-cle; paquets=$sortie/paquets
   # Every mount of an interrupted run let go BEFORE anything is erased (its packages are hard links, its /proc is ours).
   liberer() { findmnt -rno TARGET | grep "^$w/" | sort -r | while read -r p; do umount "$p"; done; ! findmnt -rno TARGET | grep -q "^$w/" || refus "a mount is still held under $w"; rm -rf "$w"; }
   place=$(findmnt -bno SIZE /dev/shm); liberer; trap 's=$?; set +e; liberer; mount -o "remount,size=$place" /dev/shm; exit $s' EXIT
-  mkdir -p "$w" "$sortie"; mount -o "remount,size=9g" /dev/shm   # the live with its desktop: 5 GB laid out, then packed
+  mkdir -p "$w" "$sortie"; assez_de_place
+  # Room for the image BESIDE what others already keep there, never a total that counts them out.
+  mount -o "remount,size=$(($(df -m --output=used /dev/shm | tail -n 1) + TRAVAIL_MO))m" /dev/shm
   echo "1/4 packages"; depot_frais "$w/depot"; paquets_figes "$w" "$paquets" "$w/depot"; prouver_ferme "$w" "$paquets" "$w/depot"
   echo "2/4 live system"; sh "$ici/cle-usb/demarrage-signe.sh" paquet "$w/signe"; profil "$w/profil" "$w/signe" "$w/depot"
   # What the INSTALLED kernel drives, made from the key's own packages: the assistant tells before installing.
@@ -145,6 +158,7 @@ faire() {   # faire <output folder>
   sh "$ici/cle-usb/demarrage-signe.sh" efi "$w/travail/iso/EFI/BOOT"
   mount --bind "$paquets" "$w/travail/iso/paquets"; mount --bind "$w/depot" "$w/travail/iso/depot"
   echo "3/4 image"; mkarchiso -w "$w/travail" -o "$sortie/neuve" "$w/profil" > "$sortie/mkarchiso.log" 2>&1 || refus "mkarchiso: $(tail -n 3 "$sortie/mkarchiso.log" | tr '\n' ' ')"
+  echo "laid out in memory: $(du -xsm "$w" | cut -f1) MiB for $TRAVAIL_MO"
   sh "$ici/cle-usb/demarrage-signe.sh" verifier "$(ls "$sortie"/neuve/*.iso)"
   echo "4/4 written"; mv -f "$sortie"/neuve/*.iso "$sortie/coquille.iso"; rmdir "$sortie/neuve"
   (cd "$sortie" && sha256sum coquille.iso > coquille.iso.sha256)
@@ -157,9 +171,10 @@ if [ "${1:-}" = --faire ]; then faire "$2" > "$2/fabrique.log" 2>&1; exit 0; fi
 sortie=${1:-/var/lib/coquille-cle}
 for p in mkarchiso mkfs.erofs xorriso mcopy pacman curl bsdtar zstd sbverify sfdisk; do command -v "$p" >/dev/null || refus "$p missing on the PC that makes the key (pacman -S archiso)"; done
 [ -z "$(git -c safe.directory='*' -C "$depot" status --porcelain 2>/dev/null | head -n 1)" ] || [ "$ATELIER" = wsl ] || refus "uncommitted changes: the key carries HEAD"
+assez_de_place
 mkdir -p "$sortie"; journal=$sortie/fabrique.log; : > "$journal"
 # The package follows the code first (built, signed, published by the real installation's own tool), outside the door's job.
 sh "$ici/paquet-frais.sh" || refus "the coquille package could not be refreshed"
-lancer_par_porte coquille-cle "install key" 8600 "$(nproc)" sh "$ici/cle-usb.sh" --faire "$sortie"
+lancer_par_porte coquille-cle "install key" $((TRAVAIL_MO + 400)) "$(nproc)" sh "$ici/cle-usb.sh" --faire "$sortie"
 p=$(systemctl show -p MainPID --value coquille-cle.service); [ "$p" = 0 ] || tail --pid="$p" -f /dev/null
 cat "$journal"; grep -q '^KEY READY: ' "$journal"

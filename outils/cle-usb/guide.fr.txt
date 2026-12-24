@@ -25,7 +25,10 @@ L'installation n'a pas besoin d'Internet ; elle garde Windows et vos fichiers.
    le Wi-Fi. Pendant ce temps, rien ne peut s'écrire sur le PC. La première icône du dock mène à l'installation.
 
 5. RÉPONDRE AUX AUTRES QUESTIONS
-   Fuseau horaire, votre nom et mot de passe, le disque, puis « Installer ».
+   Fuseau horaire, votre nom et mot de passe, le disque, le chiffrement, puis « Installer ».
+   Chiffrer le disque : si le PC est volé, personne ne peut lire vos fichiers. En échange, le PC demande une phrase
+   à chaque démarrage. Notez-la en lieu sûr : perdue, vos fichiers le sont aussi, personne ne peut la retrouver.
+   Trois erreurs de suite et le PC s'arrête sur un écran noir : éteignez-le, rallumez-le, tapez-la de nouveau.
    Rien n'est écrit sur le disque avant « Installer ». Échap revient à la question d'avant.
 
 6. REDÉMARRER

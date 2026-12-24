@@ -2,7 +2,7 @@
 # Taken out of guard 64 on 23/12/2026 (pass 1798013963): its decision is assay's, so each new assay replayed the whole
 # workshop guard with it (4.3 s, the static step's longest pole, for 4.5 s of budget).
 # couvre: forge.conf coquille/outils/compiler.sh coquille/outils/lieux.sh tests/banc/vm-idle-stop.sh tests/banc/assay/rust.sh
-# sabotage: an unconditional VM stop put back in compiler.sh or the rust step ; vm-idle-stop removed from make-room ; the VM door told no « started » or no « short », its stop-queue act ignored, its lock not held ; VM stopped without compaction ; the marker kept, or cleared after the build
+# sabotage: an unconditional VM stop put back in compiler.sh or the rust step ; vm-idle-stop removed from make-room ; the VM door told no « started » or no « short », its stop-queue act ignored, its lock not held ; a frozen state never given back ; VM stopped without compaction ; the marker kept, or cleared after the build
 . "$(dirname "$0")/commun.sh"
 # Kept result (memo_* of commun.sh, guard 108): every file read below is in the key, and assay, whose decision is played.
 km=$(memo_cle "$racine/forge.conf" "$racine/coquille/outils/compiler.sh" "$racine/coquille/outils/lieux.sh" \
@@ -35,13 +35,15 @@ decisions() {   # with a 2nd argument: stops at the first wrong decision (a sabo
   : > "$_d/vm_instantane.sh"; : > "$_d/coquille/outils/rendre-cache.sh"
   printf '#!/bin/sh\n[ "$1" = stop ] && { echo "stop $2" >> "%s/log"; exit 0; }\n[ "$1" = show ] && { echo inv-42; exit 0; }\ncase " $ACTIFS " in *" $3 "*) exit 0 ;; esac; exit 3\n' "$_d" > "$_d/bin/systemctl"
   printf '#!/bin/sh\n[ -z "$PRIS" ]\n' > "$_d/bin/flock"; chmod +x "$_d/bin/systemctl" "$_d/bin/flock"
+  # `frozen` among the units = the VM is off, its frozen state still in memory.
   # `away` among the units = the queue only waits for GitHub (assay's state `background-away`).
   # cas : <units active> <lock taken: 1 or empty> <this bench's demarrer ran: 1 = marker holds its InvocationID, empty
   # = a previous bench's> <arguments> <expected log, | between lines>
   while IFS=';' read -r actifs pris dem args attendu; do
     : > "$_d/log"; if [ -n "$dem" ]; then echo inv-42; else echo inv-41; fi > "$_d/marque"
     case " $actifs " in *" away "*) : > "$_d/.git/assay/background-away" ;; *) rm -f "$_d/.git/assay/background-away" ;; esac
-    BANC_VM_DEMARRE=$_d/marque ACTIFS=$actifs PRIS=$pris PATH="$_d/bin:$PATH" sh "$_d/tests/banc/vm-idle-stop.sh" $args > /dev/null 2>&1
+    case " $actifs " in *" frozen "*) : > "$_d/etat" ;; *) rm -f "$_d/etat" ;; esac
+    VM_ETAT=$_d/etat BANC_VM_DEMARRE=$_d/marque ACTIFS=$actifs PRIS=$pris PATH="$_d/bin:$PATH" sh "$_d/tests/banc/vm-idle-stop.sh" $args > /dev/null 2>&1
     vu=$(tr '\n' '|' < "$_d/log"); vu=${vu%|}
     [ "$vu" != "$attendu" ] && echo "[$actifs] lock=${pris:-free} demarrer=${dem:-no} args=[$args]: expected « $attendu », got « $vu »" || continue
     [ -z "${2-}" ] || break
@@ -62,11 +64,14 @@ arch-apercu banc-fond;1;;short;stop banc-fond
 arch-apercu banc-fond away;;;short;stopped
 arch-apercu banc-vm banc-fond away;;1;bench short;
 ;;;short;
+frozen;;;short;stopped
+frozen;1;;short;
+frozen banc-vm;;1;bench short;
 EOF
   rm -rf "$_d"
 }
 d=$(decisions "$racine/tests/banc/vm-idle-stop.sh")
-[ -z "$d" ] && ok "VM door: 16 decisions right (queue yields only when short, never while it only waits for GitHub, never a held VM, a previous bench's idle VM gives way before demarrer)" || ko "VM door: $(echo "$d" | tr '\n' ';')"
+[ -z "$d" ] && ok "VM door: 19 decisions right (queue yields only when short, never while it only waits for GitHub, never a held VM, a previous bench's idle VM gives way before demarrer)" || ko "VM door: $(echo "$d" | tr '\n' ';')"
 # The decision is assay's (C33, proven there on all 64 cases); here the WIRING is sabotaged: a fact not handed over,
 # an act not done, the lock not held.
 s=$(mktemp); sed 's/ && mots="\$mots started"/ \&\& :/' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
@@ -77,6 +82,8 @@ sed 's/\*" stop-queue "\*)/*" never "*)/' "$racine/tests/banc/vm-idle-stop.sh" >
 [ -n "$(decisions "$s" first)" ] && ok "VM door seen red when the queue is never stopped" || ko "VM door guard BLIND (stop-queue act ignored)"
 sed 's/ && \[ ! -e "[^]]*background-away" \]//' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
 [ -n "$(decisions "$s" first)" ] && ok "VM door seen red when a queue waiting for GitHub is stopped" || ko "VM door guard BLIND (remote queue stopped)"
+sed 's/ || \[ -e "\$VM_ETAT" \]//' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
+[ -n "$(decisions "$s" first)" ] && ok "VM door seen red when a frozen state keeps its memory" || ko "VM door guard BLIND (frozen state kept)"
 sed 's/flock -n 9 || exit 0/:/' "$racine/tests/banc/vm-idle-stop.sh" > "$s"
 [ -n "$(decisions "$s" first)" ] && ok "VM door seen red when a held VM is stopped" || ko "VM door guard BLIND (lock not held)"
 rm -f "$s"

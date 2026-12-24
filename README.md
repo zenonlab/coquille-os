@@ -15,6 +15,9 @@ the graphics card stays free for games and local AI.
 - **Any hardware, by asking the system.** No list of brands or models: screens, sound, network and cards are read from
   the kernel and its services.
 - **Drivable by an agent.** Every setting and every button has a name, through D-Bus, accessibility and an MCP server.
+- **Try before installing.** The key opens the real desktop; the kernel keeps the PC's disks read-only meanwhile.
+- **Your data, protected.** The whole disk can be encrypted at installation, and Settings names the installed programs
+  that have a known security flaw, without sending anything about your PC.
 - **Updates that can be undone.** Btrfs snapshots before each update, listed in the start menu.
 
 ## State

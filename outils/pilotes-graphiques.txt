@@ -7,8 +7,17 @@
 # Source: Arch wiki « NVIDIA » § Installation (read 14/12/2026: Turing and newer = nvidia-open for linux, nvidia-open-lts
 # for linux-lts; older = AUR only, refused here, the in-kernel driver stays) and § Wayland configuration (modeset and
 # fbdev enabled by nvidia-utils itself: nothing to set). Hyprland wiki « NVIDIA » (read 14/12/2026) defers to it.
-# Cards whose in-kernel module is already the right one (every other family on 14/12/2026): no line, nothing installed.
+# Cards whose in-kernel module is already the right one (every other family on 14/12/2026): no line of this form.
 nouveau nvidia nvidia-open nvidia-open-lts nvidia-utils
+# COMPANIONS of the module that takes the card in the end (24/12/2026): avec <module> <packages...>
+# The desktop needs none of them, but without them games and local AI find no Vulkan at all, and videos are decoded by the
+# processor. Source: Arch wiki « Vulkan » § Installation and « Hardware video acceleration » § Installation. The other
+# families decode videos through mesa itself (it provides libva-driver); two decoders on the last lines: libva takes the
+# one that knows the card (recent, then older).
+avec amdgpu vulkan-radeon
+avec nouveau vulkan-nouveau
+avec xe vulkan-intel intel-media-driver
+avec i915 vulkan-intel intel-media-driver libva-intel-driver
 # A FILE laid in the target once the line's module is KEPT (never for a card it refused):
 # fichier <module kept> <path in the target> <source file beside this table>
 # Vendor application profile for the compositor process (Arch wiki « NVIDIA » § nvidia-application-profiles-rc.d and
