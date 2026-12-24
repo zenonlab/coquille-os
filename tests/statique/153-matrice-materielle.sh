@@ -20,7 +20,9 @@ km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh
 if memo_lire matrice-materielle "$km" > /dev/null; then ok "hardware matrix: profiles, rotation, snapshot (kept verdict)"; exit 0; fi
 forme() {   # forme <profils.txt>: faulty lines
   grep -vE '^[[:space:]]*(#|$)' "$1" | awk -F'|' 'NF != 8 || $1 == "" || $5 == "" || ($7 $8) !~ /^[0-9]*$/ || ($7 == "") != ($8 == "") { print "line « " $0 " »" }
-    $2 ~ /-vga none/ { print "no display device in « " $1 " » (a card without driver = a device Linux cannot drive)" }'
+    $2 ~ /-vga none/ { print "no display device in « " $1 " » (a card without driver = a device Linux cannot drive)" }
+    # A gesture on two cards: a new Hyprland loops on the copy to the second (92 % of the only processor, 24/12/2026).
+    $6 ~ /^@/ && gsub(/-device /, "", $2) != 1 { print "gesture of « " $1 " » not played on ONE screen" }'
 }
 f=$(forme "$racine/tests/vm/profils.txt")
 [ -z "$f" ] && ok "every profile has its 8 fields and an expected verdict" || ko "profils.txt: $f"
@@ -28,6 +30,8 @@ d=$(mktemp -d); printf 'x|a|||healthy|||\n' > "$d/p.txt"; printf 'y|a|||\n' >> "
 [ -n "$(forme "$d/p.txt")" ] && ok "seen red: field missing" || ko "guard BLIND: field missing"
 printf 'z|-vga none|||text-login|||\n' > "$d/p2.txt"
 [ -n "$(forme "$d/p2.txt")" ] && ok "seen red: no display device" || ko "guard BLIND: no display device"
+printf 'g||||healthy|@x|2048|1\n' > "$d/p3.txt"; printf 'g|-device a -device b|||healthy|@x|2048|1\n' > "$d/p4.txt"
+[ -n "$(forme "$d/p3.txt")" ] && [ -n "$(forme "$d/p4.txt")" ] && ok "seen red: gesture on two screens" || ko "guard BLIND: gesture on two screens"
 # The PC's size, PLAYED: vm_demarrer.sh's own profile lines with the real lieux.sh, then what vm_qemu asks the door and
 # QEMU for. A guest told more than PROFIL_TOUCHE_MB is counted for that, and the kernel's peak is judged after.
 taille() {   # taille <vm_demarrer.sh> <lieux.sh>: « <place> <cores> <-m> <-smp> » of a small, a big and a bench-sized PC

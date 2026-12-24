@@ -119,6 +119,8 @@ faire() {   # faire <output folder>
   mkdir -p "$w" "$sortie"
   echo "1/4 packages"; depot_frais "$w/depot"; paquets_figes "$w" "$paquets" "$w/depot"; prouver_ferme "$w" "$paquets" "$w/depot"
   echo "2/4 live system"; sh "$ici/cle-usb/demarrage-signe.sh" paquet "$w/signe"; profil "$w/profil" "$w/signe"
+  # What the INSTALLED kernel drives, made from the key's own packages: the assistant tells before installing.
+  sh "$ici/pilotes-du-pc.sh" table "$paquets" "$w/profil/airootfs/var/lib/coquille/pilotes" || refus "no drivers table"
   # Beside the live's compressed image, never inside it: read straight from the key, packed once by Arch already.
   mkdir -p "$w/travail/iso/paquets" "$w/travail/iso/depot" "$w/iso"
   # Placed before archiso runs: it copies the whole EFI folder of the image into the partition the PC starts from.

@@ -9,14 +9,15 @@ _total=$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo)
 [ -z "$_mo" ] || { [ "$_total" -le "$_mo" ] && [ "$_total" -ge $((_mo * 85 / 100)) ]; } || ko "this PC has $_total MB, the profile promised $_mo"
 [ -e /tmp/coquille-session-reached ] || ko "the session never came up"   # awaited by profil.sh, BEFORE commun.sh
 _avant=$(_libre)
+jalon "gesture starts, $(cut -d" " -f1 /proc/uptime) s after the start"
 prof=$(mktemp -d)
 hyprctl dispatch 'hl.dsp.exec_cmd("foot")' >/dev/null
 hyprctl dispatch "hl.dsp.exec_cmd(\"firefox --profile $prof --new-instance\")" >/dev/null
-attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: foot"' 200 || ko "terminal: no window"
+attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: foot"' 200 && jalon "terminal open" || ko "terminal: no window"
 attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: firefox"' 400 && vert "browser and terminal open" || ko "browser: no window"
-attendre "grep -q 'reportingpolicy.firstRun' $prof/prefs.js" 400 || ko "browser: first start never finished"
+attendre "grep -q 'reportingpolicy.firstRun' $prof/prefs.js" 400 && jalon "first start of the browser finished" || ko "browser: first start never finished"
 _apres=$(_libre); _tues=$(awk '$1 == "oom_kill" { print $2 }' /proc/vmstat)
 [ "$_tues" = 0 ] || ko "$_tues program(s) ended for lack of memory"
-arreter firefox foot
+arreter firefox foot; jalon "both stopped"
 rm -rf "$prof"
 echo "machine: $(nproc) processors, $_total MB; desktop $((_total - _avant)) MB, browser and terminal $((_avant - _apres)) MB more, $_apres MB left, $_tues ended for lack of memory"

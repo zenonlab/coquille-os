@@ -69,6 +69,10 @@ wireless-regdb
 # Never chosen by a name in the installer (guard 150): a PC of the other maker silently had none until 14/12.
 amd-ucode
 intel-ucode
+# Firmware the kernel's drivers ask for and `linux-firmware` does NOT bring (24/12/2026, crossed with the public survey
+# linux-hardware.org): the sound of most recent laptops, and a maker of Wi-Fi chips Arch packages apart. Guard 216.
+sof-firmware
+linux-firmware-marvell
 # OpenVPN VPN (OS gap 10/21): the PLUGIN alone (167 KiB + openvpn), never networkmanager-openvpn (GTK 4 editor + libnma); .ovpn import through Settings > Private network
 networkmanager-vpn-plugin-openvpn
 # Post-quantum IKEv2 VPN: strongSwan 6.1 (ML-KEM, RFC 9370 hybrid key exchange) through its NetworkManager plugin (no GTK editor); charon-nm D-Bus activated on connect, quits 180 s after disconnect (libnm)

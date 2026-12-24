@@ -14,6 +14,8 @@
 # a black screen (guard 152 holds the script, this profile proves it live).
 # The size of the PC (23/12/2026): `@navigateur` = the user's first gesture, a browser and a terminal open together
 # (tests/vm/profil-navigateur.sh); no program may be ended for lack of memory, on the smallest PC as on the biggest.
+# 🛑 A gesture is played on ONE screen: with the bench's second card a new Hyprland loops on its copy (tests/vm/ecran2.sh) and
+# ate 92 % of the only processor (24/12/2026: gesture 13.4 s, the PC never idle). Several screens = their own profiles. Guard 153.
 un-ecran|-device virtio-vga,xres=1280,yres=800|||healthy|||
 deux-ecrans|-device virtio-vga,xres=1280,yres=800 -device virtio-gpu-pci,xres=1920,yres=1080|||healthy|||
 sans-pilote|-device ati-vga,model=rage128p|||healthy|||
@@ -24,8 +26,8 @@ carte-son||| -device intel-hda -device hda-duplex|healthy|||
 sans-reseau||,restrict=on||healthy|||
 portable||||healthy|sudo -n modprobe test_power||
 hyprland-casse||||text-login|sudo -n sh -c 'mount --bind /usr/bin/false /usr/bin/Hyprland && systemctl restart greetd'||
-pc-2go-1coeur||||healthy|@navigateur|2048|1
-pc-2go-2coeurs||||healthy|@navigateur|2048|2
-pc-4go-2coeurs||||healthy|@navigateur|4096|2
-pc-8go-4coeurs||||healthy|@navigateur|8192|4
-pc-16go-8coeurs||||healthy|@navigateur|16384|8
+pc-2go-1coeur|-device virtio-vga,xres=1280,yres=800|||healthy|@navigateur|2048|1
+pc-2go-2coeurs|-device virtio-vga,xres=1280,yres=800|||healthy|@navigateur|2048|2
+pc-4go-2coeurs|-device virtio-vga,xres=1280,yres=800|||healthy|@navigateur|4096|2
+pc-8go-4coeurs|-device virtio-vga,xres=1280,yres=800|||healthy|@navigateur|8192|4
+pc-16go-8coeurs|-device virtio-vga,xres=1280,yres=800|||healthy|@navigateur|16384|8

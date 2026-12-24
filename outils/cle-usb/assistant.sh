@@ -112,6 +112,15 @@ q_accord() {
   for l in langue:"$(dit "$langue" langues)" clavier:"$(dit "$choix" claviers "$pays" "$langue")" fuseau:"$fuseau" nom:"$nom" disque:"$modele ($disque)"; do
     printf '    %-12s \033[36m%s\033[0m\n' "$(t "r_${l%%:*}")" "${l#*:}"
   done
+  # The PC's own parts, asked of the kernel that will be INSTALLED (pilotes-du-pc.sh): said before, never found out after.
+  echo
+  if ! m=$(sh "$outils/pilotes-du-pc.sh" manquants /var/lib/coquille/pilotes 2>/dev/null); then ligne "$(t mat_inconnu)"
+  elif [ -z "$m" ]; then ligne "$(t mat_bon)"
+  else
+    printf '    \033[33m%s\033[0m\n' "$(t mat_manque)"
+    printf '%s\n' "$m" | while IFS="$tab" read -r genre piece; do ligne "  - $(t "mat_$genre") : $piece" | cut -c1-110; done
+    ligne "$(t mat_suite)"
+  fi
   echo; ligne "$(t garde)"
   gum confirm --no-show-help --default=false --affirmative "$(t oui)" --negative "$(t non)" ""
 }
