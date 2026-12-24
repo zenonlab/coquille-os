@@ -122,18 +122,20 @@ sed 's/setpriv --inh-caps=-all --ambient-caps=-all //' "$u/essayer.sh" > "$d/s";
 sed 's/for u in systemd-timesyncd.service /for u in /' "$f" > "$d/s"; s "$(essai_sur "$u/essayer.sh" "$d/s")" "clock writable"
 sed 's|^ *mkdir -p "$c/systemd/user/hypridle.*|ln -sfn /dev/null "$c/systemd/user/hypridle.service"|' "$u/essayer.sh" > "$d/s"; s "$(essai_sur "$d/s" "$f")" "unit masked"
 sed 's/^SANS_ESSAI="/&nopackage /' "$f" > "$d/s"; s "$(essai_sur "$u/essayer.sh" "$d/s")" "dead name left out"
-# 7. Memory is measured before anything is made: PLAYED short, then given back by the bench VM's door, then short for good.
-place_dite() {   # place_dite <cle-usb.sh> <MB free> <MB free once the VM gave way>: what is decided
+# 7. Memory is measured before anything is made: PLAYED short, then given back by the bench VM's door, by the build zone's, then short for good.
+place_dite() {   # place_dite <cle-usb.sh> <MB free> <once the VM gave way> <once the zone did>: what is decided
   mkdir -p "$d/p/tests/banc"; echo "MemAvailable: $(($2 * 1024)) kB" > "$d/mem"
   echo "echo 'MemAvailable: $(($3 * 1024)) kB' > '$d/mem'; echo asked" > "$d/p/tests/banc/vm-idle-stop.sh"
-  { echo "set -eu; depot=$d/p"; grep '^refus() ' "$1"; awk '/^TRAVAIL_MO=|^memoire_libre\(\) /; /^assez_de_place\(\) /, /^}/' "$1"; echo 'assez_de_place; echo made'; } > "$d/pl.sh"
+  z="place_hote() { awk -v m=\"\$1\" '{ exit !(\$2 / 1024 < m) }' '$d/mem' || return 0; echo 'MemAvailable: $(($4 * 1024)) kB' > '$d/mem'; echo zone; return 3; }"
+  { echo "set -eu; depot=$d/p"; echo "$z"; grep '^refus() ' "$1"; awk '/^TRAVAIL_MO=|^memoire_libre\(\) /; /^assez_de_place\(\) /, /^}/' "$1"; echo 'assez_de_place; echo made'; } > "$d/pl.sh"
   MEMINFO=$d/mem sh "$d/pl.sh" 2>&1 | cut -c1-7 | tr '\n' ' '
 }
-places() { echo "$(place_dite "$1" 9000 9000)/ $(place_dite "$1" 5000 9000)/ $(place_dite "$1" 5000 6000)"; }
-veut="made / asked made / asked REFUSED "
+places() { echo "$(place_dite "$1" 9000 9000 9000)/ $(place_dite "$1" 5000 9000 9000)/ $(place_dite "$1" 5000 6000 9000)/ $(place_dite "$1" 5000 6000 6000)"; }
+veut="made / asked made / asked zone made / asked zone REFUSED "
 v=$(places "$f"); [ "$v" = "$veut" ] && avant "$f" '^  mkdir -p "[$]w" .*assez_de_place|^assez_de_place$' '^sh .*paquet-frais[.]sh' \
-  && ok "key: memory measured before anything is made, the idle bench VM gives way first" || ko "cle-usb.sh, memory: « $v »"
+  && ok "key: memory measured before anything is made, the idle bench VM then the idle build zone give way" || ko "cle-usb.sh, memory: « $v »"
 sed 's/^  l=\$(memoire_libre); .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [image started without room]"
+sed 's/^  place_hote .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [idle build zone kept]"
 rm -rf "$d"
 [ -z "$a" ] && ok "install key guard seen red on its sabotages" || ko "install key guard BLIND:$a"
 [ "$rouge" = 0 ] && memo_garder cle-usb "$km" vert

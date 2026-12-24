@@ -137,6 +137,8 @@ memoire_libre() { awk '/^MemAvailable:/ { print int($2 / 1024) }' "${MEMINFO:-/p
 assez_de_place() {
   [ "$(memoire_libre)" -lt "$TRAVAIL_MO" ] || return 0
   sh "$depot/tests/banc/vm-idle-stop.sh" short
+  # Then an idle build zone (lieux.sh, ONE door; kept while a build holds it): 24/12/2026, 4,220 MB held for a finished build.
+  place_hote "$TRAVAIL_MO" || true
   l=$(memoire_libre); [ "$l" -ge "$TRAVAIL_MO" ] || refus "$l MiB of memory free, the image is laid out in $TRAVAIL_MO: close what holds it, then start again"
 }
 faire() {   # faire <output folder>

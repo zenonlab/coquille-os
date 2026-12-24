@@ -108,12 +108,14 @@ orphelins=$([ -n "$presents" ] && LC_ALL=C pacman -Qoq $presents 2>&1 >/dev/null
 avant=$(pacman -Q coquille 2>/dev/null; true)
 # 🛑 Sync ONLY the local [coquille] repository (measured 2026-12-05: a plain `-Sy` also refreshed core/extra over the
 # Internet, 0.24 s up to date, 2.3 s when a mirror had changed: bureau RED over its 5 s budget). Its own config holds
-# that single block ($T/depot.conf); the install reads the normal config. Guard 63.
+# that single block ($T/depot.conf). The install reads it too, in the SAME call (measured 24/12/2026: 665 ms against 1,258
+# with the normal config, which loads the 15,295 packages of core/extra to place one of ours: bureau 5,061 ms for 5,000);
+# a dependency not installed yet is not in that block: only then the normal config, which says its own error. Guard 63.
 printf '[options]\nArchitecture = auto\n' | cat - $T/depot.conf > /tmp/pacman-coquille.conf
-echo arch | sudo -S pacman --config /tmp/pacman-coquille.conf -Sy >/dev/null
 # SNAP_PAC_SKIP=y (snap-pac's own switch): no system snapshot before THIS placement, 1,028 ms of a 3,462 ms install (measured
 # 23/12/2026, pacman --debug). Bench VM only; the snapshots themselves are proven by routes 41 and 42. Guard 63.
-echo arch | sudo -S env SNAP_PAC_SKIP=y pacman -S --needed --noconfirm $orphelins coquille >/dev/null
+echo arch | sudo -S env SNAP_PAC_SKIP=y pacman --config /tmp/pacman-coquille.conf -Sy --needed --noconfirm $orphelins coquille >/dev/null 2>&1 \
+  || echo arch | sudo -S env SNAP_PAC_SKIP=y pacman -S --needed --noconfirm $orphelins coquille >/dev/null
 # Line READ by tests/banc.sh: only a package really (re)installed overwrites the development program and packaging.
 [ "$(pacman -Q coquille 2>/dev/null)" = "$avant" ] || echo paquet-coquille-change
 poste coquille
@@ -253,7 +255,7 @@ fi
 # removal of the coquille package: the installed package takes over again, as the old `install` on the disk did.
 _h=$(printf '%s\n' '[Trigger]' 'Operation = Install' 'Operation = Upgrade' 'Operation = Remove' 'Type = Package' 'Target = coquille' '' \
   '[Action]' 'Description = VM: development program unmounted before the package' 'When = PreTransaction' \
-  'Exec = /bin/sh -c "! findmnt -rn /usr/bin/coquille >/dev/null || umount /usr/bin/coquille"')
+  'Exec = /bin/sh -c "! findmnt -rn /usr/bin/coquille >/dev/null || umount -l /usr/bin/coquille"')
 if [ "$(cat /etc/pacman.d/hooks/coquille-dev-retirer.hook 2>/dev/null)" != "$_h" ]; then
   printf '%s\n' "$_h" > /tmp/coquille-dev-retirer.hook
   echo arch | sudo -S sh -c 'mkdir -p /etc/pacman.d/hooks && install -m 644 /tmp/coquille-dev-retirer.hook /etc/pacman.d/hooks/' 2>/dev/null
