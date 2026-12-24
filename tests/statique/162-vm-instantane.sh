@@ -128,6 +128,21 @@ repris() { awk '/^reprendre\(\) \{/ { r = 1 } r && /^}/ { r = 0 } r' "$1" > "$1.
 [ -z "$(repris "$racine/vm_instantane.sh")" ] && ok "rule 11: a resumed state is running by QEMU's word" || ko "$(repris "$racine/vm_instantane.sh")"
 s11=$(mktemp); grep -v "info status" "$racine/vm_instantane.sh" > "$s11"
 [ -n "$(repris "$s11")" ] && ok "rule 11 seen red: cont assumed taken" || ko "rule 11 BLIND"; rm -f "$s11"
+# EXECUTED (24/12/2026, pass 1798105491): SSH answering at the 2nd try is a copy that WORKS (the loop returned its last
+# test, false: the copy was thrown away, no cause said); SSH that never answers is red and says what ssh said.
+d11=$(mktemp -d)
+reprise() {   # reprise <vm_instantane.sh> <the try that answers>: what it said, then « code N »
+  printf 'echo x >> "%s/n"; [ "$(wc -l < "%s/n")" -ge %s ] || { echo ssh-cause-11 >&2; exit 255; }\n' "$d11" "$d11" "$2" > "$d11/vm_ssh.sh"; : > "$d11/n"
+  { echo "d='$d11'; moniteur() { echo 'VM status: running'; }"; sed -n '/^reprendre() {/,/^}/p' "$1"; echo 'reprendre m c; echo "code $?"'; } > "$d11/run"
+  sh "$d11/run" 2>&1 | tr '\n' ' '; }
+v=$(reprise "$racine/vm_instantane.sh" 2)
+[ "$(reprise "$racine/vm_instantane.sh" 1)" = "code 0 " ] && [ "$v" = "code 0 " ] \
+  && ok "rule 11: a copy that answers SSH at its 2nd try is kept" || ko "a copy that answers SSH at its 2nd try is thrown away: $v"
+v=$(reprise "$racine/vm_instantane.sh" 99)
+has "$v" 'ssh-cause-11' && has "$v" 'code 1' && ok "rule 11: a silent SSH is red and says what ssh said" || ko "a silent SSH gives no cause: $v"
+sed 's/if \[ \$i -ge 20 \]; then \(.*\); fi$/[ $i -ge 20 ] \&\& { \1; }/' "$racine/vm_instantane.sh" > "$d11/s"
+[ "$(reprise "$d11/s" 2)" = "code 1 " ] && ok "rule 11 seen red: the loop returns its last test" || ko "rule 11 BLIND: the loop returns its last test"
+rm -rf "$d11"
 # 🛑 Rule 13 (22/12/2026, GitHub run 51091289309): every wait for a copy ENDS, on both systems. The door's sign is asked
 # of lieux.sh (porte_passee: a scope under WSL, QEMU's monitor on native Linux); a copy that died is UNKNOWN, named.
 # EXECUTED: the waiting lines of the real scripts, on a system where the scope never comes, then beside a dead copy.

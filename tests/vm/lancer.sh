@@ -186,7 +186,7 @@ essai() {
   p=$2; _k=$(date +%s%N); [ -z "$_pre" ] || { wait "$_pre"; _pre=""; }
   # Bounded: the door may hold a copy ATTENTE_MAX_S, a copy that takes longer never comes (22/12/2026). Guard 162 rule 13.
   _o=$(timeout $((ATTENTE_MAX_S + 60)) sh "$gel" cloner "$1"); c=$?; kms=$(( kms + $(_ms "$_k") ))
-  if [ $c -ne 0 ]; then echo "$_o"; echo "INCONNU  $2: copy $1 of the frozen VM not started (code $c; 124 = nothing after $((ATTENTE_MAX_S + 60)) s)"; c=3; ms=0; cb=0; return; fi
+  if [ $c -ne 0 ]; then echo "${_o:-the copy gave no cause: a bug of the bench, not of the VM}"; echo "INCONNU  $2: copy $1 of the frozen VM not started (code $c; 124 = nothing after $((ATTENTE_MAX_S + 60)) s)"; c=3; ms=0; cb=0; return; fi
   export VM_SSH_CONF; VM_SSH_CONF=$(echo "$_o" | tail -n 1)
   echo "$_o" | sed -n 's/^clone parts: //p' >> "$_d/$2.parts"
   s=$(date +%s%N); jouer "$2" "$3" > "$_d/$2.essai" 2>&1; c=$?; ms=$(( ($(date +%s%N) - s) / 1000000 ))

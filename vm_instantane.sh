@@ -40,10 +40,12 @@ attendre_etat() {
 #    again while it is not running; the red names QEMU's status and its last answer to `cont`. Guard 162.
 reprendre() {
   c=$(moniteur "$1" cont 2>&1)
-  i=0; until VM_SSH_CONF=$2 sh "$d/vm_ssh.sh" "sudo -n date -s @$(date +%s) >/dev/null" 2>/dev/null; do
+  i=0; until s=$(VM_SSH_CONF=$2 sh "$d/vm_ssh.sh" "sudo -n date -s @$(date +%s) >/dev/null" 2>&1); do
     e=$(moniteur "$1" 'info status' | grep 'VM status:' | tr -d '\r')
     case "$e" in *"status: running"*) ;; *) c=$(moniteur "$1" cont 2>&1) ;; esac
-    i=$((i + 1)); [ $i -ge 20 ] && { echo "ROUGE: frozen state resumed but SSH silent (20 tries; QEMU: ${e:-no status}; cont said: $(echo "$c" | grep -v '^(qemu)' | tr '\n' ' ' | cut -c1-200))"; return 1; }
+    # 🛑 An `if`, never a test joined by &&: a loop returns its last command, so a copy that answered at the 2nd try was
+    #    « failed » and thrown away without a word (24/12/2026, pass 1798105491: 1st try cut after 5 s). Guards 117, 162.
+    i=$((i + 1)); if [ $i -ge 20 ]; then echo "ROUGE: frozen state resumed but SSH silent (20 tries; QEMU: ${e:-no status}; cont said: $(echo "$c" | grep -v '^(qemu)' | tr '\n' ' ' | cut -c1-200); ssh said: $(echo "$s" | tr '\n' ' ' | cut -c1-200))"; return 1; fi
   done
 }
 # 🛑 A frozen state belongs to the MACHINE that saved it (16/12/2026: VM_COEURS 4 -> 2, the state of 4 vCPUs loaded

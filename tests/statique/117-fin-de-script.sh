@@ -25,4 +25,23 @@ s=$(fins "$d/a.sh" "$d/b.sh" "$d/c.sh")
 [ "$(echo "$s" | grep -c .)" = 2 ] && echo "$s" | grep -q 'a.sh' && echo "$s" | grep -q 'b.sh' \
   && ok "script-ending guard seen red on its two sabotages, an if, a || and an exit left alone" || ko "script-ending guard BLIND ($s)"
 rm -rf "$d"
+# The same trap one level down (24/12/2026, bench pass 1798105491): a function ending on a loop returns the loop's last
+# command; a test joined by && last in the body, false, made a copy that had just answered « failed », in silence.
+boucles() {
+  awk 'FNR == 1 { p = q = "" }
+    /^[ \t]*(#|$)/ { next }
+    /^[ \t]*}[ \t]*$/ && p ~ /^[ \t]*done[ \t]*$/ && q ~ /(^|;)[ \t]*(\[|test )[^|]*(\]|[^ ])[ \t]*&&/ && q !~ /\|\|/ { print FILENAME ": " q }
+    { q = p; p = $0 }' "$@"
+}
+# shellcheck disable=SC2046 # tracked names hold no blank (guard 00)
+r=$(cd "$racine" && boucles $(git ls-files '*.sh'))
+[ -z "$r" ] && ok "functions: none ends on a loop whose last command is a test joined by &&" \
+  || ko "functions returning the last test of their loop (false test = failure without a word, write an if): $(echo "$r" | head -5 | tr '\n' ';')"
+d=$(mktemp -d)
+printf 'f() {\n  until g; do\n    i=$((i + 1)); [ $i -ge 20 ] && { echo red; return 1; }\n  done\n}\n' > "$d/a.sh"
+printf 'f() {\n  until g; do\n    i=$((i + 1)); if [ $i -ge 20 ]; then return 1; fi\n  done\n}\nh() {\n  while g; do\n    [ -n "$x" ] && y\n  done\n  return 0\n}\n' > "$d/b.sh"
+s=$(boucles "$d/a.sh" "$d/b.sh")
+[ "$(echo "$s" | grep -c .)" = 1 ] && has "$s" 'a.sh' \
+  && ok "function-ending guard seen red on its sabotage, an if and an explicit return left alone" || ko "function-ending guard BLIND ($s)"
+rm -rf "$d"
 exit $rouge
