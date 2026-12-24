@@ -705,6 +705,9 @@ msgstr ""
 msgid "Checking the model…"
 msgstr ""
 
+msgid "Checking…"
+msgstr ""
+
 msgctxt "Home"
 msgid "Checking…"
 msgstr ""
@@ -865,6 +868,9 @@ msgid "Corner rounding"
 msgstr ""
 
 msgid "Could not sign out."
+msgstr ""
+
+msgid "Critical"
 msgstr ""
 
 #, rust-format
@@ -1475,6 +1481,9 @@ msgctxt "PanelSettings"
 msgid "Hide the dock automatically"
 msgstr ""
 
+msgid "High"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "High contrast"
 msgstr ""
@@ -1774,6 +1783,9 @@ msgstr ""
 msgid "Looking for updates…"
 msgstr ""
 
+msgid "Low"
+msgstr ""
+
 msgctxt "LineVolume"
 msgid "Lower the volume of {}"
 msgstr ""
@@ -1849,6 +1861,9 @@ msgid "Measuring…"
 msgstr ""
 
 msgid "Media key"
+msgstr ""
+
+msgid "Medium"
 msgstr ""
 
 msgid "Memory"
@@ -2173,6 +2188,9 @@ msgstr ""
 msgid "No battery: computer on mains power."
 msgstr ""
 
+msgid "No correction is published yet: it will arrive with the updates."
+msgstr ""
+
 msgid "No desktop installed."
 msgstr ""
 
@@ -2211,6 +2229,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "No images: drop images or videos (MP4, WEBM…) into {}."
+msgstr ""
+
+msgid "No known security flaw in the installed software."
 msgstr ""
 
 msgctxt "Dashboard"
@@ -2293,6 +2314,9 @@ msgid "Not applied: {}."
 msgstr ""
 
 msgid "Not backed up"
+msgstr ""
+
+msgid "Not checked while updates are paused."
 msgstr ""
 
 msgid "Not enough room on this disk for a first full backup."
@@ -3179,6 +3203,10 @@ msgctxt "ServicesCard"
 msgid "SCOPE"
 msgstr ""
 
+msgctxt "PanelSettings"
+msgid "SECURITY"
+msgstr ""
+
 msgctxt "ServicesCard"
 msgid "SERVICE"
 msgstr ""
@@ -3417,6 +3445,9 @@ msgstr ""
 
 msgctxt "SettingsFrame"
 msgid "Settings"
+msgstr ""
+
+msgid "Severity not published"
 msgstr ""
 
 #, rust-format
@@ -3946,6 +3977,10 @@ msgstr ""
 msgid "The linked phone is not responding."
 msgstr ""
 
+msgid ""
+"The list of known flaws could not be read. Check the internet connection."
+msgstr ""
+
 msgid "The live captions setting could not be saved."
 msgstr ""
 
@@ -4125,6 +4160,12 @@ msgstr ""
 
 msgid "The two passwords differ."
 msgstr ""
+
+#, rust-format
+msgid "The update corrects {} of them."
+msgid_plural "The update corrects {} of them."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "The update failed. The system stayed as it was before (snapshot taken)."
 msgstr ""
@@ -4573,6 +4614,9 @@ msgstr ""
 msgid "capture surface refused"
 msgstr ""
 
+msgid "corrected by the update"
+msgstr ""
+
 #, rust-format
 msgid "desktop {}"
 msgstr ""
@@ -4667,6 +4711,9 @@ msgid "no active window to capture"
 msgstr ""
 
 msgid "no address (Address)"
+msgstr ""
+
+msgid "no correction yet"
 msgstr ""
 
 msgid "no display found"
@@ -4893,6 +4940,10 @@ msgid ""
 msgstr ""
 
 #, rust-format
+msgid "{}  ·  {}"
+msgstr ""
+
+#, rust-format
 msgid "{} (Bluetooth): connected"
 msgstr ""
 
@@ -5049,6 +5100,12 @@ msgid "{} in {} s"
 msgstr ""
 
 #, rust-format
+msgid "{} installed package has a known security flaw."
+msgid_plural "{} installed packages have a known security flaw."
+msgstr[0] ""
+msgstr[1] ""
+
+#, rust-format
 msgid "{} is already taken by “{}”. Choose another combination."
 msgstr ""
 
@@ -5151,6 +5208,10 @@ msgid "{} word in the clipboard."
 msgid_plural "{} words in the clipboard."
 msgstr[0] ""
 msgstr[1] ""
+
+#, rust-format
+msgid "{} {}"
+msgstr ""
 
 msgctxt "PanelSettings"
 msgid "{} · administrator"

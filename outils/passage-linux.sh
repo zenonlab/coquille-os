@@ -16,7 +16,9 @@ IFS= read -r invite || true; invite=$(printf '%s' "$invite" | tr -d '\r' | sed '
 sale=$(git -C "$depot" -c safe.directory='*' -c core.autocrlf=false status --porcelain --untracked-files=no) || refus "git status of $depot failed"
 [ -z "$sale" ] || refus "$depot has uncommitted changes: commit them first"
 disque=$(sh "$(dirname "$0")/disque-gpt.sh" "$guid" 2>&1) || refus "$disque (disk handed over?)"
-racine=$(sh "$(dirname "$0")/disque-gpt.sh" partitions "$disque" | awk -F'\t' '$3=="btrfs"{print $1; exit}')
+parts=$(sh "$(dirname "$0")/disque-gpt.sh" partitions "$disque")
+! printf '%s\n' "$parts" | cut -f3 | grep -qx crypto_LUKS || refus "the Linux disk is encrypted: nothing can be handed over from Windows"
+racine=$(printf '%s\n' "$parts" | awk -F'\t' '$3=="btrfs"{print $1; exit}')
 [ -n "$racine" ] || refus "no btrfs partition on $disque"
 m=$(mktemp -d /mnt/passage.XXXXXX)
 # 🛑 The trap runs with `set +e` (under set -e a failed umount stopped it before rmdir) and a failed umount is a

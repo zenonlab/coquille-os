@@ -4,11 +4,13 @@
 # Usage: clavier-xkb.sh <ISO 639-3 language> <ISO 3166 region> <Windows layout id> <Windows layout name>
 #        e.g. clavier-xkb.sh fra CH 0000100c 'Swiss French'   =>  ch/fr//fr_CH
 #        clavier-xkb.sh choisi <layout> [<variant>]   a keyboard already picked in xkeyboard-config's own list (install key)
+#        clavier-xkb.sh vconsole <that word>         /etc/vconsole.conf, the ONE file the console and the desktop read (pc.lua)
 # Output: XKB layout/variant/options/console keymap (one word no shell reads: it travels through wsl.exe). Code 2 = named refusal (the caller has written nothing yet).
 # 🛑 NO TABLE of keyboards here (operator, 09/12: never a list): the layouts, their countries and their languages are
 #    ASKED to xkeyboard-config (`xkbcli list`), the console keymap to systemd (kbd-model-map, what localectl itself uses).
 # Read on the machine that installs: the refusal must come BEFORE any write, when the target does not exist yet.
 set -eu
+if [ "${1:-}" = vconsole ]; then printf '%s\n' "${2:?"keyboard"}" | awk -F/ '{ printf "KEYMAP=%s\nXKBLAYOUT=%s\nXKBVARIANT=%s\nXKBOPTIONS=%s\n", $4, $1, $2, $3 }'; exit 0; fi
 if [ "${1:-}" = choisi ]; then choix="${2:?"layout"}|${3:-}"
 else
 langue=${1:?"language (fra)"}; region=${2:?"region (FR)"}; id=${3:?"Windows layout id"}; nom=${4:-}

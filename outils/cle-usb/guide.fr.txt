@@ -18,12 +18,17 @@ L'installation n'a pas besoin d'Internet ; elle garde Windows et vos fichiers.
    choisissez la clé USB. Laissez « Secure Boot » activé : la clé démarre avec. Seulement si un message dit que la
    clé n'est pas sûre, coupez-le dans les réglages du PC (Dépannage, Options avancées, Changer les paramètres du
    microprogramme UEFI), puis redémarrez sur la clé.
+   Si l'écran reste noir, redémarrez sur la clé et choisissez « simple display » dans son premier menu.
 
-4. RÉPONDRE À SIX QUESTIONS
-   Langue, clavier, fuseau horaire, votre nom et mot de passe, le disque, puis « Installer ».
+4. ESSAYER LE BUREAU
+   Après la langue et le clavier, « Essayer le bureau » ouvre le vrai bureau depuis la clé : regardez l'écran, le son,
+   le Wi-Fi. Pendant ce temps, rien ne peut s'écrire sur le PC. La première icône du dock mène à l'installation.
+
+5. RÉPONDRE AUX AUTRES QUESTIONS
+   Fuseau horaire, votre nom et mot de passe, le disque, puis « Installer ».
    Rien n'est écrit sur le disque avant « Installer ». Échap revient à la question d'avant.
 
-5. REDÉMARRER
+6. REDÉMARRER
    Si le dernier écran montre un code, notez-le. Retirez la clé quand le PC redémarre. Un écran bleu demande alors
    ce code, une seule fois : Enroll MOK, Continue, Yes, le code, Reboot (flèches et Entrée).
    Windows reste là : au démarrage dans le menu du PC, ou depuis le bureau, bouton d'alimentation, « Redémarrer sur Windows ».

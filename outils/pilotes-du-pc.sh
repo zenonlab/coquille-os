@@ -2,6 +2,8 @@
 # IS THIS PC SUPPORTED? Answered BEFORE anything is installed (24/12/2026, guard 216, doc coquille-pilotes-du-pc.md).
 # Usage: pilotes-du-pc.sh table <folder of the packages> <table>     made with the key, from the packages it installs
 #        pilotes-du-pc.sh manquants <table> [<sys>]                  on the PC: « kind<TAB>name » per part without driver
+#        pilotes-du-pc.sh couverture <table> [<public> <known>]      the table against the public's hardware (made with the key):
+#                 percent driven per kind; REFUSED (code 1) when a model that had its driver has lost it
 #        pilotes-du-pc.sh sans-micrologiciel <wanted> <shipped>      the network modules' firmware rule alone (guard 216)
 # The INSTALLED kernel is asked (modprobe -R on its own tables), never the one the key runs: they are two kernels.
 # A module that takes a card is not enough: a network module whose firmware is ALL missing leaves the card dead.
@@ -64,9 +66,25 @@ manquants() {   # manquants <table> [<sys>]
     printf '%s\t%s\n' "$genre" "${nom:-$(cut -c3- "$p/vendor"):$(cut -c3- "$p/device")}"
   done
 }
+couverture() {   # couverture <table> [<public> <known>]: known = the models already without driver, one per line
+  ici=$(cd "$(dirname "$0")" && pwd); public=${2:-$ici/materiel-public.txt}; connu=${3:-$ici/materiel-sans-pilote.txt}
+  t=$(mktemp -d); trap 's=$?; set +e; rm -rf "$t"; exit $s' EXIT
+  for m in "$1"/lib/modules/*; do
+    grep '^alias ' "$m/modules.alias" || true
+    tr '\0' '\n' < "$m/modules.builtin.modinfo" | sed -n 's/^\([^.]*\)[.]alias=\(.*\)/alias \2 \1/p'
+  done > "$t/alias"
+  [ -s "$t/alias" ] && [ -s "$public" ] && [ -f "$connu" ] || { echo "REFUSED: nothing to compare (blind reading)"; exit 2; }
+  LC_ALL=C awk -f "$ici/couverture-materiel.awk" etape=1 "$1/sans-micrologiciel" etape=2 "$t/alias" etape=3 "$public" > "$t/dit"
+  sed -n 's/^\([a-z]*\) [0-9]* [0-9]* \([0-9.]*\)$/hardware of the public: \1 \2 % with a driver/p' "$t/dit"
+  sed -n 's/^- //p' "$t/dit" | sort > "$t/sans"; grep -v '^#' "$connu" | sort > "$t/connu" || true
+  comm -23 "$t/sans" "$t/connu" > "$t/perdus"
+  [ -s "$t/perdus" ] || return 0
+  echo "REFUSED: these models of the public lost their driver (kind maker model copies):"; cat "$t/perdus"; exit 1
+}
 case ${1:-} in
   table) faire_table "$2" "$3" ;;
   manquants) shift; manquants "$@" ;;
+  couverture) shift; couverture "$@" ;;
   sans-micrologiciel) sans_micro "$2" "$3" ;;
-  *) echo "REFUSED: table, manquants or sans-micrologiciel"; exit 2 ;;
+  *) echo "REFUSED: table, manquants, couverture or sans-micrologiciel"; exit 2 ;;
 esac

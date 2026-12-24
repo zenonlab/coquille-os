@@ -2,10 +2,10 @@
 # offers, what it carries and what it writes are PLAYED here on throwaway trees and disks (files), never judged by eye.
 # The real trial (a brand-new virtual PC without network): outils/cle-usb/essai.sh.
 # couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh
-# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement
+# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has
 . "$(dirname "$0")/commun.sh"
 u=$racine/outils/cle-usb; f=$racine/outils/cle-usb.sh; i=$racine/outils/installer.sh
-km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
+km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/essayer.sh" "$racine/paquets.txt" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
   /usr/share/i18n/SUPPORTED /usr/share/zoneinfo/zone1970.tab)-$(xkbcli list 2>/dev/null | sha256sum | cut -c1-16)
 [ "$(memo_lire cle-usb "$km")" = vert ] && { ok "install USB key: kept result"; exit $rouge; }
 d=$(mktemp -d); a=""; s() { [ -n "$1" ] || a="$a [$2]"; }
@@ -91,6 +91,35 @@ v=$(cat "$d"/v0[1-8]); veut="refused refused refused written refused written wri
 accord() { awk '/^installer\(\) \{/ { dedans = 1 } /installer[.]sh" "/ { n++; if (!dedans) mal = 1 } /^}/ { dedans = 0 } /^while \[ "\$n" -le 6/ { w = NR } /^installer$/ { x = NR } END { if (n != 1 || mal || !w || x < w) print "installer reachable before the agreement" }' "$1"; }
 v=$(accord "$u/assistant.sh"); [ -z "$v" ] && ok "key: nothing written before « Install »" || ko "assistant.sh: $v"
 sed 's/^n=1$/installer\n&/' "$u/assistant.sh" | awk '/^installer$/ && c++ { next } { print }' > "$d/s"; s "$(accord "$d/s")" "installation before the agreement"
+# 6. The desktop tried from the key: PLAYED with false disks. Every one of the PC's is closed before the session starts, the
+#    key's is not, one that stays writable stops the trial, and all are given back.
+mkdir -p "$d/b"
+printf '%s\n' '#!/bin/sh' 'printf "/dev/sda disk 0\n/dev/sda1 part 0\n/dev/nvme0n1 disk 0\n/dev/sdk disk 0\n/dev/sr0 rom 0\n"' > "$d/b/lsblk"
+printf '%s\n' '#!/bin/sh' 'case $1 in --getro) [ "$2" != "$REBELLE" ] && echo 1 || echo 0 ;; *) echo "$1 $2" >> "$JOUE" ;; esac' > "$d/b/blockdev"
+printf '%s\n' '#!/bin/sh' 'echo "mount $*" >> "$JOUE"' > "$d/b/mount"; printf '%s\n' '#!/bin/sh' 'exit 0' > "$d/b/mountpoint"; printf '%s\n' '#!/bin/sh' ':' > "$d/b/findmnt"
+chmod +x "$d"/b/*
+ferme() {   # ferme <essayer.sh> [<disk that stays writable>]: what was closed, then opened again, one line
+  : > "$d/joue"; mkdir -p "$d/etat"; rm -f "$d/etat/disques"
+  { echo 'set -eu; compte=demo; efivars=/efi'; echo "E=$d/etat"; awk '/^(proteger|rendre)\(\) /,/^}/' "$1"; echo 'proteger /dev/sdk >/dev/null || { echo stopped; exit; }; rendre'; } > "$d/f.sh"
+  o=$(PATH="$d/b:$PATH" JOUE="$d/joue" REBELLE="${2:-}" sh "$d/f.sh" 2>&1); echo "$o$(tr '\n' ',' < "$d/joue")"
+}
+veut="--setro /dev/sda,--setro /dev/nvme0n1,mount -o remount,ro /efi,--setrw /dev/sda,--setrw /dev/nvme0n1,mount -o remount,rw /efi,"
+v="$(ferme "$u/essayer.sh")"; r=$(ferme "$u/essayer.sh" /dev/sda)
+[ "$v" = "$veut" ] && [ "$r" = "stopped--setro /dev/sda," ] && ok "key: the desktop is tried with every disk of the PC closed by the kernel" || ko "essayer.sh: « $v » then « $r »"
+sed 's/\$2 == "disk" \&\& /$2 == "part" \&\& /' "$u/essayer.sh" > "$d/s"; [ "$(ferme "$d/s")" != "$veut" ] || a="$a [disk left writable]"
+sed 's/ && \[ "$(blockdev --getro "$x")" = 1 \]//' "$u/essayer.sh" > "$d/s"; [ "$(ferme "$d/s" /dev/sda)" != "stopped--setro /dev/sda," ] || a="$a [refused lock passed over]"
+essai_sur() {   # essai_sur <essayer.sh> <cle-usb.sh>: closed before the session, the clock never set, no package left out by a dead name
+  avant "$1" '^  proteger "' 'systemd-run .*essai-session' || echo "the session starts before the disks are closed"
+  appelle "$2" 'for u in systemd-timesyncd[.]service .*ln -s /dev/null' || echo "the key may set the PC's clock"
+  # systemd refuses the WHOLE `restart A B` for one masked unit: hiding hypridle hid the bar and the dock (24/12).
+  ! appelle "$1" '/dev/null .*[.]service' || echo "a masked unit: the session's restart of the coquille is refused with it"
+  for p in $(sed -n 's/^SANS_ESSAI="\(.*\)"$/\1/p' "$2"); do grep -qx "$p" "$racine/paquets.txt" || echo "SANS_ESSAI names $p, which the desktop does not have"; done
+}
+v=$(essai_sur "$u/essayer.sh" "$f"); [ -z "$v" ] && ok "key: disks closed before the session, the PC's clock left alone" || ko "trial from the key: $v"
+sed 's/^  proteger "\$cle"$//' "$u/essayer.sh" > "$d/s"; s "$(essai_sur "$d/s" "$f")" "session before the lock"
+sed 's/for u in systemd-timesyncd.service /for u in /' "$f" > "$d/s"; s "$(essai_sur "$u/essayer.sh" "$d/s")" "clock writable"
+sed 's|^ *mkdir -p "$c/systemd/user/hypridle.*|ln -sfn /dev/null "$c/systemd/user/hypridle.service"|' "$u/essayer.sh" > "$d/s"; s "$(essai_sur "$d/s" "$f")" "unit masked"
+sed 's/^SANS_ESSAI="/&nopackage /' "$f" > "$d/s"; s "$(essai_sur "$u/essayer.sh" "$d/s")" "dead name left out"
 rm -rf "$d"
 [ -z "$a" ] && ok "install key guard seen red on its sabotages" || ko "install key guard BLIND:$a"
 [ "$rouge" = 0 ] && memo_garder cle-usb "$km" vert

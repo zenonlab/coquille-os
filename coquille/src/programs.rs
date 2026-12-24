@@ -9,6 +9,7 @@
 
 /// Fixed programs, in alphabetical order (verifier.sh reads the strings between `= &[` and `];`).
 pub const PROGRAMS: &[&str] = &[
+    "arch-audit",  // settings: known security flaws of the installed packages (public list compared here)
     "awww",        // game mode: pause / resume of the hidden animated wallpaper
     "brightnessctl", // displays, gauge: brightness of a laptop panel (kernel backlight through logind)
     "checkupdates", // settings: available updates (copied database, nothing changed)

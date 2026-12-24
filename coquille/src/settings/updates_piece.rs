@@ -1,5 +1,5 @@
 //! Settings > Updates: programs started and read (the core's `output.rs` door), decisions in `updates.rs`.
-//! 🛑 Nothing at rest: checkupdates and snapper run only on entering the section or on a button; an
+//! 🛑 Nothing at rest: checkupdates, arch-audit and snapper run only on entering the section or on a button; an
 //! installation CONTINUES with the window closed (pacman is never interrupted) and its end is then said by a notification.
 
 
@@ -15,14 +15,18 @@ use crate::output::Launch;
 pub const TOKEN_UPDATE: u64 = 4;
 pub const TOKEN_SNAPSHOTS: u64 = 5;
 pub const TOKEN_BACK: u64 = 12;
+pub const TOKEN_FLAWS: u64 = 16;
 /// Bytes kept of each output (the end only: progress, last message).
 const CAP_OUTPUT: usize = 64 * 1024;
+/// The list of known flaws is one JSON text, read whole or refused (a cut one is unreadable, never « no flaw »).
+const CAP_FLAWS: usize = 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Task {
     Search,
     Installation,
     Snapshots,
+    Flaws,
     Back,
 }
 
@@ -41,6 +45,8 @@ pub struct Updates {
     pub packages: Vec<updates::Package>,
     pub snapshots: Vec<updates::Snapshot>,
     pub note_snapshots: String,
+    pub flaws: updates::Flaws,
+    check: Option<Launch<Task>>,
     update: Option<Launch<Task>>,
     list: Option<Launch<Task>>,
     /// Return: countdown, then `pkexec revert.sh` (targeted snapshot kept for the end sentence).
@@ -77,7 +83,15 @@ impl PieceSettings {
         if self.updates.list.is_none() {
             self.updates_launch(Task::Snapshots, ctx);
         }
+        self.updates_check_flaws(ctx);
         self.updates_display();
+    }
+
+    /// Known flaws read again: on entering the page, then once an installation changed the packages. Paused ⇒ nothing.
+    fn updates_check_flaws(&mut self, ctx: &mut Context) {
+        if self.updates.check.is_none() && pause_now().is_none() {
+            self.updates_launch(Task::Flaws, ctx);
+        }
     }
 
     pub(super) fn updates_run_search(&mut self, ctx: &mut Context) {
@@ -213,6 +227,7 @@ impl PieceSettings {
         match token {
             TOKEN_UPDATE => Some(&mut self.updates.update),
             TOKEN_SNAPSHOTS => Some(&mut self.updates.list),
+            TOKEN_FLAWS => Some(&mut self.updates.check),
             _ => None,
         }
     }
@@ -222,13 +237,18 @@ impl PieceSettings {
             Task::Search => (updates::RUN_SEARCH, TOKEN_UPDATE),
             Task::Installation => (updates::PUT_A_DAY, TOKEN_UPDATE),
             Task::Snapshots => (updates::SNAPSHOTS, TOKEN_SNAPSHOTS),
+            Task::Flaws => (updates::FLAWS, TOKEN_FLAWS),
             // Variable argument (number): started by `updates_back_second`, never from here.
             Task::Back => return,
         };
-        match Launch::launch(ctx, t, argv, token, CAP_OUTPUT) {
+        match Launch::launch(ctx, t, argv, token, if t == Task::Flaws { CAP_FLAWS } else { CAP_OUTPUT }) {
             Ok(e) => {
                 match t {
                     Task::Snapshots => self.updates.list = Some(e),
+                    Task::Flaws => {
+                        self.updates.flaws = updates::Flaws::Reading;
+                        self.updates.check = Some(e);
+                    }
                     _ => {
                         self.updates.state = if t == Task::Search { updates::State::Search } else { updates::State::Installation(tr!("Updating…").into()) };
                         self.updates.update = Some(e);
@@ -237,7 +257,9 @@ impl PieceSettings {
             }
             Err(e) => {
                 eprintln!("coquille: settings: updates: {e}");
-                if t != Task::Snapshots {
+                if t == Task::Flaws {
+                    self.updates.flaws = updates::Flaws::Unreadable;
+                } else if t != Task::Snapshots {
                     self.updates.state = updates::State::Error(tr!("The update search cannot be started.").into());
                 }
             }
@@ -281,6 +303,8 @@ impl PieceSettings {
             TOKEN_UPDATE
         } else if self.updates.list.as_ref().is_some_and(|e| e.pid == pid) {
             TOKEN_SNAPSHOTS
+        } else if self.updates.check.as_ref().is_some_and(|e| e.pid == pid) {
+            TOKEN_FLAWS
         } else {
             return false;
         };
@@ -330,6 +354,13 @@ impl PieceSettings {
                     tr!("Snapshots unreadable: snapper is not set up on this system.").into()
                 };
             }
+            Task::Flaws => {
+                self.updates.flaws = updates::end_flaws(code, &e.text);
+                match &self.updates.flaws {
+                    updates::Flaws::Known(k) => eprintln!("coquille: settings: {} package(s) with a known flaw: {}", k.len(), k.iter().map(|x| x.package.as_str()).collect::<Vec<_>>().join(" ")),
+                    _ => eprintln!("coquille: settings: arch-audit (code {code:?}): {}", crate::output::last_line(&e.text)),
+                }
+            }
             Task::Search => match updates::end_search(code, &e.text) {
                 Ok(p) => {
                     eprintln!("coquille: settings: {} update(s): {}", p.len(), p.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(" "));
@@ -366,6 +397,7 @@ impl PieceSettings {
                 if self.updates.list.is_none() {
                     self.updates_launch(Task::Snapshots, ctx);
                 }
+                self.updates_check_flaws(ctx);
             }
             Task::Back => {}
         }
@@ -392,6 +424,10 @@ impl PieceSettings {
             Vec::new()
         };
         super::replace(&self.models.update_packages, packages);
+        ui.set_update_flaws_note(updates::phrase_flaws(&m.flaws, pause.is_some()).into());
+        ui.set_update_flaws_found(matches!(&m.flaws, updates::Flaws::Known(k) if !k.is_empty()) || m.flaws == updates::Flaws::Unreadable);
+        let flaws = updates::rows_flaws(&m.flaws).into_iter().map(|(p, d)| LineUpdate { title: p.into(), detail: d.into() }).collect::<Vec<_>>();
+        super::replace(&self.models.update_flaws, flaws);
         let inst: Vec<LineUpdate> =
             m.snapshots.iter().map(|i| LineUpdate { title: i.readable().into(), detail: i.date.as_str().into() }).collect();
         super::replace(&self.models.update_snapshots, inst);

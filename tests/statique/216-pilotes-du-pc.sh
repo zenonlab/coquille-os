@@ -3,8 +3,8 @@
 # PLAYED on a fake PC (sysfs tree) with a fake kernel, and the key's assistant must show its answer before « Install ».
 # Refused: a part without driver kept silent; a network card whose firmware is not shipped called good; a false alarm
 # (second function of a card, host bridge, sound module with optional firmware); firmware packages dropped from the list.
-# couvre: outils/pilotes-du-pc.sh outils/cle-usb/assistant.sh outils/cle-usb.sh paquets.txt
-# sabotage: firmware rule dropped ; radio behind a bridge not asked ; second function announced ; firmware judged for sound ; answer not shown ; table not made ; firmware package dropped
+# couvre: outils/pilotes-du-pc.sh outils/couverture-materiel.awk outils/materiel-public.txt outils/materiel-sans-pilote.txt outils/cle-usb/assistant.sh outils/cle-usb.sh paquets.txt
+# sabotage: firmware rule dropped ; radio behind a bridge not asked ; second function announced ; firmware judged for sound ; answer not shown ; table not made ; firmware package dropped ; lost model kept silent ; bridge taken for a driver ; class ignored ; comparison not made
 . "$(dirname "$0")/commun.sh"
 p=$racine/outils/pilotes-du-pc.sh; d=$(mktemp -d); a=""
 piece() { mkdir -p "$d/sys/bus/pci/devices/$1"; echo "$2" > "$d/sys/bus/pci/devices/$1/class"; echo "$3" > "$d/sys/bus/pci/devices/$1/modalias"; echo 0x1111 > "$d/sys/bus/pci/devices/$1/vendor"; echo "0x$4" > "$d/sys/bus/pci/devices/$1/device"; }
@@ -51,6 +51,31 @@ sed '/pilotes-du-pc.sh/d' "$racine/outils/cle-usb.sh" > "$d/s"; [ -n "$(fait "$d
 livres() { for x in sof-firmware linux-firmware-marvell; do grep -qx "$x" "$1" || echo "$x"; done; }
 v=$(livres "$racine/paquets.txt"); [ -z "$v" ] && ok "firmware packages Arch keeps apart are shipped" || ko "missing from paquets.txt: $v"
 sed '/^sof-firmware$/d' "$racine/paquets.txt" > "$d/s"; [ -n "$(livres "$d/s")" ] || a="$a [firmware package dropped]"
+# The public's hardware (linux-hardware.org) against a fake kernel: percent said, and a model that lost its driver refused.
+q=$d/q; k=$q/table/lib/modules/9.1; mkdir -p "$k" "$q/outils"; cp "$racine/outils/couverture-materiel.awk" "$q/outils/"
+echo m_bare > "$q/table/sans-micrologiciel"
+printf '%s\n' 'alias pci:v0000AAAAd00000001sv*sd*bc*sc*i* m-good' 'alias pci:v0000AAAAd00000002sv*sd*bc*sc*i* m-bare' \
+  'alias pci:v0000AAAAd00000003sv*sd*bc*sc*i* mybus' 'alias mybus:m04BFid0812rev11cl* m-good' 'alias mybus:m04BFid0812rev12cl* m-bare' \
+  'alias pci:v*d*sv*sd*bc02sc00i* m-virtual' 'alias pci:v0000AAAAd00000006sv*sd*bc03sc*i* m-good' > "$k/modules.alias"
+printf 'm_disk.alias=pci:v*d*sv*sd*bc01sc08i02*\0m_disk.license=GPL\0' > "$k/modules.builtin.modinfo"
+printf '%s\n' '# kind maker model copies radio' 'wifi aaaa 0001 6' 'wifi aaaa 0002 1' 'wifi aaaa 0003 1 mybus:m04BFid0812rev11cl00' \
+  'wifi aaaa 0003 1 mybus:m04BFid0812rev12cl00' 'wifi aaaa 0003 1' 'reseau aaaa 0004 5' 'disques aaaa 0005 9' 'carte aaaa 0006 3' 'carte aaaa 0007 1' 'son aaaa 0006 2' > "$q/public"
+printf '%s\n' '# known' 'reseau aaaa 0004 5' 'son aaaa 0006 2' 'wifi aaaa 0002 1' 'wifi aaaa 0003 1' 'wifi aaaa 0003 1' > "$q/connu"
+grep -v 0002 "$q/connu" > "$q/avant"
+compare() {   # compare <pilotes-du-pc.sh> [<awk>]: what differs from the truth
+  cp "$1" "$q/outils/p.sh"; cp "${2:-$racine/outils/couverture-materiel.awk}" "$q/outils/couverture-materiel.awk"
+  v=$(sh "$q/outils/p.sh" couverture "$q/table" "$q/public" "$q/connu" 2>&1); c=$?
+  w=$(sh "$q/outils/p.sh" couverture "$q/table" "$q/public" "$q/avant" 2>&1); e=$?
+  v="$c $(echo "$v" | sed 's/^hardware of the public: //; s/ % with.*//' | tr '\n' ' ')| $e $(echo "$w" | tail -n 1)"
+  [ "$v" = "0 carte 100.00 disques 100.00 reseau 0.00 son 0.00 wifi 70.00 | 1 wifi aaaa 0002 1" ] || echo "$v"
+}
+v=$(compare "$p"); [ -z "$v" ] && ok "hardware of the public: a model that loses its driver refuses the key" || ko "couverture: « $v »"
+sed 's/^  \[ -s "$t\/perdus" \] || return 0/  return 0/' "$p" > "$d/s"; [ -n "$(compare "$d/s")" ] || a="$a [lost model kept silent]"
+sed 's/x\[i\] in bus/0/' "$racine/outils/couverture-materiel.awk" > "$d/s"; [ -n "$(compare "$p" "$d/s")" ] || a="$a [bridge taken for a driver]"
+sed 's/if (q\[2\] == classe .*) r = r/r = r/' "$racine/outils/couverture-materiel.awk" > "$d/s"; [ -n "$(compare "$p" "$d/s")" ] || a="$a [class ignored]"
+confronte() { appelle "$1" 'pilotes-du-pc[.]sh" couverture' || echo "the key is made without the comparison"; }
+v=$(confronte "$racine/outils/cle-usb.sh"); [ -z "$v" ] && ok "key: compared with the public's hardware when made" || ko "cle-usb.sh: $v"
+sed '/" couverture /d' "$racine/outils/cle-usb.sh" > "$d/s"; [ -n "$(confronte "$d/s")" ] || a="$a [comparison not made]"
 rm -rf "$d"
 [ -z "$a" ] && ok "hardware guard seen red on its sabotages" || ko "hardware guard BLIND:$a"
 exit $rouge

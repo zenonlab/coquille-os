@@ -16,3 +16,4 @@
 # 54: never the `Replace` arm of polkit::registration. Since 02/12 the coquille restarts WITH its session (PartOf, guard 79):
 # its agent starts from nothing, the arm is out of this route (played blind on 24/12) and judged by its own Rust test.
 54-session-relancee @@ coquille/src/password/mod.rs @@ c.first().and_then(text).unwrap_or("") @@ c.last().and_then(text).unwrap_or("")
+105-failles-connues @@ coquille/src/settings/updates/flaws.rs @@ if status == "Unknown" { @@ if status != "Unknown" {

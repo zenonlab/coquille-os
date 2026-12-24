@@ -1,9 +1,10 @@
 #!/bin/sh
 # TRIAL OF THE INSTALL KEY: a virtual PC, brand-new disk, no network at all, started on the key (goal of 23/12/2026).
-# Usage (root, WSL's Arch): sh outils/cle-usb/essai.sh [--sans-secure-boot] [<iso>] [<folder of the pictures>]
-#   last line: KEY-OS FIN <code>. The PC is one as sold: Microsoft's keys, Secure Boot ON (option: a PC where it is off).
+# Usage (root, WSL's Arch): sh outils/cle-usb/essai.sh [--sans-secure-boot] [--sans-chiffrement] [<iso>] [<folder of the pictures>]
+#   last line: KEY-OS FIN <code>. The PC is one as sold: Microsoft's keys, Secure Boot ON (option: a PC where it is off),
+#   and its owner encrypts the disk (option: not encrypted): the phrase opens it before the start AND from another Linux.
 # The key is a REAL USB disk for that PC (usb-storage), the target an NVMe disk; nothing but keys goes in and pictures
-# come out (essai.py). Then the installed disk is read back: account, session, desktop, no package from elsewhere.
+# come out (essai.py: the desktop tried from the key first, not one byte on the target, then the installation). Then the installed disk is read back: account, session, desktop, no package from elsewhere.
 # 🛑 Never a `bootindex`: OVMF then puts that disk before the order the PC keeps, and the restart would prove nothing.
 # 🛑 The target lives in memory (never on the SSD) and is erased at the end; the image itself is only read.
 # 🛑 Through the memory door, for the VM AND the disk it fills (lancer_par_porte): never beside a bench.
@@ -11,6 +12,7 @@ set -eu
 ici=$(cd "$(dirname "$0")" && pwd)
 . "$ici/../../coquille/outils/lieux.sh"; . "$ici/../mok-ecrans.sh"
 sb=mok; [ "${1:-}" != --sans-secure-boot ] || { sb=; shift; }
+luks=luks; [ "${1:-}" != --sans-chiffrement ] || { luks=; shift; }
 iso=${1:-/var/lib/coquille-cle/coquille.iso}; photos=${2:-/dev/shm/essai-cle-photos}
 d=/dev/shm/essai-cle; m=/mnt/essai-cle
 [ "$(id -u)" -eq 0 ] || { echo "REFUSED: to be run as root"; exit 2; }
@@ -19,7 +21,7 @@ d=/dev/shm/essai-cle; m=/mnt/essai-cle
 (cd "$(dirname "$iso")" && sha256sum --status -c coquille.iso.sha256) || { echo "REFUSED: $iso is not the image outils/cle-usb.sh made"; exit 2; }
 place=$(findmnt -no SIZE -b /dev/shm)
 fermer() {
-  arreter_unites essai-cle; umount -R "$m" 2>/dev/null
+  arreter_unites essai-cle; umount -R "$m" 2>/dev/null; [ ! -e /dev/mapper/essai-cle ] || cryptsetup close essai-cle
   for l in $(losetup -j "$d/disque.img" -O NAME -n 2>/dev/null); do losetup -d "$l"; done
   rm -rf "$d"; mount -o "remount,size=$place" /dev/shm
 }
@@ -41,11 +43,16 @@ until [ -S "$d/qmp" ]; do
   systemctl is-active -q essai-cle.service || { echo "KEY-OS RED: the virtual PC did not start: $(journalctl -u essai-cle.service -n 3 -o cat --no-pager | tr '\n' ' ')"; exit 1; }
   timeout 1 tail -f /dev/null || true   # the door may be waiting for room: asked again each second, the unit says if it died
 done
-python3 -I "$ici/essai.py" "$d/qmp" "$photos" $sb
+python3 -I "$ici/essai.py" "$d/qmp" "$photos" $sb $luks
 # Switched off by its own power button: the journal is complete on the disk.
 p=$(systemctl show -p MainPID --value essai-cle.service)
 [ "$p" = 0 ] || timeout 90 tail --pid="$p" -f /dev/null || { echo "KEY-OS RED: the PC does not switch off"; exit 1; }
 l=$(losetup -rfP --show "$d/disque.img"); r=$(sh "$ici/../disque-gpt.sh" partitions "$l" | awk -F'\t' '$2 == "Arch" { print $1 }')
+if [ -n "$luks" ]; then
+  [ "$(blkid -p -s TYPE -o value "$r")" = crypto_LUKS ] || { echo "KEY-OS RED the disk is not encrypted"; exit 1; }
+  python3 -I "$ici/essai.py" phrase | tr -d '\n' | cryptsetup open --readonly --key-file - "$r" essai-cle || { echo "KEY-OS RED the phrase, as written, does not open the disk from another Linux"; exit 1; }
+  r=/dev/mapper/essai-cle; echo "KEY-OS OK the disk is encrypted, its phrase opens it from another Linux too"
+fi
 mount -o ro,subvol=@ "$r" "$m"; mount -o ro,subvol=@var_log "$r" "$m/var/log"
 rouge=0; juge() { if eval "$2"; then echo "KEY-OS OK $1"; else echo "KEY-OS RED $1"; rouge=1; fi; }
 j="journalctl -D $m/var/log/journal --no-pager -o cat"
@@ -61,5 +68,6 @@ juge "the installed system calls itself healthy" '$j | grep "coquille sante:" | 
 grep -h "sick" "$photos/health.txt" || true
 juge "packages of the key only (none left to update from it)" '[ -z "$(ls "$m/var/lib/pacman/sync" | grep -vE "^(core|extra|coquille)[.]")" ]'
 echo "KEY-OS disk used: $(du -m "$d/disque.img" | cut -f1) MB, packages: $(ls "$m/var/lib/pacman/local" | wc -l)"
-umount -R "$m"; losetup -d "$l"
+umount -R "$m"; [ -z "$luks" ] || cryptsetup close essai-cle
+losetup -d "$l"
 exit $rouge

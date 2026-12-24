@@ -23,6 +23,7 @@ pub(super) struct Models {
     pub(super) ba_lines: Rc<VecModel<LineBattery>>,
     pub(super) update_packages: Rc<VecModel<LineUpdate>>,
     pub(super) update_snapshots: Rc<VecModel<LineUpdate>>,
+    pub(super) update_flaws: Rc<VecModel<LineUpdate>>,
     pub(super) keys_list: Rc<VecModel<LineShortcut>>,
     pub(super) log_results: Rc<VecModel<LineSoftware>>,
     pub(super) log_installed: Rc<VecModel<LineSoftware>>,
@@ -60,6 +61,7 @@ impl Models {
             ba_lines: Rc::new(VecModel::default()),
             update_packages: Rc::new(VecModel::default()),
             update_snapshots: Rc::new(VecModel::default()),
+            update_flaws: Rc::new(VecModel::default()),
             keys_list: Rc::new(VecModel::default()),
             log_results: Rc::new(VecModel::default()),
             log_installed: Rc::new(VecModel::default()),
@@ -96,6 +98,7 @@ impl Models {
         ui.set_ba_lines(ModelRc::from(self.ba_lines.clone()));
         ui.set_update_packages(ModelRc::from(self.update_packages.clone()));
         ui.set_update_snapshots(ModelRc::from(self.update_snapshots.clone()));
+        ui.set_update_flaws(ModelRc::from(self.update_flaws.clone()));
         ui.set_keys_list(ModelRc::from(self.keys_list.clone()));
         ui.set_log_results(ModelRc::from(self.log_results.clone()));
         ui.set_log_installed(ModelRc::from(self.log_installed.clone()));

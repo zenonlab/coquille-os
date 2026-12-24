@@ -619,7 +619,7 @@ impl Piece for PieceSettings {
             }
             Event::Fd { token: TOKEN_PIPEWIRE } => self.pipewire(),
             Event::Fd { token: TOKEN_THUMBNAIL_VIDEO } => self.thumbnail_video_readable(ctx),
-            Event::Fd { token: j @ (updates_piece::TOKEN_UPDATE | updates_piece::TOKEN_SNAPSHOTS | updates_piece::TOKEN_BACK) } => self.updates_fd(*j, ctx),
+            Event::Fd { token: j @ (updates_piece::TOKEN_UPDATE | updates_piece::TOKEN_SNAPSHOTS | updates_piece::TOKEN_FLAWS | updates_piece::TOKEN_BACK) } => self.updates_fd(*j, ctx),
             Event::Fd { token: software_piece::TOKEN_SOFTWARE } => self.software_fd(ctx),
             Event::Fd { token: space_piece::TOKEN_SPACE } => self.space_fd(ctx),
             Event::Fd { token: backup_piece::TOKEN_BACKUP } => self.save_fd(ctx),

@@ -16,12 +16,17 @@ The installation needs no Internet connection and keeps Windows and your files.
    In Windows, hold Shift while you click « Restart », then « Use a device », and choose the USB key.
    Leave « Secure Boot » on: the key starts with it. Only if a message says that the key is not trusted, turn it
    off in the PC's settings (Troubleshoot, Advanced options, UEFI Firmware Settings), then start on the key again.
+   If the screen stays black, start on the key again and choose « simple display » in its first menu.
 
-4. ANSWER SIX QUESTIONS
-   Language, keyboard, time zone, your name and password, the disk, then « Install ».
+4. TRY THE DESKTOP
+   After the language and the keyboard, « Try the desktop » opens the real one from the key: look at the screen, the
+   sound, the Wi-Fi. Nothing can be written on the PC meanwhile. The first icon of the dock goes on to the installation.
+
+5. ANSWER THE OTHER QUESTIONS
+   Time zone, your name and password, the disk, then « Install ».
    Nothing is written on the disk before « Install ». Escape goes back to the question before.
 
-5. RESTART
+6. RESTART
    If the last screen shows a code, write it down. Remove the key when the PC restarts. A blue screen then asks for
    that code, once: Enroll MOK, Continue, Yes, the code, Reboot (arrows and Enter).
    Windows stays available: at startup in the PC's own menu, or from the

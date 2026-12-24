@@ -7,6 +7,8 @@
 #   CLE_USB=1: started from the install USB key (outils/cle-usb/assistant.sh), WITHOUT Windows nor network: every package
 #              comes from the key (the live's pacman.conf), the free space may lie BETWEEN two partitions (a laptop's
 #              recovery partition closes its only disk), a brand-new disk is accepted, Linux becomes the default start.
+#              CHIFFRER=<phrase>: the whole system in an ENCRYPTED disk, /boot too (outils/disque-chiffre.sh); the key only: Windows
+#              hands the disk over with WSL (outils/passage-linux.sh), which cannot open it. Empty = not encrypted.
 #   --essai: packages reduced to the system and the nets (proof of the nets in the VM, without writing 10 GB); no Windows.
 # What the installation places (and nothing else):
 #   - 2 NEW partitions in the final free space: Linux ESP (1 GiB, FAT32) + btrfs root (the rest);
@@ -56,6 +58,11 @@ printf '%s' "$fuseau" | grep -qE '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' 
 printf '%s' "$clavier" | grep -qE '^[a-z,]+/[A-Za-z0-9_,-]*/[a-z_:,]*/[A-Za-z0-9_.-]+$' || refus "CLAVIER « $clavier »: expected layout/variant/options/console (outils/clavier-xkb.sh)"
 printf '%s' "$utilisateur" | grep -qE '^[a-z_][a-z0-9_-]{0,31}$' || refus "user « $utilisateur »: small letters, digits, _ and - only, a letter first"
 [ "$(id -u "$utilisateur" 2>/dev/null || echo 1000)" -ge 1000 ] || refus "user « $utilisateur » is a system account: choose another name (-Utilisateur)"
+# 🛑 The phrase is judged HERE, before any write: one that GRUB's keyboard cannot type would lock its owner out of their PC.
+if [ -n "${CHIFFRER:-}" ]; then
+  [ -n "$essai$cle" ] || refus "CHIFFRER: only from the install key"
+  printf '%s\n' "$CHIFFRER" | sh "$ici/disque-chiffre.sh" juger "$clavier" || refus "CHIFFRER: phrase refused"
+fi
 # 🛑 Asked of the disk BEFORE sgdisk: in front of an old MBR table `sgdisk -p` answers 0 (converted in memory) and only its
 #    write refuses, without a word the owner can read; a file system without any table would be written over.
 table=$(blkid -p -s PTTYPE -o value "$disque" 2>/dev/null || true)
@@ -93,6 +100,11 @@ racine=$(printf '%s\n' "$parts" | awk -F'\t' '$2=="Arch"{print $1}')
 
 echo "2/8 file systems and btrfs subvolumes"
 mkfs.fat -F 32 -n LINUXESP "$esp" >/dev/null
+# Encrypted: everything below works on the OPENED disk, none of it knows (one path, encrypted or not).
+if [ -n "${CHIFFRER:-}" ]; then
+  sh "$ici/disque-chiffre.sh" fermer
+  racine=$(printf '%s\n' "$CHIFFRER" | sh "$ici/disque-chiffre.sh" poser "$racine" "$clavier") || refus "the disk could not be encrypted"
+fi
 # ⚠️ --compat = kernel that MOUNTS HERE (derived, never written): btrfs-progs 7 turns block-group-tree on by default, which the
 #    5.15 kernel of WSL refuses to write (seen on 01/12: « unsupported optional features (0x8) », installation stopped).
 #    List DERIVED from `mkfs.btrfs -O list-all` (compat=X.Y = first kernel that reads it): every feature beyond the running
@@ -108,7 +120,7 @@ m=/mnt/arch-installation; mkdir -p "$m"
 # left it serving a vanished folder: at the next trial (same path, same socket), « agent_genkey failed: No such
 # file or directory », pacman keyring without a master key (measured on 02/12, agent 7 min 30 old). Killed BEFORE
 # pacstrap (case of a trial killed outright, no trap ran) and at ANY exit, with the unmounting.
-fin_propre() { finir_agents "$m" || true; mountpoint -q "$m" && demonter "$m" 2>/dev/null || true; }
+fin_propre() { finir_agents "$m" || true; mountpoint -q "$m" && demonter "$m" 2>/dev/null || true; sh "$ici/disque-chiffre.sh" fermer || true; }
 trap fin_propre EXIT
 finir_agents "$m"
 # ⚠️ NEVER REMOVE: a trial killed outright leaves its mounts under "$m" (no trap runs); the next one mounts
@@ -128,6 +140,8 @@ mount -o "$o,subvol=@snapshots" "$racine" "$m/.snapshots"
 mount -o "$o,subvol=@var_log" "$racine" "$m/var/log"
 mount -o "$o,subvol=@pkg" "$racine" "$m/var/cache/pacman/pkg"
 mount "$esp" "$m/efi"
+
+[ -z "${CHIFFRER:-}" ] || sh "$ici/disque-chiffre.sh" systeme "$m"   # before the packages: their first initramfs opens the disk
 
 echo "3/8 packages (system + nets$([ -n "$essai" ] || echo ' + desktop from paquets.txt'))"
 # Trial: the two sessions only (Hyprland + fallback Plasma), to prove the session choice without writing 10 GB.
@@ -165,7 +179,7 @@ sed -i "s/^#$langue UTF-8/$langue UTF-8/" "$m/etc/locale.gen"
 grep -qx "$langue UTF-8 *" "$m/etc/locale.gen" || refus "LANGUE « $langue » missing from locale.gen (glibc does not know it)"
 echo "LANG=$langue" > "$m/etc/locale.conf"
 # Console AND desktop keyboard in ONE file (vconsole.conf(5)), read by the session and the login screen (coquille/pc.lua).
-printf '%s\n' "$clavier" | awk -F/ '{ printf "KEYMAP=%s\nXKBLAYOUT=%s\nXKBVARIANT=%s\nXKBOPTIONS=%s\n", $4, $1, $2, $3 }' > "$m/etc/vconsole.conf"
+sh "$ici/clavier-xkb.sh" vconsole "$clavier" > "$m/etc/vconsole.conf"
 echo arch > "$m/etc/hostname"
 # Hyprland AND its family held (glob allowed by pacman.conf(5)): hypr* libraries and tools, aquamarine, its portal. A
 # lone held hyprland with a moved hyprutils breaks it; a held hyprutils with a moved hyprlock makes `pacman -Syu
@@ -239,6 +253,11 @@ fi
 #    file read (outils/grub-signer.sh, restarted by grub-signer.path at each change of /boot).
 mods="part_gpt part_msdos fat btrfs zstd normal linux echo search search_fs_uuid search_label configfile test true \
 loadenv gzio all_video regexp sleep reboot halt efifwsetup tpm pgp gcry_rsa gcry_sha256 gcry_sha512"
+# Encrypted: what GRUB needs to open the disk is embedded too (Arch wiki, GRUB, « Encrypted /boot »).
+if [ -n "${CHIFFRER:-}" ]; then
+  mods="$mods cryptodisk luks2 argon2 pbkdf2 gcry_rijndael"
+  sed -i '/^#\?GRUB_ENABLE_CRYPTODISK=/d' "$m/etc/default/grub"; echo 'GRUB_ENABLE_CRYPTODISK=y' >> "$m/etc/default/grub"
+fi
 sed -i 's/^#\?GRUB_TERMINAL_OUTPUT=.*/GRUB_TERMINAL_OUTPUT=console/' "$m/etc/default/grub"
 # 🛑 DEFAULT kernel = linux, never linux-lts: grub-mkconfig sorts by name and « vmlinuz-linux-lts » goes first
 #    (measured 02/12: « Loading Linux linux-lts »). Yet the RX 9060 XT (RDNA4) wants the recent kernel; lts stays in the menu,
@@ -331,5 +350,5 @@ if [ -n "$cle" ]; then
   else echo "NOTE: the PC refused the new boot entry"; fi
   sh "$ici/cle-usb/cle-du-pc.sh" "$m/efi/MOK.cer"   # Secure Boot on: this PC's key, asked once at the first start
 fi
-sync; demonter "$m"
+sync; demonter "$m"; sh "$ici/disque-chiffre.sh" fermer
 echo "INSTALLED: restart, $suite."

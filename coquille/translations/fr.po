@@ -728,6 +728,9 @@ msgstr "Changement du rôle"
 msgid "Checking the model…"
 msgstr "Vérification du modèle…"
 
+msgid "Checking…"
+msgstr "Vérification…"
+
 msgctxt "Home"
 msgid "Checking…"
 msgstr "Vérification…"
@@ -892,6 +895,9 @@ msgstr "Arrondi des coins"
 
 msgid "Could not sign out."
 msgstr "Impossible de se déconnecter."
+
+msgid "Critical"
+msgstr "Critique"
 
 #, rust-format
 msgid "Current: {}"
@@ -1509,6 +1515,9 @@ msgctxt "PanelSettings"
 msgid "Hide the dock automatically"
 msgstr "Masquer automatiquement le dock"
 
+msgid "High"
+msgstr "Élevée"
+
 msgctxt "PanelSettings"
 msgid "High contrast"
 msgstr "Contraste élevé"
@@ -1818,6 +1827,9 @@ msgstr "Recherche des scanners…"
 msgid "Looking for updates…"
 msgstr "Recherche des mises à jour…"
 
+msgid "Low"
+msgstr "Faible"
+
 msgctxt "LineVolume"
 msgid "Lower the volume of {}"
 msgstr "Baisser le volume de {}"
@@ -1897,6 +1909,9 @@ msgstr "Mesure…"
 
 msgid "Media key"
 msgstr "Touche multimédia"
+
+msgid "Medium"
+msgstr "Moyenne"
 
 msgid "Memory"
 msgstr "Mémoire"
@@ -2224,6 +2239,9 @@ msgstr "Aucune sauvegarde faite pour l'instant."
 msgid "No battery: computer on mains power."
 msgstr "Aucune batterie : ordinateur sur secteur."
 
+msgid "No correction is published yet: it will arrive with the updates."
+msgstr "Aucune correction n'est encore publiée : elle arrivera avec les mises à jour."
+
 msgid "No desktop installed."
 msgstr "Aucun bureau installé."
 
@@ -2264,6 +2282,9 @@ msgstr "Aucune carte graphique lue."
 msgctxt "PanelSettings"
 msgid "No images: drop images or videos (MP4, WEBM…) into {}."
 msgstr "Aucune image : déposez des images ou des vidéos (MP4, WEBM…) dans {}."
+
+msgid "No known security flaw in the installed software."
+msgstr "Aucune faille de sécurité connue dans les logiciels installés."
 
 msgctxt "Dashboard"
 msgid "No load reading for this device"
@@ -2347,6 +2368,9 @@ msgstr "Non appliqué : {}."
 
 msgid "Not backed up"
 msgstr "Non sauvegardé"
+
+msgid "Not checked while updates are paused."
+msgstr "Non vérifié tant que les mises à jour sont en pause."
 
 msgid "Not enough room on this disk for a first full backup."
 msgstr ""
@@ -3264,6 +3288,10 @@ msgctxt "ServicesCard"
 msgid "SCOPE"
 msgstr "LIEU"
 
+msgctxt "PanelSettings"
+msgid "SECURITY"
+msgstr "SÉCURITÉ"
+
 msgctxt "ServicesCard"
 msgid "SERVICE"
 msgstr "SERVICE"
@@ -3503,6 +3531,9 @@ msgstr "Réglages"
 msgctxt "SettingsFrame"
 msgid "Settings"
 msgstr "Réglages"
+
+msgid "Severity not published"
+msgstr "Gravité non publiée"
 
 #, rust-format
 msgid "Shared: “{}”"
@@ -4052,6 +4083,11 @@ msgstr "La dernière sauvegarde a échoué ({}). Le disque est-il branché ?"
 msgid "The linked phone is not responding."
 msgstr "Le téléphone relié ne répond pas."
 
+msgid ""
+"The list of known flaws could not be read. Check the internet connection."
+msgstr ""
+"La liste des failles connues n'a pas pu être lue. Vérifiez la connexion à Internet."
+
 msgid "The live captions setting could not be saved."
 msgstr "Le réglage des sous-titres en direct n'a pas pu être enregistré."
 
@@ -4237,6 +4273,12 @@ msgstr "La page de test n'a pas pu être envoyée."
 
 msgid "The two passwords differ."
 msgstr "Les deux mots de passe sont différents."
+
+#, rust-format
+msgid "The update corrects {} of them."
+msgid_plural "The update corrects {} of them."
+msgstr[0] "La mise à jour en corrige {}."
+msgstr[1] "La mise à jour en corrige {}."
 
 msgid "The update failed. The system stayed as it was before (snapshot taken)."
 msgstr ""
@@ -4700,6 +4742,9 @@ msgstr "coupée : n'entend plus rien"
 msgid "capture surface refused"
 msgstr "surface de capture refusée"
 
+msgid "corrected by the update"
+msgstr "corrigée par la mise à jour"
+
 #, rust-format
 msgid "desktop {}"
 msgstr "bureau {}"
@@ -4795,6 +4840,9 @@ msgstr "aucune fenêtre active à capturer"
 
 msgid "no address (Address)"
 msgstr "aucune adresse (Address)"
+
+msgid "no correction yet"
+msgstr "pas encore de correction"
 
 msgid "no display found"
 msgstr "aucun écran trouvé"
@@ -5031,6 +5079,10 @@ msgstr ""
 "Dans Vidéos › Enregistrements."
 
 #, rust-format
+msgid "{}  ·  {}"
+msgstr "{}  ·  {}"
+
+#, rust-format
 msgid "{} (Bluetooth): connected"
 msgstr "{} (Bluetooth) : connecté"
 
@@ -5189,6 +5241,12 @@ msgid "{} in {} s"
 msgstr "{} dans {} s"
 
 #, rust-format
+msgid "{} installed package has a known security flaw."
+msgid_plural "{} installed packages have a known security flaw."
+msgstr[0] "{} paquet installé a une faille de sécurité connue."
+msgstr[1] "{} paquets installés ont une faille de sécurité connue."
+
+#, rust-format
 msgid "{} is already taken by “{}”. Choose another combination."
 msgstr "{} est déjà pris par « {} ». Choisissez une autre combinaison."
 
@@ -5291,6 +5349,10 @@ msgid "{} word in the clipboard."
 msgid_plural "{} words in the clipboard."
 msgstr[0] "{} mot dans le presse-papiers."
 msgstr[1] "{} mots dans le presse-papiers."
+
+#, rust-format
+msgid "{} {}"
+msgstr "{} {}"
 
 msgctxt "PanelSettings"
 msgid "{} · administrator"

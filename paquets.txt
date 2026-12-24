@@ -11,6 +11,9 @@ upower
 # before/after each pacman transaction (snapper + snap-pac, config placed by coquille/instantanes.sh).
 pacman
 pacman-contrib
+# Known security flaws of the installed packages (Settings > Updates): Arch's public list compared on this PC. Its own timer
+# (arch-audit.timer) stays off: nothing at rest.
+arch-audit
 polkit
 fakeroot
 snapper

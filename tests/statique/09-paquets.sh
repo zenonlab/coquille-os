@@ -14,7 +14,7 @@ xdg-user-dirs-update:xdg-user-dirs grim:grim playerctl:playerctl wpctl:wireplumb
 sh:bash env:coreutils gio:glib2 satty:satty wf-recorder:wf-recorder curl:curl sha256sum:coreutils tar:tar tesseract:tesseract
 awww:awww awww-daemon:awww pgrep:procps-ng pkill:procps-ng pidwait:procps-ng readlink:coreutils stat:coreutils mkdir:coreutils
 cat:coreutils df:coreutils du:coreutils mv:coreutils rm:coreutils printf:coreutils ffmpeg:ffmpeg notify-send:libnotify ffmpegthumbnailer:ffmpegthumbnailer
-checkupdates:pacman-contrib pacman:pacman pkexec:polkit snapper:snapper nmcli:networkmanager lp:cups lpadmin:cups lpinfo:cups lpoptions:cups lpstat:cups gsettings:glib2 fc-list:fontconfig fprintd-enroll:fprintd dconf:dconf orca:orca squeekboard:squeekboard pkill:procps-ng hyprsunset:hyprsunset plocate:plocate updatedb:plocate scanimage:sane pw-play:pipewire ip:iproute2"
+checkupdates:pacman-contrib arch-audit:arch-audit pacman:pacman pkexec:polkit snapper:snapper nmcli:networkmanager lp:cups lpadmin:cups lpinfo:cups lpoptions:cups lpstat:cups gsettings:glib2 fc-list:fontconfig fprintd-enroll:fprintd dconf:dconf orca:orca squeekboard:squeekboard pkill:procps-ng hyprsunset:hyprsunset plocate:plocate updatedb:plocate scanimage:sane pw-play:pipewire ip:iproute2"
 base="systemd bash coreutils procps-ng"
 # Packages of THIS repository (coquille: its own signed repository, never paquets.txt).
 nous="coquille"

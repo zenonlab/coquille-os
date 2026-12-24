@@ -7,6 +7,19 @@
 set -e
 T=${1:?"source folder (flat copy of the arch-config repository)"}
 H=~/.config/hypr
+# 🛑 A file appears WHOLE or not at all, and an unchanged one is never touched: this door also runs INSIDE an open session,
+# beside the programs that read these files. Copied in place, the wallpaper was read empty and painted black for the whole
+# session (24/12, desktop tried from the key). `cp` itself is this function here: no line below can go around it.
+entier() {   # entier <new file> <its place>
+  if [ -f "$2" ] && [ "$(sha256sum < "$1")" = "$(sha256sum < "$2")" ]; then rm -f "$1"; else mv -f "$1" "$2"; fi
+}
+cp() {   # cp <source...> <file or folder>
+  for vers in "$@"; do :; done
+  while [ $# -gt 1 ]; do
+    la=$vers; [ ! -d "$la" ] || la=${la%/}/${1##*/}
+    command cp "$1" "$la.nouveau"; entier "$la.nouveau" "$la"; shift
+  done
+}
 mkdir -p $H ~/.config/foot ~/.config/gtk-3.0 ~/.config/gtk-4.0 ~/.config/mpv/script-opts
 # Old configurations of the programs replaced by the coquille and old scripts: removed (dead paths).
 rm -rf ~/.config/waybar ~/.config/wofi ~/.config/mako ~/.config/swayosd ~/.config/nwg-dock-hyprland
@@ -22,15 +35,15 @@ cp $T/fond-livre.jpg $H/
 mkdir -p ~/.config/qt6ct/colors && cp $T/qt6ct-tokyo-night.conf ~/.config/qt6ct/colors/tokyo-night.conf
 cp $T/qt6ct-tokyo-night-day.conf ~/.config/qt6ct/colors/tokyo-night-day.conf   # mode clair (12/21)
 # ⚠️ qt6ct requires an ABSOLUTE path: the real home folder is written at placement (never « /home/arch » hard-coded on the real machine).
-sed "s#/home/arch#$HOME#" $T/qt6ct.conf > ~/.config/qt6ct/qt6ct.conf
+sed "s#/home/arch#$HOME#" $T/qt6ct.conf > ~/.config/qt6ct/qt6ct.conf.nouveau; entier ~/.config/qt6ct/qt6ct.conf.nouveau ~/.config/qt6ct/qt6ct.conf
 cp $T/gtk-settings.ini ~/.config/gtk-3.0/settings.ini
 cp $T/gtk-settings.ini ~/.config/gtk-4.0/settings.ini
 cp $T/gtk4.css ~/.config/gtk-4.0/gtk.css
 # GTK 3 (Thunar): colours GENERATED from gtk4.css (single source) + rules of gtk3.css, one set per mode (12/21);
 # gtk.css = `@import` of the chosen set, rewritten by `coquille apparence` (below) and Settings > Wallpaper.
-sh $T/gtk3.sh $T/gtk4.css $T/gtk3.css > ~/.config/gtk-3.0/gtk-sombre.css
-sh $T/gtk3.sh $T/gtk4.css $T/gtk3.css clair > ~/.config/gtk-3.0/gtk-clair.css
-printf '@import url("gtk-sombre.css");\n' > ~/.config/gtk-3.0/gtk.css
+sh $T/gtk3.sh $T/gtk4.css $T/gtk3.css > ~/.config/gtk-3.0/sombre.nouveau; entier ~/.config/gtk-3.0/sombre.nouveau ~/.config/gtk-3.0/gtk-sombre.css
+sh $T/gtk3.sh $T/gtk4.css $T/gtk3.css clair > ~/.config/gtk-3.0/clair.nouveau; entier ~/.config/gtk-3.0/clair.nouveau ~/.config/gtk-3.0/gtk-clair.css
+printf '@import url("gtk-sombre.css");\n' > ~/.config/gtk-3.0/gtk.nouveau; entier ~/.config/gtk-3.0/gtk.nouveau ~/.config/gtk-3.0/gtk.css
 cp $T/mpv.conf ~/.config/mpv/mpv.conf
 cp $T/mpv-osc.conf ~/.config/mpv/script-opts/osc.conf
 # ⚠️ GTK 4 / libadwaita apps (Loupe, Papers...) IGNORE gtk-settings.ini and GTK_THEME: they read the system's

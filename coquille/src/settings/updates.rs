@@ -8,7 +8,9 @@
 //! Choice (Pareto, 30/11): checkupdates 0.5 s and 0 at rest against PackageKit (daemon); snapper + snap-pac (standard,
 //! terminal included, will serve backups again) against Timeshift (heavy) or a home-made btrfs hook (to redo).
 
+mod flaws;
 mod health;
+pub use flaws::*;
 pub use health::*;
 
 use coquille_foundation::{tr, trf, trn};

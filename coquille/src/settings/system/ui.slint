@@ -43,6 +43,10 @@ export component PanelSettings inherits Window {
     in property <[LineUpdate]> update-packages;
     in property <[LineUpdate]> update-snapshots;
     in property <string> update-note-snapshots;
+    // Known security flaws of the installed packages (updates/flaws.rs): sentence, warning or not, rows.
+    in property <string> update-flaws-note;
+    in property <bool> update-flaws-found;
+    in property <[LineUpdate]> update-flaws;
     // Back to a snapshot (gap 5/21, updates_piece.rs): off by default, countdown, restart offered.
     in property <bool> update-back-active;
     in property <bool> update-back-busy;
@@ -199,6 +203,21 @@ export component PanelSettings inherits Window {
                         }
                     }
                     for l in root.update-packages: HorizontalLayout {
+                        height: Theme.dim-32;
+                        spacing: Theme.space-snug;
+                        Label { fit: Fit.elide; text: l.title; vertical-alignment: center; horizontal-stretch: 1; }
+                        Label { fit: Fit.elide; look: TextStyle.note; text: l.detail; vertical-alignment: center; }
+                    }
+                }
+            }
+            // Known flaws: Arch's public list compared here (arch-audit), nothing about this computer sent.
+            if root.update-flaws-note != "": Card {
+                VerticalLayout {
+                    padding: Theme.space-wide;
+                    spacing: Theme.space-small;
+                    TitleCard { text: @tr("SECURITY"); }
+                    InfoText { text: root.update-flaws-note; tone: root.update-flaws-found ? Theme.yellow : Theme.gray; }
+                    for l in root.update-flaws: HorizontalLayout {
                         height: Theme.dim-32;
                         spacing: Theme.space-snug;
                         Label { fit: Fit.elide; text: l.title; vertical-alignment: center; horizontal-stretch: 1; }

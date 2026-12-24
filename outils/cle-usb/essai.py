@@ -1,12 +1,16 @@
 """THE INSTALL KEY USED LIKE ITS OWNER WOULD (goal of 23/12/2026), on a virtual PC without network. Started by essai.sh.
 
+First the desktop is TRIED from the key: opened, looked at, a write on the PC's disk attempted by root from another console
+(the disk must stay without one byte), then its « Install » icon, found by its name in the launcher, goes on.
 Plays the assistant's six questions with REAL keys (QMP input-send-event, one position per character in the layout the
 screen has at that moment, asked to xkbcli), waits for the installation, lets the PC restart BY ITSELF with the key
 still plugged in (so the default start is proven too), logs in on the welcome screen, then switches the PC off.
 A picture of each screen is written: they are LOOKED AT, a machine only judges that each one came.
 
 Waits are asked of the SCREEN (the only thing this PC shows): a band of it changed, then stayed. Polls declared, bounded.
-Usage: python essai.py <qmp socket> <folder of the pictures> [mok]     exit 0 = the desktop answered to the end
+Usage: python essai.py <qmp socket> <folder of the pictures> [mok] [luks]     exit 0 = the desktop answered to the end
+luks = the disk is encrypted: the phrase is typed on the keyboard of its owner, first in the assistant, then before the start,
+where the firmware reads the same keys as an American keyboard (that is what is proven).
 mok = Secure Boot is on: the code is READ on the last screen, like its owner does, then typed in MokManager.
 """
 
@@ -30,6 +34,7 @@ FONT = "/usr/share/kbd/consolefonts/eurlatgr.psfu.gz"  # the font assistant.sh s
 CURSOR_CELL = bytes(LINE - 2) + b"\xff\xff"
 UNKNOWN = "\ufffd"  # a cell drawn in another font than the one asked
 USER, PASSWORD = "camille", "azerty7x"
+PHRASE = "azerty mw 24;"  # signs an American keyboard has on other keys: also read by essai.sh, which opens the disk with it
 
 
 def glyphs(font):
@@ -153,7 +158,7 @@ class Pc:
         def ready():
             # Title and question ONLY (lines 0-3): the line under them holds the cursor, which blinks for ever (23/12/2026).
             b = self.band(0, 4)  # TITLE's colour: the assistant's own, never a boot menu nor a kernel line
-            return b if b != before and TITLE in b else None
+            return b if b != before and TITLE in b and not self.drawn() else None  # the desktop's bar has that colour too
         b = self.until(name, limit, ready)
         self.picture(name)
         return b
@@ -164,9 +169,42 @@ class Pc:
         shades = {rgb[i:i + 3] for i in range(0, len(rgb), 3 * 7)}
         return rgb if len(shades) > 60 else None
 
+    def tried(self, disk, settled):
+        """The desktop opened from the key, from « Try the desktop » to its « Install » icon."""
+        t = time.monotonic()
+        self.press("ret")
+        self.until("desktop tried from the key", 150, self.drawn, settled)
+        self.picture("tried")
+        print(f"KEY-OS OK desktop opened from the key in {time.monotonic() - t:.0f} s", flush=True)
+        time.sleep(25)  # DECLARED time: its own first settings work unseen, then the welcome sentence shows
+        self.picture("tried-later")
+        self.press("ctrl", "alt", "f2")
+        self.until("second console", 20, lambda: None if self.drawn() else self.band(0, 20), settled)
+        for line in ("root", "dd if=/dev/zero of=/dev/nvme0n1 count=8 oflag=direct"):
+            self.write(line, "fr")
+            self.press("ret")
+            time.sleep(3)  # DECLARED time: a console prints when it wants; the answer read is the disk's, below
+        self.picture("tried-write-refused")
+        written = os.stat(disk).st_blocks * 512
+        if written:
+            raise SystemExit(f"KEY-OS RED: {written} bytes written on the PC while the desktop was only tried")
+        print("KEY-OS OK nothing written on the PC, root itself refused by the kernel", flush=True)
+        self.press("ctrl", "alt", "f3")
+        before = self.until("desktop again", 20, self.drawn, settled)
+        self.press("meta_l", "spc")
+        self.until("launcher", 20, lambda: s if (s := self.drawn()) and self.rows_changed(s, before) > 100 else None, settled)
+        self.write("Installer", "fr")
+        time.sleep(2)  # DECLARED time: the list filters as one types
+        self.picture("tried-install")
+        self.press("ret")
+
 
 def main():
+    if sys.argv[1:] == ["phrase"]:
+        print(PHRASE)
+        return
     pc = Pc(sys.argv[1], sys.argv[2])
+    mok, luks = "mok" in sys.argv[3:], "luks" in sys.argv[3:]
 
     # A text field blinks for ever and a clock changes: a drawn screen is settled when fewer than CURSOR lines move.
     def settled(a, b):
@@ -178,9 +216,12 @@ def main():
     time.sleep(0.5)  # DECLARED time: the list filters as one types; only its result line would tell
     pc.picture("language-typed")
     pc.press("ret")
-    for name in ("keyboard", "time-zone"):
-        b = pc.question(name, b)
-        pc.press("ret")
+    b = pc.question("keyboard", b)
+    pc.press("ret")
+    b = pc.question("try-or-install", b)
+    pc.tried(os.path.dirname(sys.argv[1]) + "/disque.img", settled)
+    b = pc.question("time-zone", b, 60)
+    pc.press("ret")
     b = pc.question("account", b)
     pc.write(USER, "fr")
     pc.press("ret")
@@ -190,6 +231,16 @@ def main():
         pc.press("ret")
     b = pc.question("disk", b)
     pc.press("ret")
+    b = pc.question("encrypt", b)
+    if luks:
+        pc.press("ret")
+        for name in ("phrase", "phrase-again"):
+            b = pc.question(name, b)
+            pc.write(PHRASE, "fr")
+            pc.press("ret")
+    else:
+        pc.press("down")
+        pc.press("ret")
     b = pc.question("summary", b)
     pc.press("left")
     pc.press("ret")
@@ -201,7 +252,6 @@ def main():
     shown = pc.text()
     if not any("coquille" in x for x in shown) or UNKNOWN in "".join(shown):
         raise SystemExit("KEY-OS RED: the screen is not in the font the assistant asks (letters of other languages lost)")
-    mok = sys.argv[3:] == ["mok"]
     if mok:
         code = [x for x in shown if re.fullmatch(r"[bcdefghknprstuvx]{8}", x)]
         if len(code) != 1:
@@ -217,6 +267,16 @@ def main():
             raise SystemExit(f"KEY-OS RED: the startup code: {r.stdout.strip()[-200:]}")
         print("KEY-OS OK the PC asked for the code once and took it", flush=True)
     t = time.monotonic()
+    if luks:
+        journal = os.path.dirname(sys.argv[1]) + "/serie.log"
+        def asked():
+            return True if b"Enter passphrase" in open(journal, "rb").read() else None
+        pc.until("phrase asked before the start", 90, asked)
+        pc.picture("phrase-at-start")
+        print(f"KEY-OS OK the PC asks for the phrase of the disk in {time.monotonic() - t:.0f} s", flush=True)
+        t = time.monotonic()
+        pc.write(PHRASE, "fr")
+        pc.press("ret")
     welcome = pc.until("welcome screen", 180, pc.drawn, settled)
     pc.picture("welcome-screen")
     print(f"KEY-OS OK the PC restarted by itself on the installed system: welcome screen in {time.monotonic() - t:.0f} s", flush=True)

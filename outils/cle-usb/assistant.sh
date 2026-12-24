@@ -9,10 +9,12 @@
 # Texts: textes.<language>.txt (English when the language has none). Screen: gum (package of Arch's extra).
 set -u
 ici=$(cd "$(dirname "$0")" && pwd); outils=$(cd "$ici/.." && pwd)
-journal=/run/installation.log
+journal=/run/installation.log; essai=/run/essai.log
 tab=$(printf '\t')
 # The desktop's colours on the bare console (Tokyo Night, same accent): console_codes(4), ESC ] P <index> <rrggbb>.
 if [ "$(tty)" = /dev/tty1 ]; then
+  # The graphics driver replaces the firmware's screen while the PC starts: once it is there, colours and font hold.
+  udevadm settle -t 20 2>/dev/null
   for c in 01a1b26 1f7768e 29ece6a 3e0af68 47aa2f7 5bb9af7 67dcfff 7c0caf5 8878fb4 9f7768e a9ece6a be0af68 c7aa2f7 dbb9af7 e7dcfff fc0caf5; do printf '\033]P%s' "$c"; done
   # A font with accents, twice as large on a big screen (a 4K laptop shows 480 columns of unreadable text otherwise).
   # 🛑 Both need the screen to be THERE: the kernel starts on a dummy console of 80 columns that takes no font, and
@@ -63,7 +65,28 @@ q_clavier() {
     avis=$(t clavier_refus)
   done
 }
-q_fuseau() { ecran 3; fuseau=$(sh "$ici/choix.sh" fuseaux "$pays" | liste "$(t fuseau)"); }
+# Try the desktop or install: asked as often as the owner comes back from the desktop. Esc = the keyboard again.
+q_essai() {
+  avis=""
+  while :; do
+    ecran
+    r=$(gum choose --no-show-help --header "$(t essai)
+$(t essai_rien)
+${avis:+
+$avis
+}" "$(t essai_ouvrir)" "$(t oui)") || return 1
+    [ "$r" != "$(t oui)" ] || return 0
+    ecran; echo; ligne "$(t essai_attente)"
+    ESSAI_INSTALLER="$(t essai_icone)" ESSAI_MOT="$(t essai_mot)" sh "$ici/essayer.sh" ouvrir "$langue" "$clavier" "$(cle_dev)" > "$essai" 2>&1
+    case $? in 0) return 0 ;; 3) avis="" ;; *) avis=$(t essai_refus) ;; esac
+  done
+}
+q_fuseau() {
+  while q_essai; do
+    ecran 3; fuseau=$(sh "$ici/choix.sh" fuseaux "$pays" | liste "$(t fuseau)") && return 0
+  done
+  return 1
+}
 q_compte() {
   avis=""
   while :; do
@@ -81,6 +104,26 @@ q_compte() {
     avis=$(t mdp_refus)
   done
 }
+# Encrypt the disk? The phrase is judged where it will be used (disque-chiffre.sh): one that GRUB's keyboard cannot type is
+# said here, never found out at the first start. Esc = the disks again.
+q_chiffre() {
+  avis=""; phrase=""; choisi=non
+  ecran 5
+  r=$(gum choose --no-show-help --header "$(t chiffre)
+$(t chiffre1)
+" "$(t chiffre_oui)" "$(t chiffre_non)") || return 1
+  [ "$r" = "$(t chiffre_oui)" ] || return 0
+  choisi=oui
+  while :; do
+    ecran 5; [ -z "$avis" ] || { echo; ligne "$avis"; }
+    phrase=$(saisir "$(t phrase)
+$(t phrase1)" --password) || return 1
+    p2=$(saisir "$(t phrase2)" --password) || return 1
+    if [ "$phrase" != "$p2" ]; then avis=$(t phrase_refus)
+    elif printf '%s\n' "$phrase" | sh "$outils/disque-chiffre.sh" juger "$clavier" 2>/dev/null; then p2=""; return 0
+    else avis=$(t phrase_signes); fi
+  done
+}
 q_disque() {
   while :; do
     ecran 5
@@ -93,7 +136,9 @@ q_disque() {
     done)
     if [ -n "$bons" ]; then
       v=$(printf '%s\n' "$bons" | liste "$(t disque)") || return 1
-      disque=${v%%"$tab"*}; modele=${v#*"$tab"}; return 0
+      disque=${v%%"$tab"*}; modele=${v#*"$tab"}
+      q_chiffre || continue
+      return 0
     fi
     echo; ligne "$(t place)"; echo
     printf '%s\n' "$d" | while IFS="$tab" read -r fait etat chemin modele; do
@@ -109,7 +154,7 @@ q_disque() {
 }
 q_accord() {
   ecran 6; echo; ligne "$(t resume)"; echo
-  for l in langue:"$(dit "$langue" langues)" clavier:"$(dit "$choix" claviers "$pays" "$langue")" fuseau:"$fuseau" nom:"$nom" disque:"$modele ($disque)"; do
+  for l in langue:"$(dit "$langue" langues)" clavier:"$(dit "$choix" claviers "$pays" "$langue")" fuseau:"$fuseau" nom:"$nom" disque:"$modele ($disque)" chiffre:"$(t "chiffre_$choisi")"; do
     printf '    %-12s \033[36m%s\033[0m\n' "$(t "r_${l%%:*}")" "${l#*:}"
   done
   # The PC's own parts, asked of the kernel that will be INSTALLED (pilotes-du-pc.sh): said before, never found out after.
@@ -130,9 +175,9 @@ installer() {
   # Arch's keys, made on THIS PC (never shipped: a private key in every copy of the key would be no key at all).
   [ -e /run/cles-arch ] || { pacman-key --init && pacman-key --populate archlinux && : > /run/cles-arch; } >> "$journal" 2>&1
   cartes=$(cat /sys/bus/pci/devices/*/modalias 2>/dev/null | grep 'bc03sc' | tr '\n' ' ')
-  CLE_USB=1 LANGUE="$langue" FUSEAU="$fuseau" CLAVIER="$clavier" CARTES_MODALIAS="$cartes" CONFIRMER="$modele" MOTDEPASSE="$mdp" \
+  CLE_USB=1 LANGUE="$langue" FUSEAU="$fuseau" CLAVIER="$clavier" CARTES_MODALIAS="$cartes" CONFIRMER="$modele" MOTDEPASSE="$mdp" CHIFFRER="$phrase" \
     sh "$outils/installer.sh" "$disque" "$nom" >> "$journal" 2>&1 &
-  pid=$!; mdp=""; dit=0; total=$(ls /run/archiso/bootmnt/paquets/*.pkg.tar.zst 2>/dev/null | wc -l)
+  pid=$!; mdp=""; chiffre=${phrase:+1}; phrase=""; dit=0; total=$(ls /run/archiso/bootmnt/paquets/*.pkg.tar.zst 2>/dev/null | wc -l)
   while :; do
     vivant=1; kill -0 "$pid" 2>/dev/null || vivant=0
     fait=$(sed -n 's/^\([1-8]\)\/8 .*/\1/p' "$journal" | tail -n 1); fait=${fait:-0}
@@ -149,6 +194,7 @@ installer() {
     ecran; echo; ligne "$(t fini)"; echo; ligne "$(t fini1)"
     # shellcheck disable=SC2059
     if grep -q '^NOTE: the PC refused the new boot entry' "$journal"; then ligne "$(printf "$(t fini3)" "$modele")"; else ligne "$(t fini2)"; fi
+    [ -z "$chiffre" ] || { echo; ligne "$(t fini4)"; ligne "$(t fini5)"; }
     # Secure Boot on: the PC asks for a code ONCE, on a screen that speaks English only: its words are shown as they are.
     code=$(sed -n 's/^NOTE: startup code //p' "$journal")
     if [ -n "$code" ]; then
