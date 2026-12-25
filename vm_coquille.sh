@@ -25,6 +25,8 @@ ici=$(cd "$(dirname "$0")" && pwd)
 bin=$ZONE/debug/coquille
 # The zone was given back since the build: the copy set aside by that build (garder_programme), judged by the same list.
 if [ ! -x "$bin" ] && [ -r "$PROGRAMME_GARDE/coquille.d" ]; then bin=$PROGRAMME_GARDE/coquille; fi
+# Neither: the one kept beside the zone's hot copy (garder_programme_chaud, compressed), judged by the same list.
+if [ ! -x "$bin" ] && [ -r "${BIBLIOTHEQUES_MACHINE:-/nowhere}/programme.zst.d" ]; then bin=$BIBLIOTHEQUES_MACHINE/programme.zst; fi
 [ -z "${COQUILLE_PROGRAMME:-}" ] || bin=$COQUILLE_PROGRAMME
 [ -x "$bin" ] || { echo "ERROR: $bin missing (compiler.ps1 'build --bin coquille')"; exit 2; }
 # 🛑 STALE = refused (01/12: `build --tests` does NOT rebuild the program; a program from 10:12 was placed silently
@@ -33,13 +35,15 @@ if [ ! -x "$bin" ] && [ -r "$PROGRAMME_GARDE/coquille.d" ]; then bin=$PROGRAMME_
 #    binary was made of) and cargo's own rule (an input newer than the output). NEVER the dates of whole folders again
 #    (08/12/2026: test-only dictation/proof.rs, absent from the binary, called it stale; the bench then compiled next to
 #    its VM and waited at the memory door until cut at 120 s). Missing list = stale (never guessed fresh). Guard 78.
+# 🛑 An input that is GONE is stale too (25/12/2026: the copy on D: outlives the compile folder, which leaves with WSL;
+#    `-nt` says « not newer » of a missing file). Files cargo generated INSIDE the zone leave with it: not judged.
 dep=$bin.d
 [ -r "$dep" ] || { echo "ERROR: $dep missing (cargo's input list): compiler.ps1 'build --bin coquille' first"; exit 2; }
 perime=$(awk 'NR == 1 { sub(/^[^:]*: */, ""); n = split($0, f, " "); for (i = 1; i <= n; i++) print f[i]; exit }' "$dep" \
-  | while IFS= read -r f; do if [ "$f" -nt "$bin" ]; then echo "$f"; break; fi; done)
+  | while IFS= read -r f; do case $f in "$ZONE"/*) ;; *) if [ ! -e "$f" ]; then echo "$f"; break; fi ;; esac; if [ "$f" -nt "$bin" ]; then echo "$f"; break; fi; done)
 # 🛑 `if`, NEVER `[ … ] && { … }` as the loop's last command: under `set -e` a fresh program left the loop on status 1
 #    and the script died SILENT, code 1 (08/12/2026: bench RED at programme, empty output). Guard 78 RUNS these lines.
-[ -z "$perime" ] || { echo "ERROR: stale program ($perime is newer): compiler.ps1 'build --bin coquille' first"; exit 2; }
+[ -z "$perime" ] || { echo "ERROR: stale program ($perime is newer or gone): compiler.ps1 'build --bin coquille' first"; exit 2; }
 # `--frais`: freshness only (0 fresh, 2 missing or stale), asked by the rust step's rules (tests/banc/assay/regles-rust.txt, `fresh-check`)
 # so a programme gone with its build zone (forge gives the zone back after 10 idle min) is rebuilt BEFORE the VM.
 if [ "${1:-}" = --frais ]; then exit 0; fi
@@ -50,7 +54,8 @@ sh "$ici/vm_demarrer.sh" || { echo "ERROR: preview VM not started (vm_demarrer.s
 #    with an empty output, the cause unseen).
 # 🛑 Sent COMPRESSED (23/12/2026: 198 MB of development program, 0.7 to 5.5 s by scp, 0.3 s this way; a hardware profile
 #    over its 20 s budget): zstd is in every Arch (pacman needs it). A cut or refused copy fails in the VM's own zstd.
-_c=$(zstd -q -1 -T0 -c "$bin" | sh "$ici/vm_ssh.sh" 'zstd -dqf -o /tmp/coquille.neuve' 2>&1) || { echo "ROUGE: program not copied to the VM (ssh code $?: 5 = password refused, as while /run/nologin stands; said: ${_c:-no output})"; exit 3; }
+comprime() { case $bin in *.zst) cat "$bin" ;; *) zstd -q -1 -T0 -c "$bin" ;; esac; }
+_c=$(comprime | sh "$ici/vm_ssh.sh" 'zstd -dqf -o /tmp/coquille.neuve' 2>&1) || { echo "ROUGE: program not copied to the VM (ssh code $?: 5 = password refused, as while /run/nologin stands; said: ${_c:-no output})"; exit 3; }
 # 🛑 FINGERPRINT of the placed program (size + date in the VM) kept in .git/banc/programme-vm: tests/vm/lancer.sh
 #    compares it before EACH series of routes. Paid on 02/12: a gesture outside the bench (vm_theme.sh played by hand for a
 #    measurement) reinstalled the PACKAGE over the placed program; the background queue played 19, 21, 36 on another program

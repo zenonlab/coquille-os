@@ -122,6 +122,10 @@ break
 done
 # 🛑 « The zone IS the hot copy » ends HERE, the zone held: graphe, oublier-notres, cargo and evincer write it below, and a
 #    give-back that still saw the marker would keep a stale ~1 GB copy on D: (chantier.sh COPIE_A_JOUR). Guard 182.
+# 🛑 And comes BACK at the end when this build rebuilt NOTHING (25/12/2026: a bench that only read the zone back had its
+#    1.2 GB copy rewritten on the SSD at each pass, 12 s beside the routes). The mark that counts the rebuilt units is
+#    laid BEFORE the marker goes: whatever another build writes from here on is counted.
+depart=$(mktemp); copie=; [ ! -e "$zone/.copie-a-jour" ] || copie=1
 rm -f "$zone/.copie-a-jour"
 # Clean rebuild of OUR crates (tout-verifier, rebuild-speed): asked by the caller, done HERE once the zone is held and
 # restored, never by a marker written into the zone (a give-back + restore wiped it on 20/12/2026). Guard 179.
@@ -135,7 +139,7 @@ set -- "CARGO_TARGET_DIR=$zone" "TMPDIR=$zone/tmp" "$drapeaux" "LLVM_PROFILE_FIL
 case "$commande" in
   *--release*|*--profile*) ;;
   *) set -- "$@" "RUSTC_WRAPPER=$src/outils/rustc-couverture.sh"
-     sh outils/couverture-zone.sh "$zone" || { echo "REFUSED: coverage counters guard (outils/couverture-zone.sh)."; exit 10; } ;;
+     sh outils/couverture-zone.sh "$zone" || { echo "REFUSED: coverage counters guard (outils/couverture-zone.sh)."; rm -f "$depart"; exit 10; } ;;
 esac
 # A changed crate graph drops the old generation BEFORE cargo (otherwise both live at once: zone full, 05/12/2026).
 sh outils/chantier.sh graphe "$zone"
@@ -144,12 +148,12 @@ sh outils/chantier.sh graphe "$zone"
 #    `parse_report`): the biggest rustc (GNU time %M = the largest waited descendant, KiB) and the zone's growth
 #    under this build (tmpfs pages charged to the build's own ceiling). Guard 12.
 # 🛑 `rebuilt-units` = the units cargo wrote under this build (a FILE of its `.fingerprint` folder newer than the mark
-#    laid just before cargo; forge's own rule, `forge_os::rebuilt_units`), in EITHER of cargo's layouts: `.fingerprint/<unit>`
+#    laid before cargo; forge's own rule, `forge_os::rebuilt_units`), in EITHER of cargo's layouts: `.fingerprint/<unit>`
 #    or, since cargo 1.100, `build/<package>/<hash>/fingerprint` (23/12/2026: only the first was read, every build said
 #    « nothing », the need was never measured: 1 job on 12 cores). No record at all = said by nobody, NEVER 0. 0 lets the next build with nothing to do ask
 #    what it takes, not a whole compilation: 22/12/2026, 0 units to rebuild asked 3.6 GB, this zone was written out and
 #    read back twice in one bench (53 s for a 20 s step). Only after a success. Guard 12.
-pic=$(mktemp); depart=$(mktemp)
+pic=$(mktemp)
 # What this build put on the zone's RAM disk, UNDER ITS CEILING: its restore plus the pages the kernel charged to cargo
 # (PLAFOND_SHMEM_MB, lieux.sh); where no scope says it (native: the zone's own growth). NEVER the growth alone.
 # A SUCCESS leaves the restore out: the zone is full now, the next build does not load it again (23/12/2026: « 4 218 MB
@@ -179,6 +183,9 @@ taille=$(sh outils/chantier.sh taille)
 echo "build zone: $taille MiB (ceiling $plafond)"
 [ "$code" -eq 0 ] && [ "$taille" -ge "$plafond" ] && { echo "REFUSED: build zone $taille MiB at its ceiling $plafond (outils/chantier.json)."; code=5; }
 [ "$code" -eq 0 ] && [ -n "${BIBLIOTHEQUES:-}" ] && env "$drapeaux" "BIBLIOTHEQUES=$BIBLIOTHEQUES" sh outils/chantier.sh garder
+# The marker again: it was there, cargo rebuilt 0 unit, and nobody else holds the zone (EXCLUSIVE, taken without waiting:
+# another build may be writing it). Any doubt = no marker: a copy too many, never a stale one. Guard 182.
+if [ -n "$copie" ] && [ "$code" -eq 0 ] && [ "$unites" = 0 ] && flock -n -x 8; then : > "$zone/.copie-a-jour"; fi
 env "BIBLIOTHEQUES=${BIBLIOTHEQUES:-}" sh outils/chantier.sh armer   # the zone leased at the memory door (bail_porte): given back, hot copy on D: first, only when a request needs the room
 echo "code=$code"
 exit "$code"

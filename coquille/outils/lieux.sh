@@ -312,6 +312,21 @@ garder_programme() {
   if cp -p "$1/debug/coquille" "$PROGRAMME_GARDE/" && cp -p "$1/debug/coquille.d" "$PROGRAMME_GARDE/"; then echo "programme set aside until its placement"
   else rm -rf "$PROGRAMME_GARDE"; echo "programme not set aside (copy failed): only the build zone holds it"; fi
 }
+# garder_programme_chaud <zone> <folder on D:>: the programme and cargo's input list beside the zone's hot copy, compressed.
+# 🛑 Called by `chantier.sh rendre` ONLY, with the copy it belongs to. 25/12/2026: the programme left with every give-back,
+# so a bench with NOTHING changed read the 4 GB zone back just to own its programme again, then the VM's copies asked
+# for that room and the zone was written out beside the routes (12 s, 1.2 GB on the SSD, routes called slow): each pass
+# prepared the next one's slowness. 36 MB. Date kept (vm_coquille.sh judges it by cargo's rule); the list is dropped
+# FIRST and written LAST: it says the copy is whole. A failed copy is said, never a failed give-back. Guard 196.
+garder_programme_chaud() {
+  rm -f "$2/programme.zst.d"
+  [ -x "$1/debug/coquille" ] && [ -r "$1/debug/coquille.d" ] || return 0
+  if zstd -q -1 -T0 -c "$1/debug/coquille" > "$2/programme.zst.tmp" && touch -r "$1/debug/coquille" "$2/programme.zst.tmp" \
+     && mv -f "$2/programme.zst.tmp" "$2/programme.zst" && cp "$1/debug/coquille.d" "$2/programme.zst.d"; then
+    chmod 755 "$2/programme.zst" 2>/dev/null || true
+    echo "programme kept beside the hot copy"
+  else rm -f "$2/programme.zst.tmp" "$2/programme.zst.d"; echo "programme not kept beside the hot copy (copy failed)"; fi
+}
 # arreter_unites <unit...>: THE ONE way a script stops several units (guard 195). 🛑 ONE `systemctl stop` per unit, never
 # one for all: a single name systemd does not know makes it refuse the WHOLE call (« Unit X not loaded », code 5) and
 # every other unit keeps running. Paid on 23/12/2026 (GitHub run 51194709014): on native Linux a copy has no

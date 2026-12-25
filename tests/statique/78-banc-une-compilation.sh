@@ -48,7 +48,7 @@ sed 's/^  _t="${programme_vm#--bin coquille }"$/&; echo "$_t"; return 0/' "$A/co
 sed 's/^programme_vm=.*/programme_vm="--bin coquille"/' "$A/commun.sh" > "$t/c"; [ -n "$(juge "$t/c" "$A/rust.sh" "$A/programme.sh" "$racine/vm_coquille.sh")" ] || ko "guard 78 BLIND: source without essais"
 { cat "$A/programme.sh"; echo 'compiler_coquille "build $programme_vm"'; } > "$t/p"; [ -n "$(juge "$A/commun.sh" "$A/rust.sh" "$t/p" "$racine/vm_coquille.sh")" ] || ko "guard 78 BLIND: programme step compiling"
 { sed 's/^dep=\$bin\.d$/dep=x/' "$racine/vm_coquille.sh"; echo 'perime=$(find "$ici/coquille/src" -newer "$bin" -print -quit)'; } > "$t/v"; [ -n "$(juge "$A/commun.sh" "$A/rust.sh" "$A/programme.sh" "$t/v")" ] || ko "guard 78 BLIND: freshness by folder dates"
-sed 's/do if \[ "\$f" -nt "\$bin" \]; then echo "\$f"; break; fi; done)/do [ "$f" -nt "$bin" ] \&\& { echo "$f"; break; }; done)/' "$racine/vm_coquille.sh" > "$t/s"
+sed 's/if \[ "\$f" -nt "\$bin" \]; then echo "\$f"; break; fi; done)/[ "$f" -nt "$bin" ] \&\& { echo "$f"; break; }; done)/' "$racine/vm_coquille.sh" > "$t/s"
 grep -q '&& { echo "$f"; break; }; done)' "$t/s" && [ -n "$(fraicheur "$t/s")" ] || ko "guard 78 BLIND: freshness that dies under set -e"
 # Programme gone with its build zone (08/12: forge gives the zone back after 10 idle min; nothing changed, the rust step
 # selected nothing, the programme step found no programme: bench RED). The rust step's rules (assay C34) MUST ask

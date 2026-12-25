@@ -7,7 +7,7 @@ cargo rebuild 82 crates (pass 1797799739). A test of one run never sees that; tr
 milliseconds. Like ctxroute's case corpus, nobody has to think of the bad timing: the explorer tries them all.
 
 How: the build's steps are READ from compiler.sh in their line order (monter, shared lock, restore asked again, hot
-copy marker dropped, cargo), the give-back's and the restore's guards from chantier.sh. Move a line in a script and
+copy marker dropped, cargo, marker put back), the give-back's and the restore's guards from chantier.sh. Move a line in a script and
 the model moves with it. Then a depth-first search over every interleaving of one build with up to K give-backs,
 from four starting zones, checks the invariants below. Exit 0 = all hold, 1 = a violation (with its trace), 2 = the
 scripts no longer contain what the model reads (refuse to judge rather than judge a fiction).
@@ -82,7 +82,9 @@ def read_scripts(compiler, chantier):
     if q:
         nxt = [l for n, l in c if q <= n <= q + 1]
         q_releases = any("exec 8>&-" in l for l in nxt) and any("continue" in l for l in nxt) and loop is not None and loop < m
-    steps = sorted([(n, s) for n, s in [(m, "M"), (lock, "L"), (q, "Q"), (drop, "I"), (cargo, "C")] if n])
+    back, bl = first(c, ': > "$zone/%s"' % marker_name) if marker_name else (None, None)
+    had = back and any('[ ! -e "$zone/%s" ] || copie=1' % marker_name in l for n, l in c if drop and n < drop)
+    steps = sorted([(n, s) for n, s in [(m, "M"), (lock, "L"), (q, "Q"), (drop, "I"), (cargo, "C"), (back, "R")] if n])
     restaurer = block(z, r"^  restaurer\(\) \{$", r"^  \}$")
     rendre = block(z, r"^rendre\)$", r"^  ;;$")
     flags = {
@@ -93,13 +95,16 @@ def read_scripts(compiler, chantier):
         "rendre_half_check": '-f "$Z/.restauration" ]; then' in rendre.split("tar -cf")[0],
         "rendre_marker_check": '-f "$Z/$COPIE_A_JOUR" ]' in rendre.split("tar -cf")[0],
         "q_releases": q_releases,
+        "back_if_had": bool(had and '[ -n "$copie" ]' in bl),
+        "back_if_nothing": bool(back and '[ "$unites" = 0 ]' in bl and '[ "$code" -eq 0 ]' in bl),
         "bound": bound,   # None = no re-ask at all: an emptied zone is never excused
     }
     return ([s for _, s in steps], flags), None
 
 
 def explore(steps, f):
-    """DFS over every interleaving. State: (pc, sub, lock, rounds, zone, zver, copy, marker, half_flag, gives, done)."""
+    """DFS over every interleaving. State: (pc, sub, lock, rounds, zone, zver, copy, marker, half_flag, gives, done).
+    marker: True = on the zone; "had" = dropped by this build, which found it there; False = absent."""
     seen = set()
     starts = {
         "empty zone, hot copy on D:": (0, 0, None, 1, "E", 0, 0, False, False, 0, False),
@@ -121,7 +126,7 @@ def explore(steps, f):
             return s, None   # nothing to give back
         if f["rendre_half_check"] and half:
             pass   # half restored: the copy is never overwritten, the zone is still emptied
-        elif f["rendre_marker_check"] and marker and copy is not None:
+        elif f["rendre_marker_check"] and marker is True and copy is not None:
             if not (zone == "F" and zver == copy):
                 return None, "I4 the hot copy was kept although the zone is no longer that copy (stale copy on D:)"
         else:
@@ -158,7 +163,7 @@ def explore(steps, f):
                 return [((steps.index("M"), 0, lock, rounds + 1, zone, zver, copy, marker, half, gives, False), "a-restaurer: round again, lock kept", None)]
             return [((nxt, 0, lock, rounds, zone, zver, copy, marker, half, gives, end), "a-restaurer: zone in place", None)]
         if st == "I":
-            return [((nxt, 0, lock, rounds, zone, zver, copy, False, half, gives, end), "marker dropped", None)]
+            return [((nxt, 0, lock, rounds, zone, zver, copy, "had" if marker is True else marker, half, gives, end), "marker dropped", None)]
         if st == "C":
             if sub == 0:
                 if zone in ("H", "P"):
@@ -167,7 +172,14 @@ def explore(steps, f):
                     return [(None, "cargo", "I1 cargo started on an emptied zone though the hot copy exists (everything rebuilt)")]
                 return [((pc, 1, "C" if lock is None else lock, rounds, zone, zver, copy, marker, half, gives, False), "cargo starts", None)]
             lk = None if lock == "C" else lock
-            return [((nxt, 0, lk, rounds, "F", max(zver, copy or 0) + 1, copy, marker, half, gives, end), "cargo ends (zone written)", None)]
+            kept = marker if marker is True or not f["back_if_nothing"] else False   # rebuilt units: never put back
+            ends = [((nxt, 0, lk, rounds, "F", max(zver, copy or 0) + 1, copy, kept, half, gives, end), "cargo ends (zone written)", None)]
+            if zone == "F":   # nothing to rebuild: the zone stays what it was
+                ends.append(((nxt, 0, lk, rounds, zone, zver, copy, marker or "nothing", half, gives, end), "cargo ends (nothing rebuilt)", None))
+            return ends
+        if st == "R":
+            put = marker == "had" or (marker is not False and not f["back_if_had"])
+            return [((nxt, 0, lock, rounds, zone, zver, copy, True if put else False, half, gives, end), "marker put back" if put else "marker left off", None)]
         raise AssertionError(st)
 
     count = 0

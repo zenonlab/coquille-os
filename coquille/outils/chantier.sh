@@ -351,6 +351,7 @@ rendre)
     echo "hot copy on D: kept: the zone is only half restored (never copied over a whole one)"
   elif [ -n "$D" ] && [ -d "$Z/debug" ] && [ -f "$Z/$COPIE_A_JOUR" ] && [ -f "$H" ]; then
     echo "hot copy on D: up to date (the zone was restored from it and nothing wrote it since): not rewritten"
+    [ -f "$D/programme.zst.d" ] || garder_programme_chaud "$Z" "$D"
   elif [ -n "$D" ] && [ -d "$Z/debug" ]; then
     mkdir -p "$D"; s=$(date +%s%N)
     # shellcheck disable=SC2046 # the zone's top entries, one word each (cargo's names have no space)
@@ -360,6 +361,7 @@ rendre)
     garder_arbre
     (cd "$Z" && tar -cf - --format=posix $(ls -A | grep -vx -e tmp -e .verrou)) | zstd -1 -T0 -q > "$H.tmp"
     mv -f "$H.tmp" "$H"; echo "$avant" > "$H.mio"
+    garder_programme_chaud "$Z" "$D"
     echo "hot copy on D: $(( $(stat -c %s "$H") / 1048576 )) MiB in $(( ($(date +%s%N) - s) / 1000000 )) ms"
   fi
   find "$Z" -mindepth 1 -maxdepth 1 ! -name .verrou -exec rm -rf {} +
