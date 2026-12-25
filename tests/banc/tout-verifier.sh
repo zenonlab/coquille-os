@@ -19,7 +19,8 @@
 # committed together, then the launch is played once more.
 # 🛑 EVERY line of a-faire.txt that is not the operator's has its verdict key here (`# ligne: <key> | <first words>`,
 # guard 176: a line without a key, or a key whose line is gone, is RED). A new line ⇒ its row AND its verdict below.
-# ligne: flaky-routes | FLAKY ROUTES FIRST
+# ligne: passphrase-screen | DISK PASSPHRASE SCREEN
+# ligne: spinning-program | SPINNING PROGRAM NAMED
 # ligne: slow-boot | SLOW COLD BOOT NAMED
 # ligne: replay-round | REPLAY ROUND
 # ligne: arch-on-e | The Arch installed on E:
@@ -215,8 +216,8 @@ elif [ "$c_cl" -eq 0 ] && { [ "$c_rb" -eq 0 ] || [ "$c_rb" -eq 6 ]; } && [ "${jo
 elif [ "$c_rb" -eq 0 ] && ! grep -q "clean rebuild asked: our crates' fingerprints dropped" "$out/rebuild.log"; then ligne rebuild-speed UNKNOWN "our crates were never dropped (no « fingerprints dropped » line): a build of nothing, not a rebuild; $fin"
 elif [ "$c_cl" -ne 0 ] || [ "$c_rb" -ne 0 ] || [ -z "$s" ]; then ligne rebuild-speed RED "clean exit $c_cl, build exit $c_rb, « $fin »"
 else ligne rebuild-speed RED "$fin ($EXIGE_RECONSTRUCTION_S s max)"; fi
-fl=$(grep -c . "$etat/assay/flaky" 2>/dev/null || true)
-ligne flaky-routes "$( [ "${fl:-0}" -eq 0 ] && echo UNKNOWN || echo RED)" "flaky list ${fl:-0}; 10 green passes in a row = 10 launches, this is one"
+ligne passphrase-screen UNKNOWN "judged on a capture of the install key's encrypted trial, never by this launch"
+ligne spinning-program UNKNOWN "no guard written yet"
 grep -q '^background-copy' assay.conf && ligne frozen-queue GREEN "background-copy wired" || ligne frozen-queue RED "background-copy missing from assay.conf"
 if [ "$c_sd" -ne 0 ]; then
   for k in clone-never-waits slow-under-load; do ligne "$k" UNKNOWN "probe not started: $(tail -n 1 "$out/sonde.log")"; done

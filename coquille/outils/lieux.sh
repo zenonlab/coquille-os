@@ -407,8 +407,10 @@ lancer_par_porte() {
 # (admit `--needs`: the door tells a used job from an abandoned one by that fact, never by an exemption). The
 # declaration ends with the calling script, killed included (`tail --pid=$$`), and WORKS on nothing: 0 core (above),
 # 512 MB = the smallest measured ceiling under which WSL's interop still starts. Guard 98 refuses another copy.
+# 🛑 One unit PER CALLER (`-$$`): 25/12/2026, a pass started in the second after the last one found that one's unit still
+# ending, was refused by systemd (« already loaded ») and played with its VM undeclared: free to be stopped under it.
 declarer_besoin() {
-  PORTE_BESOIN=$3 lancer_par_porte "$1" "$2" 512 0 tail --pid=$$ -f /dev/null
+  PORTE_BESOIN=$3 lancer_par_porte "$1-$$" "$2" 512 0 tail --pid=$$ -f /dev/null
 }
 # bail_porte <unit> <name> <MB> <release command...>: memory held OUTSIDE any process (a tmpfs zone) declared to the
 # door as a LEASE (admit DESIGN.md section 12, `admit hold --stops-when-idle`), THE ONE copy (guard 12). Operator,

@@ -73,6 +73,7 @@ rapport() {
   has "$(joue '' '')" ' --cores 1 ' || echo "lancer_par_porte: the job's processors not handed to the door"
   _o=$(joue '' '' 'some job')
   has "$_o" '--cores' && echo "declarer_besoin: a declaration of use holds a core (a job that asks them all never starts beside it)"
+  has "$_o" "--unit=u-$$ " || echo "declarer_besoin: two callers share one unit (the second is refused while the first ends: its job undeclared)"
   has "$_o" '--needs some job ' && has "$_o" "tail --pid=$$ " || echo "declarer_besoin: the job used is not named to the door for the caller's life"
   rm -rf "$_b"
 }
@@ -97,6 +98,7 @@ copie; sed -i 's/FORGE_PRIORITY=\$PORTE_RANG; //' "$d/c/tests/banc/assay/commun.
 copie; sed -i 's/ "${PORTE_RANG:-0}" > / 0 > /' "$d/c/tests/banc/faux-pc-porte.sh"; [ -n "$(juge "$d/c")" ] || a="$a [fake PC without the pass rank]"
 copie; sed -i 's/{PORTE_RAPPORT:-\${ADMIT_WAIT_REPORT:-}}/{PORTE_RAPPORT:-}/' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [wait report of the step lost]"
 copie; sed -i 's/ 512 0 tail / 512 1 tail /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [declaration that holds a core]"
+copie; sed -i 's/lancer_par_porte "\$1-\$\$" /lancer_par_porte "$1" /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [one unit for every declaration]"
 copie; printf 'PORTE_BESOIN=x lancer_par_porte u "n" 512 1 tail --pid=$$ -f /dev/null\n' >> "$d/c/vm_demarrer.sh"; [ -n "$(juge "$d/c")" ] || a="$a [declaration written by hand]"
 rm -rf "$d"
 [ -z "$a" ] && ok "heavy-job guard seen red on its seventeen sabotages" || ko "heavy-job guard BLIND:$a"
