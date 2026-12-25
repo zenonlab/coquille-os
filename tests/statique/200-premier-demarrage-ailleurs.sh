@@ -10,14 +10,15 @@ joue() {   # joue <premier-demarrage.sh> <none|claude|whole>: one line « code e
   h=$(mktemp -d); mkdir -p "$h/d/outils" "$h/bin" "$h/.config/autostart" "$h/w/Users/x"
   cp "$1" "$h/d/outils/premier-demarrage.sh"; : > "$h/.config/autostart/premier-demarrage.desktop"
   : > "$h/d/poser-bureau.sh"; echo ': > "$HOME/replicated"' > "$h/d/outils/repliquer.sh"
-  [ "$2" = none ] && : > "$h/d/outils/disque-gpt.sh" || printf '%s\n' "printf '/dev/x1\\tw\\tntfs\\n'" > "$h/d/outils/disque-gpt.sh"
+  mkdir -p "$h/d/coquille/outils"; cp "$racine/coquille/outils/lieux.sh" "$h/d/coquille/outils/"
+  # Installed from its Windows: the table holds the packages' disk (installer.sh). A stranger's PC, from the key: not.
+  echo 'UUID=x / btrfs rw 0 0' > "$h/fstab"; [ "$2" != whole ] || echo "PARTUUID=y /mnt/disque-paquets ntfs3 ro 0 0" >> "$h/fstab"
   [ "$2" = none ] || mkdir -p "$h/w/Users/x/.claude"
   [ "$2" = whole ] && mkdir -p "$h/w/Users/x/Desktop/ctxroute-release"
-  printf '#!/bin/sh\n[ "$1" = mount ] && echo "Mounted /dev/x1 at %s/w"\nexit 0\n' "$h" > "$h/bin/udisksctl"
   # A firmware without keys (Setup Mode); `sudo` is the only way to it. `foot` = the window: its command is run.
-  printf '#!/bin/sh\necho "Setup Mode: Enabled"\n' > "$h/bin/sbctl"; printf '#!/bin/sh\n: > "%s/keys"\n' "$h" > "$h/bin/sudo"
+  printf '#!/bin/sh\necho "Setup Mode: Enabled"\n' > "$h/bin/sbctl"; printf '#!/bin/sh\ncase $* in *disques-windows.sh) echo "%s/w";; *) : > "%s/keys";; esac\n' "$h" "$h" > "$h/bin/sudo"
   printf '#!/bin/sh\n: > "%s/window"\nexec "$@"\n' "$h" > "$h/bin/foot"; chmod +x "$h/bin/"*
-  HOME=$h XDG_STATE_HOME= PATH="$h/bin:$PATH" sh "$h/d/outils/premier-demarrage.sh" >/dev/null 2>&1; c=$?
+  HOME=$h FSTAB=$h/fstab XDG_STATE_HOME= PATH="$h/bin:$PATH" sh "$h/d/outils/premier-demarrage.sh" >/dev/null 2>&1; c=$?
   e=gone; [ -e "$h/.config/autostart/premier-demarrage.desktop" ] && e=kept
   r=no; [ -e "$h/replicated" ] && r=yes
   w=no; [ -e "$h/window" ] && w=yes; k=no; [ -e "$h/keys" ] && k=yes
@@ -40,9 +41,9 @@ t=$(mktemp); sed 's/| tr -d . .)" = 0 \]/)" = never ]/' "$f" > "$t"; sb=$(securi
 [ "$sb" = 1 ] || ko "first startup guard BLIND: Secure Boot off"
 t=$(mktemp)
 awk '/^if \[ -n "\$trouve" \]; then$/ && !d { print "[ -n \"$trouve\" ] || exit 2"; d = 1 } { print }' "$f" > "$t"; a=$(joue "$t" none)
-sed 's/ && \[ -d "$(dirname "$c")\/Desktop\/ctxroute-release" \]//' "$f" > "$t"; b=$(joue "$t" claude)
+sed 's/ && \[ -d "$(dirname "$c")\/Desktop\/ctxroute-release" \]//; s/de_windows=; if/de_windows=1; if/' "$f" > "$t"; b=$(joue "$t" claude)
 sed '/repliquer\.sh" --avec-secrets/d' "$f" > "$t"; d=$(joue "$t" whole)
-sed 's/ && { \[ -n "$trouve" \] || \[ -f "$passage" \]; }; then/; then/' "$f" > "$t"; w=$(joue "$t" none)
+sed 's/ && { \[ -n "$de_windows" \] || \[ -f "$passage" \]; }; then/; then/' "$f" > "$t"; w=$(joue "$t" none)
 sed 's/^if \[ -n "$trouve" \] && sbctl/if sbctl/' "$f" > "$t"; k=$(joue "$t" none)
 sed '/^  exec foot sh/d' "$f" > "$t"; o=$(joue "$t" whole); rm -f "$t"
 [ "$a" = "2 kept no no no" ] && [ "$b" = "0 gone yes yes yes" ] && [ "$d" = "0 gone no yes yes" ] && [ "$w" = "0 gone no yes no" ] &&

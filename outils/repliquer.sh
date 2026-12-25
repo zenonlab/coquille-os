@@ -26,6 +26,8 @@ command -v node >/dev/null || { echo "REFUSED: node missing (paquets.txt: nodejs
 echo "0/6 projects (every git repository of Desktop and Apps, through git)"
 # A project that fails is said and does not stop the environment: the code comes out at the end.
 projets=0; sh "$ici/repliquer-projets.sh" ${secrets:+--avec-secrets} "$src" "$win" || projets=$?
+echo "0b/6 what each project asks for itself (its packages, its data: outils/repliquer-ateliers.sh)"
+sh "$ici/repliquer-ateliers.sh" ${secrets:+--avec-secrets} "$src" "$win" || projets=$?
 # 🛑 A repository is NEVER copied as files any more: replaying laid Windows' `.git` over this one, and a commit made here
 #    disappeared (read on 23/12, before anyone paid it). Git brought it above; only what git ignores is added, and only
 #    where nothing is there yet (configs and data its server reads). A folder without git is copied as before.
@@ -176,4 +178,4 @@ printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Code' 'Comment=T
   "Exec=foot --working-directory=$HOME $HOME/.local/bin/claude-demarrage" 'Terminal=false' > "$HOME/.config/autostart/claude-code.desktop"
 node "$ici/repliquer-hooks.mjs" "$HOME/.claude/settings.json" || exit 4
 echo "REPLICATED: ctxroute $("$HOME/Desktop/ctxroute-release/bin/ctxroute" doctor --quiet --settings "$HOME/.claude/settings.json" >/dev/null 2>&1 && echo healthy || echo 'to diagnose (ctxroute doctor --settings)')"
-[ "$projets" = 0 ] || { echo "PROJECTS: some did not follow (named above, step 0): play this again"; exit "$projets"; }
+[ "$projets" = 0 ] || { echo "PROJECTS: some did not follow (named above, steps 0 and 0b): play this again"; exit "$projets"; }

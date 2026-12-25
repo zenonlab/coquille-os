@@ -10,12 +10,16 @@
 #    with GPT … seen by WSL »; pass 1797779053, the Arch partition came back empty (« mount: … on , »). The same
 #    read guarded installer.sh's « a Linux installation already exists »: empty, it would have let it pass.
 #    Only the device tree (PATH, TYPE) comes from lsblk: the kernel's sysfs, never udev. Guard 71.
+# 🛑 Asking a disk takes root: a plain user is REFUSED by name, never answered « nothing on it » (25/12/2026, seen in
+#    the VM: every field empty, so the first startup, which runs as the user, said « no Windows on this PC »). Guard 71.
 set -eu
+lisible() { [ -r "$1" ] || { echo "REFUSED: $1 cannot be read by $(id -un): to be run as root" >&2; exit 2; }; }
 if [ "${1:-}" = partitions ]; then
   shift
   [ $# -gt 0 ] || set -- $(lsblk -dnpo PATH)
   for d in "$@"; do
     for p in $(lsblk -lnpo PATH,TYPE "$d" | awk '$2=="part"{print $1}'); do
+      lisible "$p"
       n=$(blkid -p -s PART_ENTRY_NAME -o value "$p" 2>/dev/null || true)
       f=$(blkid -p -s TYPE -o value "$p" 2>/dev/null || true)
       printf '%s\t%s\t%s\n' "$p" "$n" "$f"

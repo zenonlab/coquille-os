@@ -3,8 +3,9 @@
 # (~/.config/autostart/premier-demarrage.desktop), as the user, session open (bus, network, user systemd).
 # 1. desktop: poser-bureau.sh (single door, the same as the VM);
 # 2. Claude's environment: outils/repliquer.sh --avec-secrets from the Windows home, DISCOVERED (never hard-coded):
-#    each NTFS partition is mounted READ-ONLY by udisks until a home that HOLDS this environment is found: `.claude`
-#    beside `Desktop/ctxroute-release` (what repliquer.sh rebuilds). 🛑 None (another person's PC, no Windows) = said,
+#    each NTFS volume is laid READ-ONLY and for good by outils/disques-windows.sh (its big files stay there), and the
+#    home that HOLDS this environment is looked for on them: `.claude` beside `Desktop/ctxroute-release` (what
+#    repliquer.sh rebuilds). 🛑 None (another person's PC, no Windows) = said,
 #    and the first startup ENDS: refused there, its entry stayed and an error window opened at every session
 #    (23/12/2026, read before the OS goes to other people). Guard 200;
 # 3. the startup entry erases itself: this script never runs by itself again;
@@ -13,33 +14,38 @@
 #    something to show there (environment found, hand-over waiting); otherwise it works unseen, its lines in the
 #    journal. Seen 23/12/2026 on a PC whose firmware holds no key: a full-screen terminal asked a stranger for a
 #    password, to write our keys in their PC. Guard 200.
-# 🛑 Nothing is written on Windows: read-only mounts (-o ro), unmounted at the end.
+# 🛑 Only a PC installed FROM ITS WINDOWS is looked at (its fstab holds $MONTAGE_PAQUETS, written by installer.sh): reading
+#    an inner disk takes a password, asked ONCE in that window, never of a stranger. Until 25/12/2026 the disks were read
+#    without it: two refusals, both silent (blkid, then udisks' « mount-system »), so no environment was ever found.
+# 🛑 Nothing is written on Windows: read-only mounts.
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
 passage="${XDG_STATE_HOME:-$HOME/.local/state}/claude-passage"
+. "$depot/coquille/outils/lieux.sh"
+de_windows=; if grep -qs "^[^#].*[[:space:]]$MONTAGE_PAQUETS[[:space:]]" "${FSTAB:-/etc/fstab}"; then de_windows=1; fi
 echo "1/3 bureau"
 sh "$depot/poser-bureau.sh" "$depot"
 
 echo "2/3 Claude's environment from Windows (read only)"
-trouve=""; montes=""
-for dev in $(sh "$ici/disque-gpt.sh" partitions | awk -F'\t' '$3=="ntfs"{print $1}'); do
-  point=$(udisksctl mount -b "$dev" -o ro --no-user-interaction 2>/dev/null | sed -n 's/.* at \(.*\)$/\1/p' | sed 's/\.$//')
-  [ -n "$point" ] || continue
-  montes="$montes $dev"
-  for c in "$point"/Users/*/.claude; do
-    [ -d "$c" ] && [ -d "$(dirname "$c")/Desktop/ctxroute-release" ] && { trouve=$(dirname "$c"); break 2; }
-  done
-done
-if [ "${1:-}" != --fenetre ] && { [ -n "$trouve" ] || [ -f "$passage" ]; }; then
-  for dev in $montes; do udisksctl unmount -b "$dev" --no-user-interaction >/dev/null 2>&1 || true; done
+if [ "${1:-}" != --fenetre ] && { [ -n "$de_windows" ] || [ -f "$passage" ]; }; then
   exec foot sh "$ici/premier-demarrage.sh" --fenetre
 fi
+trouve=""; volumes=""
+if [ -n "$de_windows" ]; then
+  echo "  Your password, once: it lets this PC READ Windows' disks (never write on them)."
+  # A refusal (three wrong passwords) stops here, entry kept: the next session asks again.
+  volumes=$(sudo sh "$ici/disques-windows.sh")
+fi
+for v in $volumes; do
+  for c in "$v"/Users/*/.claude; do
+    if [ -d "$c" ] && [ -d "$(dirname "$c")/Desktop/ctxroute-release" ]; then trouve=$(dirname "$c"); break 2; fi
+  done
+done
 if [ -n "$trouve" ]; then
   nom=$(basename "$trouve")
   echo "  Windows home found: $trouve"
   sh "$ici/repliquer.sh" --avec-secrets "$trouve" "C:/Users/$nom" "D:/Screenshots=$HOME/Captures"
 else echo "  none on this PC: nothing to bring over"; fi
-for dev in $montes; do udisksctl unmount -b "$dev" --no-user-interaction >/dev/null 2>&1 || true; done
 
 echo "Secure Boot: our keys + Microsoft's (Windows and graphics cards stay valid)"
 # Only the operator's PC (environment found) in « Setup Mode » (set once by them in the BIOS): another person's

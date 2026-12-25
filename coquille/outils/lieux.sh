@@ -28,6 +28,7 @@
 #            shell side, seen together) = certain corruption. Under /run: one mount, seen from both sides. Guard 84.
 ZONE=/run/chantier-coquille
 MONTAGE_PAQUETS=/mnt/disque-paquets
+: "${DISQUES_WINDOWS:=/mnt/disques-windows}"   # Windows' volumes, read-only, by UUID (outils/disques-windows.sh)
 DEPOT_NOM=coquille-depot
 # DEPOT_LOCAL: copy of the repository on the Linux disk, READ by pacman (coquille/depot-local.sh: D: absent never blocks
 # the updates).
