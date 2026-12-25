@@ -293,6 +293,11 @@ fi
 # names a file (`wait|done <id> <unix ms>`, FROZEN format, admit_decide::wait_line): closed waits added up, open ones
 # up to now. THE ONE copy (tout-verifier.sh's timed builds, vm_instantane.sh's copies; guard 179 executes it).
 porte_ms() { awk -v now="$(date +%s%3N)" '$1=="wait"{o[$2]=$3} $1=="done"&&($2 in o){t+=$3-o[$2]; delete o[$2]} END{for(i in o)t+=now-o[i]; print t+0}' "$1" 2>/dev/null || echo 0; }
+# porte_relayer <own report> <since, unix ms>: a job that keeps its OWN report (PORTE_RAPPORT) hands admit's closed
+# waits on to the bench step's (ADMIT_WAIT_REPORT), only their part after <since>: before it nobody waited for this
+# job (a copy started ahead). 🛑 25/12/2026 (pass 1798226319, all green, RED « too slow »): 19.2 s waited by a copy
+# stayed in its own report and were judged as the routes' time. Admit's lines only, never one invented. Guard 179.
+porte_relayer() { [ -z "${ADMIT_WAIT_REPORT:-}" ] || awk -v s="$2" '$1=="wait"{o[$2]=($3+0<s+0)?s:$3} $1=="done"&&($2 in o){if($3+0>o[$2]+0)print "wait",$2,o[$2] "\ndone",$2,$3; delete o[$2]}' "$1" >> "$ADMIT_WAIT_REPORT"; }
 # place_porte: « <MB> <cores> » the memory door has to spare NOW, read from `admit status`: memory left, minus the floor,
 # minus what each job may still take; usable cores minus the cores held. Unreadable = code 1, never a number. For a
 # job that is only a head start (vm_instantane.sh avancer): it asks FIRST and does without, so it never waits at the door

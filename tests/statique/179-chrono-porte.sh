@@ -29,6 +29,17 @@ v=$(sh -c ". '$t/p.sh'; porte_ms '$t/r'")
 sed 's/END{for(i in o)t+=now-o\[i\]; print t+0}/END{print t+0}/' "$t/p.sh" > "$t/q.sh"
 v=$(sh -c ". '$t/q.sh'; porte_ms '$t/r'")
 [ "$v" = 60000 ] && ok "porte_ms guard seen red on its sabotage (open wait ignored)" || ko "porte_ms guard BLIND ($v)"
+# porte_relayer EXECUTED (25/12/2026): a copy's own waits reach the step's report, cut at the moment the step began to
+# wait for it; a wait over before that, or still open, hands nothing; without a step report, nothing at all.
+relais() { grep -E '^porte_(ms|relayer)\(\)' "$1" > "$t/y.sh"; printf 'wait a 1000\ndone a 61000\nwait b 2000\ndone b 30000\nwait c 70000\n' > "$t/own"; : > "$t/step"
+  _v=$(sh -c ". '$t/y.sh'; unset ADMIT_WAIT_REPORT; porte_relayer '$t/own' 31000; ADMIT_WAIT_REPORT='$t/step'; porte_relayer '$t/own' 31000; porte_ms '$t/step'" 2>&1)
+  [ "$_v" = 30000 ] || echo "a copy's wait not handed to the bench step ($_v ms for 30000)"
+  avant "$2" 'until porte_passee ' 'porte_relayer "[$]c_p[.]porte"' || echo "vm_instantane.sh does not hand the copy's wait on once the door let it in"; }
+g=$(relais coquille/outils/lieux.sh vm_instantane.sh); [ -z "$g" ] && ok "a copy's door wait is taken off the step that waits for it" || ko "door relay: $g"
+a=""
+sed 's/(\$3+0<s+0)?s:\$3/$3/' coquille/outils/lieux.sh > "$t/l1"; [ -n "$(relais "$t/l1" vm_instantane.sh)" ] || a="$a [wait before the step counted]"
+sed '/^  porte_relayer /d' vm_instantane.sh > "$t/i1"; [ -n "$(relais coquille/outils/lieux.sh "$t/i1")" ] || a="$a [copy's wait kept to itself]"
+[ -z "$a" ] && ok "door relay guard seen red on its two sabotages" || ko "door relay guard BLIND:$a"
 # cargo's minute form read as seconds, as tout-verifier.sh reads it.
 lit=$(grep -E '^s=\$\(echo "\$fin"' "$f" | sed 's/^s=\$(echo "\$fin" | //; s/)$//')
 v=$(echo '    Finished `dev` profile in 1m 33s' | sh -c "$lit")

@@ -130,6 +130,7 @@ cloner)
   # The door lets the job start (porte_passee, lieux.sh: each system has its own sign): door wait and
   # state load are told apart (17/12/2026, pass 1797512074: « door and state loaded 28,229 ms » on one copy).
   until porte_passee "$c_u" "$c_m" || ! systemctl is-active --quiet "$c_u"; do sleep 0.05; done; _td=$(date +%s%N)
+  porte_relayer "$c_p.porte" $((_t0 / 1000000))   # the step that waits for this copy is told what the door took
   attendre_etat "$c_m" "$c_u" || { sh "$0" jeter "$2"; exit 1; }; _t1=$(date +%s%N)
   reprendre "$c_m" "$c_c" || { sh "$0" jeter "$2"; exit 1; }
   # 🛑 The copy's own time, by part (17/12/2026, pass 1797511507: one copy took ~24 s, the others ~2): read by lancer.sh,
