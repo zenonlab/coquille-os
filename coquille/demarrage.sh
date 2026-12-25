@@ -11,10 +11,12 @@
 #    \EFI\BOOT\BOOTX64.EFI on the partition mounted at /efi (its PARTUUID). Same rule as boot_choice.rs.
 # Codes: 2 argument refused, 3 entry missing, 4 no UEFI (BIOS boot).
 set -eu
-[ -d /sys/firmware/efi/efivars ] || { echo "no UEFI variables" >&2; exit 4; }
-# `efibootmgr -v` lines: `Boot0003* Linux	HD(1,GPT,<partuuid>,…)/File(\EFI\BOOT\BOOTX64.EFI)`. awk compares in lower case.
+[ -d "${EFIVARFS_PATH:-/sys/firmware/efi/efivars}" ] || { echo "no UEFI variables" >&2; exit 4; }
+# `efibootmgr -v` lines: `Boot0003* Linux	HD(1,GPT,<partuuid>,…)/\EFI\BOOT\BOOTX64.EFI` (version 18; older ones wrapped the
+# path in `File(…)`). 🛑 Only the PATH is looked for, never what surrounds it: the wrapper was, and no entry was ever found
+# (25/12/2026, guard 220 plays this script with the real tool). awk compares in lower case.
 entree_windows() {
-  efibootmgr -v | awk 'index(tolower($0), "file(\\efi\\microsoft\\boot\\bootmgfw.efi)") && /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]/ { print substr($0, 5, 4); exit }'
+  efibootmgr -v | awk 'index(tolower($0), "\\efi\\microsoft\\boot\\bootmgfw.efi") && /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]/ { print substr($0, 5, 4); exit }'
 }
 partuuid_efi() {
   findmnt -no PARTUUID /efi | tr 'A-Z' 'a-z'
@@ -22,7 +24,7 @@ partuuid_efi() {
 entree_linux() {
   p=$(partuuid_efi)
   [ -n "$p" ] || return 0
-  efibootmgr -v | awk -v p="$p" 'index(tolower($0), p) && index(tolower($0), "file(\\efi\\boot\\bootx64.efi)") && /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]/ { print substr($0, 5, 4); exit }'
+  efibootmgr -v | awk -v p="$p" 'index(tolower($0), p) && index(tolower($0), "\\efi\\boot\\bootx64.efi") && /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]/ { print substr($0, 5, 4); exit }'
 }
 creer_linux() {
   src=$(findmnt -no SOURCE /efi)

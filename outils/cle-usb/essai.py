@@ -1,7 +1,7 @@
 """THE INSTALL KEY USED LIKE ITS OWNER WOULD (goal of 23/12/2026), on a virtual PC without network. Started by essai.sh.
 
 First the desktop is TRIED from the key: opened, looked at, a write on the PC's disk attempted by root from another console
-(the disk must stay without one byte), then its « Install » icon, found by its name in the launcher, goes on.
+(the disk must stay the same to the byte), then its « Install » icon, found by its name in the launcher, goes on.
 Plays the assistant's six questions with REAL keys (QMP input-send-event, one position per character in the layout the
 screen has at that moment, asked to xkbcli), waits for the installation, lets the PC restart BY ITSELF with the key
 still plugged in (so the default start is proven too), logs in on the welcome screen, then switches the PC off.
@@ -15,6 +15,7 @@ mok = Secure Boot is on: the code is READ on the last screen, like its owner doe
 """
 
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -63,6 +64,24 @@ def words(w, h, rgb, known):
             line += known.get(cell, UNKNOWN)
         lines.append(line.strip())
     return lines
+
+
+def written(disk):
+    """All a disk image holds: where its data lies and what it says, holes passed over (the disk is mostly holes)."""
+    seen, at = hashlib.sha256(), 0
+    with open(disk, "rb") as f:
+        while True:
+            try:
+                at = os.lseek(f.fileno(), at, os.SEEK_DATA)
+            except OSError:  # ENXIO: nothing but a hole up to the end
+                return seen.hexdigest()
+            end = os.lseek(f.fileno(), at, os.SEEK_HOLE)
+            seen.update(f"{at}-{end}:".encode())
+            f.seek(at)
+            while at < end:
+                part = f.read(min(1 << 20, end - at))
+                seen.update(part)
+                at += len(part)
 
 
 class Pc:
@@ -171,7 +190,7 @@ class Pc:
 
     def tried(self, disk, settled):
         """The desktop opened from the key, from « Try the desktop » to its « Install » icon."""
-        t = time.monotonic()
+        t, before = time.monotonic(), written(disk)
         self.press("ret")
         self.until("desktop tried from the key", 150, self.drawn, settled)
         self.picture("tried")
@@ -189,9 +208,8 @@ class Pc:
             self.press("ret")
             time.sleep(3)  # DECLARED time: a console prints when it wants; the answer read is the disk's, below
         self.picture("tried-write-refused")
-        written = os.stat(disk).st_blocks * 512
-        if written:
-            raise SystemExit(f"KEY-OS RED: {written} bytes written on the PC while the desktop was only tried")
+        if written(disk) != before:
+            raise SystemExit("KEY-OS RED: the PC's disk changed while the desktop was only tried")
         print("KEY-OS OK nothing written on the PC, root itself refused by the kernel", flush=True)
         self.press("ctrl", "alt", "f3")
         before = self.until("desktop again", 20, self.drawn, settled)

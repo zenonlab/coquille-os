@@ -56,7 +56,7 @@ relit() { PATH=$d/bin:$PATH sh "$1" verifier "$d/i" 2>&1; }
 image "Microsoft Windows UEFI Driver Publisher"; v=$(relit "$u/demarrage-signe.sh"); image systemd-boot; w=$(relit "$u/demarrage-signe.sh")
 if has "$v" "startup chain signed" && has "$w" "BOOTX64.EFI not signed"; then ok "signed startup: the written image is read back, an unsigned first file is refused"; else ko "demarrage-signe.sh verifier: « $v » then « $w »"; fi
 sed 's/^    sbverify --list .*/    :/' "$u/demarrage-signe.sh" > "$d/s"; has "$(relit "$d/s")" "startup chain signed" && : || a="$a [unsigned startup accepted]"
-juste() { avant "$1" 'demarrage-signe[.]sh" verifier' 'mv -f .*coquille[.]iso"'; }
+juste() { avant "$1" 'demarrage-signe[.]sh" verifier' 'mv .*coquille[.]iso'; }
 juste "$f" && ok "signed startup: checked before the image takes its name" || ko "cle-usb.sh: the image is not checked before it is written in place"
 grep -v 'demarrage-signe[.]sh" verifier' "$f" > "$d/s"; juste "$d/s" && a="$a [image written before it is checked]"
 # 3. The PC's key: nothing with Secure Boot off; with it, a code any owner can type on the firmware's US keyboard.

@@ -2,10 +2,10 @@
 # offers, what it carries and what it writes are PLAYED here on throwaway trees and disks (files), never judged by eye.
 # The real trial (a brand-new virtual PC without network): outils/cle-usb/essai.sh.
 # couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh
-# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has ; image started without room ; session right handed down
+# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; red trial passed over ; image named before its trials ; Windows gone from the start list ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has ; image started without room ; session right handed down
 . "$(dirname "$0")/commun.sh"
 u=$racine/outils/cle-usb; f=$racine/outils/cle-usb.sh; i=$racine/outils/installer.sh
-km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/essayer.sh" "$racine/paquets.txt" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
+km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/essayer.sh" "$u/essai.sh" "$u/disque-windows.sh" "$racine/paquets.txt" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
   /usr/share/i18n/SUPPORTED /usr/share/zoneinfo/zone1970.tab)-$(xkbcli list 2>/dev/null | sha256sum | cut -c1-16)
 [ "$(memo_lire cle-usb "$km")" = vert ] && { ok "install USB key: kept result"; exit $rouge; }
 d=$(mktemp -d); a=""; s() { [ -n "$1" ] || a="$a [$2]"; }
@@ -136,6 +136,25 @@ v=$(places "$f"); [ "$v" = "$veut" ] && avant "$f" '^  mkdir -p "[$]w" .*assez_d
   && ok "key: memory measured before anything is made, the idle bench VM then the idle build zone give way" || ko "cle-usb.sh, memory: « $v »"
 sed 's/^  l=\$(memoire_libre); .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [image started without room]"
 sed 's/^  place_hote .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [idle build zone kept]"
+# 8. An image nobody tried never gets the key's name: the door PLAYED with a false trial, all green, then red at the second one.
+nomme() {   # nomme <cle-usb.sh> <trial that is red, 0 = none>: the trials asked for, then whether the old key was replaced
+  k=$d/cle; rm -rf "$k"; mkdir -p "$k/neuve" "$k/outils/cle-usb"; echo old > "$k/coquille.iso"; echo new > "$k/neuve/coquille.iso"; : > "$k/neuve/coquille.iso.sha256"; : > "$k/vus"
+  : > "$k/outils/cle-usb/guide.txt"; : > "$k/outils/cle-usb/guide.fr.txt"
+  printf '%s\n' "echo \"\$*\" >> $k/vus; [ \"\$(grep -c . $k/vus)\" != $2 ] || { echo 'KEY-OS RED seen'; exit 1; }; echo 'KEY-OS OK x'" > "$k/outils/cle-usb/essai.sh"
+  { echo "set -eu; ici=$k/outils"; grep '^refus() ' "$1"; awk '/^ESSAIS=/ { p = 1 } p; p && /\047$/ { exit }' "$1"; awk '/^essayer_puis_nommer\(\) /,/^}/' "$1"; echo "essayer_puis_nommer $k"; } > "$d/n.sh"
+  sh "$d/n.sh" > "$k/dit" 2>&1; echo "$? $(cat "$k/coquille.iso") $(grep -c . "$k/vus") $(cat "$k/coquille.iso.essais" 2>/dev/null | grep -c green) $(grep -c 'RED seen' "$k/dit")"
+}
+v="$(nomme "$f" 0) / $(for o in --avec-windows --sans-chiffrement --sans-secure-boot; do grep -c -e "$o" "$d/cle/vus"; done | tr '\n' ' ')/ $(nomme "$f" 2)"
+veut="0 new 3 3 0 / 2 1 1 / 2 old 2 0 1"
+[ "$v" = "$veut" ] && ok "key: named only after every trial is green, two of them on a disk that carries Windows; one red keeps the old key" || ko "cle-usb.sh, trials: « $v »"
+sed 's/^      || refus "trial .*/      || true/' "$f" > "$d/s"; [ "$(nomme "$d/s" 2)" != "2 old 2 0 1" ] || a="$a [red trial passed over]"
+avant_essais() { awk '/^faire\(\) /,/^}/' "$1" | grep -v '^ *#' | grep -E '"\$sortie/coquille[.]iso'; }
+[ -z "$(avant_essais "$f")" ] || ko "cle-usb.sh names the image before its trials"
+sed 's|^  mv "$sortie"/neuve/\*.iso .*|  mv "$sortie"/neuve/*.iso "$sortie/coquille.iso"|' "$f" > "$d/s"; s "$(avant_essais "$d/s")" "image named before its trials"
+# Windows' start entry: Linux first, Windows still listed. The firmware's list, as virt-fw-vars prints it.
+liste() { printf 'name=Boot0003 g\n  boot entry: title="Linux" devpath=x\nname=Boot0000 g\n  boot entry: title="w" devpath=FilePath(\\EFI\\Microsoft\\Boot\\bootmgfw.efi)\nname=BootOrder g\n  boot order: %s\n' "$1" > "$d/liste"; sh "$u/disque-windows.sh" ordre "$d/liste" && echo yes || echo no; }
+v="$(liste '0003, 0000') $(liste '0000, 0003')"; [ "$v" = "yes no" ] && ok "key's trial: Linux first, Windows still in the start list" || ko "disque-windows.sh ordre: « $v »"
+[ "$(liste 0003)" = no ] || a="$a [Windows gone from the start list]"
 rm -rf "$d"
 [ -z "$a" ] && ok "install key guard seen red on its sabotages" || ko "install key guard BLIND:$a"
 [ "$rouge" = 0 ] && memo_garder cle-usb "$km" vert

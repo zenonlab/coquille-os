@@ -2,6 +2,10 @@
 # THE INSTALL USB KEY, in one command (goal of 23/12/2026: « the OS given to other people, and it works on their PC »).
 # Usage (root, Arch, WSL's or the OS): sh outils/cle-usb.sh [<output folder, default /var/lib/coquille-cle>]
 #   ⇒ <folder>/coquille.iso, to write on a USB key (any image writer), started on ANY UEFI PC, Secure Boot on or off.
+#        sh outils/cle-usb.sh --essais [<output folder>]   the trials alone, on an image made but not accepted yet
+# 🛑 AN IMAGE NOBODY TRIED NEVER GETS THAT NAME (25/12/2026, the trials were started by hand): it is made in <folder>/neuve,
+#    every line of ESSAIS is played on it (cle-usb/essai.sh, virtual PCs), and only all green does it take the name, its
+#    trials written beside it (coquille.iso.essais). One red: the key before it stays, the new one is named and kept apart.
 # On the key, and nothing else:
 #   - an Arch live (archiso, Arch's own tool) whose first screen is outils/cle-usb/assistant.sh, with the whole desktop in it:
 #     « Try the desktop » opens the real one (outils/cle-usb/essayer.sh), nothing written on the PC;
@@ -15,7 +19,7 @@
 #    screen) for a PC whose driver shows nothing. GRUB lists the highest file name first: 01 before 00.
 # The live, desktop included, is laid out in memory: `assez_de_place` measures it first and has the idle bench VM give way.
 # 🛑 Heavy (packing): through the memory door (lancer_par_porte). Space: ONE image kept, the previous one replaced; the
-#    packages are hard links to pacman's cache (no second copy). Work in memory. Guard 202. Trial: outils/cle-usb/essai.sh.
+#    packages are hard links to pacman's cache (no second copy). Work in memory. Guard 202.
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
 . "$depot/coquille/outils/lieux.sh"
@@ -27,6 +31,11 @@ pacman-contrib gettext sbsigntools libarchive binutils openssl curl kmod efiboot
 # Everything else of paquets.txt is there: what is tried is what will be installed.
 SANS_ESSAI="rust nodejs npm mold time rsync tailscale android-tools chromium"
 bureau_vivant() { grep -vE '^[[:space:]]*(#|-|$)' "$depot/paquets.txt" | grep -vxF "$(printf '%s\n' $SANS_ESSAI)"; printf '%s\n' linux-firmware coquille; }
+# The PCs it is tried on, one per line, the options of cle-usb/essai.sh: each way of starting, of encrypting and each kind
+# of disk is there at least once; the first is the most common one (sold with Windows, Secure Boot on).
+ESSAIS='--avec-windows --sans-chiffrement
+--avec-windows --sans-secure-boot
+--'
 MIROIR='https://geo.mirror.pkgbuild.com/$repo/os/$arch'
 
 conf_cle() {   # conf_cle <folder of the packages> <folder of the coquille's repository>: the live's pacman.conf
@@ -146,7 +155,7 @@ faire() {   # faire <output folder>
   # Every mount of an interrupted run let go BEFORE anything is erased (its packages are hard links, its /proc is ours).
   liberer() { findmnt -rno TARGET | grep "^$w/" | sort -r | while read -r p; do umount "$p"; done; ! findmnt -rno TARGET | grep -q "^$w/" || refus "a mount is still held under $w"; rm -rf "$w"; }
   place=$(findmnt -bno SIZE /dev/shm); liberer; trap 's=$?; set +e; liberer; mount -o "remount,size=$place" /dev/shm; exit $s' EXIT
-  mkdir -p "$w" "$sortie"; assez_de_place
+  rm -rf "$sortie/neuve"; mkdir -p "$w" "$sortie"; assez_de_place
   # Room for the image BESIDE what others already keep there, never a total that counts them out.
   mount -o "remount,size=$(($(df -m --output=used /dev/shm | tail -n 1) + TRAVAIL_MO))m" /dev/shm
   echo "1/4 packages"; depot_frais "$w/depot"; paquets_figes "$w" "$paquets" "$w/depot"; prouver_ferme "$w" "$paquets" "$w/depot"
@@ -162,14 +171,30 @@ faire() {   # faire <output folder>
   echo "3/4 image"; mkarchiso -w "$w/travail" -o "$sortie/neuve" "$w/profil" > "$sortie/mkarchiso.log" 2>&1 || refus "mkarchiso: $(tail -n 3 "$sortie/mkarchiso.log" | tr '\n' ' ')"
   echo "laid out in memory: $(du -xsm "$w" | cut -f1) MiB for $TRAVAIL_MO"
   sh "$ici/cle-usb/demarrage-signe.sh" verifier "$(ls "$sortie"/neuve/*.iso)"
-  echo "4/4 written"; mv -f "$sortie"/neuve/*.iso "$sortie/coquille.iso"; rmdir "$sortie/neuve"
-  (cd "$sortie" && sha256sum coquille.iso > coquille.iso.sha256)
-  install -m 644 "$ici/cle-usb/guide.txt" "$ici/cle-usb/guide.fr.txt" "$sortie/"   # handed out with the image
-  echo "KEY READY: $sortie/coquille.iso ($(du -m "$sortie/coquille.iso" | cut -f1) MiB, commit $(git -c safe.directory='*' -C "$depot" rev-parse --short HEAD))"
+  mv "$sortie"/neuve/*.iso "$sortie/neuve/coquille.iso"
+  (cd "$sortie/neuve" && sha256sum coquille.iso > coquille.iso.sha256)
+  echo "4/4 image made ($(du -m "$sortie/neuve/coquille.iso" | cut -f1) MiB, commit $(git -c safe.directory='*' -C "$depot" rev-parse --short HEAD)), not tried yet"
+}
+essayer_puis_nommer() {   # essayer_puis_nommer <output folder>: every trial green, then the name; the first red stops there
+  neuve=$1/neuve; n=0; [ -s "$neuve/coquille.iso" ] || refus "no image to try in $neuve"
+  : > "$neuve/coquille.iso.essais"
+  while IFS= read -r options; do
+    n=$((n + 1)); [ "$options" != -- ] || options=
+    # shellcheck disable=SC2086 # several options
+    sh "$ici/cle-usb/essai.sh" $options "$neuve/coquille.iso" "/dev/shm/essai-cle-photos-$n" > "$1/essai-$n.log" 2>&1 < /dev/null \
+      || refus "trial $n « $options » is red: $({ grep -aE 'RED|REFUSED' "$1/essai-$n.log" || tail -n 2 "$1/essai-$n.log"; } | head -n 1) ($1/essai-$n.log). The image stays in $neuve, the key before it is unchanged"
+    echo "trial $n green: ${options:-new disk, encrypted, Secure Boot on} ($(grep -ac 'KEY-OS OK' "$1/essai-$n.log") checks)" | tee -a "$neuve/coquille.iso.essais"
+  done <<E
+$ESSAIS
+E
+  mv -f "$neuve"/coquille.iso* "$1/"; rmdir "$neuve"
+  install -m 644 "$ici/cle-usb/guide.txt" "$ici/cle-usb/guide.fr.txt" "$1/"   # handed out with the image
+  echo "KEY READY: $1/coquille.iso, tried on $n PCs"
 }
 [ "$(id -u)" -eq 0 ] || refus "to be run as root"
 # The job writes its own log: no redirection nor quoting crosses the door (WSL evaluates its command a second time).
 if [ "${1:-}" = --faire ]; then faire "$2" > "$2/fabrique.log" 2>&1; exit 0; fi
+if [ "${1:-}" = --essais ]; then essayer_puis_nommer "${2:-/var/lib/coquille-cle}"; exit 0; fi
 sortie=${1:-/var/lib/coquille-cle}
 for p in mkarchiso mkfs.erofs xorriso mcopy pacman curl bsdtar zstd sbverify sfdisk; do command -v "$p" >/dev/null || refus "$p missing on the PC that makes the key (pacman -S archiso)"; done
 [ -z "$(git -c safe.directory='*' -C "$depot" status --porcelain 2>/dev/null | head -n 1)" ] || [ "$ATELIER" = wsl ] || refus "uncommitted changes: the key carries HEAD"
@@ -179,4 +204,5 @@ mkdir -p "$sortie"; journal=$sortie/fabrique.log; : > "$journal"
 sh "$ici/paquet-frais.sh" || refus "the coquille package could not be refreshed"
 lancer_par_porte coquille-cle "install key" $((TRAVAIL_MO + 400)) "$(nproc)" sh "$ici/cle-usb.sh" --faire "$sortie"
 p=$(systemctl show -p MainPID --value coquille-cle.service); [ "$p" = 0 ] || tail --pid="$p" -f /dev/null
-cat "$journal"; grep -q '^KEY READY: ' "$journal"
+cat "$journal"; grep -q '^4/4 image made ' "$journal" || exit 1
+essayer_puis_nommer "$sortie"
