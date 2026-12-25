@@ -1,8 +1,8 @@
 # BENCH SELECTOR (assay, `select rules`/`select covers`, C3 and C34): fixed cases. A piece replays only itself; the
 # socle replays everything; a desktop file replays only its routes and its checks; a .md replays neither Rust nor VM.
 # The rules live in tests/banc/assay/regles-rust.txt and regles-vm.txt; assay applies them, never a shell copy.
-# couvre: tests/banc tests/statique tests/vm assay.conf coquille/src/pieces.rs coquille/src/main.rs
-# sabotage: the rule that gives a piece its own -p removed ; the infrastructure rule turned from smoke to all ; the marks of the files that never ship removed
+# couvre: tests/banc tests/statique tests/vm assay.conf coquille/src/pieces.rs coquille/src/main.rs coquille/outils/lieux.sh coquille/src coquille/crates
+# sabotage: a Rust source that reads lieux.sh ; a compiler flag set in lieux.sh ; the rule that gives a piece its own -p removed ; the infrastructure rule turned from smoke to all ; the marks of the files that never ship removed
 . "$(dirname "$0")/commun.sh"
 # Asked of the tree this check judges: the mirror names it (`.arbre-miroir`, the tree being committed, rules files
 # included); a check read outside the mirror asks HEAD. ONE call per step, one case per line (`--each`, paths split by
@@ -18,6 +18,8 @@ RUST="-p coquille-launcher -p coquille@coquille/src/launcher/mod.rs
 -p coquille-password -p coquille-settings -p coquille@coquille/src/settings/view.rs${tab}coquille/src/password/mod.rs${tab}coquille/src/settings/wifi/ui.slint
 tout@coquille/src/bus/dbus.rs
 tout@coquille/src/json.rs
+tout@coquille/outils/compiler.sh
+@coquille/outils/lieux.sh
 @hyprland.lua
 @README.md
 @vm_demarrer.sh"
@@ -85,7 +87,7 @@ poser sab-piece saboter cas_rust tests/banc/assay/regles-rust.txt '/^path coquil
 poser sab-infra saboter cas_vm tests/banc/assay/regles-vm.txt 's/^path vm_\*\.sh smoke$/path vm_*.sh all/'
 poser sab-jamais saboter cas_vm tests/banc/assay/regles-vm.txt '/^tests-only /d'
 wait
-c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 24 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
+c=$(cas 2>&1); [ -z "$c" ] && ok "bench selector: 26 fixed cases right" || ko "bench selector: $(echo "$c" | tr '\n' ';')"
 vu() {  # <answer> <sabotage> <what the guard would miss>
   case $(lire "$1") in
     'not placed'*) ko "sabotage « $2 » not placed (its rules file changed shape)" ;;
@@ -97,4 +99,16 @@ vu() {  # <answer> <sabotage> <what the guard would miss>
 vu sab-piece "piece rule removed" "a piece taken for the socle"
 vu sab-infra "infrastructure replays all" "infrastructure replaying all"
 vu sab-jamais "marks of the files that never ship removed" "a test tool replaying the routes"
+# 🛑 lieux.sh replays no Rust test ONLY while it cannot change one: no Rust source names it, it sets no compiler flag.
+muet() {  # <lieux.sh> <folder of Rust sources>...
+  _l=$1; shift
+  grep -v '^[[:space:]]*#' "$_l" | grep -nE 'RUSTFLAGS|RUSTC|CARGO_|--cfg' && echo "lieux.sh sets a compiler flag: its rule in regles-rust.txt must become « all »"
+  grep -rlF 'lieux.sh' --include='*.rs' "$@" && echo "a Rust source reads lieux.sh: its rule in regles-rust.txt must become « all »"
+}
+L=$racine/coquille/outils/lieux.sh
+m=$(muet "$L" "$racine/coquille/src" "$racine/coquille/crates"); [ -z "$m" ] && ok "lieux.sh cannot change a Rust test: none replayed for it" || ko "$(echo "$m" | tr '\n' ';')"
+mkdir "$d/rs"; echo 'const P: &str = include_str!("../outils/lieux.sh");' > "$d/rs/x.rs"
+{ cat "$L"; echo 'export CARGO_BUILD_RUSTFLAGS=-g'; } > "$d/l"
+[ -n "$(muet "$L" "$d/rs")" ] && [ -n "$(muet "$d/l" "$racine/coquille/crates")" ] \
+  && ok "lieux.sh rule seen red on its two sabotages" || ko "lieux.sh rule BLIND"
 exit $rouge

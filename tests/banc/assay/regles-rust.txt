@@ -34,5 +34,10 @@ path coquille/*.rules skip
 path coquille/*.policy skip
 path coquille/*.install skip
 path coquille/instantanes.sh skip
+# The places file: read by the shell scripts alone, by no Rust source, and it sets no compiler flag, so every test
+# program is byte for byte the one already green (25/12/2026, passes 1798226319 and 1798226827: « rebuilt: nothing »,
+# every crate's tests replayed all the same, 20.6 s for 20). Its own checks judge it (12, 64, 98, 133, 138, 179).
+# 🛑 This file ONLY: compiler.sh and the other tools decide how the program is built. Guard 14 keeps both facts true.
+path coquille/outils/lieux.sh skip
 path coquille/* all
 default skip
