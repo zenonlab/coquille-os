@@ -3,7 +3,7 @@
 # porte, fais tout, 0 perte de temps »; class 6 of 18/12: the chain lived outside the launch and two lines of the list,
 # SMART MEMORY DOOR and MEMORY DOOR ON THE REAL ARCH, stayed UNKNOWN at every launch).
 #   sh tests/banc/faux-pc-porte.sh <commit>     the door jobs' output (BANC-OS lines), exit = the chain's code
-# Exit: 0 = « BANC-OS FIN 0 »; 1 to 6 = the chain's code (outils/essai-chaine.sh); 3 also = NOT played, said by name
+# Exit: 0 = all green; 1 to 6 = the chain's code (outils/essai-chaine.sh); 7 = the window's trial red; 3 also = NOT played, said by name
 # on a line starting « fake PC: » (no Windows, no admin door, door busy).
 # 1. A VERIFICATION CLONE of <commit> on the Windows user's disk (%LOCALAPPDATA%\arch-config-verification): the admin
 #    job runs as the Windows user in a session of its own and does NOT see WSL's /dev/shm (MEASURED 19/12/2026:
@@ -52,7 +52,9 @@ job() {   # job <switch> [<while>]: one admin job running essai-faux-pc.ps1 <swi
   # 🛑 The pass rank goes to the job (PORTE_RANG, 2 in a pass): on 19/12 the install asked rank 0 and waited 4 h
   #    behind rank-1 jobs of the same pass. Outside a pass: 0. Guard 98.
   printf "& '%s' %s -Rang %s\r\nexit \$LASTEXITCODE\r\n" "$outil" "$1" "${PORTE_RANG:-0}" > "$porte/jobs/job.ps1"
-  t=$(mktemp); "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$lpj" -AttenteS 7 > "$t" 2>&1; c=$?
+  # The door refuses a job that announces no duration (26/12/2026): 1 700 s, its own limit being 30 min; 1 000 s of silence,
+  # the memory door alone may hold one for 600. Guard 221.
+  t=$(mktemp); "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$lpj" -DureeMaxS 1700 -SilenceMaxS 1000 -AttenteS 7 > "$t" 2>&1; c=$?
   id=$(head -n 1 "$porte/jobs/job-id.txt" | tr -d '\r ')
   if [ "$c" -eq 2 ] && grep -q "du job $id en" "$t"; then
     echo "fake PC: $1 = admin job $id, awaited on its end"
@@ -107,4 +109,9 @@ bail_verif() {
 #    After this script nothing needs the disk: the door may take it back (bail_verif relies on that order).
 declarer_besoin banc-faux-pc-usage "fake PC user" "fake PC disk"
 job -Preparer || exit $?
-job -Chaine bail_verif
+job -Chaine bail_verif; c_chaine=$?
+# The window that opens the installed Linux, on the same disk, AFTER the chain (a cut start never spoils the chain's disk):
+# its own verdict lines (« WINDOW ... »), said even when the chain is red. Guard 221.
+job -Fenetre; c_fenetre=$?
+[ "$c_chaine" -eq 0 ] || exit "$c_chaine"
+[ "$c_fenetre" -eq 0 ] || exit 7

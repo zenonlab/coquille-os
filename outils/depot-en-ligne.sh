@@ -64,6 +64,15 @@ evincer() {
     | sort -r | tail -n +$((GARDE + 1)) | while read -r t i; do
       appel -X DELETE "$API/releases/$i" > /dev/null; appel -X DELETE "$API/git/refs/tags/$t" > /dev/null; echo "erased: $t"; done
 }
+# basculee: just after a publication GitHub may still name the previous release (its « latest » address answers from a
+# cache: measured 25/12/2026, between 60 and 100 s): THIS machine's database is waited for, bounded, never accused before.
+BASCULE_ESSAIS=60
+basculee() {
+  n=0; until [ "$(curl -fsSL --max-time 30 "$DEPOT_EN_LIGNE/coquille.db" 2>/dev/null | sha256sum)" = "$(sha256sum < "$DEPOT_PAQUETS/coquille.db.tar.zst")" ]; do
+    n=$((n + 1)); [ "$n" -le "$BASCULE_ESSAIS" ] || refus "the online database is not this machine's (outils/depot-en-ligne.sh publier)"
+    sleep 5   # DECLARED time: distant (GitHub sends no event when « latest » moves)
+  done
+}
 # client: a user's PC, for real: pacman with the installed system's own block, the public key alone, nothing kept.
 client() {
   c=$(mktemp -d /var/tmp/coquille-client.XXXXXX); chmod 755 "$c"; mkdir "$c/db" "$c/cache" "$c/repli"
@@ -74,11 +83,7 @@ client() {
   tete() { printf '%s\n' '[options]' 'Architecture = auto' "GPGDir = $c/gnupg" "DBPath = $c/db" "CacheDir = $1"; }
   # 1. The online address ALONE (no local copy to hide behind).
   { tete "$c/cache"; echo "$bloc" | grep -v '^Server = file:'; } > "$c/enligne.conf"
-  # Just after a publication GitHub may still name the previous release: THIS machine's database is waited for, bounded.
-  n=0; until [ "$(curl -fsSL --max-time 30 "$DEPOT_EN_LIGNE/coquille.db" 2>/dev/null | sha256sum)" = "$(sha256sum < "$DEPOT_PAQUETS/coquille.db.tar.zst")" ]; do
-    n=$((n + 1)); [ "$n" -le 12 ] || refus "the online database is not this machine's (outils/depot-en-ligne.sh publier)"
-    sleep 5   # DECLARED time: distant (GitHub sends no event when « latest » moves)
-  done
+  basculee
   LC_ALL=C pacman --config "$c/enligne.conf" -Syy > "$c/1.log" 2>&1 || refus "online repository not readable: $(tail -n 2 "$c/1.log" | tr '\n' ' ')"
   LC_ALL=C pacman --config "$c/enligne.conf" -Swdd --noconfirm coquille zenonlab-outils > "$c/2.log" 2>&1 \
     || refus "online packages not accepted: $(tail -n 2 "$c/2.log" | tr '\n' ' ')"

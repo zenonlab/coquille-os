@@ -11,7 +11,7 @@ t=$(mktemp -d)
 juge() { (cd "$1" && cargo update --workspace --offline --locked) 2>&1 | grep '^error' | head -n 2; }
 r=$(juge "$racine/coquille")
 if [ -z "$r" ]; then ok "Cargo.lock matches the manifests (--locked, as the package builds)"
-elif has "$r" 'no matching package named'; then ko "Cargo.lock not judged, cargo's index lacks a crate: sh tests/outils/installer.sh; still red = a new library, run \`cargo metadata\` in coquille/ ($r)"
+elif has "$r" 'no matching package named' || has "$r" 'failed to select a version'; then ko "Cargo.lock not judged, cargo's index lacks a crate or its locked version: sh tests/outils/installer.sh; still red = a new library, run \`cargo metadata\` in coquille/ ($r)"
 else ko "Cargo.lock does not match the manifests: run \`cargo metadata --offline\` in coquille/, commit Cargo.lock ($r)"; fi
 mkdir -p "$t/src"; : > "$t/src/lib.rs"; printf 'version = 4\n' > "$t/Cargo.lock"
 printf '[workspace]\n[package]\nname = "a"\nversion = "0.1.0"\nedition = "2024"\n' > "$t/Cargo.toml"

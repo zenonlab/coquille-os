@@ -29,7 +29,7 @@ VIVANT="base linux mkinitcpio mkinitcpio-archiso gptfdisk dosfstools btrfs-progs
 pacman-contrib gettext sbsigntools libarchive binutils openssl curl kmod efibootmgr libxkbcommon gum kbd mokutil"
 # Packages of the desktop the live does WITHOUT: what develops the system, and the second browser that serves only that.
 # Everything else of paquets.txt is there: what is tried is what will be installed.
-SANS_ESSAI="rust nodejs npm mold time rsync tailscale android-tools chromium"
+SANS_ESSAI="rust nodejs npm mold cargo-deny time rsync tailscale android-tools chromium"
 bureau_vivant() { grep -vE '^[[:space:]]*(#|-|$)' "$depot/paquets.txt" | grep -vxF "$(printf '%s\n' $SANS_ESSAI)"; printf '%s\n' linux-firmware coquille; }
 # The PCs it is tried on, one per line, the options of cle-usb/essai.sh: each way of starting, of encrypting and each kind
 # of disk is there at least once; the first is the most common one (sold with Windows, Secure Boot on).

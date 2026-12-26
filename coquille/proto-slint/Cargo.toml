@@ -1,3 +1,6 @@
+# A project of its own, outside the coquille's: without this line cargo refuses to read it, its known flaws included.
+[workspace]
+
 [package]
 name = "coquille-slint"
 version = "0.1.0"

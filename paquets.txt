@@ -177,6 +177,8 @@ rust
 # Linker of the coquille's development builds (coquille/outils/compiler.sh refuses without it, code 8): the OS
 # improves itself live through forge (outils/poser-forge.sh).
 mold
+# Known flaws of the libraries every Rust project uses (`stack flaws`, asked by the fleet check once a day and before a publication).
+cargo-deny
 # GNU time: compiler.sh measures the biggest rustc of a build (%M) and reports it to forge (one job's cost).
 time
 # Incremental copy of the replication (outils/copie-incrementale.sh): replaying only copies what changed.

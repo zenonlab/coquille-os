@@ -25,10 +25,16 @@ printf '%s' "$mdp" | sh outils/essai-disque.sh connecter || { echo "chain: login
 # The bench inside the VM ends on « BANC-OS FIN <code> », ASKED of its serial log (no event crosses the VM's
 # boundary), bounded at 15 min. 🛑 The trial VM is then STOPPED (17/12/2026: kept « for a measure », it held 2.6 GB on a
 # disk -Chaine unplugs right after, and made the next chain fail « already loaded »). Guard 168.
-i=0
-until grep -aq 'BANC-OS FIN' /dev/shm/essai-serie.log || [ "$i" -ge 900 ]; do sleep 1; i=$((i + 1)); done
+# 🛑 A serial log that says nothing more for 240 s is a STUCK PC (26/12/2026: a trial watched by nobody for 10 min): the wait
+#    ends there, its last lines printed. The whole journal goes to that log, a living system always writes in it.
+i=0; muet=0; lu=0
+until grep -aq 'BANC-OS FIN' /dev/shm/essai-serie.log || [ "$i" -ge 900 ] || [ "$muet" -ge 240 ]; do
+  sleep 1; i=$((i + 1)); n=$(wc -c < /dev/shm/essai-serie.log)
+  if [ "$n" = "$lu" ]; then muet=$((muet + 1)); else muet=0; lu=$n; fi
+done
+[ "$muet" -lt 240 ] || { echo "chain: STUCK, not a word from the trial PC for 240 s, last lines:"; tail -n 5 /dev/shm/essai-serie.log | cut -c1-200; }
 systemctl stop essai-vm.service 2>/dev/null
 grep -a 'BANC-OS' /dev/shm/essai-serie.log
 fin=$(grep -a 'BANC-OS FIN' /dev/shm/essai-serie.log | awk '{print $3; exit}')
-[ -n "$fin" ] || { echo "chain: no BANC-OS FIN after 15 min"; exit 6; }
+[ -n "$fin" ] || { echo "chain: no BANC-OS FIN after $i s"; exit 6; }
 exit "$fin"

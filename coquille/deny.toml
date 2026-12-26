@@ -1,0 +1,9 @@
+# KNOWN FLAWS OF THE LIBRARIES: read by `cargo deny check advisories`, which `stack flaws` runs on every Cargo.lock of the
+# machine once a day and before each publication. A new advisory turns red without any change of ours: that is wanted.
+# An exception is ONE line per advisory: who brings it, why we are not hit, and what ends it. The list only gets shorter;
+# NEVER ignore an advisory that names a real flaw to turn a check green.
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono, unmaintained, no known flaw and no safe version published: local time and dates of the bar, the captures, the dashboard and the files; ends when a maintained successor covers the local time zone, or the day a flaw is published on it" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils, unmaintained, no known flaw: brought by spin_on for slint-macros, a build-time macro, nothing of it is in the shipped program; ends when slint drops spin_on" },
+]

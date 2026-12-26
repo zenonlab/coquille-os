@@ -11,6 +11,8 @@
 #                                                         disk plugged bare into WSL by its GPT GUID, outils/essai-chaine.sh
 #                                                         (banc, retour, demarrer ms, mok, connecter, BANC-OS lines) under
 #                                                         `admit run --max 512 --needs "fake PC disk"`, ALWAYS unplugged after
+#   essai-faux-pc.ps1 -Fenetre [-Fichier …]              the window that opens the installed Linux, tried whole on this disk
+#                                                         (outils/essai-fenetre.ps1: both ways, brutal cut, Windows intact)
 # 🛑 -Installer is the ONLY way to install on the fake PC (installer-linux.ps1 refuses a virtual disk without
 #    ADMIT_CEILING_MB; guard 114). The memory it takes lives OUTSIDE its processes (vmmemWSL, RamDyn), so it is
 #    declared as --beside: MEASURED on 07/12/2026 when the uncounted trial froze the PC at step 3/8 (vmmemWSL
@@ -25,7 +27,7 @@
 #    « Arsenal Virtual », MediaType Unspecified; C:, D:, E: = SSD). Never a fake PC on a real disk.
 # Expandable: only the WRITTEN blocks take up R: (the installation writes ~5 GB; R: 12 GB of which 6 for the compilation
 # zone); free space checked before creating. Guard: tests/statique/71-lanceur.sh.
-param([switch]$Creer, [switch]$Detruire, [switch]$Installer, [switch]$Bail, [switch]$Chaine, [switch]$Preparer, [string]$Coffre = '',
+param([switch]$Creer, [switch]$Detruire, [switch]$Installer, [switch]$Bail, [switch]$Chaine, [switch]$Preparer, [switch]$Fenetre, [string]$Coffre = '',
       [string]$Fichier = 'R:\faux-pc.vhdx', [int]$LibreMinGo = 6,
       [int]$BesoinWslMo = 4600, [int]$BesoinDisqueMo = 6144, [ValidateSet(0, 1, 2)] [int]$Rang = 0, [Parameter(ValueFromRemainingArguments)] [string[]]$Reste)
 $ErrorActionPreference = 'Stop'
@@ -70,7 +72,7 @@ function Set-BailFauxPc {
     if (-not $vu) { Stop-BailFauxPc; Refus "lease NOT held: $(Get-Content "$Fichier.bail.log" -Raw -ErrorAction SilentlyContinue)" }
     "LEASE fake PC disk: $mo MB held at the memory door (released by -Detruire when a request needs the room)"
 }
-if (@($Creer, $Detruire, $Installer, $Bail, $Chaine, $Preparer | Where-Object { $_ }).Count -ne 1) { Refus 'say -Creer, -Detruire, -Installer, -Bail, -Chaine or -Preparer' }
+if (@($Creer, $Detruire, $Installer, $Bail, $Chaine, $Preparer, $Fenetre | Where-Object { $_ }).Count -ne 1) { Refus 'say -Creer, -Detruire, -Installer, -Bail, -Chaine, -Preparer or -Fenetre' }
 if ($Preparer) {
     # A fake PC READY for -Chaine, made by itself (19/12/2026, operator: « fais passer par la porte, fais tout »): the
     # lease's release IS -Detruire, so after the door gave its room back the next trial finds no disk (measured
@@ -105,6 +107,23 @@ if ($Preparer) {
 }
 # -Bail: (re)declares the lease of a disk already there (made before leases, or its lease process ended), idempotent.
 if ($Bail) { if (-not (Test-Path $Fichier)) { Refus "$Fichier missing: no disk to lease" }; Set-BailFauxPc; exit 0 }
+if ($Fenetre) {
+    # 🛑 --max covers the 4 GB virtual PC started inside (a ceiling is inherited, 26/12/2026: 512 left it no room).
+    # 🛑 The disk is DECLARED in use by ANOTHER live job, before that room is asked. A request's own --needs is only its last
+    #    resort: 26/12/2026, the room was short for a minute (WSL's cache after the install) and the trial made the door
+    #    destroy the very disk it was going to try. Needed by a live job = never released, the trial waits. Guard 221.
+    $admit = (Get-Command admit -ErrorAction SilentlyContinue).Source
+    if (-not $admit) { Refus 'admit missing: the window trial never runs outside the memory door' }
+    $img = if (Test-Path $Fichier) { Get-DiskImage -ImagePath $Fichier -ErrorAction SilentlyContinue }
+    if (-not ($img -and $img.Attached)) { Refus "$Fichier is not plugged (-Preparer first)" }
+    $usage = "`"`"$admit`" run --name `"fake PC user`" --max 512 --needs `"fake PC disk`" -- powershell.exe -NoProfile -Command `"Wait-Process -Id $PID`" >nul 2>`"$Fichier.usage.log`"`""
+    $u = Start-Process -FilePath cmd.exe -WindowStyle Hidden -PassThru -ArgumentList @('/d', '/c', $usage)
+    $vu = $false
+    for ($i = 0; $i -lt 100 -and -not $u.HasExited -and -not $vu; $i++) { $vu = (& $admit status 2>&1 | Out-String) -match 'fake PC user'; Start-Sleep -Milliseconds 100 }
+    if (-not $vu) { Refus "the disk is not declared in use at the door: $(Get-Content "$Fichier.usage.log" -Raw -ErrorAction SilentlyContinue)" }
+    & $admit run --name fake-pc-window --max 5400 --priority $Rang --needs 'fake PC disk' -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier
+    exit $LASTEXITCODE
+}
 if ($Chaine) {
     # THE TRIAL CHAIN as ONE command (17/12/2026: it lived in throwaway scripts run by the admin door, retyped at each
     # trial). The disk is found by ITS FILE (Get-DiskImage), its identity handed to WSL as the GPT GUID (= lsblk PTUUID,

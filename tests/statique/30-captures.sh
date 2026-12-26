@@ -1,7 +1,7 @@
 # VM captures: ONE door, vm_capture.sh, which crops to the window and erases the full screen (the operator's
 # wallpaper, confidential). Any other capture (screendump at the QEMU monitor) is refused.
 # couvre: tout
-# sabotage: the key's trial on an image nobody checked ; a script that asks for a screendump outside the door ; a door that no longer erases the full screen; a crop without scale ; a preparation outside the lock; a capture of Réglages > Fond
+# sabotage: the key's trial on an image nobody checked ; the window's trial on a real disk ; a script that asks for a screendump outside the door ; a door that no longer erases the full screen; a crop without scale ; a preparation outside the lock; a capture of Réglages > Fond
 . "$(dirname "$0")/commun.sh"
 porte="$racine/vm_capture.sh"
 hors() {   # hors <root>: files (outside the door) that ask for a screendump, comments excluded
@@ -12,7 +12,13 @@ efface() { grep -q '^[^#]*trap .rm -f "\$ecran"' "$1" && grep -q '^[^#]*-crop' "
 # one (guard 202 plays it: no private file on it), so none of the operator's pictures can be on its screen. Held by a FACT:
 # essai.sh refuses any image but that one BEFORE it starts the PC. Without that refusal, essai.py is red like any other.
 publique() { avant "$1" 'sha256sum --status -c coquille[.]iso[.]sha256' 'lancer_par_porte essai-cle' && appelle "$1" '"[$]d/qmp" "[$]photos"'; }
+# The window's trial pictures the FAKE PC up to its login screen: no session is opened, so no wallpaper of anyone is drawn.
+# Held by two facts: a real disk is refused before anything starts, and the laid service turns the PC off at the login.
+factice() { avant "$1" "File Backed Virtual.*exit 2|File Backed Virtual'[)]" 'screendump' && avant "$1" '= Invoke-CoteLinux lay' '= Open-Fenetre' && avant "$2" 'pgrep -u greeter Hyprland' '^systemctl poweroff'; }
 h=$(hors "$racine"); publique "$racine/outils/cle-usb/essai.sh" && h=$(echo "$h" | grep -v '/outils/cle-usb/essai[.]py$')
+factice "$racine/outils/essai-fenetre.ps1" "$racine/outils/essai-fenetre.sh" && h=$(echo "$h" | grep -v '/outils/essai-fenetre[.]ps1$')
+t=$(mktemp); grep -v 'File Backed Virtual' "$racine/outils/essai-fenetre.ps1" > "$t"
+factice "$t" "$racine/outils/essai-fenetre.sh" && ko "captures guard BLIND: the window's trial on a real disk"; rm -f "$t"
 t=$(mktemp); grep -v 'sha256sum --status' "$racine/outils/cle-usb/essai.sh" > "$t"
 publique "$t" && ko "captures guard BLIND: the key's trial on an image nobody checked"; rm -f "$t"
 [ -z "$h" ] && ok "captures: one single door (vm_capture.sh)" || ko "captures outside vm_capture.sh: $h"

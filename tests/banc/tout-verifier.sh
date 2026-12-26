@@ -246,7 +246,7 @@ c_fpc=0; touch "$out/faux-pc.log"
 if a_jouer memory-door-real-arch smart-memory-door; then
 section "fake PC chain (admin door, after the bench)"
 sh "$r/tests/banc/faux-pc-porte.sh" "${TOUT_VERIFIER_COMMIT:?TOUT_VERIFIER_COMMIT missing}" > "$out/faux-pc.log" 2>&1; c_fpc=$?
-grep -aE '^(fake PC|lease|BANC-OS|chain|FAKE PC|LEASE|REFUSED)' "$out/faux-pc.log" | cut -c1-200
+grep -aE '^(fake PC|lease|BANC-OS|WINDOW|chain|FAKE PC|LEASE|REFUSED)' "$out/faux-pc.log" | cut -c1-200
 fi
 pas=$(grep -a '^fake PC: .*not played\|^fake PC: .*not \(made\|moved\|at\)' "$out/faux-pc.log" | tail -n 1)
 porte_os='^BANC-OS \(vert \|ROUGE\) \(memory door of this system\|a job admitted by this system\|forge-evict-idle.timer\|one pass of forge-evict-idle\)'

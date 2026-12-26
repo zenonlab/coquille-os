@@ -6,7 +6,7 @@
 #    each NTFS volume is laid READ-ONLY and for good by outils/disques-windows.sh (its big files stay there), and the
 #    home that HOLDS this environment is looked for on them: `.claude` beside `Desktop/ctxroute-release` (what
 #    repliquer.sh rebuilds). 🛑 None (another person's PC, no Windows) = said,
-#    and the first startup ENDS: refused there, its entry stayed and an error window opened at every session
+#    and the first startup ENDS (kept once more only when a PC installed from its Windows shows no Windows disk): refused there, its entry stayed and an error window opened at every session
 #    (23/12/2026, read before the OS goes to other people). Guard 200;
 # 3. the startup entry erases itself: this script never runs by itself again;
 # 4. a hand-over from Windows waiting (~/.local/state/claude-passage) ⇒ Claude starts on it at once.
@@ -30,7 +30,7 @@ echo "2/3 Claude's environment from Windows (read only)"
 if [ "${1:-}" != --fenetre ] && { [ -n "$de_windows" ] || [ -f "$passage" ]; }; then
   exec foot sh "$ici/premier-demarrage.sh" --fenetre
 fi
-trouve=""; volumes=""
+trouve=""; volumes=""; encore=""
 if [ -n "$de_windows" ]; then
   echo "  Your password, once: it lets this PC READ Windows' disks (never write on them)."
   # A refusal (three wrong passwords) stops here, entry kept: the next session asks again.
@@ -44,7 +44,11 @@ done
 if [ -n "$trouve" ]; then
   nom=$(basename "$trouve")
   echo "  Windows home found: $trouve"
-  sh "$ici/repliquer.sh" --avec-secrets "$trouve" "C:/Users/$nom" "D:/Screenshots=$HOME/Captures"
+  sh "$ici/repliquer.sh" --avec-secrets "$trouve" "C:/Users/$nom" "D:/Screenshots=$HOME/Captures" "E:/sauvegardes=$HOME/Sauvegardes"
+elif [ -n "$de_windows" ] && [ -z "$volumes" ]; then
+  # Installed from Windows, and no disk of Windows in sight (opened in the try-out window without its photo, disk
+  # unplugged): NOT « nothing to bring over ». The entry stays, the next session looks again.
+  echo "  Windows' disks are not visible this time: your environment will be looked for at the next session"; encore=1
 else echo "  none on this PC: nothing to bring over"; fi
 
 echo "Secure Boot: our keys + Microsoft's (Windows and graphics cards stay valid)"
@@ -61,8 +65,8 @@ elif [ "$(od -An -tu1 -j4 -N1 "$efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e09
 elif ls "$efivars/" 2>/dev/null | grep -q '^MokListRT-'; then echo "  Secure Boot on through shim: key enrolled, nothing to do"
 else echo "  Secure Boot: Linux's key not enrolled yet. At the next Linux startup, the blue MokManager screen offers it (guide on the Windows Desktop)"; fi
 
-echo "3/3 done: this step will not run again"
-rm -f "$HOME/.config/autostart/premier-demarrage.desktop"
+if [ -n "$encore" ]; then echo "3/3 done, once more at the next session"
+else echo "3/3 done: this step will not run again"; rm -f "$HOME/.config/autostart/premier-demarrage.desktop"; fi
 # Hand-over from Windows waiting (outils/passage-linux.sh)? Claude starts on the goal NOW, in this window: the
 # startup entry placed by repliquer.sh only fires from the next session on.
 [ -f "$passage" ] && exec sh "$ici/claude-demarrage.sh"

@@ -5,7 +5,7 @@
 # release it did not make; a package without the notices of the libraries it is built with.
 # PLAYED with a fake GitHub (function `appel`) and a fake cargo; the real one is asked by `depot-en-ligne.sh verifier`.
 # couvre: outils/depot-en-ligne.sh outils/depot-paquets.sh outils/licences-tierces.sh coquille/PKGBUILD coquille/outils/lieux.sh README.md
-# sabotage: signature not required ; online address alone ; copy asked first ; published before the files ; damaged file published ; foreign release erased ; library without its notice accepted ; notices not shipped
+# sabotage: signature not required ; online address alone ; copy asked first ; published before the files ; damaged file published ; foreign release erased ; library without its notice accepted ; notices not shipped ; late address accused ; address never right accepted
 . "$(dirname "$0")/commun.sh"
 d=$(mktemp -d); a=""; mkdir -p "$d/envoi" "$d/bin" "$d/r/outils" "$d/r/coquille/outils" "$d/cargo/registry/src/x/libre-1.0.0" "$d/cargo/registry/src/x/nue-2.0.0"
 E=$racine/outils/depot-en-ligne.sh; D=$racine/outils/depot-paquets.sh; L=$racine/outils/licences-tierces.sh; P=$racine/coquille/PKGBUILD
@@ -40,6 +40,17 @@ publication() {   # publication <depot-en-ligne.sh>
   jouer "$1" evincer
   [ "$(grep '^DELETE' "$d/journal" | tr '\n' ',')" = "DELETE api/releases/1,DELETE api/git/refs/tags/packages-1," ] || echo "eviction erases something else than the oldest packages"
 }
+# The address « latest » moves late: right after 100 s it is waited for, never right it is refused. No real second passes.
+bascule() {   # bascule <depot-en-ligne.sh>
+  for tour in 20 9999; do
+    { echo 'refus() { exit 2; }; sleep() { :; }; curl() { echo x >> "$J"; [ "$(wc -l < "$J")" -gt "$TOUR" ] && echo new || echo old; }'
+      echo 'DEPOT_EN_LIGNE=x'; grep '^BASCULE_ESSAIS=' "$1"; awk '/^basculee\(\) /,/^}/' "$1"; echo 'basculee; echo moved-3f8'; } > "$d/b.sh"
+    echo new > "$d/coquille.db.tar.zst"; : > "$d/journal"
+    dit=$(J=$d/journal TOUR=$tour DEPOT_PAQUETS=$d timeout 5 sh -eu "$d/b.sh" 2>/dev/null)
+    case $tour in 20) has "$dit" moved-3f8 || echo "an address late by 100 s is accused" ;;
+      *) ! has "$dit" moved-3f8 || echo "an address that never becomes right is accepted" ;; esac
+  done
+}
 # The fake cargo: one library with its notice, one without a file (named), and when MANQUE is set one never downloaded.
 cat > "$d/bin/cargo" <<'FAUX'
 #!/bin/sh
@@ -54,7 +65,7 @@ notices() {   # notices <licences-tierces.sh> <PKGBUILD>
   MANQUE=1 CARGO_HOME=$d/cargo PATH="$d/bin:$PATH" sh "$1" "$d/THIRD" > /dev/null 2>&1 && echo "a library without its sources is accepted"
   awk '/^package\(\) /,/^}/' "$2" | grep -v '^[[:space:]]*#' | grep -qF 'licences-tierces.sh "$pkgdir/usr/share/licenses/' || echo "the package does not ship the notices"
 }
-v=$(bloc "$D"; publication "$E"; notices "$L" "$P")
+v=$(bloc "$D"; publication "$E"; bascule "$E"; notices "$L" "$P")
 grep -qF 'MadeWithSlint-logo' "$racine/README.md" || v="$v README.md: Slint's badge missing (its royalty-free licence asks for it)"
 t=$d/t
 sed 's/SigLevel = Required/SigLevel = Never/' "$D" > "$t"; [ -n "$(bloc "$t")" ] || a="$a [signature]"
@@ -65,7 +76,9 @@ sed 's/\[ "$d" = "sha256:/true || [ "$d" = "sha256:/' "$E" > "$t"; [ -n "$(publi
 sed 's/startswith("packages-")/startswith("")/' "$E" > "$t"; [ -n "$(publication "$t")" ] || a="$a [foreign release]"
 sed 's/^  \[ -n "$d" \] || .*/  [ -n "$d" ] || continue/' "$L" > "$t"; [ -n "$(notices "$t" "$P")" ] || a="$a [notice missing]"
 sed '/licences-tierces/d' "$P" > "$t"; [ -n "$(notices "$L" "$t")" ] || a="$a [not shipped]"
+sed 's/^BASCULE_ESSAIS=.*/BASCULE_ESSAIS=12/' "$E" > "$t"; [ -n "$(bascule "$t")" ] || a="$a [late address]"
+sed 's/|| refus "the online database.*/|| return 0/' "$E" > "$t"; [ -n "$(bascule "$t")" ] || a="$a [never right]"
 rm -rf "$d"
 [ -z "$v" ] && ok "repository online: signed, whole or not published, backed by the local copy, notices shipped" || ko "repository online: $v"
-[ -z "$a" ] && ok "repository online: guard seen red on its eight sabotages" || ko "repository online: guard BLIND:$a"
+[ -z "$a" ] && ok "repository online: guard seen red on its ten sabotages" || ko "repository online: guard BLIND:$a"
 exit $rouge

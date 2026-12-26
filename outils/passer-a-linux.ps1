@@ -35,7 +35,7 @@ for ($essai = 1; $essai -le 2; $essai++) {
   "& `"$PSScriptRoot\mettre-a-jour-linux.ps1`" -Invite '$versLinux' -Appliquer`nif (`$LASTEXITCODE) { `"linux-copy=`$LASTEXITCODE`"; exit }`n" +
     "& `"$PSScriptRoot\demarrer-linux-une-fois.ps1`" -Appliquer`n`"code=`$LASTEXITCODE`"" | Set-Content -Encoding utf8 "$porte\jobs\job.ps1"
   # 180 s: the job fetches git objects of this repository through drvfs (full clone measured at ~50 s on 08/12), then BootNext.
-  $sortie = & powershell -NoProfile -ExecutionPolicy Bypass -File "$porte\lancer-job.ps1" -AttenteS 180
+  $sortie = & powershell -NoProfile -ExecutionPolicy Bypass -File "$porte\lancer-job.ps1" -DureeMaxS 600 -AttenteS 180
   Write-Output $sortie
   if ($essai -eq 2 -or ($sortie -join "`n") -notmatch "linux-copy=5") { break }
   # RETURN of the work done under Linux (passage-linux.sh code 5): its commits, bundled, merged HERE with Windows' own
