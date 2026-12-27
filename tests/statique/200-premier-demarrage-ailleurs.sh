@@ -4,8 +4,8 @@
 # Claude alone) ends green, replicates nothing and never comes back; the PC that holds it still replicates it.
 # No window there and nothing written in its firmware, even one without any key; the operator's PC gets both.
 # Every word it shows is in the PC's language, the same names in every language, the copy told by its stages.
-# couvre: outils/premier-demarrage.sh outils/premier-demarrage outils/installer.sh
-# sabotage: Secure Boot off sent to a key enrolment ; a missing Windows home refused again ; any home with Claude replicated ; environment never replicated ; a window for everybody ; a stranger's firmware written ; no window for the operator ; environment forgotten while Windows is out of sight ; folder lent by the host ignored ; the PC locks or sleeps during the copy; failed replication taken for done ; a text missing in a language ; a sentence written in the script
+# couvre: outils/premier-demarrage.sh outils/premier-demarrage outils/installer.sh outils/cle-usb/essai.sh
+# sabotage: Secure Boot off sent to a key enrolment ; a missing Windows home refused again ; any home with Claude replicated ; environment never replicated ; a window for everybody ; a stranger's firmware written ; no window for the operator ; environment forgotten while Windows is out of sight ; folder lent by the host ignored ; the PC locks or sleeps during the copy; failed replication taken for done ; a text missing in a language ; a sentence written in the script ; a line of the copy's journal shown ; sudo's lecture shown ; the key trial waiting for other words than the ones said
 . "$(dirname "$0")/commun.sh"
 joue() {   # joue <premier-demarrage.sh> <none|claude|whole|hidden|lent|failed>: one line « code entry replicated window keys »
   h=$(mktemp -d); mkdir -p "$h/d/outils" "$h/bin" "$h/.config/autostart" "$h/w/Users/x"
@@ -69,11 +69,27 @@ u="$racine/outils/premier-demarrage"; v=$(mots "$f" "$u")
 t=$(mktemp -d); cp "$u"/textes.*.txt "$t/"; sed '/^fini=/d' "$u/textes.fr.txt" > "$t/textes.fr.txt"; a=$(mots "$f" "$t")
 sed 's/^dit bureau$/echo "1\/3 the desktop"/' "$f" > "$t/s"; b=$(mots "$t/s" "$u")
 [ -n "$a" ] && [ -n "$b" ] || ko "first startup guard BLIND on its words (missing text: $a; sentence: $b)"
-# The copy's journal on a real terminal: its stage in French, a failure whole, the rest in grey.
-{ echo "ici=$racine/outils; textes=$u/textes.fr.txt"; sed -n '/^avance() {/,/^}/p' "$f"; echo "printf '1/6 copy (x)\nsome line\nREFUSED: why\n' | avance"; } > "$t/s"
-v=$(script -qec "sh $t/s" /dev/null < /dev/null); rm -rf "$t"
+# The copy's journal on a real terminal: its stage in French, a failure whole, its other lines never (English paths).
+copie_dite() {   # copie_dite <first startup's script>: what the terminal shows
+{ echo "ici=$racine/outils; textes=$u/textes.fr.txt"; sed -n '/^avance() {/,/^}/p' "$1"; echo "printf '1/6 copy (x)\nsome line\nREFUSED: why\n' | avance"; } > "$t/s"
+script -qec "sh $t/s" /dev/null < /dev/null
+}
+muet() { ! has "$1" 'some line' && has "$1" '0:00'; }
+v=$(copie_dite "$f"); sed 's/int(s \/ 60), s % 60/0, 0; printf "%s", $0/' "$f" > "$t/f"; a=$(copie_dite "$t/f"); rm -rf "$t"
+muet "$v" && ok "first startup: the journal's own words stay in its file" || ko "first startup: a line of the copy's journal is shown: $v"
+! muet "$a" || ko "first startup guard BLIND: a line of the copy's journal shown"
+sans_sermon() { appelle "$1" 'Defaults lecture=never.*sudoers[.]d/10-wheel'; }
+t=$(mktemp); sed "s/ 'Defaults lecture=never'//" "$racine/outils/installer.sh" > "$t"
+if ! sans_sermon "$racine/outils/installer.sh"; then ko "installer.sh: sudo's lecture shows in the first startup's window"
+elif sans_sermon "$t"; then ko "first startup guard BLIND: sudo's lecture"; else ok "first startup: no lecture from sudo"; fi; rm -f "$t"
 has "$v" "$(sed -n 's/^copie_1=//p' "$u/textes.fr.txt")" && has "$v" 'REFUSED: why' && ! has "$v" '1/6 copy' && ok "first startup: the copy told by its stages" || ko "first startup: the copy's stages are not told: $v"
 # The startup entry the installer writes starts the script bare: a terminal there would show for everybody.
+# The key's trial knows the end by the words the script says: played on what it writes, then on the words of 27/12/2026
+# (« 3/3 done », copied in the trial: a sound system judged red once the words had a language).
+t=$(mktemp -d); sed -n 's/^fini=//p' "$u/textes.fr.txt" > "$t/said"; echo "3/3 done: this step will not run again" > "$t/other"
+{ echo "ici=$racine/outils/cle-usb; j=\"cat \$1\"; juge() { eval \"\$2\"; }"; grep -E '^fini=|^juge "first startup over' "$racine/outils/cle-usb/essai.sh"; } > "$t/s"
+if ! sh "$t/s" "$t/said"; then ko "key trial: the end of the first startup, as said in French, is not recognised"
+elif sh "$t/s" "$t/other"; then ko "first startup guard BLIND: the key trial takes other words for its end"; else ok "key trial: the first startup's end read in its own words"; fi; rm -rf "$t"
 entree() { appelle "$1" 'Exec=sh /home/.*premier-demarrage[.]sh'; }
 t=$(mktemp); sed 's/Exec=sh \/home/Exec=foot sh \/home/' "$racine/outils/installer.sh" > "$t"
 if ! entree "$racine/outils/installer.sh"; then ko "installer.sh: the first startup's entry opens a window for everybody"

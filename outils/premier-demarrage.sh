@@ -24,15 +24,16 @@ set -eu
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
 textes=$ici/premier-demarrage/textes.$(echo "${LANG:-}" | sed 's/[_.].*//').txt; [ -s "$textes" ] || textes=$ici/premier-demarrage/textes.en.txt
 dit() { _m=$(sed -n "s/^$1=//p" "$textes"); shift; printf "$_m\n" "$@"; }   # dit <name> [value...]
-# avance: the copy's own journal told to a person: its stages in their language, the line of the moment in grey on one
-# line, a failure whole. Without a terminal: as it is.
+# avance: the copy's own journal told to a person: its stages in their language, the time the stage has taken in grey,
+# moving only when the copy says something (the journal's own words are English paths, kept in its file), a failure whole. Without a terminal: as it is.
 avance() {
   [ -t 1 ] || { cat; return; }
-  TEXTES=$textes awk 'BEGIN { while ((getline l < ENVIRON["TEXTES"]) > 0) if (l ~ /^copie_/) { i = index(l, "="); m[substr(l, 7, i - 7)] = substr(l, i + 1) } }
+  TEXTES=$textes awk 'function now() { srand(); return srand() }
+    BEGIN { t = now(); while ((getline l < ENVIRON["TEXTES"]) > 0) if (l ~ /^copie_/) { i = index(l, "="); m[substr(l, 7, i - 7)] = substr(l, i + 1) } }
     { sub(/\r$/, ""); sub(/.*\r/, ""); gsub(/\033\[[0-9;?]*[A-Za-z]/, "") }
-    match($0, /^[0-9]b?\/6 /) && ((n = substr($0, 1, RLENGTH - 3)) in m) { printf "\r\033[K  \033[36m%s\033[0m\n", m[n]; fflush(); next }
+    match($0, /^[0-9]b?\/6 /) && ((n = substr($0, 1, RLENGTH - 3)) in m) { printf "\r\033[K  \033[36m%s\033[0m\n", m[n]; t = now(); fflush(); next }
     /FAILED|REFUSED|^error/ { printf "\r\033[K  %s\n", $0; fflush(); next }
-    { printf "\r\033[K    \033[90m%s\033[0m", substr($0, 1, 70); fflush() }
+    { s = now() - t; printf "\r\033[K    \033[90m%d:%02d\033[0m", int(s / 60), s % 60; fflush() }
     END { printf "\r\033[K" }'
 }
 passage="${XDG_STATE_HOME:-$HOME/.local/state}/claude-passage"

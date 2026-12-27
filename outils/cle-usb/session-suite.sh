@@ -19,6 +19,8 @@ until pgrep -f '^sudo sh .*disques-windows[.]sh' > /dev/null; do sleep 1; done
 dire PASSWORD
 # A failure keeps its window open (premier-demarrage.sh): its journal tells before the program ends.
 while vit; do
+  cp "$suivi" "$ici/suivi.log" 2>/dev/null   # live, for the host: what no longer moves is seen from there
+  ps -eo pid,etimes,args --sort=start_time 2>/dev/null | grep -v ' [[(]\|ps -eo' | tail -n 15 | cut -c1-200 > "$ici/vivants"   # what a blocked wait names
   case $(tail -n 1 "$suivi" 2>/dev/null) in 'ENVIRONMENT code 0') ;; 'ENVIRONMENT code '*) finir FAILED ;; esac
   sleep 3
 done

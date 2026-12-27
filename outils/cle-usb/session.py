@@ -11,6 +11,8 @@ import sys
 import time
 
 LIMIT = 5400  # seconds for the whole environment: 611 measured in a virtual PC on 23/12/2026, projects and downloads aside
+SILENCE = 300  # seconds without a sign of life that end the wait: the longest seen is 25 s (27/12/2026, the six stages)
+MOVED = 1 << 20  # bytes written on its disk that count as one: a copy or a build says nothing for minutes, and writes
 INSIDE = "/srv"  # where the shared folder is laid inside; never /mnt, which holds Windows' own folders
 
 sys.dont_write_bytecode = True  # its compiled copy names this PC's folders: one was committed (27/12/2026)
@@ -27,9 +29,32 @@ def told(folder):
         return []
 
 
+def signs(pc, folder):
+    """What moves while the environment comes over: the length of its journal, the bytes the PC wrote on its disks."""
+    try:
+        said = os.path.getsize(folder + "/suivi.log")
+    except FileNotFoundError:
+        said = 0
+    return said, sum(d["stats"]["wr_bytes"] for d in pc.ask("query-blockstats"))
+
+
+def blocked(folder):
+    """The last line said and the programs still alive (told by session-suite.sh): what to look at first."""
+    said = []
+    for f in ("suivi.log", "vivants"):
+        try:
+            with open(f"{folder}/{f}", encoding="utf-8", errors="replace") as h:
+                said.append(h.read().strip())
+        except FileNotFoundError:
+            said.append("")
+    return f"last line: {(said[0].splitlines() or ['none'])[-1]}\nstill running:\n{said[1] or 'unknown'}"
+
+
 def wait_told(pc, folder, words, limit, name):
-    """Until the inside says one of the words; a picture every two minutes, so that a still screen is seen at once."""
-    start = shown = time.monotonic()
+    """Until the inside says one of the words; a picture every two minutes, so that a still screen is seen at once.
+    Ended early when nothing is said nor written for SILENCE: 5400 s waited in front of a blocked program tell nothing more."""
+    start = shown = alive = time.monotonic()
+    said, wrote = signs(pc, folder)
     while time.monotonic() - start < limit:
         for w in words:
             if w in told(folder):
@@ -37,9 +62,15 @@ def wait_told(pc, folder, words, limit, name):
         if time.monotonic() - shown > 120:
             shown = time.monotonic()
             pc.picture(name)
+        s, w = signs(pc, folder)
+        if s != said or w - wrote >= MOVED:
+            said, wrote, alive = s, w, time.monotonic()
+        elif time.monotonic() - alive > SILENCE:
+            pc.picture("RED-" + name)
+            raise SystemExit(f"SESSION RED: {name}: nothing said nor written for {SILENCE} s, {blocked(folder)}")
         time.sleep(1)  # DECLARED time: a file written by another PC gives no event through the shared folder
     pc.picture("RED-" + name)
-    raise SystemExit(f"SESSION RED: {name}: nothing said in {limit} s")
+    raise SystemExit(f"SESSION RED: {name}: not over in {limit} s, {blocked(folder)}")
 
 
 def main():

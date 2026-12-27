@@ -53,7 +53,7 @@ hl.on("hyprland.start", function ()
   -- hyprland-session.target (coquille/session-autostart.conf, the way of systemd.special(7)).
   -- ONE systemctl per verb, both units together (16/12/2026, route 54: Hyprland took 460 ms before starting the coquille,
   -- five systemctl processes in a row; three now). The coquille is named FIRST: its job is queued before hypridle's.
-  hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XCURSOR_SIZE LANG XCURSOR_THEME QT_QPA_PLATFORMTHEME GSK_RENDERER ELECTRON_OZONE_PLATFORM_HINT AQ_DRM_DEVICES http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY && systemctl --user reset-failed coquille.service hypridle.service; systemctl --user restart coquille.service hypridle.service")
+  hl.exec_cmd("systemctl --user import-environment PATH WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XCURSOR_SIZE LANG XCURSOR_THEME QT_QPA_PLATFORMTHEME GSK_RENDERER ELECTRON_OZONE_PLATFORM_HINT AQ_DRM_DEVICES http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY && systemctl --user reset-failed coquille.service hypridle.service; systemctl --user restart coquille.service hypridle.service")
   -- 🛑 hypridle: `restart`, NEVER `start` (30/11, route 39): session restarted, the old hypridle still runs
   -- when the new session arrives (`start` = nothing), then dies with the old compositor ⇒ session WITHOUT locking.
   -- hypridle (locking, screens, sleep) = ITS systemd service, started above AFTER import-environment:

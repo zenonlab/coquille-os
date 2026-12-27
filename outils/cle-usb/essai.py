@@ -128,6 +128,12 @@ class Pc:
                       + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
         print(f"KEY-OS screen {path}", flush=True)
 
+    def state(self, name):
+        """Where each processor is, asked twice: a PC that hangs and one that waits show the same picture."""
+        seen = [self.ask("human-monitor-command", **{"command-line": "info registers -a"}) for _ in range(2)]
+        with open(os.path.join(self.folder, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n===== asked again\n".join(seen))
+
     def key(self, code, down):
         kind = "number" if isinstance(code, int) else "qcode"
         self.ask("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": kind, "data": code}}}])
@@ -321,6 +327,7 @@ def main():
         r = subprocess.run(["sh", "-c", walk, here + "/../mok-ecrans.sh", code[0], d], capture_output=True, text=True)
         if r.returncode:
             pc.picture("RED-startup-code")
+            pc.state("RED-processors.txt")
             raise SystemExit(f"KEY-OS RED: the startup code: {r.stdout.strip()[-200:]}")
         print("KEY-OS OK the PC asked for the code once and took it", flush=True)
     t = time.monotonic()

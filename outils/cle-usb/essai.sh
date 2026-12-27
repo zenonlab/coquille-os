@@ -31,7 +31,8 @@ fermer() {
   for l in $(losetup -j "$d/disque.img" -O NAME -n 2>/dev/null); do losetup -d "$l"; done
   rm -rf "$d"; mount -o "remount,size=$place" /dev/shm
 }
-trap 's=$?; set +e; fermer; echo "KEY-OS FIN $s"; exit $s' EXIT
+# A red trial leaves what its PC wrote beside its pictures: without it, a PC that stops before our system says nothing.
+trap 's=$?; set +e; [ "$s" = 0 ] || cp "$d/serie.log" "$photos/serial.log"; fermer; echo "KEY-OS FIN $s"; exit $s' EXIT
 rm -rf "$d" "$photos"; mkdir -p "$d" "$photos" "$m"
 # The installed system weighs about 5 GB: the memory folder is opened wide enough for it, then set back.
 mount -o remount,size=9g /dev/shm
@@ -81,7 +82,9 @@ else
 [ -z "$sb" ] || juge "installed system started with Secure Boot enforced" '$j -k | grep -qi "secure boot enabled"'
 juge "session opened by the welcome screen" '$j | grep -q "New session .* of user .*camille"'
 juge "desktop (coquille) started in it" '$j _SYSTEMD_USER_UNIT=coquille.service + USER_UNIT=coquille.service | grep -q "Started"'
-juge "first startup over, nothing asked" '$j | grep -q "3/3 done"'
+# Its last words, in the language this PC was given, read where the script reads them: never copied here. Guard 200.
+fini=$(sed -n 's/^fini=//p' "$ici/../premier-demarrage/textes.fr.txt")
+juge "first startup over, nothing asked" '[ -n "$fini" ] && $j | grep -qF "$fini"'
 juge "no unit failed at startup" '! $j | grep -E "^Failed to start|Failed with result" | grep -v "coquille-depot" | tee "$photos/failed.txt" | grep -q .'
 juge "the installed system calls itself healthy" '$j | grep "coquille sante:" | tee "$photos/health.txt" | grep -q "healthy"'
 grep -h "sick" "$photos/health.txt" || true

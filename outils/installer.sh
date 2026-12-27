@@ -192,7 +192,8 @@ arch-chroot "$m" sh -c "locale-gen >/dev/null && useradd -m -G wheel '$utilisate
 sh "$depot/coquille/outils/chantier.sh" fstab "$(arch-chroot "$m" id -u "$utilisateur")" "$(arch-chroot "$m" id -g "$utilisateur")" >> "$m/etc/fstab"
 # 🛑 Password through chpasswd's standard input, never in the text of a `sh -c` (readable in ps). Guard 71.
 printf '%s:%s\n' "$utilisateur" "$MOTDEPASSE" | arch-chroot "$m" chpasswd
-echo '%wheel ALL=(ALL:ALL) ALL' > "$m/etc/sudoers.d/10-wheel"; chmod 440 "$m/etc/sudoers.d/10-wheel"
+# No lecture (three rules in the middle of a product's own window, seen on 27/12/2026). Guard 200.
+printf '%s\n' '%wheel ALL=(ALL:ALL) ALL' 'Defaults lecture=never' > "$m/etc/sudoers.d/10-wheel"; chmod 440 "$m/etc/sudoers.d/10-wheel"
 
 echo "5/8 snapshots: snapper (before/after each pacman), /home excluded"
 # Official dance (Arch wiki, Snapper): create-config creates its own /.snapshots; we replace it with @snapshots.

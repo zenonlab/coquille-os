@@ -38,7 +38,7 @@ libre=$(df --output=avail -m "$la" | tail -n 1 | tr -d ' ')
 d=/dev/shm/essai-session; neuf=$la/session.neuf.qcow2
 fermer() {
   arreter_unites essai-session
-  for f in suivi.log journal.log etat; do cp "$d/echange/$f" "$photos/" 2>/dev/null; done
+  for f in suivi.log journal.log etat vivants; do cp "$d/echange/$f" "$photos/" 2>/dev/null; done
   rm -rf "$d"
 }
 trap 's=$?; set +e; fermer; echo "SESSION FIN $s"; exit $s' EXIT

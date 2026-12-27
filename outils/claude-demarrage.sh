@@ -11,6 +11,9 @@ set -eu
 marqueur="${XDG_STATE_HOME:-$HOME/.local/state}/claude-reprendre"
 passage="${XDG_STATE_HOME:-$HOME/.local/state}/claude-passage"
 claude="$HOME/.local/bin/claude"
+# Its terminal closed with it: Claude died at startup and the person saw an empty desktop, no word (27/12/2026). A failure
+# leaves its own message on screen, with a command line below. Guard 67.
+ouvre() { "$claude" "$@" && exit 0; echo "claude: code $?"; [ ! -t 0 ] || exec "${SHELL:-/bin/sh}"; exit 1; }
 case ${1:-} in
   reprendre)
     # 🛑 Folder = the one where Claude was STARTED (current folder of its process, /proc/$CLAUDE_PID/cwd), NEVER `pwd`:
@@ -27,15 +30,15 @@ case ${1:-} in
   "")
     if [ -f "$passage" ]; then
       invite=$(cat "$passage"); rm -f "$passage"
-      cd "$HOME"; exec "$claude" "$invite"
+      cd "$HOME"; ouvre "$invite"
     fi
     if [ -f "$marqueur" ]; then
       dossier=$(sed -n 1p "$marqueur"); session=$(sed -n 2p "$marqueur"); rm -f "$marqueur"
       cd "$dossier" 2>/dev/null || cd "$HOME"
-      [ -n "$session" ] && exec "$claude" --resume "$session"
-      exec "$claude" --continue
+      [ -n "$session" ] && ouvre --resume "$session"
+      ouvre --continue
     fi
-    cd "$HOME"; exec "$claude"
+    cd "$HOME"; ouvre
     ;;
   *) echo "usage: claude-demarrage.sh [reprendre [--sans-redemarrer]]"; exit 2;;
 esac

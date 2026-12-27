@@ -95,6 +95,7 @@ package() {
   install -Dm755 comptes.sh "$pkgdir/usr/lib/coquille/comptes.sh"
   # Login screen (function 15): greetd started with OUR configuration (systemd drop-in), never its own overwritten.
   install -Dm644 greetd.toml "$pkgdir/etc/coquille/greetd.toml"
+  install -Dm644 profile-coquille.sh "$pkgdir/etc/profile.d/coquille.sh"
   install -Dm644 accueil.lua "$pkgdir/etc/coquille/accueil.lua"
   install -Dm644 pc.lua "$pkgdir/usr/lib/coquille/pc.lua"
   install -Dm755 accueil.sh "$pkgdir/usr/lib/coquille/accueil.sh"

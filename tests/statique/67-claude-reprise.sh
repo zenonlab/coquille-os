@@ -1,7 +1,7 @@
 # RESTART WITH RESUME (01/12/2026): outils/claude-demarrage.sh starts the last conversation again (claude --continue)
 # in the marker's folder, ONCE, then erases the marker; without a marker, a fresh Claude in the home.
 # couvre: outils/claude-demarrage.sh outils/repliquer.sh
-# sabotage: marker never erased ; resume without --continue ; folder taken by pwd instead of the launch folder
+# sabotage: marker never erased ; resume without --continue ; folder taken by pwd instead of the launch folder ; the terminal closed on a dead Claude
 . "$(dirname "$0")/commun.sh"
 juger() {   # juger <claude-demarrage.sh>: shows each defect
   h=$(mktemp -d); mkdir -p "$h/.local/bin" "$h/projet"
@@ -17,6 +17,10 @@ juger() {   # juger <claude-demarrage.sh>: shows each defect
   (cd "$h/lancement" && { sh -c 'cd "$1" && CLAUDE_PID=$PPID CLAUDE_CODE_SESSION_ID=abc HOME=$2 XDG_STATE_HOME=$2/etat sh "$3" reprendre --sans-redemarrer >/dev/null' x "$h/projet" "$h" "$1"; :; })   # « ; : »: the subshell stays a process (never replaced by exec), cwd = lancement/
   HOME=$h XDG_STATE_HOME=$h/etat sh "$1" >/dev/null 2>&1
   [ "$(cat "$h/appel" 2>/dev/null)" = "$h/lancement --resume abc" ] || echo "exact conversation not resumed in its launch folder ($(cat "$h/appel" 2>/dev/null))"
+  # Claude dead at startup: its code said, and the terminal kept (a shell of the person's own, here one that signs).
+  printf '#!/bin/sh\nexit 134\n' > "$h/.local/bin/claude"; printf '#!/bin/sh\necho kept-4c2\n' > "$h/shell"; chmod +x "$h/shell"
+  _m=$(script -qec "env HOME=$h XDG_STATE_HOME=$h/etat SHELL=$h/shell sh $1" /dev/null < /dev/null)
+  { has "$_m" 'code 134' && has "$_m" 'kept-4c2'; } || echo "Claude's failure closes its terminal ($_m)"
   rm -rf "$h"
 }
 s="$racine/outils/claude-demarrage.sh"; d=$(juger "$s")
@@ -24,6 +28,7 @@ grep -q 'claude-demarrage' "$racine/outils/repliquer.sh" || d="$d autostart that
 [ -z "$d" ] && ok "restart with resume: last conversation resumed once, then a fresh Claude" || ko "resume: $d"
 t=$(mktemp); sed 's/; rm -f "\$marqueur"//' "$s" > "$t"; a=$(juger "$t")
 sed 's/ --continue//' "$s" > "$t"; b=$(juger "$t")
-sed 's#readlink "/proc/${CLAUDE_PID:-0}/cwd" 2>/dev/null || pwd#pwd#' "$s" > "$t"; c=$(juger "$t"); rm -f "$t"
-[ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && ok "resume guard seen red on its three sabotages" || ko "resume guard BLIND"
+sed 's#readlink "/proc/${CLAUDE_PID:-0}/cwd" 2>/dev/null || pwd#pwd#' "$s" > "$t"; c=$(juger "$t")
+sed 's/^ouvre() .*/ouvre() { exec "$claude" "$@"; }/' "$s" > "$t"; e=$(juger "$t"); rm -f "$t"
+[ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ -n "$e" ] && ok "resume guard seen red on its four sabotages" || ko "resume guard BLIND"
 exit $rouge
