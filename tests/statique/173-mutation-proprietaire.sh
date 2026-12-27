@@ -5,10 +5,10 @@
 # manifests (assay_select::rules::owner), like cargo-mutants testing the mutated file's package. Judged: `assay select
 # rust --mutated` EXECUTED on every kind of file (crate root, module folder, nested crate, module declared by a root,
 # the binary's module, not Rust), and the VM build line.
-# couvre: tests/banc/assay/regles-rust.txt tests/banc/assay/commun.sh tests/banc/assay/rust.sh coquille/crates coquille/Cargo.toml assay.conf
+# couvre: tests/banc/assay/regles-rust.txt tests/banc/assay/commun.sh tests/banc/assay/rust.sh coquille/crates coquille/src coquille/Cargo.toml assay.conf
 # sabotage: owner-format removed from the rules ; VM build without the programme's package
 . "$(dirname "$0")/commun.sh"
-T=$(cat "$racine/.arbre-miroir" 2>/dev/null) || T=; [ -n "$T" ] || T=HEAD
+B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; T=$(depot_declare "$B")
 CAS='coquille/src/preview_memory.rs -p coquille-foundation
 coquille/src/home/mod.rs -p coquille-home
 coquille/src/settings/audio/ui.rs -p coquille-settings-audio-ui
@@ -20,7 +20,7 @@ tests/vm/lancer.sh'
 proprio() {   # proprio <tree> <cases>: empty = every owner right. One call per case, all at once (~0.3 s each).
   d=$(mktemp -d); n=0
   echo "$2" | { while read -r f o; do n=$((n + 1))
-      ( cd "$racine" && echo "$f" | assay select rust --tree "$1" --mutated "$f" > "$d/$n" 2>&1 ) &
+      ( cd "$B" && echo "$f" | assay select rust --tree "$1" --mutated "$f" > "$d/$n" 2>&1 ) &
     done; wait; }
   n=0; echo "$2" | while read -r f o; do n=$((n + 1)); v=$(cat "$d/$n")
     [ "$v" = "$o" ] || echo "owner of $f: « $v », expected « $o »"
@@ -36,12 +36,12 @@ construction() {   # construction <commun.sh>: empty = right
 }
 d=$(proprio "$T" "$CAS"; construction "$racine/tests/banc/assay/commun.sh")
 [ -z "$d" ] && ok "a mutant is judged by its owner's tests (every kind of file, build line executed)" || ko "$(echo "$d" | tr '\n' ';')"
-# Sabotages: the rules without `owner-format` (throwaway index, the real one is shared with the mirror), the build
+# Sabotages: the rules without `owner-format` (throwaway index), the build
 # line without the programme's package. Each replays only the case it must break.
 i=$(mktemp -u); r=tests/banc/assay/regles-rust.txt
-h=$(git -C "$racine" show "$T:$r" | sed '/^owner-format /d' | git -C "$racine" hash-object -w --stdin)
-s=$([ "$h" != "$(git -C "$racine" rev-parse "$T:$r")" ] && GIT_INDEX_FILE=$i git -C "$racine" read-tree "$T" \
-  && GIT_INDEX_FILE=$i git -C "$racine" update-index --cacheinfo "100644,$h,$r" && GIT_INDEX_FILE=$i git -C "$racine" write-tree)
+h=$(git -C "$B" show "$T:$r" | sed '/^owner-format /d' | git -C "$B" hash-object -w --stdin)
+s=$([ "$h" != "$(git -C "$B" rev-parse "$T:$r")" ] && GIT_INDEX_FILE=$i git -C "$B" read-tree "$T" \
+  && GIT_INDEX_FILE=$i git -C "$B" update-index --cacheinfo "100644,$h,$r" && GIT_INDEX_FILE=$i git -C "$B" write-tree)
 rm -f "$i"
 a=; [ -n "$s" ] && a=$(proprio "$s" 'coquille/src/preview_memory.rs -p coquille-foundation')
 t=$(mktemp); sed 's/_a="$_a -p coquille"/:/' "$racine/tests/banc/assay/commun.sh" > "$t"; g=$(construction "$t"); rm -f "$t"

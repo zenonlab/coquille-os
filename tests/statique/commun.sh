@@ -53,6 +53,15 @@ ok() { echo "vert   $1"; }
 # `echo "$x" | grep -q 'fixed'` forks made guard 92 one of the three heaviest cold checks). A regex (`.*`,
 # anchors) keeps grep. ONE copy here: a guard never redefines it.
 has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
+# depot_declare <folder>: a scratch repository holding ONLY the files this check's `# couvre:` names, its tree id printed.
+# 🛑 A check that asks git about THE JUDGED TREE asks this one, never the project's repository: git then says it reads the
+# history, and every commit replays it (27/12/2026: guards 14 and 173, 2.4 s each in a step of 4920 ms for 4500). A file it
+# needs and does not name is missing here: the check goes red instead of keeping an old green.
+depot_declare() {
+  # shellcheck disable=SC2046 # one pattern per argument, as the runner reads them
+  ( set -f; mkdir -p "$1" && cd "$racine" && git ls-files -co -- $(sed -n 's/^# couvre: //p' "$0") | tar -cf - -T - ) | tar -xf - -C "$1"
+  git -C "$1" init -q && git -C "$1" -c core.autocrlf=false add -A -f && git -C "$1" write-tree
+}
 # appelle <file> <ERE>: a CODE line (comments left out) matches: a CALL is named by its command words, never by its
 # whole line (guard 186). avant <file> <ERE a> <ERE b>: the first code line matching a comes BEFORE the first matching
 # b (an order of calls). A lock around the call is judged by `assay locks` (guard 185), never here.

@@ -12,7 +12,7 @@ sudo -n systemctl daemon-reload
 sudo -n systemctl start coquille-depot.service \
   && cmp -s "$d/coquille.db.tar.zst" "$DEPOT_LOCAL/coquille.db.tar.zst" \
   && vert "local repository: local copy kept up to date by coquille-depot.service" \
-  || ko "local repository: local copy different from D: ($({ journalctl -u coquille-depot.service -n 1 -o cat 2>/dev/null; } 2>&1 | extrait '' 3))"
+  || ko "local repository: local copy different from D: ($({ journalctl -u coquille-depot.service -n 8 -o cat 2>/dev/null; } 2>&1 | extrait '^local copy\|^source repository' 3))"
 dernier=$(ls "$d"/coquille-*.pkg.tar.zst | sort -V | tail -1 | sed 's#.*/coquille-##; s#-x86_64.pkg.tar.zst##')
 [ "$(pacman -Q coquille | cut -d' ' -f2)" = "$dernier" ] \
   && vert "local repository: pacman installed the repository's latest package ($dernier), signature required" \

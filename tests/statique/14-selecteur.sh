@@ -4,11 +4,11 @@
 # couvre: tests/banc tests/statique tests/vm assay.conf coquille/src/pieces.rs coquille/src/main.rs coquille/outils/lieux.sh coquille/src coquille/crates
 # sabotage: a Rust source that reads lieux.sh ; a compiler flag set in lieux.sh ; the rule that gives a piece its own -p removed ; the infrastructure rule turned from smoke to all ; the marks of the files that never ship removed
 . "$(dirname "$0")/commun.sh"
-# Asked of the tree this check judges: the mirror names it (`.arbre-miroir`, the tree being committed, rules files
-# included); a check read outside the mirror asks HEAD. ONE call per step, one case per line (`--each`, paths split by
+# Asked of a scratch repository made of the files declared above (depot_declare), never of the project's history. ONE call per step, one case per line (`--each`, paths split by
 # tabs): the rules and the tree are read once (a call is ~0.3 s in the mirror, 21/12).
-T=$(cat "$racine/.arbre-miroir" 2>/dev/null) || T=; [ -n "$T" ] || T=HEAD
-sel() { (cd "$racine" && assay select "$1" --tree "$2" --each); }
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+B=$d/depot; T=$(depot_declare "$B")
+sel() { (cd "$B" && assay select "$1" --tree "$2" --each); }
 tab=$(printf '\t')
 # <want>@<case>: exact lines, in the order of the cases. Two pieces: each its own `-p` (02/12: `-p` merged, the 2nd
 # became a test name filter, 0 test, false green). The accueil is a piece although main.rs starts it (30/11: 18 s).
@@ -61,7 +61,6 @@ cas_statique() {
 # 🛑 The six questions (three selections, three sabotages) are independent: asked SIDE BY SIDE, judged once all are back
 # (23/12/2026, pass 1797986914: one after the other, 5.5 s of the static step's 4.5 s budget). A question that never
 # answered leaves no `.fini` file: named, never read as « no fault found ».
-d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 poser() { _n=$1; shift; { "$@" > "$d/$_n" 2>&1; : > "$d/$_n.fini"; } & }
 lire() { if [ -e "$d/$1.fini" ]; then cat "$d/$1"; else echo "$1: no answer"; fi; }
 cas() {
@@ -74,12 +73,12 @@ saboter() {  # <case function> <file> <sed>: what the cases say of the sabotaged
   s=$(arbre_avec "$2" "$3"); if [ -n "$s" ]; then "$1" "$s"; else echo "not placed"; fi
 }
 # Sabotages: the SAME cases asked of a tree whose rules file is rewritten (throwaway index: the real one is shared
-# with the mirror, never touched). A rule that moves no case leaves the guard blind.
+# between the three sabotages, never touched). A rule that moves no case leaves the guard blind.
 arbre_avec() {  # <file> <sed>: the judged tree with <file> rewritten by <sed>; nothing if <sed> changed nothing
-  i=$(mktemp -u); a=$(git -C "$racine" rev-parse "$T:$1")
-  h=$(git -C "$racine" show "$T:$1" | sed "$2" | git -C "$racine" hash-object -w --stdin)
-  [ "$h" != "$a" ] && GIT_INDEX_FILE=$i git -C "$racine" read-tree "$T" \
-    && GIT_INDEX_FILE=$i git -C "$racine" update-index --cacheinfo "100644,$h,$1" && GIT_INDEX_FILE=$i git -C "$racine" write-tree
+  i=$(mktemp -u); a=$(git -C "$B" rev-parse "$T:$1")
+  h=$(git -C "$B" show "$T:$1" | sed "$2" | git -C "$B" hash-object -w --stdin)
+  [ "$h" != "$a" ] && GIT_INDEX_FILE=$i git -C "$B" read-tree "$T" \
+    && GIT_INDEX_FILE=$i git -C "$B" update-index --cacheinfo "100644,$h,$1" && GIT_INDEX_FILE=$i git -C "$B" write-tree
   rm -f "$i"
 }
 poser rust cas_rust "$T"; poser vm cas_vm "$T"; poser statique cas_statique "$T"

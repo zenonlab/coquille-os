@@ -3,9 +3,10 @@
 # carries a MORE RECENT package, otherwise a publication made under Linux would be overwritten at boot (downgrade).
 # Run for real on throwaway folders: older D: ⇒ copy kept; more recent D: ⇒ copied (links
 # redone, folder 2775); D: missing ⇒ copy kept.
-# couvre: coquille/depot-local.sh
+# couvre: coquille/depot-local.sh vm_copier_theme.sh
 # sabotage: version comparison removed (older D: overwrites the copy)
 # sabotage: compared on the coquille alone (newer tools package never copied)
+# sabotage: the bench VM given the coquille's packages only (the database names tools it cannot see)
 . "$(dirname "$0")/commun.sh"
 command -v vercmp >/dev/null || { ko "vercmp missing (pacman package): local copy not judged"; exit $rouge; }
 depot_de() {   # depot_de <folder> <version>: fake repository (real files only, as on D:)
@@ -47,5 +48,14 @@ wait
 [ -s "$w/v2" ] && ok "local copy guard seen red on a copy that keeps D:'s permissions" || ko "permissions guard BLIND"
 [ -s "$w/v3" ] && ok "local copy guard seen red on a return to cmp" || ko "cmp guard BLIND"
 grep -q 'tools package' "$w/v4" && ok "local copy guard seen red on a comparison of the coquille alone" || ko "per-name guard BLIND"
+# What the bench VM is given of the repository: the line of vm_copier_theme.sh EXECUTED on a fake one, every package in it.
+donne() {   # donne <vm_copier_theme.sh>: the packages missing from the VM's copy
+  mkdir -p "$w/p"; for x in coquille-0.1-1 zenonlab-outils-0.r5-1; do : > "$w/p/$x-x86_64.pkg.tar.zst"; : > "$w/p/$x-x86_64.pkg.tar.zst.sig"; done
+  : > "$w/p/coquille.db.tar.zst"; : > "$w/p/coquille.files.tar.zst"
+  { echo "DEPOT_PAQUETS=$w/p; c=$w"; grep '^ *(cd "$DEPOT_PAQUETS" && tar ' "$1"; } > "$w/donne.sh"; sh "$w/donne.sh" 2>&1 | tar -tf - > "$w/liste" 2>&1
+  for x in "$w"/p/*; do grep -qE "^depot/(\./)?${x##*/}\$" "$w/liste" || echo "${x##*/}"; done; }
+g=$(donne "$racine/vm_copier_theme.sh"); [ -z "$g" ] && ok "the bench VM is given the whole repository" || ko "the bench VM is not given: $(echo "$g" | tr '\n' ' ')"
+sed 's# \./\*\.pkg# coquille-*.pkg#' "$racine/vm_copier_theme.sh" > "$w/s5"
+has "$(donne "$w/s5")" zenonlab-outils && ok "whole repository guard seen red on the coquille's packages alone" || ko "whole repository guard BLIND"
 rm -rf "$w"
 exit $rouge

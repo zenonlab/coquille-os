@@ -28,7 +28,8 @@ o="-F $VM_SSH_CONF"
 # Coquille: the SIGNED REPOSITORY (D:, outils/depot-paquets.sh publier), checked here BEFORE the copy, installed by vm_theme.sh
 # as on the installed system. REAL files only (`tar -h` follows a link like scp did; repo-add's links are remade by
 # depot-local.sh); pacman block written by `depot-paquets.sh conf` (only writer), lieux.sh (COPIES_AUTRES) for the same
-# paths as the installed system.
+# paths as the installed system. 🛑 EVERY package, as on D: (27/12/2026: `coquille-*` alone; the tools published by
+# themselves changed the database and brought no package the VM could see: copy never refreshed, route 58 red). Guard 83.
 # 🛑 `verifier signatures`: the bench VM runs the TREE's program and packaging, never the package's code; freshness is
 #    the real installation's (depot-paquets.sh verifier, guard 74). A refusal is a `ROUGE: ` line (detacher.sh etat
 #    relays it: 17/12, an « ERROR: » line left the bureau step red without a cause).
@@ -39,7 +40,7 @@ c=$(mktemp -d); sh "$ici/outils/depot-paquets.sh" conf > "$c/depot.conf"
 # files flat in /tmp/theme (as scp put them), the repository in depot/, the pacman block as depot.conf. A local
 # tar that fails is NAMED (mark file), never hidden behind the remote tar's code.
 { (cd "$src" && tar -chf - --transform 's,.*/,,' $COPIES_RACINE $COPIES_AUTRES) || : > "$c/ko"
-  (cd "$DEPOT_PAQUETS" && tar -chf - --transform 's,^,depot/,' coquille.db.tar.zst* coquille.files.tar.zst* coquille-*.pkg.tar.zst*) || : > "$c/ko"
+  (cd "$DEPOT_PAQUETS" && tar -chf - --transform 's,^,depot/,' coquille.db.tar.zst* coquille.files.tar.zst* ./*.pkg.tar.zst*) || : > "$c/ko"
   tar -chf - -C "$c" depot.conf; } \
   | sshpass -p arch ssh $o arch-apercu 'rm -rf /tmp/theme && mkdir -p /tmp/theme && tar -xif - -C /tmp/theme'
 e=$?; [ -e "$c/ko" ] && e=9; rm -rf "$c"
