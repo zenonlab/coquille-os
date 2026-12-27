@@ -4,7 +4,7 @@
 # or a time the operation itself owns, written `# DECLARED time: <why no event exists>` on the same line.
 # RATCHET 139-delai-aveugle.cliquet: the number of blind delays only GOES DOWN (10/12/2026: 50 found, debt in
 # tests/banc/a-faire.txt). Replace one by `attendre "<authority>"`, then write the new number.
-# couvre: *.sh
+# couvre: *.sh tests/statique/139-delai-aveugle.cliquet
 # sabotage: a blind sleep added to a route ; a blind sleep hidden behind a DECLARED on another line ; the ratchet left above the count
 . "$(dirname "$0")/commun.sh"
 d=$(mktemp -d)

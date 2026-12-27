@@ -5,12 +5,12 @@
 # door and an unreadable ledger line excuse nothing (code 2). And every job this repository starts through
 # lancer_par_porte is KNOWN to charge.sh (excluded as the bench's, or named foreign on purpose): a new heavy job
 # of the bench left unknown would excuse the bench's own slowness.
-# couvre: tests/banc/assay/charge.sh coquille/outils/lieux.sh outils/*.sh vm_*.sh
+# couvre: tests/banc/assay/charge.sh coquille/outils/lieux.sh outils/*.sh vm_*.sh *.sh .gitattributes
 # sabotage: the MOK proof called foreign ; an unreadable line ignored ; a job of the repository unknown to charge.sh
 . "$(dirname "$0")/commun.sh"
 c=$racine/tests/banc/assay/charge.sh
 t=$(mktemp -d)
-printf '#!/bin/sh\nprintf "1\\t0\\ty\\t2600\\tbench VM\\r\\n2\\t0\\tn\\t2600\\tMOK proof VM\\r\\n3\\t1\\ty\\t4000\\tforge coquille\\r\\n4\\t1\\ty\\t4000\\tforge coquille-wt-x\\r\\n5\\t0\\tn\\t2600\\ttrial VM\\r\\n6\\t1\\ty\\t3000\\tforge assay\\r\\n"\n' > "$t/porte"
+printf '#!/bin/sh\nprintf "1\\t0\\ty\\t2600\\tbench VM\\r\\n2\\t0\\tn\\t2600\\tMOK proof VM\\r\\n3\\t1\\ty\\t4000\\tforge coquille\\r\\n4\\t1\\ty\\t4000\\tforge coquille-wt-x\\r\\n5\\t0\\tn\\t2600\\ttrial VM\\r\\n6\\t1\\ty\\t3000\\tforge assay\\r\\n7\\t0\\tn\\t8600\\tinstall key trial\\r\\n"\n' > "$t/porte"
 printf '#!/bin/sh\nprintf "1\\t0\\ty\\t2600\\ttrial VM\\nbroken line\\n"\n' > "$t/casse"
 printf '#!/bin/sh\nexit 7\n' > "$t/echec"
 chmod +x "$t/porte" "$t/casse" "$t/echec"

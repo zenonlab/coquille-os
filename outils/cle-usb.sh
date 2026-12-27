@@ -3,12 +3,14 @@
 # Usage (root, Arch, WSL's or the OS): sh outils/cle-usb.sh [<output folder, default /var/lib/coquille-cle>]
 #   ⇒ <folder>/coquille.iso, to write on a USB key (any image writer), started on ANY UEFI PC, Secure Boot on or off.
 #        sh outils/cle-usb.sh --sortie [<output folder>]   the key given to other people: made from HEAD, EVERY trial
-#        sh outils/cle-usb.sh --essais [<output folder>]   the trials the last image made still lacks, nothing made again
+#        sh outils/cle-usb.sh --essais [<output folder>]   the trials the last image still lacks, nothing made again
 # 🛑 ONLY WHAT THE CHANGE TOUCHES (operator, 27/12/2026: « we do not have 30 minutes each time »; a changed startup script
 #    had remade the packages, the image and three installs). Without --sortie: nothing that installs changed since the key's
-#    commit (`installe`) ⇒ nothing is made; otherwise the image and the FIRST trial. An unknown file counts as installing.
+#    commit (`a_reinstaller`) ⇒ nothing is made; otherwise the image and the daily trial. An unknown file counts as installing.
+# 🛑 THIS SCRIPT ONLY MAKES AND NAMES (operator, 27/12/2026: « why a script of its own? »): which trial has to be played, its
+#    verdict and its memory are the bench's (assay.conf, steps `cle` and `cle-sortie`, tests/cle/*.pc). Guards 202 and 224.
 # 🛑 AN IMAGE NOBODY TRIED NEVER GETS THAT NAME (25/12/2026, the trials were started by hand): it is made in <folder>/neuve,
-#    every line of ESSAIS is played on it (cle-usb/essai.sh, virtual PCs), and only all green does it take the name, its
+#    its trials are played on it (virtual PCs), and only all green does it take the name, its
 #    trials written beside it (coquille.iso.essais). One red: the key before it stays, the new one is named and kept apart.
 # On the key, and nothing else:
 #   - an Arch live (archiso, Arch's own tool) whose first screen is outils/cle-usb/assistant.sh, with the whole desktop in it:
@@ -24,6 +26,7 @@
 # The live, desktop included, is laid out in memory: `assez_de_place` measures it first and has the idle bench VM give way.
 # 🛑 Heavy (packing): through the memory door (lancer_par_porte). Space: ONE image kept, the previous one replaced; the
 #    packages are hard links to pacman's cache (no second copy). Work in memory. Guard 202.
+# remade-when: product coquille.iso stale a_reinstaller
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
 . "$depot/coquille/outils/lieux.sh"
@@ -35,27 +38,7 @@ pacman-contrib gettext sbsigntools libarchive binutils openssl curl kmod efiboot
 # Everything else of paquets.txt is there: what is tried is what will be installed.
 SANS_ESSAI="rust nodejs npm mold cargo-deny time rsync tailscale android-tools chromium"
 bureau_vivant() { grep -vE '^[[:space:]]*(#|-|$)' "$depot/paquets.txt" | grep -vxF "$(printf '%s\n' $SANS_ESSAI)"; printf '%s\n' linux-firmware coquille; }
-# The PCs it is tried on, one per line, the options of cle-usb/essai.sh: each way of starting, of encrypting and each kind
-# of disk is there at least once; the first is the most common one (sold with Windows, Secure Boot on).
-ESSAIS='--avec-windows --sans-chiffrement
---avec-windows --sans-secure-boot
---'
-# Files no installation reads: the bench proves them on its VM, the installed system receives them by its package or its
-# copy of the repository. 🛑 Closed on what is not listed: any other file asks for an installation.
-installe() {   # installe <path>: does an installation have to prove this file?
-  case $1 in
-    tests/*|spec/*|*.md|.git*|.assay*|.batch-backlog|assay.conf|forge.conf|stack.conf|vm_*.sh|publier.sh) return 1 ;;
-    *.ps1|outils/essayer-os/*|outils/essayer-session.sh|outils/essai-*.sh|outils/cle-usb/session*) return 1 ;;
-    coquille/src/*|coquille/crates/*|coquille/translations/*|coquille/voice/*|coquille/proto-*) return 1 ;;
-    hyprland.lua|hyprlock.conf|hypridle.conf|hyprsunset.conf|foot.ini|gtk*|qt6ct*|mpv*|emojis-*.txt|mimeapps.list|thunar-apercu.xml) return 1 ;;
-    outils/repliquer*|outils/claude-demarrage.sh) return 1 ;;
-  esac
-}
-a_reinstaller() {   # a_reinstaller <commit of the key>: the changed files that ask for an installation, nothing = the key stands
-  g() { git -c safe.directory='*' -c core.quotePath=false -C "$depot" "$@"; }
-  [ -n "$1" ] && g cat-file -e "$1^{commit}" 2>/dev/null || { echo "no key of a known commit"; return 0; }
-  g diff --name-only --no-renames "$1" HEAD | while IFS= read -r p; do if installe "$p"; then echo "$p"; fi; done
-}
+a_reinstaller() { sh "$ici/cle-usb/a-reinstaller.sh" "$1"; }   # <commit of an image>: the changed files that ask for an installation, nothing = it stands
 MIROIR='https://geo.mirror.pkgbuild.com/$repo/os/$arch'
 
 conf_cle() {   # conf_cle <folder of the packages> <folder of the coquille's repository>: the live's pacman.conf
@@ -172,6 +155,9 @@ assez_de_place() {
 }
 faire() {   # faire <output folder>
   sortie=$1; w=/dev/shm/coquille-cle; paquets=$sortie/paquets
+  # 🛑 Read BEFORE anything is taken from the repository: a commit made meanwhile then counts as not in the image (made again
+  # at worst), never as already in it. Read at the end until 27/12/2026: an old image could carry a newer commit's name.
+  depart=$(git -c safe.directory='*' -C "$depot" rev-parse HEAD)
   # Every mount of an interrupted run let go BEFORE anything is erased (its packages are hard links, its /proc is ours).
   liberer() { findmnt -rno TARGET | grep "^$w/" | sort -r | while read -r p; do umount "$p"; done; ! findmnt -rno TARGET | grep -q "^$w/" || refus "a mount is still held under $w"; rm -rf "$w"; }
   place=$(findmnt -bno SIZE /dev/shm); liberer; trap 's=$?; set +e; liberer; mount -o "remount,size=$place" /dev/shm; exit $s' EXIT
@@ -193,40 +179,40 @@ faire() {   # faire <output folder>
   sh "$ici/cle-usb/demarrage-signe.sh" verifier "$(ls "$sortie"/neuve/*.iso)"
   mv "$sortie"/neuve/*.iso "$sortie/neuve/coquille.iso"
   (cd "$sortie/neuve" && sha256sum coquille.iso > coquille.iso.sha256)
-  git -c safe.directory='*' -C "$depot" rev-parse HEAD > "$sortie/neuve/coquille.iso.commit"
-  echo "4/4 image made ($(du -m "$sortie/neuve/coquille.iso" | cut -f1) MiB, commit $(git -c safe.directory='*' -C "$depot" rev-parse --short HEAD)), not tried yet"
+  echo "$depart" > "$sortie/neuve/coquille.iso.commit"
+  echo "4/4 image made ($(du -m "$sortie/neuve/coquille.iso" | cut -f1) MiB, commit $(echo "$depart" | cut -c1-8)), not tried yet"
 }
-essayer_puis_nommer() {   # essayer_puis_nommer <output folder> [<first trials only>]: all green, then the name; the first red stops there
-  # The image waiting for its name, otherwise the named key: a trial already green on these very bytes is not played again.
-  neuve=$1/neuve; n=0; [ -s "$neuve/coquille.iso" ] || neuve=$1; [ -s "$neuve/coquille.iso" ] || refus "no image to try in $1"
-  touch "$neuve/coquille.iso.essais"
-  while IFS= read -r options; do
-    n=$((n + 1)); [ "$n" -le "${2:-$n}" ] || break
-    [ "$options" != -- ] || options=
-    ! grep -q "^trial $n green: " "$neuve/coquille.iso.essais" || continue
-    # shellcheck disable=SC2086 # several options
-    sh "$ici/cle-usb/essai.sh" $options "$neuve/coquille.iso" "/dev/shm/essai-cle-photos-$n" > "$1/essai-$n.log" 2>&1 < /dev/null \
-      || refus "trial $n « $options » is red: $({ grep -aE 'RED|REFUSED' "$1/essai-$n.log" || tail -n 2 "$1/essai-$n.log"; } | head -n 1) ($1/essai-$n.log). The image stays in $neuve, the key before it is unchanged"
-    echo "trial $n green: ${options:-new disk, encrypted, Secure Boot on} ($(grep -ac 'KEY-OS OK' "$1/essai-$n.log") checks)" | tee -a "$neuve/coquille.iso.essais"
-  done <<E
-$ESSAIS
-E
+essais_de() {   # essais_de <steps, a comma between>: « <step>:<trial> » per PC of tests/cle that step plays
+  case ,$1, in *,cle,*) (cd "$depot/tests/cle" && ls daily-*.pc) | sed 's/^/cle:/; s/[.]pc$//' ;; esac
+  case ,$1, in *,cle-sortie,*) (cd "$depot/tests/cle" && ls release-*.pc) | sed 's/^/cle-sortie:/; s/[.]pc$//' ;; esac
+}
+sans_vert() { essais_de "$2" | while read -r e; do grep -q "^${e#*:} green: " "$1/coquille.iso.essais" || echo "$e"; done; }   # sans_vert <image's folder> <steps>
+essayer_puis_nommer() {   # essayer_puis_nommer <output folder> <steps of assay.conf>: played by the bench, all green, then the name
+  # The image waiting for its name, otherwise the named key. A trial never seen green on THESE bytes is asked by name.
+  neuve=$1/neuve; [ -s "$neuve/coquille.iso" ] || neuve=$1; [ -s "$neuve/coquille.iso" ] || refus "no image to try in $1"
+  touch "$neuve/coquille.iso.essais"; encore=$(sans_vert "$neuve" "$2" | paste -sd, -)
+  (cd "$depot" && CLE_DOSSIER=$1 assay run --steps "$2" ${encore:+--again "$encore"} < /dev/null) \
+    || refus "a trial is red or was not played (above). The image stays in $neuve, the key before it is unchanged"
+  encore=$(sans_vert "$neuve" "$2" | paste -sd, -); [ -z "$encore" ] || refus "no green on this image for $encore: it stays in $neuve"
   if [ "$neuve" != "$1" ]; then mv -f "$neuve"/coquille.iso* "$1/"; rmdir "$neuve"; fi
   install -m 644 "$ici/cle-usb/guide.txt" "$ici/cle-usb/guide.fr.txt" "$1/"   # handed out with the image
-  echo "KEY READY: $1/coquille.iso, tried on $(grep -c ' green: ' "$1/coquille.iso.essais") of $(echo "$ESSAIS" | wc -l) PCs"
+  echo "KEY READY: $1/coquille.iso, green on $(essais_de "$2" | grep -c .) of $(essais_de cle,cle-sortie | grep -c .) PCs asked"
 }
 [ "$(id -u)" -eq 0 ] || refus "to be run as root"
 # The job writes its own log: no redirection nor quoting crosses the door (WSL evaluates its command a second time).
 if [ "${1:-}" = --faire ]; then faire "$2" > "$2/fabrique.log" 2>&1; exit 0; fi
-if [ "${1:-}" = --essais ]; then essayer_puis_nommer "${2:-/var/lib/coquille-cle}"; exit 0; fi
-combien=1; if [ "${1:-}" = --sortie ]; then combien=; shift; fi
+command -v assay >/dev/null || refus "assay missing on the PC that makes the key (it plays the trials): https://github.com/zenonlab/assay"
+if [ "${1:-}" = --essais ]; then essayer_puis_nommer "${2:-/var/lib/coquille-cle}" cle,cle-sortie; exit 0; fi
+etapes=cle; if [ "${1:-}" = --sortie ]; then etapes=cle,cle-sortie; shift; fi
 sortie=${1:-/var/lib/coquille-cle}
-commit=$(cat "$sortie/coquille.iso.commit" 2>/dev/null || true)
-if [ -n "$combien" ]; then
+# An image left without its name by a red trial is taken up again when nothing that installs changed since.
+image=$sortie/neuve; [ -s "$image/coquille.iso" ] || image=$sortie
+commit=$(cat "$image/coquille.iso.commit" 2>/dev/null || true)
+if [ "$etapes" = cle ]; then
   change=$(a_reinstaller "$commit")
-  [ -n "$change" ] || { echo "KEY UNCHANGED: nothing that installs changed since its commit $commit; the bench proves the rest (--sortie makes the key of HEAD)"; exit 0; }
+  [ -n "$change" ] || { echo "KEY UNCHANGED: nothing that installs changed since its commit $commit; the bench proves the rest (--sortie makes the key of HEAD)"; essayer_puis_nommer "$sortie" cle; exit 0; }
   echo "an installation is needed for: $(echo "$change" | tr '\n' ' ')"
-elif [ "$commit" = "$(git -c safe.directory='*' -C "$depot" rev-parse HEAD)" ]; then essayer_puis_nommer "$sortie"; exit 0; fi
+elif [ "$commit" = "$(git -c safe.directory='*' -C "$depot" rev-parse HEAD)" ]; then essayer_puis_nommer "$sortie" "$etapes"; exit 0; fi
 for p in mkarchiso mkfs.erofs xorriso mcopy pacman curl bsdtar zstd sbverify sfdisk; do command -v "$p" >/dev/null || refus "$p missing on the PC that makes the key (pacman -S archiso)"; done
 [ -z "$(git -c safe.directory='*' -C "$depot" status --porcelain 2>/dev/null | head -n 1)" ] || [ "$ATELIER" = wsl ] || refus "uncommitted changes: the key carries HEAD"
 assez_de_place
@@ -236,4 +222,4 @@ sh "$ici/paquet-frais.sh" || refus "the coquille package could not be refreshed"
 lancer_par_porte coquille-cle "install key" $((TRAVAIL_MO + 400)) "$(nproc)" sh "$ici/cle-usb.sh" --faire "$sortie"
 p=$(systemctl show -p MainPID --value coquille-cle.service); [ "$p" = 0 ] || tail --pid="$p" -f /dev/null
 cat "$journal"; grep -q '^4/4 image made ' "$journal" || exit 1
-essayer_puis_nommer "$sortie" $combien
+essayer_puis_nommer "$sortie" "$etapes"

@@ -7,6 +7,7 @@
 #    calls), you MUST add it to $chemin: a change outside the list is never proven (guard 142 checks the list).
 # 🛑 Native Linux (no Windows beside, POWERSHELL empty): nothing selected, ON PURPOSE: the staging is a Windows tool and
 #    the proof runs its real Windows code. Declared, never a green: the step simply does not exist there.
+# remade-when: bench
 chemin="outils/mok-depuis-windows.ps1 outils/esp-linux.ps1 outils/linux-gpt.ps1 outils/poser-shim.sh outils/prouver-mok.sh outils/mok-ecrans.sh"
 case ${1:-} in
   choisir)

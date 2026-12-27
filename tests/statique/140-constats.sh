@@ -7,7 +7,7 @@
 # - the launcher's epilogue (state probe, CPU, coverage) is an EXIT trap set BEFORE the route: a route that ends
 #   with its own `exit` still prints its probe and keeps its code (10/12: 76 printed none, a false « Hyprland gone »
 #   and a repair run for nothing). The epilogue line is PLAYED, with a route that exits by itself.
-# couvre: assay.conf tests/banc/assay/frais.sh tests/vm/lancer.sh
+# couvre: assay.conf tests/banc/assay/frais.sh tests/vm/lancer.sh *.sh
 # sabotage: a kind turned off; a kind only warned; a stale-check that never compares; the epilogue after the route; no trap; the launcher's own time unsaid
 . "$(dirname "$0")/commun.sh"
 constats() {   # constats <assay.conf>

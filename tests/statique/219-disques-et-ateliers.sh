@@ -2,7 +2,7 @@
 # are PLAYED on a throwaway table and home. What must never happen: a Windows disk writable, a startup held back by one,
 # a line lost or doubled in the table, a project that stops the others or fails in silence, a disk that a plain user
 # cannot read answered « nothing on it » (the first startup said « no Windows on this PC » from 20/12 to 25/12/2026).
-# couvre: outils/disques-windows.sh outils/repliquer-ateliers.sh outils/disque-gpt.sh outils/repliquer.sh
+# couvre: outils/disques-windows.sh outils/repliquer-ateliers.sh outils/disque-gpt.sh outils/repliquer.sh coquille/outils/lieux.sh
 # sabotage: disk mounted writable ; volume read at startup ; line doubled at the second pass ; last line of the table swallowed ; a stopped project stops the others ; failure kept silent ; packages asked again although present ; unreadable disk answered empty ; folder lent by the host writable ; folder lent forgotten
 . "$(dirname "$0")/commun.sh"
 fausse() {   # fausse <folder>: a root with the real lieux.sh, and stand-ins for the programs that touch the PC

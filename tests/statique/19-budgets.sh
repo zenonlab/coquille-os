@@ -5,7 +5,7 @@
 # 2. HARD CEILING: no step beyond 20 s, outside the CLOSED list below; never a package built;
 # 3. the « fresh zone » exception is elected ONLY on the measured restoration of the zone.
 # Each step measured and judged on its budget (alarm, never stop): assay itself (CONTRACT.md C13).
-# couvre: assay.conf tests/banc tests/vm vm_coquille.sh vm_emballage.sh vm_theme.sh coquille/outils/chantier.sh
+# couvre: assay.conf tests/banc tests/vm vm_coquille.sh vm_emballage.sh vm_theme.sh coquille/outils/chantier.sh .gitattributes tests/banc.sh
 # sabotage: a raised budget, the proof of the last raise reused, a raised route ceiling, a slow step outside the list, a built package, the fresh zone taken by default, the restoration word no longer written by chantier.sh
 . "$(dirname "$0")/commun.sh"
 # budgets <assay.conf>: « name ms » per budget (step, typed exceptions, and `after-budget` named <step>-apres).

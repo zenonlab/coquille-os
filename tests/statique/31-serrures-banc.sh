@@ -3,7 +3,7 @@
 # only (C9), `--tout` removed, routes played ONLY by the bench (lancer.sh refuses without BANC_JOUEUR). The rules of
 # the original counter and full-suite scripts live as assay's oracles (crates/assay/src/old_bench.rs, C20, 20/12/2026).
 # Harness lock: ~/.claude/hooks/garde-tests-longs-core.js.
-# couvre: tests/banc.sh tests/banc assay.conf tests/vm/lancer.sh
+# couvre: tests/banc.sh tests/banc assay.conf tests/vm/lancer.sh coquille/outils/lieux.sh tests/vm/commun.sh
 # sabotage: the operator's ratio changed ; a giant reserve ; the work list removed from assay.conf
 . "$(dirname "$0")/commun.sh"
 k=$(memo_cle "$racine/assay.conf" "$racine/tests/banc.sh" "$racine/tests/vm/lancer.sh" "$racine/tests/vm/commun.sh" "$racine/coquille/outils/lieux.sh")-$([ -f "$racine/tests/banc/a-faire.txt" ] && echo liste)

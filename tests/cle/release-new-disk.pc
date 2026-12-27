@@ -1,0 +1,4 @@
+# A PC with a brand-new disk: encrypted, Secure Boot on. Played for a key given to other people.
+# pc:
+# couvre: tout
+# plafond: 900

@@ -3,7 +3,7 @@
 # nothing for weeks. Every check of the form « sed … SRC > "$t"; [ -n "$(judge)" ] || a="$a [label]" » is found by its
 # TEXT (never a list), replayed with each sabotage made NEUTRAL (the copy left untouched): each label must then be
 # reported blind. A label that is not = its judge calls an untouched copy wrong.
-# couvre: tests/statique tests/banc tests/vm coquille/outils outils vm_*.sh
+# couvre: tout
 # sabotage: a check whose judged copy misses the file it loads ; a kept verdict whose key forgets a file
 . "$(dirname "$0")/commun.sh"
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
@@ -34,14 +34,19 @@ empreintes() {   # empreintes <folder> <check>...: one key per check, in <folder
   ( cd "$racine" && git ls-files -co --exclude-standard | tr '\n' '\0' | xargs -0 sha256sum 2>&1 ) | awk -v C="$d/couvre" -v F="$d/extra" -v O="$o" -f "$racine/tests/banc/couvre-cle.awk"
 }
 cle_neutre() { [ ! -s "$d/k/$1" ] || sha256sum < "$d/k/$1" | cut -c1-16; }   # nothing when no key was made
-vus=0; mal=""; set --
+vus=0; mal=""; joues=""; set --
 for c in $(grep -lE "$forme" "$racine"/tests/statique/[0-9]*.sh); do [ "${c##*/}" = "${0##*/}" ] || set -- "$@" "$c"; done
 empreintes "$d/k" "$@"
 for c; do
   n=${c##*/}; vus=$((vus + 1)); km=$(cle_neutre "$n")
   [ -n "$km" ] && [ "$(memo_lire "neutre-$n" "$km")" = sound ] && continue
-  r=$(neutre "$c"); if [ -n "$r" ]; then mal="$mal $n: $(echo "$r" | tr '\n' ' ');"; elif [ -n "$km" ]; then memo_garder "neutre-$n" "$km" sound; fi
+  # Side by side (27/12/2026, all of them cold beside 11 other checks: 11.7 s for a ceiling of 10, one after the other):
+  # each writes under its own name, so they share nothing. « done » is said by the replay: a dead one is not a sound one.
+  ( r=$(neutre "$c"); [ -n "$r" ] || [ -z "$km" ] || memo_garder "neutre-$n" "$km" sound; echo "$r" | tr '\n' ' ' > "$d/dit-$n"; echo done >> "$d/dit-$n" ) &
+  joues="$joues $n"
 done
+wait
+for n in $joues; do r=$(cat "$d/dit-$n" 2>&1); case $r in ' done') ;; *) mal="$mal $n: $r;" ;; esac; done
 # The key EXECUTED: it holds the file the check judges and the check itself (a key that forgets one keeps an old verdict).
 manque() { for c in $(sed -n 's/^\([^ ]*\) .*/\1/p' "$d/couvre"); do
   f=$(sed -n 's/^# couvre: \([^ *?]*\).*/\1/p' "$racine/tests/statique/$c"); grep -q " $f" "$1/$c" 2>/dev/null || echo "$c without $f"

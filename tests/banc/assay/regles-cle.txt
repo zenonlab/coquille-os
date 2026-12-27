@@ -1,0 +1,51 @@
+# Selection of the install key's trials (assay.conf, steps `cle` and `cle-sortie`, `select rules`, assay C34 and C39).
+# The question of each line: does an INSTALLATION have to prove this file? `skip` = no: the bench proves it on its VM, and
+# the installed system receives it by its package or by its copy of the repository.
+# 🛑 Closed on what is not listed: any other file asks for an installation, an unknown one included. The first line that
+#    matches decides. Asked also by outils/cle-usb/a-reinstaller.sh (is the IMAGE itself out of date?): one answer, here.
+# Was the shell function `installe` of outils/cle-usb.sh (27/12/2026, equality proven on every file of the repository, then the five
+# files of the two groups below set apart).
+path tests/cle/*.pc test
+# What only PLAYS a trial: the trials again (`# couvre: tout` of each .pc), never a new image (27/12/2026: a line of
+# essai.sh had the whole key made again).
+path outils/cle-usb/essai.sh smoke
+path outils/cle-usb/essai.py smoke
+path outils/mok-ecrans.sh smoke
+# What DECIDES or proves beside the key, played by guard 202 and by the step mok.
+path outils/cle-usb/a-reinstaller.sh skip
+path outils/prouver-mok.sh skip
+path tests/* skip
+path spec/* skip
+path *.md skip
+path .git* skip
+path .assay* skip
+path .batch-backlog skip
+path assay.conf skip
+path forge.conf skip
+path stack.conf skip
+path vm_*.sh skip
+path publier.sh skip
+path *.ps1 skip
+path outils/essayer-os/* skip
+path outils/essayer-session.sh skip
+path outils/essai-*.sh skip
+path outils/cle-usb/session* skip
+path coquille/src/* skip
+path coquille/crates/* skip
+path coquille/translations/* skip
+path coquille/voice/* skip
+path coquille/proto-* skip
+path hyprland.lua skip
+path hyprlock.conf skip
+path hypridle.conf skip
+path hyprsunset.conf skip
+path foot.ini skip
+path gtk* skip
+path qt6ct* skip
+path mpv* skip
+path emojis-*.txt skip
+path mimeapps.list skip
+path thunar-apercu.xml skip
+path outils/repliquer* skip
+path outils/claude-demarrage.sh skip
+default all

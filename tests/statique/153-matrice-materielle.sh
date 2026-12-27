@@ -13,7 +13,7 @@
 # - a PC size (memory, processors) written in a profile and never given to QEMU, a guest counted at the memory door for
 #   less than it may touch, or a user's gesture (`@x`) whose red, or a program ended for lack of memory, is not the
 #   profile's red (23/12/2026: every profile had 2 GB and 4 processors, no other size was ever tried).
-# couvre: vm_arreter.sh tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh vm_theme.sh
+# couvre: vm_arreter.sh tests/vm/profils.txt tests/banc/assay/profil.sh vm_demarrer.sh assay.conf vm_coquille.sh coquille/outils/lieux.sh tests/vm/profil-navigateur.sh vm_theme.sh tests/vm/commun.sh
 # sabotage: slow session unexplained ; VM end looked at once per second ; clean stop cut short ; program sent after the start ; program dropped under a running PC ; another program believed ; folder not given to QEMU ; mounted after the login screen ; PC size ignored ; guest under-counted ; gesture red ignored ; gesture red mute ; host peak ignored ; unread peak mute ; gesture's own red dropped ; peak read where WSL has none ; program ended for lack of memory unsaid ; green profile replayed on the same key ; key ignoring the program ; clone although fresh ; zone program not handed ; program left in the build zone ; field missing ; rotation by name ; snapshot removed ; running VM stopped bare ; queue refused ; empty name refused ; package judged ; lock reopened ; no display device ; unbounded boot ; no stop on a cut ; program not taken back ; frozen bench VM read as running ; handed program ignored ; take-back refusal mute ; profile VM waits for a clean poweroff
 . "$(dirname "$0")/commun.sh"
 km=$(memo_cle "$racine/tests/vm/profils.txt" "$racine/tests/banc/assay/profil.sh" "$racine/vm_demarrer.sh" "$racine/coquille/outils/lieux.sh" "$racine/vm_coquille.sh" "$racine/tests/vm/profil-navigateur.sh" "$racine/vm_theme.sh" "$racine/vm_arreter.sh" "$0")
@@ -205,7 +205,16 @@ grep -v '|| bin=\$COQUILLE_PROGRAMME' "$racine/vm_coquille.sh" > "$d/sab2.sh"
 # 1797554758: take-back 3,257 ms of a 21,319 ms step), and never an empty COQUILLE_PROGRAMME (bench VM's placement).
 zone() { appelle "$1" 'vm_coquille[.]sh" --frais.*frais=1' || echo "zone freshness not asked"
   grep -q '^if \[ -z "\$frais" \] && ! sh "\$r/vm_ssh.sh" true' "$1" || echo "frozen VM cloned although the zone program is fresh"
+  tasse "$1" || echo "the programme kept compressed is ignored: a VM is copied to read it back"
   survit "$1" || echo "fresh program gone with the build zone (the profile PC's start has it given back), or not handed"; }
+# tasse <profil.sh>: the same lines PLAYED with the zone given back and nothing aside, the programme kept compressed only
+# (27/12/2026: a copy of the frozen VM started to read it back, 4,484 ms): handed all the same, its date kept.
+tasse() { rm -rf "$d/z" "$d/garde" "$d/fr" "$d/bib"; mkdir -p "$d/z" "$d/fr" "$d/bib"; printf 'exit 0\n' > "$d/fr/vm_coquille.sh"
+  printf 'compressed-x\n' | zstd -q > "$d/bib/programme.zst"; touch -d @1000000000 "$d/bib/programme.zst"; printf 'coquille:\n' > "$d/bib/programme.zst.d"
+  { echo ". '$racine/coquille/outils/lieux.sh'; ZONE=$d/z; PROGRAMME_GARDE=$d/garde; BIBLIOTHEQUES_MACHINE=$d/bib; r=$d/fr; prog="
+    grep -E '^if sh "[$]r/vm_coquille[.]sh" --frais|^pose=' "$1"
+    echo '[ -n "$pose" ] && [ -x "$pose" ] && [ -r "$pose.d" ] && [ "$(cat "$pose")" = compressed-x ] && [ "$(stat -c %Y "$pose")" = 1000000000 ]'; } > "$d/tasse.sh"
+  sh "$d/tasse.sh" >/dev/null 2>&1; }
 # survit <profil.sh>: its OWN lines (freshness asked, program chosen) PLAYED on a fake zone judged fresh, then the zone
 # emptied as the memory door does when the profile PC asks for room: the program handed over must still be there.
 survit() { rm -rf "$d/z" "$d/garde" "$d/fr"; mkdir -p "$d/z/debug" "$d/fr"; printf 'exit 0\n' > "$d/fr/vm_coquille.sh"
@@ -215,6 +224,8 @@ survit() { rm -rf "$d/z" "$d/garde" "$d/fr"; mkdir -p "$d/z/debug" "$d/fr"; prin
     echo 'rm -rf "$ZONE"/*; [ -n "$pose" ] && [ -x "$pose" ] && [ -r "$pose.d" ]'; } > "$d/survit.sh"
   sh "$d/survit.sh" >/dev/null 2>&1; }
 [ -z "$(zone "$racine/tests/banc/assay/profil.sh")" ] && ok "a fresh zone program is set aside and handed, no clone, even with the zone given back meanwhile" || ko "profil.sh: $(zone "$racine/tests/banc/assay/profil.sh" | tr '\n' ';')"
+sed 's/programme_de_cote "\$ZONE"/garder_programme "$ZONE"/' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
+has "$(zone "$d/sab5.sh")" "kept compressed is ignored" && ok "seen red: programme kept compressed ignored" || ko "guard BLIND: programme kept compressed ignored"
 sed 's/^if \[ -z "\$frais" \] && /if /' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"
 [ -n "$(zone "$d/sab5.sh")" ] && ok "seen red: clone although fresh" || ko "guard BLIND: clone although fresh"
 grep -v '^pose=' "$racine/tests/banc/assay/profil.sh" > "$d/sab5.sh"

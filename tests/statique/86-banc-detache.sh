@@ -1,7 +1,7 @@
 # DETACHED BENCH (02/12/2026): the exit code written to the journal is THE BENCH'S, taken in the same shell (paid twice:
 # `$?` evaluated by WSL's shell at launch, « FIN 1 » under a BENCH GREEN). The guard PLAYS `detacher.sh corps` on
 # a fake bench that exits with 0 then 3, and reads the FIN line; then `etat` on the journal obtained.
-# couvre: tests/banc/detacher.sh
+# couvre: tests/banc/detacher.sh coquille/outils/lieux.sh
 # sabotage: exit code hard-coded ; a red bench awaited with code 0 ; round time missing ; etat that hides the reds ; running bench answered with code 0 ; dead bench answered RUNNING ; dead bench answered code 3 ; deployed stages hidden ; vm phases hidden ; background not started hidden ; launch without its own read command ; stale id answered ; background red hidden ; attendre without waiting ; attendre of a stale id ; queue stop hidden ; long cause cut ; Rust failing test hidden ; bench launched with Windows unreachable ; channel repaired while something runs ; channel repaired without saving the zone
 . "$(dirname "$0")/commun.sh"
 # 🛑 Kept result (memo_* of commun.sh, guard 108): every verdict below is a PURE function of detacher.sh (fake bench,

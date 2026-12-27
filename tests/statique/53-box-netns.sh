@@ -1,7 +1,7 @@
 # Simulated Wi-Fi: the trial box (hostapd + dnsmasq) lives in ITS network namespace `essai-box`, like a real router, and
 # the firewall lets the client's DHCPv4 answers through. Paid on 30/11/2026: box on the same machine, firewall
 # on ⇒ 0 DHCPDISCOVER received, 18 and 21 red; and the DHCPv4 rule was missing from the firewall (v6 only).
-# couvre: tests/vm/commun.sh coquille/parefeu.sh tests/vm/18-wifi.sh
+# couvre: tests/vm/commun.sh coquille/parefeu.sh tests/vm/18-wifi.sh tests/vm
 # sabotage: hostapd or dnsmasq started outside the box's namespace ; DHCPv4 rule removed from the firewall ; radio turned back on without box_relevee
 . "$(dirname "$0")/commun.sh"
 fautes() {   # fautes <commun.sh> <parefeu.sh> <routes folder>

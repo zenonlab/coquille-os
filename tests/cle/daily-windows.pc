@@ -1,0 +1,4 @@
+# The most common PC: sold with Windows, Secure Boot on, its owner does not encrypt the disk. Played for every key.
+# pc: --avec-windows --sans-chiffrement
+# couvre: tout
+# plafond: 900

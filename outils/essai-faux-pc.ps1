@@ -27,6 +27,7 @@
 #    « Arsenal Virtual », MediaType Unspecified; C:, D:, E: = SSD). Never a fake PC on a real disk.
 # Expandable: only the WRITTEN blocks take up R: (the installation writes ~5 GB; R: 12 GB of which 6 for the compilation
 # zone); free space checked before creating. Guard: tests/statique/71-lanceur.sh.
+# remade-when: by tests/banc/faux-pc-porte.sh
 param([switch]$Creer, [switch]$Detruire, [switch]$Installer, [switch]$Bail, [switch]$Chaine, [switch]$Preparer, [switch]$Fenetre, [string]$Coffre = '',
       [string]$Fichier = 'R:\faux-pc.vhdx', [int]$LibreMinGo = 6,
       [int]$BesoinWslMo = 4600, [int]$BesoinDisqueMo = 6144, [ValidateSet(0, 1, 2)] [int]$Rang = 0, [Parameter(ValueFromRemainingArguments)] [string[]]$Reste)

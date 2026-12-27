@@ -1,6 +1,6 @@
 # KEPT RESULTS (memo_cle, memo_lire, memo_garder of commun.sh): a kept verdict replaces a measure ONLY if every byte it
 # read is the same. The key MUST move with any byte of any input and with a missing input; a hit gives the kept value,
-# a miss gives nothing (code 1); a name keeps ONE entry (bounded). Measured 2026-12-05: the former parity check 95 and 90-copies =
+# a miss gives nothing (code 1); a name keeps its last FOUR entries (bounded). Measured 2026-12-05: the former parity check 95 and 90-copies =
 # 20.6 s of the suite's 52.9 s of CPU, kept by this door. 90-copies left the door on 2026-12-06 (assay scans everything
 # in 0.1 s: a key would cost as much as the scan).
 # couvre: tests/statique tests/statique/104-verifier-miroir.sh tests/statique/64-atelier-natif.sh tests/statique/66-repliquer-chemins.sh tests/statique/122-scope-porte-wsl.sh tests/statique/110-noms-anglais.sh tests/statique/04-scripts.sh tests/statique/12-chantier.sh tests/statique/26-file-banc.sh tests/statique/29-emballage.sh tests/statique/31-serrures-banc.sh tests/statique/47-attendre.sh tests/statique/61-sabotage-auto.sh tests/statique/125-piege-sortie.sh
@@ -21,10 +21,11 @@ juger() {   # juger: empty = the door is right, else one defect per line (uses t
   rm -rf "$MEMO"; memo_garder essai "$k1" vert-1
   [ "$(memo_lire essai "$k1")" = vert-1 ] || echo "kept value not given back"
   memo_lire essai "$k2" >/dev/null && echo "a different key gives a kept value"
-  memo_garder essai "$k2" vert-2; [ "$(ls "$MEMO" | grep -c '^essai-')" = 1 ] || echo "a name keeps more than one entry (unbounded)"
+  memo_garder essai "$k2" vert-2; [ "$(memo_lire essai "$k1")" = vert-1 ] || echo "a green is forgotten as soon as another tree is judged"
+  for _n in 1 2 3; do memo_garder essai "autre$_n" vert; done; [ "$(ls "$MEMO" | grep -c '^essai-')" = 4 ] || echo "a name does not keep four entries (unbounded, or too few)"
 }
 r=$(juger)
-[ -z "$r" ] && ok "kept results: key moves with every input byte and a missing input, hit, miss, one entry per name" || ko "kept results: $(echo "$r" | tr '\n' ';')"
+[ -z "$r" ] && ok "kept results: key moves with every input byte and a missing input, hit, miss, four entries per name" || ko "kept results: $(echo "$r" | tr '\n' ';')"
 # Its user goes through the door: no memory folder of its own.
 # 104-verifier-miroir keeps its git.exe trial too (07/12/2026: 3 to 5 s, the long pole of the warm run; without its
 # memo the static step went back over 5 s): a user that drops the door is red. 66 and 122 too (08/12/2026: 1.5 and 1.2 s

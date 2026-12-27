@@ -8,9 +8,11 @@
 #   or that stages a FAKE PC's key (virtual disk) in the HOST's firmware instead of files (16/12/2026: a trial wrote
 #   MokNew into the real PC's NVRAM);
 # - mok-depuis-windows.ps1 whose MokAuth stops hashing MokNew + the UCS-2 password, or whose password comes as an argument;
-# - a second copy of the Linux ESP search outside outils/esp-linux.ps1;
+# - a second copy of the Linux ESP search outside outils/esp-linux.ps1: a script that asks for BOTH an ESP and a Linux
+#   partition (27/12/2026: the window's trial reads Windows' ESP alone and was accused; the red stayed unseen for a
+#   day, because `couvre` named four scripts while the rule reads them all);
 # - prouver-mok.sh (end-to-end proof in a VM) writing the shim URL itself instead of reading poser-shim.sh, or losing its sabotage.
-# couvre: tests/banc.sh assay.conf tests/banc/assay/mok.sh outils/prouver-mok.sh outils/mok-ecrans.sh outils/essai-disque.sh outils/guide-premier-demarrage.txt outils/guide-premier-demarrage.fr.txt outils/installer-linux.ps1 outils/mok-depuis-windows.ps1 outils/esp-linux.ps1 outils/demarrer-linux-une-fois.ps1
+# couvre: tests/banc.sh assay.conf tests/banc/assay/mok.sh outils/prouver-mok.sh outils/mok-ecrans.sh outils/essai-disque.sh outils/guide-premier-demarrage.txt outils/guide-premier-demarrage.fr.txt outils/*.ps1 outils/*.sh
 # sabotage: picker back in the guide ; staging call removed ; fake PC key into the host's firmware ; password as a parameter ; ESP search copied ; MokManager walk copied ; shim URL copied ; file left out of the bench path ; bench step removed ; mok out of the default steps
 . "$(dirname "$0")/commun.sh"
 juger() {   # juger <outils folder> <bench mok.sh> <assay.conf> <tests/banc.sh>: shows each defect
@@ -26,7 +28,7 @@ juger() {   # juger <outils folder> <bench mok.sh> <assay.conf> <tests/banc.sh>:
   has "$m" '$mokNew + [Text.Encoding]::Unicode.GetBytes($mdp)' || echo "mok-depuis-windows.ps1: MokAuth is not SHA-256(MokNew || UCS-2 password)"
   has "$m" '$mdp = @($input)[0]' || echo "mok-depuis-windows.ps1: password not read from the pipe"
   echo "$m" | grep -qiE '^param\(.*mdp|^param\(.*(MotDePasse|Password)' && echo "mok-depuis-windows.ps1: password as an argument"
-  c=$(grep -l 'TypeEsp' "$1"/*.ps1 | grep -v -e '/esp-linux\.ps1$' -e '/linux-gpt\.ps1$')
+  c=$(grep -l 'TypeEsp' "$1"/*.ps1 | xargs grep -l 'Test-PartitionLinux' | grep -v -e '/esp-linux\.ps1$' -e '/linux-gpt\.ps1$')
   [ -n "$c" ] && echo "Linux ESP search copied outside esp-linux.ps1: $c"
   p=$(cat "$1/prouver-mok.sh")
   echo "$p" | grep -q "^url=\|dl.fedoraproject" && echo "prouver-mok.sh: shim URL written twice (read it in poser-shim.sh)"
@@ -49,7 +51,7 @@ sed 's/\.Number -Sortie \$Bureau }/.Number -Appliquer }/' "$o/installer-linux.ps
 cp "$o/installer-linux.ps1" "$t/"
 sed 's/^param(/param([string]$MotDePasse, /' "$o/mok-depuis-windows.ps1" > "$t/mok-depuis-windows.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [argument]"
 cp "$o/mok-depuis-windows.ps1" "$t/"
-echo '$x = $TypeEsp' > "$t/copie.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [copy]"
+echo '$x = $p.GptType -eq $TypeEsp -and (Test-PartitionLinux $n)' > "$t/copie.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [copy]"
 rm -f "$t/copie.ps1"; echo '4) vu "Enroll the key" && touches down ret ;;' > "$t/marche.sh"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [walk-copied]"
 rm -f "$t/marche.sh"; echo "url=https://dl.fedoraproject.org/x.rpm" >> "$t/prouver-mok.sh"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [url]"
 sed "s/ outils\/esp-linux.ps1//" "$m" > "$t/mok.sh"; [ -n "$(juger "$o" "$t/mok.sh" "$c" "$e")" ] || a="$a [bench-path]"

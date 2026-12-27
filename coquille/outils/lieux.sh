@@ -336,6 +336,20 @@ garder_programme_chaud() {
     echo "programme kept beside the hot copy"
   else rm -f "$2/programme.zst.tmp" "$2/programme.zst.d"; echo "programme not kept beside the hot copy (copy failed)"; fi
 }
+# programme_de_cote <zone>: the programme of this tree in $PROGRAMME_GARDE, from whichever place holds it, in the order
+# vm_coquille.sh judges them: the zone, a copy already aside, the one kept compressed beside the hot copy. Code 1 = none.
+# 🛑 27/12/2026 (passes 1798397528, 1798397624): nothing changed, zone given back, programme fresh in programme.zst, yet the
+# profile step only knew the first two and started a copy of the frozen VM to read it back: 4,484 ms, step over 20 s. Guard 153.
+programme_de_cote() {
+  if [ -x "$1/debug/coquille" ]; then garder_programme "$1"
+  elif [ ! -r "$PROGRAMME_GARDE/coquille.d" ] && [ -r "${BIBLIOTHEQUES_MACHINE:-/nowhere}/programme.zst.d" ]; then
+    rm -rf "$PROGRAMME_GARDE"; mkdir -p "$PROGRAMME_GARDE"
+    zstd -dqc "$BIBLIOTHEQUES_MACHINE/programme.zst" > "$PROGRAMME_GARDE/coquille" && chmod 755 "$PROGRAMME_GARDE/coquille" \
+      && touch -r "$BIBLIOTHEQUES_MACHINE/programme.zst" "$PROGRAMME_GARDE/coquille" \
+      && cp "$BIBLIOTHEQUES_MACHINE/programme.zst.d" "$PROGRAMME_GARDE/coquille.d" || rm -rf "$PROGRAMME_GARDE"
+  fi
+  [ -r "$PROGRAMME_GARDE/coquille.d" ]
+}
 # arreter_unites <unit...>: THE ONE way a script stops several units (guard 195). 🛑 ONE `systemctl stop` per unit, never
 # one for all: a single name systemd does not know makes it refuse the WHOLE call (« Unit X not loaded », code 5) and
 # every other unit keeps running. Paid on 23/12/2026 (GitHub run 51194709014): on native Linux a copy has no

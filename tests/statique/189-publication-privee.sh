@@ -3,7 +3,7 @@
 # that moved (the dead line excludes nothing, the renamed file leaves), or the script stops removing what it reads.
 # This control runs the script in --arbre mode on HEAD (nothing sent) and checks the tree it builds lacks every
 # listed path; then it replays a list with a dead line, which must be refused.
-# couvre: outils/publier-public.sh publication-privee.txt noms-prives.txt
+# couvre: outils/publier-public.sh publication-privee.txt noms-prives.txt .gitattributes VERDICTS-WINDOWS.md brief-chatgpt-fond.md fond-ram-rem.png fonds-prompts.md
 # sabotage: a dead line in the private list ; a private name present in a public file
 . "$(dirname "$0")/commun.sh"
 km=$(memo_cle "$racine/outils/publier-public.sh" "$racine/publication-privee.txt" "$racine/noms-prives.txt")-$(git -C "$racine" rev-parse HEAD^{tree})

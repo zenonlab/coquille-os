@@ -23,7 +23,7 @@ textes=$(ls "$racine"/*.lua "$racine"/*.conf "$racine"/*.ini "$racine"/*.css "$r
 # restart, idle stop after 1 h, so 95 and 90 recomputed after each pause; the key is content, valid across restarts;
 # guard 108); ONE entry per name (the old one removed: bounded). 🛑 Keep only a GREEN or a measure, never a red; a missing file is part of the key (its error).
 #   k=$(memo_cle <files...>) ; memo_lire <name> "$k" (prints the value, code 1 if none) ; memo_garder <name> "$k" <value>
-# Guard: tests/statique/108-memo.sh (key moves with any byte of any input, hit, miss, one entry per name).
+# Guard: tests/statique/108-memo.sh (key moves with any byte of any input, hit, miss, the last four entries per name: a tree left and found again is not replayed).
 # 🛑 NEVER a bare $HOME (guard 93): the detached bench is a systemd unit without HOME (07/12/2026: every check died on
 # « HOME: unbound variable », statique RED); the home folder is READ from the accounts database.
 MEMO=${MEMO:-${XDG_CACHE_HOME:-${HOME:-$(getent passwd "$(id -u)" | cut -d: -f6)}/.cache}/arch-config/memo}
@@ -45,7 +45,7 @@ memo_commun() { G=$(cat "$2") awk '
     for (i = 1; i <= t; i++) print top[i]; for (i = 1; i <= k; i++) if (use[ord[i]]) print def[ord[i]] }' "$1"; }
 memo_cle() { { sha256sum < "$0"; memo_commun "$racine/tests/statique/commun.sh" "$0" | sha256sum; sha256sum "$@" 2>&1 | sed -e "s|$racine/||g" -e 's|[^ ]*/tmp\.[A-Za-z0-9]*|TMP|g'; } | sha256sum | cut -c1-16; }
 memo_lire() { [ -f "$MEMO/$1-$2" ] && cat "$MEMO/$1-$2"; }
-memo_garder() { mkdir -p "$MEMO" 2>/dev/null && rm -f "$MEMO/$1"-* && echo "$3" > "$MEMO/$1-$2"; }
+memo_garder() { mkdir -p "$MEMO" 2>/dev/null && echo "$3" > "$MEMO/$1-$2" && ls -t "$MEMO/$1"-* | sed 1,4d | xargs -r rm -f; }
 rouge=0
 ko() { echo "ROUGE  $1"; rouge=1; }
 ok() { echo "vert   $1"; }

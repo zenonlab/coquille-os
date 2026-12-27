@@ -3,7 +3,7 @@
 # one failing let the route go on, and the red came out steps later accusing the wrong thing: each phone red looked
 # new, 7 symptom fixes since 30/11. RATCHET 120-attentes-nommees.cliquet: the number of silent waits only GOES DOWN
 # (26 on 07/12). More ⇒ RED; fewer ⇒ RED until the ratchet is written down. 🛑 Never raise it: name the wait.
-# couvre: tests/vm
+# couvre: tests/vm tests/statique/120-attentes-nommees.cliquet
 # sabotage: a silent `attendre` added to a route ; ratchet judged backwards
 . "$(dirname "$0")/commun.sh"
 muettes() {   # muettes <routes folder>: one line per silent wait (file: line)

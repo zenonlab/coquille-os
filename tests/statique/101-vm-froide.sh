@@ -2,7 +2,7 @@
 # played, whole bench UNKNOWN). vm_demarrer.sh says « VM started cold: placements lost » in its ONLY branch that starts
 # QEMU; assay's demarrer step (tests/banc/assay/demarrer.sh) then removes the bureau, emballage and
 # programme marks, so that the SAME bench redoes them. Judged on a fake vm_demarrer.sh (no VM).
-# couvre: vm_demarrer.sh tests/banc/assay/demarrer.sh assay.conf tests/banc/detacher.sh
+# couvre: vm_demarrer.sh tests/banc/assay/demarrer.sh assay.conf tests/banc/detacher.sh coquille/outils/lieux.sh
 # sabotage: reboot outside the bench ignored ; unreadable boot id kept the marks ; sentence removed from vm_demarrer.sh ; sentence said outside the start branch ; marks never removed ; marks removed with the VM already on ; code 3 lost ; step that no longer calls the wrapper ; phase line removed ; etat drops the phase line
 . "$(dirname "$0")/commun.sh"
 V="$racine/vm_demarrer.sh"; E="$racine/tests/banc/assay/demarrer.sh"

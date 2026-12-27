@@ -10,6 +10,7 @@
 # Why: the 1st real enrolment (operator, 11/12) must never be the first time this path runs (doc coquille-installateur-shim.md).
 # 🛑 Same shim as the PC (url + sha256 READ in poser-shim.sh, never written twice), same Microsoft keys as `essai-disque.sh
 #    demarrer ms`, same bytes as the real PC (mok-depuis-windows.ps1: only the cert source and the sink differ).
+# remade-when: by tests/banc/assay/mok.sh
 set -eu
 r=$(cd "$(dirname "$0")/.." && pwd)
 . "$r/coquille/outils/lieux.sh"

@@ -5,7 +5,7 @@
 #    script, proven on 20,000 cases by assay's oracles (crates/assay/src/old_bench.rs, C20, 20/12/2026);
 # 2. the bench (tests/banc/assay/parcours.sh) plays lancer.sh ONLY on the foreground chosen by assay ({tests}, C4): no full bench in the foreground;
 # 3. the VM fits in 2 GB and gives its free pages back to the PC (free-page-reporting balloon, vm_demarrer.sh).
-# couvre: assay.conf tests/banc/assay/copie-fond.sh tests/banc/assay/parcours.sh tests/banc/assay/bureau.sh vm_demarrer.sh coquille/outils/lieux.sh vm_coquille.sh vm_run.sh tests/vm/lancer.sh
+# couvre: assay.conf tests/banc/assay/copie-fond.sh tests/banc/assay/parcours.sh tests/banc/assay/bureau.sh vm_demarrer.sh coquille/outils/lieux.sh vm_coquille.sh vm_run.sh tests/vm/lancer.sh tests/vm/commun.sh
 # sabotage: an age reading without a ceiling, banc.sh that plays the whole selection ($sel), a 4 GB VM without balloon, a QEMU that inherits the lock,
 #   a download of the packages cut at 60 s, a ceiling of 0 (= none),
 #   a programme placed without the VM's lock (coquille restarted in the middle of a background route),

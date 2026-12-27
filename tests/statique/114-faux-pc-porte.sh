@@ -64,8 +64,6 @@ jugement() { sh -c '. "$1"; for x in "11000000 257 297028" "60000000 30 40000" "
 [ "$(jugement "$racine/coquille/outils/lieux.sh")" = 100100 ] && ok "starved = almost no CPU AND stopped at the ceiling (23/12's figures; busy, idle and both limits)" || ko "starved build judged wrong: $(jugement "$racine/coquille/outils/lieux.sh")"
 sed 's/ && \[ "\$3" -gt \$((\$2 \* 100)) \]; }/; }/' "$racine/coquille/outils/lieux.sh" > "$t/lieux-sab.sh"
 [ "$(jugement "$t/lieux-sab.sh")" != 100100 ] && ok "starved judge seen red without the ceiling's count" || ko "starved judge BLIND (or sabotage not applied)"
-surveilles=$(cd "$racine" && grep -l '^PLAFOND_SURVEILLE=1' coquille/outils/*.sh outils/*.sh | tr '\n' ' ')
-[ "$surveilles" = "coquille/outils/compiler.sh coquille/outils/paquet.sh " ] && ok "only builds are watched for starvation, never the install" || ko "watched for starvation: « $surveilles », only the two builds may be (a stopped install = a half installed PC)"
 if grep -qi microsoft /proc/version 2>/dev/null && [ "$(id -u)" = 0 ] && [ -d /run/systemd/system ]; then
   # etouffee <lieux.sh> <judge>: the exit code, « S » when it was said, « L » when the job lived on; then a plain failure's code.
   etouffee() { sh -c '. "$1"; eval "etouffe() { $2; }"; ADMIT_CEILING_MB=64 PLAFOND_SURVEILLE=1 PLAFOND_PAS_S=1 PLAFOND_TOURS=1

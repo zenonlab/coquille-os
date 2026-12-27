@@ -1,7 +1,7 @@
 # COVERAGE MAP of the bench (tests/banc/carte.sh impact): a change of the socle replays ONLY the routes that
 # executed the changed lines; a line without a counter (constant, type, addition outside a function) ⇒ everything; comment or
 # tests module ⇒ nothing; route never measured ⇒ always replayed. Toy repository in a temporary folder.
-# couvre: tests/banc tests/ci .github/workflows/file-de-fond.yml
+# couvre: tests/banc tests/ci .github/workflows/file-de-fond.yml coquille/outils/lieux.sh
 # sabotage: a copy of carte.sh that no longer looks at the executed lines (every measured route ignored) ; a git per route ; a map that no longer tells a missing programme from a programme without counters ; a counters witness on a renamed file ; a map that looks for a remote run's counters on this machine ; a map that judges a file that never ships
 . "$(dirname "$0")/commun.sh"
 t=$(mktemp -d)

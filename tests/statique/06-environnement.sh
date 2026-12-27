@@ -2,7 +2,7 @@
 # (zero graphics memory); each hl.env passed to the coquille by import-environment (Thunar in English seen on 28/11
 # without LANG); startup applications started AFTER import-environment; reset-failed before the coquille's restart (a
 # burst of end-of-session failures made the next restart REFUSED: desktop without a bar, seen on 28/11).
-# couvre: hyprland.lua
+# couvre: hyprland.lua coquille/PKGBUILD coquille/session-autostart.conf
 # sabotage: a copy of hyprland.lua with GTK_THEME forced, GSK_RENDERER removed, an hl.env not passed, without reset-failed, hypridle by start, startup target started by hand
 . "$(dirname "$0")/commun.sh"
 defauts() { h=$1

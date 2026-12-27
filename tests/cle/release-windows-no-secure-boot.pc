@@ -1,0 +1,4 @@
+# A PC with Windows whose Secure Boot is off, the disk encrypted. Played for a key given to other people.
+# pc: --avec-windows --sans-secure-boot
+# couvre: tout
+# plafond: 900

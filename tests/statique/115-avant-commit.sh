@@ -14,7 +14,7 @@ juger() {   # juger <root>: empty = compliant
   appelle "$1/.githooks/pre-commit" 'sh tests/banc/avant-commit[.]sh *[|][|] *exit 1' || echo "the pre-commit does not run avant-commit.sh"
   appelle "$1/tests/banc/avant-commit.sh" 'assay select statique' || echo "avant-commit.sh does not select through the bench's own selector (assay select)"
   grep -v '^[[:space:]]*#' "$1/tests/banc/avant-commit.sh" | grep -q 'tests/verifier\.sh' || echo "avant-commit.sh does not run verifier.sh"
-  grep -v '^[[:space:]]*#' "$1/tests/verifier.sh" | grep -q 'env -i PATH="\$PATH" LANG=C.UTF-8 sh "\$1/@.sh"' || echo "verifier.sh plays the checks in the caller's environment, not a service's"
+  grep -v '^[[:space:]]*#' "$1/tests/verifier.sh" | grep -q 'env -i PATH="\$PATH" LANG=C.UTF-8 GIT_TRACE2_EVENT="[^ ]*" GIT_TRACE2_EVENT_BRIEF=1 sh "\$1/@.sh"' || echo "verifier.sh plays the checks in the caller's environment, not a service's"
   # Lock 5 (19/12/2026), EXECUTED: verifier.sh's own ^PATH= line, given WSL's PATH, keeps the Linux folders only.
   _p=$(grep '^PATH=' "$1/tests/verifier.sh" | head -1)
   [ -n "$_p" ] && [ "$(PATH='/usr/bin:/mnt/c/Windows/system32:/bin' sh -c "$_p; printf %s \"\$PATH\"" 2>/dev/null)" = /usr/bin:/bin ] \
@@ -26,7 +26,7 @@ t=$(mktemp -d)
 for x in a b c e; do mkdir -p "$t/$x/.githooks" "$t/$x/tests/banc"; cp "$racine/.githooks/pre-commit" "$t/$x/.githooks/"; cp "$racine/tests/banc/avant-commit.sh" "$t/$x/tests/banc/"; cp "$racine/tests/verifier.sh" "$t/$x/tests/"; done
 sed -i '/avant-commit/d' "$t/a/.githooks/pre-commit"
 sed -i 's|assay select statique|echo tout|' "$t/b/tests/banc/avant-commit.sh"
-sed -i 's|env -i PATH="$PATH" LANG=C.UTF-8 sh|sh|' "$t/c/tests/verifier.sh"
+sed -i 's|env -i PATH="$PATH" LANG=C.UTF-8 GIT_TRACE2_EVENT="$2/@.git" GIT_TRACE2_EVENT_BRIEF=1 sh|sh|' "$t/c/tests/verifier.sh"
 sed -i "s|grep -v '^/mnt/'|cat|" "$t/e/tests/verifier.sh"
 a=$(juger "$t/a"); b=$(juger "$t/b"); c=$(juger "$t/c"); e=$(juger "$t/e"); rm -rf "$t"
 case "$a|$b|$c|$e" in *"does not run avant-commit"*"|"*"own selector"*"|"*"caller's environment"*"|"*"Windows' folders"*) ok "commit gate guard seen red on its four sabotages" ;;

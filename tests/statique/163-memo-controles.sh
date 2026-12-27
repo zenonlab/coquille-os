@@ -131,5 +131,42 @@ x=$(rejoues "$racine/tests/verifier.sh")
 [ "$x" = "01-cite | unchanged: 3 kept, hash moved" ] && ok "memo keys: a new binary replays the checks that ran it, by any script, never one that quotes it" || ko "memo keys, new binary: kept « $x » instead of « 01-cite | unchanged: 3 kept, hash moved »"
 sed 's|echo %s >> |: %s >> |' "$racine/tests/verifier.sh" > "$d/verifier-sab7.sh"
 [ "$(rejoues "$d/verifier-sab7.sh")" = "$x" ] && ko "new binary guard BLIND to runs nobody wrote down" || ok "new binary guard seen red on runs nobody wrote down"
+# (9) A check that only QUOTES the word of the memo is taken for one with its own: replayed at EVERY pass (27/12/2026,
+# guard 225: 3.5 s of computing each time, step 5668 ms for 4500; then this very guard, whose sample held a whole call).
+# It both computes a key and READS it back, or says « no universal memo », or never writes the word whole (as here).
+cite() { awk -v M="memo_" 'BEGIN { m = M "cle"; l = M "lire" } FNR == 1 { if (f != "" && w && !(c && r) && !x) print f; f = FILENAME; w = c = r = x = 0 }
+  index($0, m) { w = 1 } $0 ~ ("^[^#]*[({; ]" m " [^ ]") { c = 1 } $0 ~ ("^[^#]*" l " [^ ]") { r = 1 } /no universal memo/ { x = 1 }
+  END { if (w && !(c && r) && !x) print f }' "$@" | sed 's|.*/||' | tr '\n' ' '; }
+mot=memo_; mot=${mot}cle; printf 'echo "# %s"\n' "$mot" > "$d/90-quotes.sh"; printf 'printf "k=$(%s x)"\n' "$mot" > "$d/91-sample.sh"
+printf 'k=$(%s "$0")\n%slire a "$k"\n' "$mot" "${mot%cle}" > "$d/92-calls.sh"
+x=$(cite "$racine"/tests/statique/[0-9]*.sh); [ -z "$x" ] && ok "memo keys: no check quotes the memo word without a memo of its own" || ko "quotes the memo word without a memo of its own, replayed at every pass (split the word): $x"
+[ "$(cite "$d/90-quotes.sh" "$d/91-sample.sh" "$d/92-calls.sh")" = "90-quotes.sh 91-sample.sh " ] && ok "quoted memo guard seen red" || ko "quoted memo guard BLIND"
+# (10) A tree left, then found again, replays nothing (27/12/2026: one green kept per check, 86 replayed at each return,
+# 7567 ms for 4500), and the store stays bounded at four. EXECUTED on a small repository: a, b, a, then three more contents.
+retour() {
+  f=$(mktemp -d -p "$d"); mkdir -p "$f/r/tests/statique" "$f/r/tests/banc" "$f/memo"; cp "$1" "$f/r/tests/verifier.sh"; cp "$awk_cle" "$f/r/tests/banc/"
+  : > "$f/r/tests/statique/commun.sh"; printf '# couvre: x.txt\ncat "$(dirname "$0")/../../x.txt"\n' > "$f/r/tests/statique/01-x.sh"
+  echo a > "$f/r/x.txt"; ( cd "$f/r" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm a ) 2>/dev/null
+  for _c in $2; do echo $_c > "$f/r/x.txt"; MEMO="$f/memo" sh "$f/r/tests/verifier.sh" | grep -c '(kept)'; done | tr '\n' ' '
+  wc -l < "$f/memo/verifier/01-x"; }
+veut="0 0 1 0 0 0 4"; sed 's/++q < 4/++q < 1/' "$racine/tests/verifier.sh" > "$d/verifier-sab10.sh"
+retour "$racine/tests/verifier.sh" "a b a c d e" > "$d/ret" & retour "$d/verifier-sab10.sh" "a b a" > "$d/ret-sab" & wait
+[ "$(cat "$d/ret")" = "$veut" ] && ok "memo store: a tree found again replays nothing, four greens kept at most (played)" || ko "memo store, tree found again: « $(cat "$d/ret") » instead of « $veut »"
+[ "$(cat "$d/ret-sab")" = "0 0 0 1" ] && ok "tree found again guard seen red on a store of one green" || ko "tree found again guard BLIND: $(cat "$d/ret-sab")"
+# (11) HEAD moves the key of a check that READS the history, through any script, never of one that quotes the word
+# (27/12/2026: 14 of 19 only quoted it, every commit replayed them; 4 that read it through a script were missed). EXECUTED.
+histoire() {
+  f=$(mktemp -d -p "$d"); mkdir -p "$f/r/tests/statique" "$f/r/tests/banc" "$f/memo"; cp "$1" "$f/r/tests/verifier.sh"; cp "$awk_cle" "$f/r/tests/banc/"
+  : > "$f/r/tests/statique/commun.sh"; echo a > "$f/r/x.txt"; echo a > "$f/r/y.txt"; echo 'git -C "$1" show HEAD:y.txt' > "$f/r/p.sh"
+  printf '# couvre: x.txt\necho "HEAD is quoted"\n' > "$f/r/tests/statique/01-cite.sh"
+  printf '# couvre: x.txt p.sh\nr=$(cd "$(dirname "$0")/../.." && pwd); sh "$r/p.sh" "$r"\n' > "$f/r/tests/statique/02-lit.sh"
+  _g() { git -C "$f/r" -c user.name=t -c user.email=t@t "$@"; }
+  _g init -q; _g add -A; _g commit -qm a; for _n in 1 2; do MEMO="$f/memo" sh "$f/r/tests/verifier.sh" > /dev/null; done
+  echo b > "$f/r/y.txt"; _g add -A; _g commit -qm b
+  MEMO="$f/memo" sh "$f/r/tests/verifier.sh" | sed -n 's/^vert   \([^:]*\): same inputs.*/\1/p' | tr '\n' ' '; }
+sed 's/if (hist) print "@history" > r/if (0) print "@history" > r/; s/if (hist) w = "head "/if (0) w = "head "/' "$racine/tests/verifier.sh" > "$d/verifier-sab11.sh"
+histoire "$racine/tests/verifier.sh" > "$d/his" & histoire "$d/verifier-sab11.sh" > "$d/his-sab" & wait
+[ "$(cat "$d/his")" = "01-cite " ] && ok "memo keys: a commit replays the checks that read the history, by any script, never one that quotes HEAD" || ko "memo keys, new commit: kept « $(cat "$d/his") » instead of « 01-cite »"
+[ "$(cat "$d/his-sab")" = "01-cite 02-lit " ] && ok "history guard seen red on reads nobody wrote down" || ko "history guard BLIND: $(cat "$d/his-sab")"
 rm -rf "$d"
 exit $rouge

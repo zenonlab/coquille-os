@@ -8,6 +8,7 @@
 #              FREE at the end; exposed as /dev/loopN. Shows the device.
 #   detruire : detaches and erases the image.
 # Then: CONFIRMER=essai MOTDEPASSE=x sh outils/installer.sh /dev/loopN alice --essai
+# remade-when: by outils/essai-chaine.sh
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../coquille/outils/lieux.sh"   # lancer_par_porte (the trial VM is a heavy job)
 # ESSAI_DISQUE=/dev/sdX: preuve and demarrer on a PLUGGED disk (fake PC of the universal launcher: VHDX exposed by

@@ -3,6 +3,7 @@
 # user's graphical session OPEN, arch-config repository CLONED (git bundle placed next to it), the repository's node tools
 # installed (QEMU's network), then the bench's static checks (tests/verifier.sh) as under WSL (root). Each verdict goes out on the serial console:
 # « BANC-OS vert|ROUGE <fact> », then « BANC-OS FIN <code> », read by the host. Never on the real machine.
+# remade-when: by outils/essai-disque.sh
 u=${1:?utilisateur}; d=/home/$u/arch-config
 # 🛑 First line BEFORE any wait (03/12: 7 min without a line on the console, service started or not: undecidable).
 echo "BANC-OS start ($(date '+%H:%M:%S %Z'), $(uptime -p))"

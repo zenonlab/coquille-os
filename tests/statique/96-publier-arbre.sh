@@ -2,7 +2,7 @@
 # C38), the static and Rust marks name that very tree, the folder is clean. publier.sh is PLAYED on a small repository
 # with a real remote and an assay that answers what each case says; 04/12/2026: checks changed DURING the suite of a
 # commit could have gone to `main`; 24/12/2026: a record nothing could fill any more kept `main` from ever existing.
-# couvre: publier.sh assay.conf
+# couvre: publier.sh assay.conf coquille/outils/lieux.sh
 # sabotage: proof not asked ; step marks not compared with the tree ; uncommitted work sent ; on-exit line gone
 . "$(dirname "$0")/commun.sh"
 t=$(mktemp -d); trap 's=$?; set +e; rm -rf "$t"; exit $s' EXIT

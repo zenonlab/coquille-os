@@ -6,6 +6,10 @@
 # Inputs, given by Windows through WSLENV, never written here: ESSAI_PTUUID (GPT GUID of the fake PC disk = lsblk
 # PTUUID) and ESSAI_COFFRE (the -Bureau folder of the install: MokNew.bin, MokAuth.bin, linux-mot-de-passe*.txt).
 # 🛑 The password is the last word of the NEWEST linux-mot-de-passe*.txt, piped, never an argument nor printed.
+# remade-when: by outils/essai-faux-pc.ps1
+# The one test of assay's step `faux-pc` (assay.conf, on request), played by tests/banc/faux-pc-porte.sh; what it proves:
+# couvre: outils/essai-chaine.sh outils/essai-disque.sh outils/essai-banc.sh outils/essai-demarrage.sh outils/essai-faux-pc.ps1 outils/essai-fenetre.ps1 outils/essai-fenetre.sh outils/installer.sh outils/installer-linux.ps1 outils/installer-pret.sh outils/installer-trouver.sh outils/mok-ecrans.sh outils/disque-wsl.ps1 outils/disque-gpt.sh outils/essayer-os.ps1 outils/essayer-os paquets.txt
+# plafond: 3000
 set -u
 cd "$(dirname "$0")/.." || exit 1
 d=$(sh outils/disque-gpt.sh "${ESSAI_PTUUID:?ESSAI_PTUUID missing}" 2>&1) || { echo "chain: fake PC disk not plugged into WSL: $d"; exit 1; }

@@ -4,7 +4,7 @@
 # Claude alone) ends green, replicates nothing and never comes back; the PC that holds it still replicates it.
 # No window there and nothing written in its firmware, even one without any key; the operator's PC gets both.
 # Every word it shows is in the PC's language, the same names in every language, the copy told by its stages.
-# couvre: outils/premier-demarrage.sh outils/premier-demarrage outils/installer.sh outils/cle-usb/essai.sh
+# couvre: outils/premier-demarrage.sh outils/premier-demarrage outils/installer.sh outils/cle-usb/essai.sh coquille/outils/lieux.sh
 # sabotage: Secure Boot off sent to a key enrolment ; a missing Windows home refused again ; any home with Claude replicated ; environment never replicated ; a window for everybody ; a stranger's firmware written ; no window for the operator ; environment forgotten while Windows is out of sight ; folder lent by the host ignored ; the PC locks or sleeps during the copy; failed replication taken for done ; a text missing in a language ; a sentence written in the script ; a line of the copy's journal shown ; sudo's lecture shown ; the key trial waiting for other words than the ones said
 . "$(dirname "$0")/commun.sh"
 joue() {   # joue <premier-demarrage.sh> <none|claude|whole|hidden|lent|failed>: one line « code entry replicated window keys »

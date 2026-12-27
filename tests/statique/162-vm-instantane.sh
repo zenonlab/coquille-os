@@ -13,7 +13,7 @@
 #     Foreground BOUNDED (operator 16/12: « only the concerned ones, the others later »): the reds first (rank 1),
 #     then the shortest while the budget holds, the rest in the background queue (`foreground all` made a core
 #     change play 100 routes in 626 s before the 3 reds had their verdict).
-# couvre: coquille/outils/lieux.sh vm_demarrer.sh vm_instantane.sh tests/vm/lancer.sh tests/banc assay.conf vm_coquille.sh vm_emballage.sh
+# couvre: coquille/outils/lieux.sh vm_demarrer.sh vm_instantane.sh tests/vm/lancer.sh tests/banc assay.conf vm_coquille.sh vm_emballage.sh vm_*.sh tests/vm tests/ci
 # sabotage: VM beside an orphan copy ; cont assumed taken (no info status after it) ; a route played outside essai, jouer before cloner, oublier after the cold start, maitre without its mv, a copy stopped without its scope, the vm step without `lanes N`, the vm step with `foreground all`, lancer.sh counting copies elsewhere ; copies over the physical cores ; a frozen state of another machine resumed ; the WSL scope waited for on native Linux ; a dead copy waited for without end ; a gesture before the routes without its bound ; the frozen state written by QEMU itself
 . "$(dirname "$0")/commun.sh"
 qemu_ailleurs() { grep -ln 'qemu-system-x86_64' "$@" 2>/dev/null; }

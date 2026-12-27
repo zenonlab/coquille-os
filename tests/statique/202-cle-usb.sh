@@ -1,11 +1,12 @@
 # THE INSTALL USB KEY (operator, 23/12/2026: « give the OS to other people, and it works on their machine »): what it
 # offers, what it carries and what it writes are PLAYED here on throwaway trees and disks (files), never judged by eye.
 # The real trial (a brand-new virtual PC without network): outils/cle-usb/essai.sh.
-# couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh
-# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; red trial passed over ; green trial played again ; installer changed, key kept ; image named before its trials ; Windows gone from the start list ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has ; image started without room ; session right handed down
+# couvre: outils/cle-usb.sh outils/cle-usb/*.sh outils/cle-usb/*.txt outils/installer.sh outils/clavier-xkb.sh assay.conf tests/banc/assay/cle.sh tests/banc/assay/regles-cle.txt tests/cle/*.pc paquets.txt
+# sabotage: keyboard asked through X11 files the key does not have ; a text missing in one language ; history shipped ; a network address left on the key ; key copied to memory then unmounted ; red trial passed over ; no trial played, image named ; commit read at the end ; green trial played again ; installer changed, key kept ; image named before its trials ; Windows gone from the start list ; font asked before the screen is there ; old table refused without a word ; second partition left to sgdisk ; hole accepted without the key ; installation before the agreement ; desktop tried with a disk left writable ; a refused lock passed over ; clock or start order writable ; a package left out that the desktop no longer has ; image started without room ; session right handed down
 . "$(dirname "$0")/commun.sh"
 u=$racine/outils/cle-usb; f=$racine/outils/cle-usb.sh; i=$racine/outils/installer.sh
 km=$(memo_cle "$f" "$u/choix.sh" "$u/assistant.sh" "$u/essayer.sh" "$u/essai.sh" "$u/disque-windows.sh" "$racine/paquets.txt" "$u/textes.en.txt" "$u/textes.fr.txt" "$i" "$racine/outils/clavier-xkb.sh" \
+  "$u/a-reinstaller.sh" "$racine/assay.conf" "$racine/tests/banc/assay/cle.sh" "$racine/tests/banc/assay/regles-cle.txt" "$racine"/tests/cle/*.pc "$(command -v assay)" \
   /usr/share/i18n/SUPPORTED /usr/share/zoneinfo/zone1970.tab)-$(xkbcli list 2>/dev/null | sha256sum | cut -c1-16)
 [ "$(memo_lire cle-usb "$km")" = vert ] && { ok "install USB key: kept result"; exit $rouge; }
 d=$(mktemp -d); a=""; s() { [ -n "$1" ] || a="$a [$2]"; }
@@ -136,35 +137,53 @@ v=$(places "$f"); [ "$v" = "$veut" ] && avant "$f" '^  mkdir -p "[$]w" .*assez_d
   && ok "key: memory measured before anything is made, the idle bench VM then the idle build zone give way" || ko "cle-usb.sh, memory: « $v »"
 sed 's/^  l=\$(memoire_libre); .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [image started without room]"
 sed 's/^  place_hote .*//' "$f" > "$d/s"; [ "$(places "$d/s")" != "$veut" ] || a="$a [idle build zone kept]"
-# 8. An image nobody tried never gets the key's name: the door PLAYED with a false trial, all green, then red at the second one.
-nomme() {   # nomme <cle-usb.sh> <trial that is red, 0 = none>: the trials asked for, then whether the old key was replaced
-  k=$d/cle; rm -rf "$k"; mkdir -p "$k/neuve" "$k/outils/cle-usb"; echo old > "$k/coquille.iso"; echo new > "$k/neuve/coquille.iso"; : > "$k/neuve/coquille.iso.sha256"; : > "$k/vus"
-  : > "$k/outils/cle-usb/guide.txt"; : > "$k/outils/cle-usb/guide.fr.txt"
-  printf '%s\n' "echo \"\$*\" >> $k/vus; [ \"\$(grep -c . $k/vus)\" != $2 ] || { echo 'KEY-OS RED seen'; exit 1; }; echo 'KEY-OS OK x'" > "$k/outils/cle-usb/essai.sh"
-  { echo "set -eu; ici=$k/outils"; grep '^refus() ' "$1"; awk '/^ESSAIS=/ { p = 1 } p; p && /\047$/ { exit }' "$1"; awk '/^essayer_puis_nommer\(\) /,/^}/' "$1"; echo "essayer_puis_nommer $k ${3:-}"; [ -z "${4:-}" ] || echo "essayer_puis_nommer $k"; } > "$d/n.sh"
-  sh "$d/n.sh" > "$k/dit" 2>&1; echo "$? $(cat "$k/coquille.iso") $(grep -c . "$k/vus") $(cat "$k/coquille.iso.essais" 2>/dev/null | grep -c green) $(grep -c 'RED seen' "$k/dit")"
+# 8. An image nobody tried never gets the key's name: the door PLAYED, with the bench's own player (tests/banc/assay/cle.sh)
+#    on false trials; assay is replaced by a stand-in that plays the trials asked for by name (`--again`).
+nomme() {   # nomme <cle-usb.sh> <trial that is red, 0 = none> <steps> [<steps asked next>]: code, named image, trials played, greens beside it, red said
+  k=$d/cle q=$d/cr; rm -rf "$k" "$q"; mkdir -p "$k/neuve" "$q/outils/cle-usb" "$q/tests/banc/assay" "$q/bin"; echo old > "$k/coquille.iso"; echo new > "$k/neuve/coquille.iso"; : > "$k/vus"
+  : > "$q/outils/cle-usb/guide.txt"; : > "$q/outils/cle-usb/guide.fr.txt"; cp -r "$racine/tests/cle" "$q/tests/"; cp "$racine/tests/banc/assay/cle.sh" "$q/tests/banc/assay/"
+  echo "[ -z \"\${CLE_VIEILLE:-}\" ] || echo outils/installer.sh" > "$q/outils/cle-usb/a-reinstaller.sh"
+  printf '%s\n' "echo \"\$*\" >> $k/vus; [ \"\$(grep -c . $k/vus)\" != $2 ] || { echo 'KEY-OS RED seen'; exit 1; }; echo 'KEY-OS OK x'" > "$q/outils/cle-usb/essai.sh"
+  printf '%s\n' '#!/bin/sh' "[ \"\$4\" = --again ] || exit 0; [ -z \"\${RIEN_JOUE:-}\" ] || exit 0" "sh $q/tests/banc/assay/cle.sh \$(echo \"\$5\" | tr , '\\n' | sed 's/.*://')" > "$q/bin/assay"; chmod +x "$q/bin/assay"
+  { echo "set -eu; ici=$q/outils depot=$q PATH=$q/bin:\$PATH"; grep -E '^(refus|sans_vert)\(\) ' "$1"; awk '/^(essais_de|essayer_puis_nommer)\(\) /, /^}/' "$1"
+    echo "essayer_puis_nommer $k $3"; [ -z "${4:-}" ] || echo "essayer_puis_nommer $k $4"; } > "$d/n.sh"
+  sh "$d/n.sh" > "$k/dit" 2>&1; echo "$? $(cat "$k/coquille.iso") $(grep -c . "$k/vus") $(cat "$k/coquille.iso.essais" 2>/dev/null | grep -c ' green: ') $(grep -c 'RED seen' "$k/dit")"
 }
-v="$(nomme "$f" 0) / $(for o in --avec-windows --sans-chiffrement --sans-secure-boot; do grep -c -e "$o" "$d/cle/vus"; done | tr '\n' ' ')/ $(nomme "$f" 2)"
-veut="0 new 3 3 0 / 2 1 1 / 2 old 2 0 1"
+tous=cle,cle-sortie
+v="$(nomme "$f" 0 $tous) / $(for o in --avec-windows --sans-chiffrement --sans-secure-boot; do grep -c -e "$o" "$d/cle/vus"; done | tr '\n' ' ')/ $(nomme "$f" 2 $tous)"
+veut="0 new 3 3 0 / 2 1 1 / 2 old 3 0 1"
 [ "$v" = "$veut" ] && ok "key: named only after every trial is green, two of them on a disk that carries Windows; one red keeps the old key" || ko "cle-usb.sh, trials: « $v »"
-sed 's/^      || refus "trial .*/      || true/' "$f" > "$d/s"; [ "$(nomme "$d/s" 2)" != "2 old 2 0 1" ] || a="$a [red trial passed over]"
-# A daily key plays the first trial alone; the key given to people then plays ONLY the ones it lacks, on the same bytes.
-v="$(nomme "$f" 0 1) / $(nomme "$f" 0 1 then-all)"; veut="0 new 1 1 0 / 0 new 3 3 0"
+sed 's/|| refus "a trial is red .*/|| true/; s/|| refus "no green on .*/|| true/' "$f" > "$d/s"; [ "$(nomme "$d/s" 2 $tous)" != "2 old 3 0 1" ] || a="$a [red trial passed over]"
+v=$(RIEN_JOUE=1 nomme "$f" 0 cle); [ "$v" = "2 old 0 0 0" ] || ko "cle-usb.sh names an image whose trial was not played: « $v »"
+sed 's/|| refus "no green on .*/|| true/' "$f" > "$d/s"; [ "$(RIEN_JOUE=1 nomme "$d/s" 0 cle)" != "2 old 0 0 0" ] || a="$a [no trial played, image named]"
+# A daily key plays its own trial alone; the key given to people then plays ONLY the ones it lacks, on the same bytes.
+v="$(nomme "$f" 0 cle) / $(nomme "$f" 0 cle $tous)"; veut="0 new 1 1 0 / 0 new 3 3 0"
 [ "$v" = "$veut" ] && ok "key: one trial for a daily key, the missing ones only for a release" || ko "cle-usb.sh, trials by need: « $v »"
-sed 's/^    ! grep -q "^trial .*//' "$f" > "$d/s"; [ "$(nomme "$d/s" 0 1 then-all)" != "0 new 3 3 0" ] || a="$a [green trial played again]"
-# 9. Only what the change touches: PLAYED on a throwaway repository, one commit per kind of file; the unknown one installs.
+sed 's/^\(sans_vert() .*do \)grep -q .* || echo/\1echo/' "$f" > "$d/s"; [ "$(nomme "$d/s" 0 cle $tous)" != "0 new 3 3 0" ] || a="$a [green trial played again]"
+# The player: an image older than the tree is UNKNOWN (code 3), nothing played; and every trial of tests/cle is in a step.
+v=$(CLE_VIEILLE=1 CLE_DOSSIER=$d/cle sh "$d/cr/tests/banc/assay/cle.sh" daily-windows; echo "code $?")
+has "$v" 'assay: daily-windows unknown 0' && has "$v" 'code 3' && ok "key's trial: an image older than the tree is UNKNOWN, never green" || ko "cle.sh judges an old image: « $v »"
+for p in "$racine"/tests/cle/*; do case ${p##*/} in daily-*.pc|release-*.pc) ;; *) ko "${p##*/}: no step of assay.conf plays it (daily-*.pc, release-*.pc)" ;; esac; done
+# The image carries the name of the commit it was made FROM: read before the first package, whatever is committed meanwhile.
+depart() { avant "$1" 'depart=[$][(]git .*rev-parse HEAD' 'depot_frais "[$]w/depot"' && appelle "$1" 'echo "[$]depart" > .*coquille.iso.commit'; }
+depart "$f" && ok "key: its commit is read before anything is taken from the repository" || ko "cle-usb.sh names the image by a commit read after its files"
+sed 's/^  echo "$depart" > /  git rev-parse HEAD > /' "$f" > "$d/s"; ! depart "$d/s" || a="$a [commit read at the end]"
+# 9. Only what the change touches: PLAYED by assay itself on a throwaway repository, one commit per kind of file; the unknown one installs.
 g9() { git -C "$d/g" -c user.name=x -c user.email=x@localhost -c core.autocrlf=false "$@"; }
-mkdir -p "$d/g"; g9 init -q; g9 commit -q --allow-empty -m 0
-besoin() {   # besoin <cle-usb.sh> <changed file>: what asks for an installation
-  mkdir -p "$d/g/$(dirname "$2")"; echo x >> "$d/g/$2"; g9 add -A; g9 commit -q -m x
-  { echo "set -eu; depot=$d/g"; awk '/^installe\(\) /, /^}/; /^a_reinstaller\(\) /, /^}/' "$1"; echo "a_reinstaller $(g9 rev-parse HEAD~1)"; } > "$d/b.sh"; sh "$d/b.sh" 2>&1 | tr '\n' ' '
+mkdir -p "$d/g/outils/cle-usb" "$d/g/tests/banc/assay"; g9 init -q; cp "$u/a-reinstaller.sh" "$d/g/outils/cle-usb/"; cp "$racine/tests/banc/assay/regles-cle.txt" "$d/g/tests/banc/assay/"; cp -r "$racine/tests/cle" "$d/g/tests/"; cp "$racine/assay.conf" "$d/g/"
+g9 add -A; g9 commit -q -m 0
+besoin() {   # besoin <changed file>...: what asks for an installation, each file changed by its own commit
+  _b=$(g9 rev-parse HEAD); for x; do mkdir -p "$d/g/$(dirname "$x")"; echo x >> "$d/g/$x"; done; g9 add -A; g9 commit -q -m x
+  sh "$d/g/outils/cle-usb/a-reinstaller.sh" "$_b" 2>&1 | sort | tr '\n' ' '
 }
-v="$(for p in outils/claude-demarrage.sh coquille/src/x.rs hyprland.lua tests/vm/x.sh; do besoin "$f" $p; done)/ $(for p in outils/installer.sh paquets.txt outils/cle-usb/assistant.sh coquille/coquille.install unknown.file; do besoin "$f" $p; done)"
-veut="/ outils/installer.sh paquets.txt outils/cle-usb/assistant.sh coquille/coquille.install unknown.file "
-[ "$v" = "$veut" ] && ok "key: made again only when a file that installs changed, an unknown file included" || ko "cle-usb.sh, need of an installation: « $v »"
-sed 's/^    outils\/repliquer\*.*/    outils\/*) return 1 ;;/' "$f" > "$d/s"; [ -z "$(besoin "$d/s" outils/installer.sh)" ] || a="$a [installer changed, key kept]"
-{ echo "set -eu; depot=$d/g"; awk '/^installe\(\) /, /^}/; /^a_reinstaller\(\) /, /^}/' "$f"; echo 'a_reinstaller ""; a_reinstaller 0123456789012345678901234567890123456789'; } > "$d/b.sh"
-[ "$(sh "$d/b.sh" 2>&1 | grep -c 'no key of a known commit')" = 2 ] || ko "cle-usb.sh keeps a key whose commit nobody knows"
+v="$(besoin outils/claude-demarrage.sh coquille/src/x.rs hyprland.lua tests/vm/x.sh tests/cle/daily-windows.pc outils/cle-usb/essai.sh outils/cle-usb/essai.py)/ $(besoin outils/installer.sh paquets.txt outils/cle-usb/assistant.sh coquille/coquille.install unknown.file)"
+veut="/ coquille/coquille.install outils/cle-usb/assistant.sh outils/installer.sh paquets.txt unknown.file "
+[ "$v" = "$veut" ] && ok "key: made again only when a file that installs changed, an unknown file included" || ko "a-reinstaller.sh, need of an installation: « $v »"
+v=$(printf 'outils/cle-usb/essai.sh\n' | (cd "$d/g" && assay select cle --tree HEAD --each) 2>&1); [ "$v" = daily-windows ] || ko "essai.sh changed: its trial is not played again: « $v »"
+sed -i 's/^path outils\/repliquer\*.*/path outils\/* skip/' "$d/g/tests/banc/assay/regles-cle.txt"; [ -z "$(besoin outils/installer.sh)" ] || a="$a [installer changed, key kept]"
+v="$(sh "$d/g/outils/cle-usb/a-reinstaller.sh" ""; sh "$d/g/outils/cle-usb/a-reinstaller.sh" 0123456789012345678901234567890123456789)"
+[ "$(echo "$v" | grep -c 'no key of a known commit')" = 2 ] || ko "a-reinstaller.sh keeps a key whose commit nobody knows"
+rm "$d/g/assay.conf"; has "$(besoin tests/vm/y.sh)" 'assay does not answer' || ko "a-reinstaller.sh keeps the key when assay does not answer"
 avant_essais() { awk '/^faire\(\) /,/^}/' "$1" | grep -v '^ *#' | grep -E '"\$sortie/coquille[.]iso'; }
 [ -z "$(avant_essais "$f")" ] || ko "cle-usb.sh names the image before its trials"
 sed 's|^  mv "$sortie"/neuve/\*.iso .*|  mv "$sortie"/neuve/*.iso "$sortie/coquille.iso"|' "$f" > "$d/s"; s "$(avant_essais "$d/s")" "image named before its trials"

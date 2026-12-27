@@ -5,7 +5,7 @@
 # GitHub (it removes the checkout's public key); the workflow never runs on a push (tens of minutes each) and calls
 # each step the CI script knows, and only those.
 # The remote template (tests/ci/distant.sh) never sends a tree that is not HEAD's: UNKNOWN (3), named.
-# couvre: outils/image-banc.sh outils/paquets-atelier.txt coquille/outils/compiler.sh tests/banc/assay/demarrer.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh
+# couvre: outils/image-banc.sh outils/paquets-atelier.txt coquille/outils/compiler.sh tests/banc/assay/demarrer.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh coquille/outils/lieux.sh
 # sabotage: the archive date written in image-banc.sh
 # sabotage: a concurrency group with cancel-in-progress in the workflow
 # sabotage: a plain run value holding ": " (invalid YAML)

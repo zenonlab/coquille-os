@@ -7,7 +7,7 @@
 # (4) nothing under outils/ makes or takes back a photo of a Windows volume (reading their number is free);
 # (5) the fake PC's chain gives up on a trial PC that says nothing more, and the launch plays the window's trial.
 # (6) the fake disk is declared in use by another live job before the trial asks its room (else its own request frees the disk).
-# couvre: outils/essai-fenetre.ps1 outils/essai-fenetre.sh outils/etat-windows.ps1 outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/disque-wsl.ps1 outils/linux-gpt.ps1 outils/essai-chaine.sh outils/essai-faux-pc.ps1 outils/passer-a-linux.ps1 tests/banc/faux-pc-porte.sh tests/banc/preuve-fenetre.txt
+# couvre: outils/essai-fenetre.ps1 outils/essai-fenetre.sh outils/etat-windows.ps1 outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/disque-wsl.ps1 outils/linux-gpt.ps1 outils/essai-chaine.sh outils/essai-faux-pc.ps1 outils/passer-a-linux.ps1 tests/banc/faux-pc-porte.sh tests/banc/preuve-fenetre.txt outils/*.ps1
 # sabotage: window changed after its proof ; real disk accepted ; still screen never cut ; blinking cursor taken for progress ; no limit ; Windows not compared ; job without its duration ; photo of a volume ; silent chain waited for ; window's trial not played ; disk not declared in use
 . "$(dirname "$0")/commun.sh"
 o=$racine/outils; d=$(mktemp -d); a=""

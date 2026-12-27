@@ -8,7 +8,7 @@
 # (4) no fixed idle timer stops the bench VM (assay.conf without `idle-seconds`): only the memory door does (operator
 #     18/12: « if there is memory it stays on; if there is none left, that is automatic »);
 # (5) detacher.sh etat relays the verdict lines (`LINE `, `LINES: `).
-# couvre: tests/banc/tout-verifier.sh tests/banc/a-faire.txt assay.conf tests/banc/detacher.sh tests/banc.sh tests/banc/charge-sonde.sh coquille/outils/lieux.sh tests/banc/faux-pc-porte.sh outils/essai-banc.sh outils/essai-faux-pc.ps1 outils/paquet-frais.sh tests/banc/assay/rust.sh tests/banc/sabotages.sh tests/banc/sabotages.txt coquille/src coquille/*.sh
+# couvre: tests/banc/tout-verifier.sh tests/banc/a-faire.txt assay.conf tests/banc/detacher.sh tests/banc.sh tests/banc/charge-sonde.sh coquille/outils/lieux.sh tests/banc/faux-pc-porte.sh outils/essai-banc.sh outils/essai-faux-pc.ps1 outils/paquet-frais.sh tests/banc/assay/rust.sh tests/banc/sabotages.sh tests/banc/sabotages.txt coquille/src coquille/*.sh tests/banc/miroir.sh
 # sabotage: a row removed, a row for a line gone, idle-seconds put back, the frozen copy bypassed, --again dropped, the forced route removed, the probe at rank 0, --yields dropped, the chain not started, « not in this launch » back, the lease check dropped, the evict-idle pass dropped, the probe left alive by arreter, a door give-up turned RED, a stale package left unbuilt, the fresh package not asked before the fake PC, a pass that does not declare its VM, the fake PC disk left undeclared between the jobs, cold checks judged beside load, bureau judged beside load, the background queue waited for, a green proof replayed, a costly proof out of a_jouer
 . "$(dirname "$0")/commun.sh"
 tv=$racine/tests/banc/tout-verifier.sh; af=$racine/tests/banc/a-faire.txt
@@ -74,7 +74,7 @@ sed 's/ \${PORTE_CEDE:+--yields}//' "$lx" > "$t/i"; force "$b" "$tv" "$sd" "$t/i
 chaine() {   # chaine <launcher> <faux-pc-porte.sh> <essai-banc.sh> [<essai-faux-pc.ps1>]
   p=${4:-$racine/outils/essai-faux-pc.ps1}
   awk -v L="$1" -v F="$2" -v E="$3" -v P="$p" '
-    FILENAME == L && !/^[[:space:]]*#/ && index($0, "faux-pc-porte.sh\" \"${TOUT_VERIFIER_COMMIT") && !/&[[:space:]]*$/ && !/&[[:space:]]*[;#]/ { start = 1; if (benched) waited = 1 }
+    FILENAME == L && !/^[[:space:]]*#/ && index($0, "assay run --steps faux-pc --again faux-pc:essai-chaine >") && !/&[[:space:]]*$/ && !/&[[:space:]]*[;#]/ { start = 1; if (benched) waited = 1 }
     FILENAME == L && !/^[[:space:]]*#/ && index($0, "section \"bench pass --vm\"") { benched = 1 }
     FILENAME == L && /not in this launch/ { outside = 1 }
     FILENAME == F && /^job -Preparer/ { prep = 1 }
@@ -104,8 +104,8 @@ chaine() {   # chaine <launcher> <faux-pc-porte.sh> <essai-banc.sh> [<essai-faux
 fp=$racine/tests/banc/faux-pc-porte.sh eb=$racine/outils/essai-banc.sh
 d=$(chaine "$tv" "$fp" "$eb")
 [ -z "$d" ] && ok "the fake PC chain is played by the launch through the admin door, lease proven during it" || ko "$(echo "$d" | tr '\n' ';')"
-sed 's|^sh "\$r/tests/banc/faux-pc-porte.sh".*|true|' "$tv" > "$t/j"; chaine "$t/j" "$fp" "$eb" | grep -q 'does not play the fake PC' && ok "chain not started: seen red" || ko "guard BLIND to the chain left out"
-sed 's|^\(sh "\$r/tests/banc/faux-pc-porte.sh".*faux-pc.log" 2>&1\); c_fpc=\$?|\1 \&|' "$tv" > "$t/j2"; chaine "$t/j2" "$fp" "$eb" | grep -q 'does not play the fake PC' && ok "chain started beside the bench again: seen red" || ko "guard BLIND to the chain started beside the bench"
+sed 's|^assay run --steps faux-pc .*|true|' "$tv" > "$t/j"; chaine "$t/j" "$fp" "$eb" | grep -q 'does not play the fake PC' && ok "chain not started: seen red" || ko "guard BLIND to the chain left out"
+sed 's|^\(assay run --steps faux-pc .*faux-pc.log" 2>&1\); c_fpc=.*|\1 \&|' "$tv" > "$t/j2"; chaine "$t/j2" "$fp" "$eb" | grep -q 'does not play the fake PC' && ok "chain started beside the bench again: seen red" || ko "guard BLIND to the chain started beside the bench"
 { cat "$tv"; echo 'ligne smart-memory-door UNKNOWN "fake PC chain is played from Windows, not in this launch"'; } > "$t/k"; chaine "$t/k" "$fp" "$eb" | grep -q 'still says' && ok "« not in this launch » back: seen red" || ko "guard BLIND to the old UNKNOWN"
 sed 's/^job -Chaine bail_verif/job -Chaine/' "$fp" > "$t/l"; chaine "$tv" "$t/l" "$eb" | grep -q 'lease check' && ok "lease check dropped: seen red" || ko "guard BLIND to the lease check dropped"
 # The lease check itself, PLAYED on a door that answers 10000 MB left, floor 3000 (23/12/2026: it asked less than the

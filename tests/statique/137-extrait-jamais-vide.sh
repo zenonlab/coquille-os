@@ -8,7 +8,7 @@
 # redirection `$(tr … < F)` (79 and 80 printed nothing on an empty list or a missing file).
 # Since 13/12 an ALLOW-LIST (tests/outils/porte-ko.py): every top-level $( ) of a ko message ends in the door or
 # is a count; 253 other substitutions wrapped that day. The door itself is EXECUTED here.
-# couvre: tests/vm
+# couvre: tests/vm tests/outils/porte-ko.py
 # sabotage: a red with a hand-filtered journal extract ; a red with a hand-filtered file extract ; the door returns empty when nothing matches ; the door returns empty on a missing file
 . "$(dirname "$0")/commun.sh"
 d=$(mktemp -d)

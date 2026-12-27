@@ -3,7 +3,7 @@
 # held 2222 as its SOURCE port, QEMU refused its forward and every bench was UNKNOWN (doc vm-port-ssh-pris.md); a
 # « free port » picked first is still a race. Any ssh/scp to the VM by an address or a port = RED: `-F "$VM_SSH_CONF"
 # arch-apercu` only (the config vm_ssh_conf writes at each cold start).
-# couvre: vm_demarrer.sh vm_ssh.sh vm_copier_theme.sh vm_coquille.sh vm_emballage.sh vm_run.sh vm_capture.sh vm_arreter.sh tests/banc tests/vm coquille/outils/lieux.sh
+# couvre: vm_demarrer.sh vm_ssh.sh vm_copier_theme.sh vm_coquille.sh vm_emballage.sh vm_run.sh vm_capture.sh vm_arreter.sh tests/banc tests/vm coquille/outils/lieux.sh vm_instantane.sh vm_lire_config.sh vm_session.sh vm_theme.sh
 # sabotage: an ssh line by address and port ; the forward back on TCP ; the ssh config no longer written ; nc -U gone
 . "$(dirname "$0")/commun.sh"
 fautes() {   # fautes <root>: one line per fault

@@ -36,7 +36,7 @@ The workshop runs in Arch Linux, native or under WSL 2, as root:
 ```sh
 sh tests/verifier.sh          # the static checks
 sh outils/cle-usb.sh          # makes the installation key image, from the last commit
-sh outils/cle-usb/essai.sh    # installs it on a blank virtual PC without network, and looks at the result
+assay run --steps cle         # installs it on a blank virtual PC without network, and looks at the result
 ```
 
 The key only carries packages signed by a repository key you hold: `outils/depot-paquets.sh` explains itself.

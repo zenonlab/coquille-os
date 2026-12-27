@@ -8,7 +8,7 @@
 # - a call to pacman for a card whose in-kernel module has no table line; the linux-lts kernel asked instead of linux;
 # - an installer chain that no longer carries the cards (ps1 ⇒ installer-trouver.sh ⇒ installer.sh ⇒ the script);
 # - a Windows id converted to anything but the kernel's modalias form (pci-sysfs.c), run in Windows' PowerShell.
-# couvre: outils/pilotes-graphiques.sh outils/pilotes-graphiques.txt outils/cartes-modalias.ps1 outils/installer.sh outils/installer-trouver.sh outils/installer-linux.ps1
+# couvre: outils/pilotes-graphiques.sh outils/pilotes-graphiques.txt outils/cartes-modalias.ps1 outils/installer.sh outils/installer-trouver.sh outils/installer-linux.ps1 coquille/outils/lieux.sh outils/profil-compositeur-tas-video.json
 # sabotage: Vulkan and video decoding left out ; network used from the install key ; profile file not laid ; second answer skipped ; removal despite another card ; lts kernel asked ; installer without the call ; subsystem ids swapped
 . "$(dirname "$0")/commun.sh"
 . "$racine/coquille/outils/lieux.sh"

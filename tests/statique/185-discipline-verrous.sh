@@ -5,7 +5,7 @@
 # on an undeclared file, two locks taken in opposite orders, a wait without end: RED. Hand-written models
 # (tests/outils/zone-modele.py, vm-modele.py) stay as the protocol proofs; this check covers every script at once.
 # Found on its first run: the bench's demarrer step started the VM without the VM lock (a stop could cross it).
-# couvre: *.sh .assay-locks
+# couvre: tout
 # sabotage: vm stop without its lock ; build without the zone lock ; give-back in shared mode ; bench VM start unlocked ; undeclared lock ; unbounded wait
 . "$(dirname "$0")/commun.sh"
 command -v assay > /dev/null || { ko "assay missing from PATH (cargo install --git https://github.com/zenonlab/assay assay)"; exit $rouge; }

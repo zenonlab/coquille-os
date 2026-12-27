@@ -4,7 +4,7 @@
 # `.arbre-miroir`) to $ARBRE_COMPILE BEFORE `chantier.sh racine`; miroir.sh stamps every file it writes NOW (`tar -m`):
 # an unchanged file keeps its date (cargo keeps the crate), a changed one is newer than any artifact (cargo rebuilds
 # it, never trusts an artifact built from another content). miroir.sh EXECUTED on a real two-commit repository.
-# couvre: coquille/outils/chantier.sh coquille/outils/compiler.sh tests/banc/miroir.sh coquille/outils/lieux.sh
+# couvre: coquille/outils/chantier.sh coquille/outils/compiler.sh tests/banc/miroir.sh coquille/outils/lieux.sh coquille/outils/chantier.json
 # sabotage: redirect to ARBRE_COMPILE removed ; tar without -m ; working folder compiled in place ; hot copy without its sources' dates ; sources put back beside a live zone ; an older tree left beside a newer zone
 . "$(dirname "$0")/commun.sh"
 cd "$racine" || exit 1

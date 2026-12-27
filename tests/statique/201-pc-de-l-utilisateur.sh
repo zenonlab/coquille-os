@@ -2,7 +2,7 @@
 # American could not type their own password). Name, time zone and keyboard are READ on Windows (pc-depuis-windows.ps1),
 # translated by the systems that know (Windows' ICU, xkeyboard-config, kbd-model-map), refused before any write, and the
 # desktop reads its keyboard on the PC (coquille/pc.lua). Everything is PLAYED here, nothing judged by its wording.
-# couvre: outils/clavier-xkb.sh outils/pc-depuis-windows.ps1 outils/installer-linux.ps1 outils/installer-trouver.sh outils/installer.sh coquille/pc.lua coquille/accueil.lua hyprland.lua
+# couvre: outils/clavier-xkb.sh outils/pc-depuis-windows.ps1 outils/installer-linux.ps1 outils/installer-trouver.sh outils/installer.sh coquille/pc.lua coquille/accueil.lua hyprland.lua coquille/outils/lieux.sh
 # sabotage: Canada given a British layout ; Russian without US first ; French written back in pc.lua's readers ; empty argument passed by the launcher ; malformed zone accepted ; system account accepted ; keyboard asked after the disk is shrunk
 . "$(dirname "$0")/commun.sh"
 . "$racine/coquille/outils/lieux.sh"   # POWERSHELL (empty on the OS itself)

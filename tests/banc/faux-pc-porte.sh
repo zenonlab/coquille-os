@@ -1,10 +1,11 @@
 #!/bin/sh
-# THE FAKE PC CHAIN THROUGH THE ADMIN DOOR, played by the single launch (operator, 19/12/2026: « fais passer par la
+# THE FAKE PC CHAIN THROUGH THE ADMIN DOOR, assay's step `faux-pc` (on request), asked by the single launch (operator, 19/12/2026: « fais passer par la
 # porte, fais tout, 0 perte de temps »; class 6 of 18/12: the chain lived outside the launch and two lines of the list,
 # SMART MEMORY DOOR and MEMORY DOOR ON THE REAL ARCH, stayed UNKNOWN at every launch).
-#   sh tests/banc/faux-pc-porte.sh <commit>     the door jobs' output (BANC-OS lines), exit = the chain's code
-# Exit: 0 = all green; 1 to 6 = the chain's code (outils/essai-chaine.sh); 7 = the window's trial red; 3 also = NOT played, said by name
-# on a line starting « fake PC: » (no Windows, no admin door, door busy).
+#   assay run --steps faux-pc      plays it on HEAD (or on the launch's TOUT_VERIFIER_COMMIT): the door jobs' output
+# Last line: « assay: essai-chaine green|red|unknown <ms> ». Exit: 0 = all green; 3 = NOT played, said by name on a line
+# starting « fake PC: » (no Windows, no admin door, door busy); 8 = the chain's own 3; 7 = the window's trial red; otherwise
+# the chain's code (outils/essai-chaine.sh). 🛑 Never the chain's 3 as it is: assay would read a red as « not played ».
 # 1. A VERIFICATION CLONE of <commit> on the Windows user's disk (%LOCALAPPDATA%\arch-config-verification): the admin
 #    job runs as the Windows user in a session of its own and does NOT see WSL's /dev/shm (MEASURED 19/12/2026:
 #    Test-Path of \\wsl.localhost\archlinux\dev\shm = False, wsl.exe answers), and installer-linux.ps1 wants the
@@ -17,10 +18,14 @@
 # 3. Job 1 = `essai-faux-pc.ps1 -Preparer` (the disk's lease released = the disk destroyed, by design: made and
 #    installed again), job 2 = `-Chaine`. Two jobs: the door's task kills a job at 30 min, an install plus a chain do
 #    not fit in one. Each awaited on its END (`lancer-job.ps1 -Attendre <id>`, FileSystemWatcher), never a delay.
+# remade-when: bench
 set -u
+t0_essai=$(date +%s%3N)
+trap 's=$?; case $s in 0) v=green ;; 3) v=unknown ;; *) v=red ;; esac; echo "assay: essai-chaine $v $(($(date +%s%3N) - t0_essai))"; exit $s' EXIT
+finir() { case $1 in 33) exit 3 ;; 3) exit 8 ;; *) exit "$1" ;; esac; }   # finir <job's code>: 33 = the door was busy
 r=$(cd "$(dirname "$0")/../.." && pwd)
 . "$r/coquille/outils/lieux.sh"
-commit=${1:?usage: sh tests/banc/faux-pc-porte.sh <commit>}
+commit=${TOUT_VERIFIER_COMMIT:-$(git -c safe.directory='*' -C "$r" rev-parse HEAD)}
 [ -n "${POWERSHELL:-}" ] || { echo "fake PC: no Windows on this system (the fake PC is a Windows trial): not played"; exit 3; }
 porte=$(dossier_windows USERPROFILE)/.diagnostics/ctxroute-8787
 [ -f "$porte/lancer-job.ps1" ] || { echo "fake PC: admin door missing ($porte): not played"; exit 3; }
@@ -48,7 +53,7 @@ echo "fake PC: $(echo "$p" | tail -n 1)"
 job() {   # job <switch> [<while>]: one admin job running essai-faux-pc.ps1 <switch>, awaited on its end (<while> is
           # played meanwhile, once the job runs); its exit code returned
   etat=$("$POWERSHELL" -NoProfile -Command "(Get-ScheduledTask -TaskName ctxroute-admin-job -EA SilentlyContinue).State" | tr -d '\r')
-  case $etat in Ready) ;; *) echo "fake PC: admin door not idle (task « $etat »): $1 not played"; return 3 ;; esac
+  case $etat in Ready) ;; *) echo "fake PC: admin door not idle (task « $etat »): $1 not played"; return 33 ;; esac
   # 🛑 The pass rank goes to the job (PORTE_RANG, 2 in a pass): on 19/12 the install asked rank 0 and waited 4 h
   #    behind rank-1 jobs of the same pass. Outside a pass: 0. Guard 98.
   printf "& '%s' %s -Rang %s\r\nexit \$LASTEXITCODE\r\n" "$outil" "$1" "${PORTE_RANG:-0}" > "$porte/jobs/job.ps1"
@@ -108,10 +113,10 @@ bail_verif() {
 #    so the door's strict-minimum plan never stops it: a request that needs the disk's room waits (wait-limit-s).
 #    After this script nothing needs the disk: the door may take it back (bail_verif relies on that order).
 declarer_besoin banc-faux-pc-usage "fake PC user" "fake PC disk"
-job -Preparer || exit $?
+job -Preparer || finir $?
 job -Chaine bail_verif; c_chaine=$?
 # The window that opens the installed Linux, on the same disk, AFTER the chain (a cut start never spoils the chain's disk):
 # its own verdict lines (« WINDOW ... »), said even when the chain is red. Guard 221.
 job -Fenetre; c_fenetre=$?
-[ "$c_chaine" -eq 0 ] || exit "$c_chaine"
+[ "$c_chaine" -eq 0 ] || finir "$c_chaine"
 [ "$c_fenetre" -eq 0 ] || exit 7

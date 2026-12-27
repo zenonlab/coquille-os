@@ -11,7 +11,7 @@
 #  3. The bench's build call (compiler_coquille) decides by lieux.sh's ATELIER.
 # Complements guard 64 (one build door, compiler.ps1 without logic, forge.conf without wsl). Proof on a real native
 # kernel: route tests/vm/96-atelier-natif.sh (lieux.sh loaded inside the preview VM).
-# couvre: coquille/outils tests/banc.sh tests/banc tests/verifier.sh tests/vm vm_arreter.sh vm_capture.sh vm_copier_theme.sh vm_coquille.sh vm_demarrer.sh vm_emballage.sh vm_run.sh vm_session.sh vm_ssh.sh vm_theme.sh outils/poser-forge.sh forge.conf assay.conf
+# couvre: coquille/outils tests/banc.sh tests/banc tests/verifier.sh tests/vm vm_arreter.sh vm_capture.sh vm_copier_theme.sh vm_coquille.sh vm_demarrer.sh vm_emballage.sh vm_run.sh vm_session.sh vm_ssh.sh vm_theme.sh outils/poser-forge.sh forge.conf assay.conf vm_instantane.sh vm_lire_config.sh
 # sabotage: a powershell.exe path probed again in the bench ; a /proc/version detection in compiler.sh ; native branch with a ZONE_IMAGE ; native branch saying wsl ; native door through admit.exe ; chemin_windows answering on the OS ; compiler_coquille not asking ATELIER ; a dead exception
 . "$(dirname "$0")/commun.sh"
 # Typed exceptions: <file> <type> <reason>. Types (closed list): windows-shell = a branch that runs under Git Bash ON

@@ -4,7 +4,7 @@
 # The judge is cargo itself, on this tree, with the flag the package uses; it writes nothing. `update --workspace` moves
 # only what the manifests changed and reads cargo's index alone: `metadata` also wants every crate downloaded, so a new
 # PC accused the lock (fake PC, 23/12/2026). The index comes from tests/outils/installer.sh; absent = said by its name.
-# couvre: coquille/Cargo.toml coquille/Cargo.lock coquille/crates/*/Cargo.toml
+# couvre: coquille/Cargo.toml coquille/Cargo.lock coquille/crates/*/Cargo.toml coquille/.cargo/config.toml
 # sabotage: a crate of the workspace missing from the lock
 . "$(dirname "$0")/commun.sh"
 t=$(mktemp -d)

@@ -56,30 +56,47 @@ ordre() { printf '%s\n' "$@" | awk -v f="$duree" 'BEGIN { while ((getline l < f)
 # Now each check has its own key: its script, commun.sh, this runner, the installed tools (`env`), HEAD's tree if it
 # reads git history, and the sha256 of every file its `# couvre:` names (tests/banc/couvre-cle.awk, the semantics of
 # assay's `select covers`). Same key as its last GREEN ⇒ « kept », not run. Only a green is kept; no key (git unreadable, a check
-# with its own memo_cle: 14 of them, whose keys hold more) ⇒ it runs. A check reading a file its `# couvre:` does not
-# name would keep an old green: the same contract the bench and the commit hook already rely on (guard 116).
-# Guard: tests/statique/163-memo-controles.sh.
+# with its own memo_cle: 14 of them, whose keys hold more) ⇒ it runs. The last FOUR greens are kept: with one, going from
+# a tree to another and back (a separate copy, a change put aside) replayed 86 checks, 7567 ms for 4500 (27/12/2026). Guard: tests/statique/163-memo-controles.sh.
+# 🛑 A CHECK THAT READS A FILE ITS `# couvre:` DOES NOT NAME IS RED (27/12/2026: guard 142 judged a file it did not name,
+# stayed « kept » while that file changed, and hid a real red; 46 of 224 checks did the same, no reading could see them).
+# What a check reads is SEEN by the kernel, never guessed from its text: `assay reads` (assay C40) runs each check and
+# lists the files it opened. It needs root: a user's run says « not observed », and keeps its own store of greens.
+# Guard: tests/statique/225-lectures-declarees.sh.
 r=$(cd "$ici/../.." && pwd)
 garde=${MEMO:-${XDG_CACHE_HOME:-${HOME:-$(getent passwd "$(id -u)" | cut -d: -f6)}/.cache}/arch-config/memo}/verifier
+# The observer is TRIED once: an assay that is there, asked by root, and cannot observe is a red, never a silence.
+voir=$(command -v assay 2>/dev/null) || voir=""; aveugle="no assay on the PATH"
+[ -z "$voir" ] || { "$voir" reads "$ici" "$t/vue" -- true > /dev/null 2>&1; aveugle=$(sed -n 1p "$t/vue" 2>&1); }
+[ -z "$aveugle" ] || { echo "statique: what the checks read is not observed ($aveugle)"
+  [ -z "$voir" ] || [ "$(id -u)" != 0 ] || { echo "ROUGE  verifier.sh: assay cannot observe what the checks read ($aveugle): install the assay of this tree (tests/banc/assay/frais.sh reparer)"; rm -rf "$t"; exit 1; }
+  voir=""; }
 cles() {
   mkdir -p "$t/k" "$garde" 2>/dev/null || return 1
   ( cd "$r" && git ls-files -co --exclude-standard 2>/dev/null | grep -vx '.arbre-miroir' | tr '\n' '\0' | xargs -0 sha256sum 2>&1 ) > "$t/fichiers"
   [ -s "$t/fichiers" ] || return 1
   grep -l 'memo_cle' "$ici"/[0-9]*.sh | sed 's|.*/||; s|\.sh$||' > "$t/propres"
-  grep -L 'memo_cle' "$ici"/[0-9]*.sh | xargs grep -H '^# couvre: ' | sed 's|^.*/\([^/]*\)\.sh:# couvre: |\1 |' > "$t/couvre"
+  # Checks with their own memo are listed too (what they read is judged like the others'), never given a key below.
+  grep -H '^# couvre: ' "$ici"/[0-9]*.sh | sed 's|^.*/\([^/]*\)\.sh:# couvre: |\1 |' > "$t/couvre"
   # Tools = installed packages, local binaries, kernel. 🛑 NEVER /etc: WSL rewrites /etc/resolv.conf by itself every few
   # minutes (measured 15/12: /etc at 18:01:00, link remade), which moved EVERY key and replayed all 138 checks. Guard 163.
   e=$( { stat -c '%n %Y' /var/lib/pacman/local; uname -r; } 2>&1 | tr '\n' ' ')
-  h=$(git -C "$r" rev-parse 'HEAD^{tree}' 2>&1)
+  h=$(git -C "$r" rev-parse 'HEAD^{tree}' 2>&1); h_tree=$h
   l=$(sha256sum < "$ici/commun.sh" | cut -c1-64)
   # Runner = the lines that RUN a check (its environment, its ceiling), never the whole file: editing the memo code
   # replayed every check once (15/12: 164 checks cold, statique over budget). A runner change still moves every key.
   v=$(grep -E 'env -i PATH=|^PLAFOND_MS=|^PATH=' "$0" | sha256sum | cut -c1-64)
-  lit_git=$(grep -l -E 'git (-C [^ ]+ )?(show|archive|grep|log)|HEAD' "$ici"/[0-9]*.sh | sed 's|.*/||; s|\.sh$||')
-  sha256sum "$ici"/[0-9]*.sh | awk -v l="$l" -v v="$v" -v e="$e" -v h="$h" -v g="$lit_git" '
+  # HEAD's tree is an input of the checks that READ this repository's history, as git itself said at their last run
+  # (`@history` in `<check>.tools`, written below), never as their text suggests: 19 quoted HEAD, 5 read it, every commit
+  # replayed the other 14 (27/12/2026: 6088 ms for 4500). A check never recorded yet: its text, comments left out.
+  lit_git=$(for f in "$ici"/[0-9]*.sh; do echo "$f"; done | awk -v g="$garde" '{ c = $0; sub(/.*\//, "", c); sub(/\.sh$/, "", c); q = g "/" c ".tools"; vu = h = 0
+    while ((e = (getline l < q)) > 0) if (l == "@history") h = 1; vu = (e == 0); close(q)
+    if (!vu) { while ((getline l < $0) > 0) if (l !~ /^[[:space:]]*#/ && l ~ /git (-C [^ ]+ )?(show|archive|grep|log)|HEAD/) h = 1; close($0) }
+    if (h) print c }')
+  sha256sum "$ici"/[0-9]*.sh | awk -v o="$voir" -v l="$l" -v v="$v" -v e="$e" -v h="$h" -v g="$lit_git" '
     BEGIN { n = split(g, a, "\n"); for (i = 1; i <= n; i++) git[a[i]] = 1 }
     { c = $2; sub(/.*\//, "", c); sub(/\.sh$/, "", c)
-      print c, "self", $1; print c, "lib", l; print c, "runner", v; print c, "env", e
+      print c, "self", $1; print c, "lib", l; print c, "runner", v; print c, "env", e; print c, "reads", (o == "" ? "unseen" : "seen")
       if (c in git) print c, "head", h }' > "$t/extra"
   # Local binaries (assay, forge, stack): stamped PER TOOL, into the checks that RAN it at their last green (`<check>.tools`,
   # written below by the shims) or name its full path; a check never recorded yet: those that name it; all of them if
@@ -95,7 +112,7 @@ cles() {
       grep -lxF -- "$n" "$garde"/*.tools 2>/dev/null | sed 's|.*/||; s|\.tools$||'; } | sort -u | sed "s|\$| tool:$n $s|"
   done >> "$t/extra"
   awk -v C="$t/couvre" -v F="$t/extra" -v O="$t/k" -f "$r/tests/banc/couvre-cle.awk" "$t/fichiers" || return 1
-  ( cd "$t/k" && sha256sum -- * ) | awk '{ print $2, $1 }' > "$t/cles"
+  ( cd "$t/k" && sha256sum -- * ) | awk -v P="$t/propres" 'BEGIN { while ((getline l < P) > 0) own[l] = 1 } !($2 in own) { print $2, $1 }' > "$t/cles"
 }
 cles || : > "$t/cles"
 t_cles=$(date +%s%N)
@@ -105,8 +122,8 @@ t_cles=$(date +%s%N)
 printf '%s\n' "$@" > "$t/noms"
 awk -v g="$garde" -v t="$t" -v K="$t/cles" '
   BEGIN { while ((getline l < K) > 0) { split(l, a, " "); k[a[1]] = a[2] } }
-  { c = $0; v = ""; f = g "/" c; got = (getline v < f) > 0; close(f)
-    if (got && k[c] != "" && v == k[c]) {
+  { c = $0; v = ""; f = g "/" c; got = 0; while ((getline v < f) > 0) if (v == k[c]) got = 1; close(f)
+    if (got && k[c] != "") {
       print "vert   " c ": same inputs as its last green run (kept)" > (t "/" c ".out"); close(t "/" c ".out")
       print 0 > (t "/" c ".code"); close(t "/" c ".code"); n++
     } else print c > (t "/a-jouer") }
@@ -144,27 +161,41 @@ PATH=$(printf '%s\n' "$PATH" | tr ':' '\n' | grep -v '^/mnt/' | paste -sd: -)
 # shellcheck disable=SC2086 # list of names on purpose
 [ -z "$a_jouer" ] || ordre $a_jouer | xargs -P "$(nproc 2>/dev/null || echo 4)" -I@ sh -c '
   [ -f "$1/@.sh" ] || { echo "ROUGE  unknown check: @" > "$2/@.out"; echo 1 > "$2/@.code"; echo 0 > "$2/@.ms"; exit 0; }
-  PATH="$2/bin/@:$PATH"; s=$(date +%s%N); env -i PATH="$PATH" LANG=C.UTF-8 sh "$1/@.sh" > "$2/@.out" 2>&1; echo $? > "$2/@.code"; echo $(( ($(date +%s%N) - s) / 1000000 )) > "$2/@.ms"' _ "$ici" "$t"
+  PATH="$2/bin/@:$PATH"; s=$(date +%s%N); ${3:+"$3" reads "$4" "$2/@.lus" --} env -i PATH="$PATH" LANG=C.UTF-8 GIT_TRACE2_EVENT="$2/@.git" GIT_TRACE2_EVENT_BRIEF=1 sh "$1/@.sh" > "$2/@.out" 2>&1; echo $? > "$2/@.code"; echo $(( ($(date +%s%N) - s) / 1000000 )) > "$2/@.ms"' _ "$ici" "$t" "$voir" "$r"
 t_controles=$(date +%s%N)
 # The key a green leaves holds the binaries it RAN: where they differ from those its key assumed, its lines are remade.
-[ -z "$a_jouer" ] || { awk -v t="$t" 'BEGIN { while ((getline l < (t "/estampes")) > 0) { split(l, a, " "); n[++m] = a[1]; s[m] = a[2]; f = t "/fixes-" a[1]; while ((getline c < f) > 0) x[a[1], c] = 1; close(f) } }
+# Same for HEAD: git names the repository each of its commands opened (trace2, `def_repo`). Ours, by any command but one that
+# lists or hashes files, or named in its arguments = the history is an input. A folder that is not a trial one = ours.
+[ -z "$a_jouer" ] || { awk -v t="$t" -v R="$r" -v H="$h_tree" 'BEGIN { while ((getline l < (t "/propres")) > 0) own[l] = 1; while ((getline l < (t "/estampes")) > 0) { split(l, a, " "); n[++m] = a[1]; s[m] = a[2]; f = t "/fixes-" a[1]; while ((getline c < f) > 0) x[a[1], c] = 1; close(f) } }
   { c = $0; delete v; f = t "/bin/" c ".vus"; while ((getline l < f) > 0) v[l] = 1; close(f); w = ""; r = t "/tools/" c; printf "" > r
+    hist = 0; delete cmd; f = t "/" c ".git"; while ((getline l < f) > 0) { i = l; sub(/.*"sid":"/, "", i); sub(/".*/, "", i)
+      if (l ~ /"event":"start"/ && index(l, R "/") + index(l, R "\"") && l !~ /"(ls-files|hash-object|config)"/) cmd[i] = 1
+      if (l ~ /"event":"start"/ && l ~ /"(ls-files|hash-object|config|check-ignore|init|--local-env-vars)"/) cmd[i] = 2
+      if (l ~ /"event":"def_repo"/ && (l !~ /"worktree":"\/tmp\// || index(l, "\"worktree\":\"" R "\""))) { if (cmd[i] != 2) hist = 1 }
+      if (cmd[i] == 1) hist = 1 }; close(f); if (hist) print "@history" > r
     for (j = 1; j <= m; j++) { if (n[j] in v) print n[j] > r; if ((n[j] in v) || ((n[j], c) in x)) w = w "tool:" n[j] " " s[j] "\n" }; close(r)
-    k = t "/k/" c; b = ""; o = ""; got = 0; while ((getline l < k) > 0) { got = 1; if (l ~ /^tool:/) o = o l "\n"; else b = b l "\n" }; close(k)
-    if (got && o != w) { printf "%s%s", b, w > k; close(k); print c } }' "$t/a-jouer" > "$t/refaits"
+    k = t "/k/" c; b = ""; o = ""; got = 0; while ((getline l < k) > 0) { got = 1; if (l ~ /^tool:/ || l ~ /^head /) o = o l "\n"; else b = b l "\n" }; close(k); if (hist) w = "head " H "\n" w
+    if (got && o != w) { printf "%s%s", b, w > k; close(k); if (!(c in own)) print c } }' "$t/a-jouer" > "$t/refaits"
   [ ! -s "$t/refaits" ] || { ( cd "$t/k" && xargs sha256sum -- < "$t/refaits" ) | awk '{ print $2, $1 }' >> "$t/cles"; }; }
 # Verdicts in the order asked, ONE awk (same reason as above). 🛑 Non-zero code WITHOUT a ROUGE line = MUTE failure,
 # named here (30/11/2026: suite red without any check cited). A check that ran GREEN within its ceiling keeps its key
 # (one file per check: bounded by the number of checks); a red, a slow one or a kept one writes nothing.
+# What it read is held against what its key was made of (t/k/<check>), its own file and commun.sh being in every key.
 awk -v g="$garde" -v t="$t" -v P="$PLAFOND_MS" -v K="$t/cles" '
-  BEGIN { while ((getline l < K) > 0) { split(l, a, " "); k[a[1]] = a[2] } }
+  BEGIN { while ((getline l < K) > 0) { split(l, a, " "); k[a[1]] = a[2] }; while ((getline l < (t "/fichiers")) > 0) depot[substr(l, 67)] = 1 }
   { c = $0; o = t "/" c ".out"; has = 0; last = ""
     while ((getline l < o) > 0) { print l; if (l ~ /^ROUGE/) has = 1; last = l }; close(o)
     ms = 0; ran = (getline ms < (t "/" c ".ms")) > 0; close(t "/" c ".ms")
     e = ""; getline e < (t "/" c ".code"); close(t "/" c ".code")
     if (e != "0") { r = 1; if (!has) print "ROUGE  " c ": exit code " e " without a message (last line: " last ")" }
     if (ms + 0 > P + 0) { print "ROUGE  " c ": " ms " ms (ceiling " P "): to shorten"; r = 1 }
-    if (ran && e == "0" && ms + 0 <= P + 0 && k[c] != "") { print k[c] > (g "/" c); close(g "/" c)
+    nh = 0; hors = ""; f = t "/" c ".lus"
+    if ((getline l < f) > 0) {
+      delete cov; p = t "/k/" c; while ((getline x < p) > 0) if (index(x, " ") == 65) cov[substr(x, 66)] = 1; close(p)
+      do { if (l ~ /^UNOBSERVED / || ((l in depot) && !(l in cov) && l != "tests/statique/commun.sh" && l != "tests/statique/" c ".sh")) { nh++; if (nh <= 8) hors = hors " " l } } while ((getline l < f) > 0)
+      close(f) }
+    if (nh) { r = 1; print "ROUGE  " c ": reads " nh " file(s) its « # couvre: » does not name, an old green would outlive their change (name them, or read less):" hors }
+    if (ran && e == "0" && ms + 0 <= P + 0 && !nh && k[c] != "") { m = k[c]; q = 0; while ((getline l < (g "/" c)) > 0) if (l != k[c] && ++q < 4) m = m "\n" l; close(g "/" c); print m > (g "/" c); close(g "/" c)
       p = t "/k/" c; while ((getline l < p) > 0) print l > (g "/" c ".parts"); close(p); close(g "/" c ".parts")
       p = t "/tools/" c; printf "" > (g "/" c ".tools"); while ((getline l < p) > 0) print l > (g "/" c ".tools"); close(p); close(g "/" c ".tools") } }
   END { exit r }' "$t/noms"; rouge=$?

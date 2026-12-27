@@ -3,7 +3,7 @@
 # on R: seen through drvfs (29/11, measured: dashboard change 25.6 s on R:, 3.6 s on tmpfs): Windows = ext4 disk file
 # of R: loop-mounted with DIRECT ACCESS (02/12: incremental change 5.1-5.6 s, WSL cache 1.6 GB instead of 4.9),
 # OS = native tmpfs; the place is read in outils/lieux.sh ALONE.
-# couvre: coquille/outils
+# couvre: coquille/outils coquille/Cargo.toml coquille/Cargo.lock coquille/crates/*/Cargo.toml forge.conf
 # sabotage: a give-back without armer, without the build lock, or ignoring it, a raised ceiling, a CARGO_TARGET_DIR put back on /mnt/r, an eviction that keeps everything, direct access removed, eviction after cargo removed, an incremental eviction that keeps everything, build-script folders counted as versions, a changed crate graph that keeps the old generation ; a process per version folder back in the eviction ; a zone image created fully allocated ; a disk zone accepted on the OS ; cargo under WSL without the door's ceiling ; a build allowed without a ceiling ; a scope not named after forge ; makepkg outside the door; a hot copy that drops debug/incremental ; the zone restore outside the door's ceiling ; cargo given the whole ceiling after a restore ; a half-restored zone kept ; a half zone left after a failed restore ; a build from another tree that keeps our fingerprints ; the restore rule not asked again under the lock ; the ask before the lock ; the restore rule copied into monter
 . "$(dirname "$0")/commun.sh"
 km=$(memo_cle $(find "$racine/coquille/outils" -type f | sort) "$racine/forge.conf" 2>/dev/null)-$(git -c safe.directory='*' -C "$racine" rev-parse HEAD:coquille/outils/chantier.json 2>/dev/null)-$(grep -qi microsoft /proc/version 2>/dev/null && [ -d /mnt/r ] && echo wsl-r)

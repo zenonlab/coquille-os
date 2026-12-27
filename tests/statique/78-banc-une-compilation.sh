@@ -6,7 +6,7 @@
 # counts twice under WSL, and waits until cut at 120 s (07/12 twice, 08/12 once). Freshness of the programme =
 # cargo's own input list (dep-info `coquille.d`, vm_coquille.sh), never the dates of whole folders (08/12: a
 # test-only file, absent from the binary, called it stale).
-# couvre: tests/banc/assay/commun.sh tests/banc/assay/rust.sh tests/banc/assay/programme.sh tests/banc/assay/regles-rust.txt vm_coquille.sh
+# couvre: tests/banc/assay/commun.sh tests/banc/assay/rust.sh tests/banc/assay/programme.sh tests/banc/assay/regles-rust.txt vm_coquille.sh coquille/Cargo.toml coquille/crates/*/Cargo.toml
 # sabotage: the Rust step that no longer builds the programme ; tests without the programme's features ; selection without the freshness question ; --frais before the freshness lines ; the source without essais ; the programme step compiling ; freshness by folder dates ; freshness that dies under set -e ; the foundation's features on a crate under it
 . "$(dirname "$0")/commun.sh"
 juge() {   # juge <commun.sh> <rust.sh> <programme.sh> <vm_coquille.sh>: defects

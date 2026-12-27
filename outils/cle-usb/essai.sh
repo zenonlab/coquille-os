@@ -4,12 +4,13 @@
 #   last line: KEY-OS FIN <code>. The PC is one as sold: Microsoft's keys, Secure Boot ON (option: a PC where it is off),
 #   and its owner encrypts the disk (option: not encrypted): the phrase opens it before the start AND from another Linux.
 #   --avec-windows: its disk already carries Windows (disque-windows.sh): afterwards not one byte of Windows changed, and
-#   Windows is still in the PC's start list. cle-usb.sh plays the trials by itself: no key gets its name without them.
+#   Windows is still in the PC's start list. The bench plays it (assay.conf, steps `cle`, `cle-sortie`): no key gets its name without them.
 # The key is a REAL USB disk for that PC (usb-storage), the target an NVMe disk; nothing but keys goes in and pictures
 # come out (essai.py: the desktop tried from the key first, not one byte on the target, then the installation). Then the installed disk is read back: account, session, desktop, no package from elsewhere.
 # 🛑 Never a `bootindex`: OVMF then puts that disk before the order the PC keeps, and the restart would prove nothing.
 # 🛑 The target lives in memory (never on the SSD) and is erased at the end; the image itself is only read.
 # 🛑 Through the memory door, for the VM AND the disk it fills (lancer_par_porte): never beside a bench.
+# remade-when: by tests/banc/assay/cle.sh
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd)
 . "$ici/../../coquille/outils/lieux.sh"; . "$ici/../mok-ecrans.sh"

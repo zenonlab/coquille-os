@@ -3,7 +3,7 @@
 # of the coquille ever placed in the VM). Every script asks `etat_git <root>` (coquille/outils/lieux.sh). Judged: no
 # code line of a tracked .sh outside lieux.sh and the guards names `.git/banc` or `.git/assay`; etat_git EXECUTED on a
 # folder `.git` (answered without git) and on a `.git` FILE of a real worktree (git's common folder).
-# couvre: *.sh coquille/outils/lieux.sh
+# couvre: *.sh coquille/outils/lieux.sh .gitignore
 # sabotage: a .git/banc path written in a script ; etat_git answers <root>/.git for a .git file
 . "$(dirname "$0")/commun.sh"
 cherche() {   # cherche <folder>: code lines naming .git/banc or .git/assay (comments ignored)

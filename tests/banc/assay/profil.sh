@@ -78,11 +78,11 @@ conf=$VM_SSH_CONF; copie=
 # 🛑 The zone's program judged FRESH by vm_coquille.sh (the same lines as the placement: cargo's input list) IS the
 #    program of this tree: taken as is, no throwaway copy of the frozen VM (18/12/2026, pass 1797554758: take-back
 #    3,257 ms of a 21,319 ms step over its 20,000 budget). The take-back stays for a zone given back (16/12). Guard 153.
-# 🛑 And it is SET ASIDE at once (garder_programme, lieux.sh, the rust step's own way), placed from there: the profile
+# 🛑 And it is SET ASIDE at once (programme_de_cote, lieux.sh: zone, copy aside, or the compressed one), placed from there: the profile
 #    PC's start asks the memory door for room, the door has the build zone given back, and a program left in the zone is
 #    gone before its placement (23/12/2026, pass 1797989967: judged fresh, « missing » 40 s later, profile RED). A copy
 #    that fails (zone going away right now) = not fresh, the take-back below. Guard 153 plays these lines, zone emptied.
-if sh "$r/vm_coquille.sh" --frais >/dev/null 2>&1 && { [ ! -x "$ZONE/debug/coquille" ] || garder_programme "$ZONE" >/dev/null 2>&1; } && [ -r "$PROGRAMME_GARDE/coquille.d" ]; then frais=1; else frais=; fi
+if sh "$r/vm_coquille.sh" --frais >/dev/null 2>&1 && programme_de_cote "$ZONE" >/dev/null 2>&1; then frais=1; else frais=; fi
 if [ -z "$frais" ] && ! sh "$r/vm_ssh.sh" true >/dev/null 2>&1 && c=$(sh "$r/vm_instantane.sh" cloner 9 2>&1 | tail -1) && [ -f "$c" ]; then conf=$c; copie=9; fi
 [ -n "$frais" ] || vu=$(VM_SSH_CONF=$conf sh "$r/vm_ssh.sh" 'stat -c "%s %Y" /usr/bin/coquille' 2>&1 | tail -1)
 if [ -n "$frais" ]; then reprise="zone program fresh, set aside then placed"

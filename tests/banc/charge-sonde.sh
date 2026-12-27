@@ -11,6 +11,7 @@
 # PORTE_CEDE, exactly a forge build's shape (forge: priority 1, yields). Never `admit run` written here (guard 98).
 # 🛑 Its name « foreign load probe » is foreign ON PURPOSE in charge.sh (guard 166 reads every job name).
 # 🛑 No spare room (memory left - floor < 256 MB) = a NAMED refusal, code 3: the line stays UNKNOWN, never green.
+# remade-when: load tests/banc/tout-verifier.sh
 set -u
 . "$(dirname "$0")/../../coquille/outils/lieux.sh"
 unite=banc-charge-sonde nom="foreign load probe"

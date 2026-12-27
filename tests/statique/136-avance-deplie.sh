@@ -4,7 +4,7 @@
 # pour <screen> » (36 and 78 had been fixed one by one, 55 forgotten). Folded names are READ from every .slint (the
 # @tr texts with {} inside an `if X.open:` block), translated by fr.po, then each word may be a shell variable
 # (« Utilisation $1 de Virtual-2 »). A route that names one must call `deplier_avance` (tests/vm/commun.sh).
-# couvre: tests/vm coquille/src/settings coquille/translations/fr.po
+# couvre: tests/vm coquille/src/settings coquille/translations/fr.po coquille/src/*.slint
 # sabotage: a route clicks a folded setting without deplier_avance ; a quoted name with a variable word ; a route waits for a folded name through a variable word
 . "$(dirname "$0")/commun.sh"
 d=$(mktemp -d)

@@ -1,5 +1,5 @@
 # Pareto law: no blur, no shadow, no transparency, anywhere.
-# couvre: hyprland.lua hyprlock.conf *.css
+# couvre: hyprland.lua hyprlock.conf *.css *.conf
 # sabotage: blur re-enabled in a copy of hyprland.lua
 . "$(dirname "$0")/commun.sh"
 pareto() { d=$1

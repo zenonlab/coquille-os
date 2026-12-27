@@ -3,7 +3,7 @@
 # ctxroute binary loses `.exe`, the dedicated address 10.87.87.1 becomes 127.0.0.1, an undeclared path outside the home exits with code 3.
 # repliquer.sh: "$@" carries the WIN=LINUX mappings up to step 3; a `set --` overwrote them (seen on 01/12, code 2).
 # .claude.json: allow-list (user-scope MCP kept; never projects nor machineID; account only with secrets).
-# couvre: outils/copie-incrementale.sh outils/repliquer-chemins.mjs outils/repliquer.sh outils/repliquer-mcp.mjs outils/repliquer-claude-json.mjs outils/repliquer-navigateur.mjs
+# couvre: outils/copie-incrementale.sh outils/repliquer-chemins.mjs outils/repliquer.sh outils/repliquer-mcp.mjs outils/repliquer-claude-json.mjs outils/repliquer-navigateur.mjs outils/*.sh outils/*.mjs
 # sabotage: the rest of a path that swallows `;` ; a path outside the home kept silent ; a `set --` in repliquer.sh ; projects in the allow-list ; file: dependency not followed ; rules not sorted by length ; browser choice overwritten ; copy that reads everything again (--ignore-times)
 . "$(dirname "$0")/commun.sh"
 command -v node >/dev/null || { ko "node missing: replication cannot be judged (paquets.txt: nodejs)"; exit $rouge; }

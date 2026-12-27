@@ -56,7 +56,7 @@ sed 's|/r /t 60|/r /t 0|' "$f" > "$t"; e=$(juge "$t")
 awk '/mettre-a-jour-linux\.ps1`" -Invite/ { m = $0; next } { print } /demarrer-linux-une-fois\.ps1`" -Appliquer/ { print m }' "$f" > "$t"; u=$(juge "$t")
 sed '/bundle create/d' "$racine/outils/passage-linux.sh" > "$t"; w=$(retour "$t")
 sed "s|^\\\$versLinux = \"Reprise|\$versLinux = \"l'agent : Reprise|" "$f" > "$t"; q=$(juge "$t"); rm -f "$t"
-n=$(mktemp -d); cp "$racine"/outils/*.sh "$n/"; sed -i '/invite=$(cat "$passage"); rm -f "$passage"/s/; rm -f "$passage"//' "$n/claude-demarrage.sh"; r=$(linux "$n")
+n=$(mktemp -d); cp "$racine/outils/passage-linux.sh" "$racine/outils/claude-demarrage.sh" "$racine/outils/premier-demarrage.sh" "$n/"; sed -i '/invite=$(cat "$passage"); rm -f "$passage"/s/; rm -f "$passage"//' "$n/claude-demarrage.sh"; r=$(linux "$n")
 cp "$racine/outils/premier-demarrage.sh" "$n/"; sed -i '/exec sh "$ici\/claude-demarrage.sh"/d' "$n/premier-demarrage.sh"; cp "$racine/outils/claude-demarrage.sh" "$n/"; p=$(linux "$n"); rm -rf "$n"
 [ -n "$a" ] && [ -n "$b" ] && [ -n "$e" ] && [ -n "$u" ] && [ -n "$q" ] && [ -n "$r" ] && [ -n "$p" ] && [ -n "$w" ] && ok "hand-over guard seen red on its eight sabotages" ||
   ko "hand-over guard BLIND (RunOnce:${a:+r}${b:+r} restart:${e:+r} order:${u:+r} quote:${q:+r} erase:${r:+r} first:${p:+r} return:${w:+r})"

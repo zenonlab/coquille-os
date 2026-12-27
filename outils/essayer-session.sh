@@ -11,6 +11,7 @@
 #    lays Claude's login of the day at each opening, without what renews it (essayer-os.ps1; session.txt says for whom).
 # 🛑 The disk takes its name only once everything is green; a red leaves the window as it was.
 # Guard: tests/statique/222-session-fenetre.sh.
+# remade-when: product disque.qcow2 asked --refaire
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd)
 . "$ici/../coquille/outils/lieux.sh"

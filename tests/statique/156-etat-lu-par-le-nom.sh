@@ -3,7 +3,7 @@
 # no AT-SPI element, so an agent or a route never reads it (route 83: the USB modem's « connected » line invisible to
 # `coquille ordi liste`). A live string shown that way needs InfoText, or a `Target { name: root.X; genre: 3; }`
 # beside it. CLIQUET (tests/statique/156-etat-lu-par-le-nom.cliquet): the count of such texts only goes DOWN.
-# couvre: coquille/src/settings *.slint
+# couvre: coquille/src/settings *.slint tests/statique/156-etat-lu-par-le-nom.cliquet
 # sabotage: the ethernet line's Target removed
 . "$(dirname "$0")/commun.sh"
 cliquet=$racine/tests/statique/156-etat-lu-par-le-nom.cliquet
