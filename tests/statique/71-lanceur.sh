@@ -9,7 +9,7 @@
 # - would call an external programme (wsl.exe, bcdedit, diskpart) outside Invoke-Natif (outils/natif.ps1): under
 #   $ErrorActionPreference = "Stop" and redirected output, a warning on stderr kills the script (measured on 02/12).
 # couvre: outils/installer-linux.ps1 outils/disque-wsl.ps1 outils/passer-a-linux.ps1 outils/mettre-a-jour-linux.ps1 outils/passage-linux.sh outils/installer.sh outils/wsl-premier-lancement.sh outils/installer-trouver.sh outils/linux-gpt.ps1 outils/esp-linux.ps1 outils/demarrer-linux-une-fois.ps1 outils/natif.ps1 outils/essai-faux-pc.ps1 outils/guide-premier-demarrage.txt outils/guide-premier-demarrage.fr.txt outils/disque-gpt.sh
-# sabotage: different size floor ; x86-64 root type removed from linux-gpt.ps1 ; guide copied with -Force ; Clear-Disk added ; write before read-only ; serial hard-coded ; finally removed ; disk door copied ; wsl.exe outside Invoke-Natif ; BootNext without -Disque ; new Arch without first launch ; git removed from the launcher's pacman -Sy ; variable born in a -Travail block ; missing -Bureau refused late ; password as argument, on installer.sh's command line, in arch-chroot, BOM kept (trouver, natif) ; first-startup guide not chosen by language ; translated guide missing a step ; bare -- given to Invoke-Natif ; GPT GUID read from udev
+# sabotage: different size floor ; x86-64 root type removed from linux-gpt.ps1 ; guide copied with -Force ; Clear-Disk added ; write before read-only ; serial hard-coded ; finally removed ; disk door copied ; wsl.exe outside Invoke-Natif ; the memory door outside Invoke-Natif ; BootNext without -Disque ; new Arch without first launch ; git removed from the launcher's pacman -Sy ; variable born in a -Travail block ; missing -Bureau refused late ; password as argument, on installer.sh's command line, in arch-chroot, BOM kept (trouver, natif) ; first-startup guide not chosen by language ; translated guide missing a step ; bare -- given to Invoke-Natif ; GPT GUID read from udev
 . "$(dirname "$0")/commun.sh"
 juger() {   # juger <installer-linux.ps1> <installer-trouver.sh>: shows each defect
   p=$(grep -v '^[[:space:]]*#' "$1" | tr -d '\r'); t=$(grep -v '^[[:space:]]*#' "$2")
@@ -57,6 +57,7 @@ natif() {   # natif <folder>: every external programme of the .ps1 goes through 
     FNR == 1 { flush(); b = FILENAME; sub(/.*\//, "", b) }
     /^[[:space:]]*#/ { next }
     { gsub(/\r/, "") }
+    /&[[:space:]]+[$]admit[[:space:]]+run/ { print "the door outside Invoke-Natif, its « has waited » line makes a green job red (" b ") : " $0 }
     $0 ~ ENVIRON["N1"] && $0 !~ ENVIRON["N2"] { print "outside Invoke-Natif (" b ") : " $0 }
     $0 ~ ENVIRON["N3"] { nu[++n] = "bare -- eaten by PowerShell before Invoke-Natif (" b "), write \047--\047 : " $0 }
     END { flush() }' "$1"/*.ps1
@@ -147,7 +148,9 @@ grep -q 'MOTDEPASSE="\$mdp" DEPOT' "$t.sh" || a="$a [command-line-sabotage-not-a
 [ -n "$(secret "$o/installer-linux.ps1" "$t.sh" "$o/installer.sh" "$o/natif.ps1")" ] || a="$a [password-command-line]"
 rm -f "$t" "$t.sh"
 [ -z "$d" ] && ok "launcher: nothing hard-coded, read-only first, nothing erased, disk always given back" || ko "launcher: $d"
-[ -z "$a" ] && ok "launcher guard seen red on its twenty-one sabotages" || ko "launcher guard BLIND:$a"
+n=$(mktemp -d); cp "$o"/*.ps1 "$n/"; sed 's/Invoke-Natif [$]admit run --name fake-pc-window/\& $admit run --name fake-pc-window/' "$o/essai-faux-pc.ps1" > "$n/essai-faux-pc.ps1"
+case "$(natif "$n")" in *"the door outside"*) ;; *) a="$a [door-outside]" ;; esac; rm -rf "$n"
+[ -z "$a" ] && ok "launcher guard seen red on its twenty-two sabotages" || ko "launcher guard BLIND:$a"
 # 20/12/2026: a disk's GPT GUID, partition names and filesystems are asked of the disk (blkid -p) by outils/disque-gpt.sh ONLY; lsblk reads the udev
 # database, empty right after `wsl --mount --bare` (fake PC install refused, disk plugged).
 gpt() { grep -n '^[^#]*\(\(lsblk\|blkid\|udevadm\)[^#]*PTUUID\|lsblk[^#]*\(PARTLABEL\|PARTTYPE\|FSTYPE\|LABEL\|UUID\)\)' "$1"/outils/*.sh | grep -v '^[^:]*/outils/disque-gpt.sh:' | cut -d: -f1,2 | tr '\n' ' '

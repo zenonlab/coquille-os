@@ -124,7 +124,7 @@ pub enum Key {
 }
 
 impl Key {
-    pub const ALL: [Key; 73] = [
+    pub const ALL: [Key; 74] = [
         Key::Switch(Switch::Phone),
         Key::Switch(Switch::Sounds),
         Key::Switch(Switch::BatteryApps),
@@ -174,6 +174,7 @@ impl Key {
         Key::Access(1),
         Key::Access(2),
         Key::Access(3),
+        Key::Access(5),
         Key::NightLight,
         Key::Camera,
         Key::Wallpaper,
@@ -254,6 +255,7 @@ impl Key {
             Key::Access(0) => "no-animations",
             Key::Access(1) => "high-contrast",
             Key::Access(3) => "on-screen-keyboard",
+            Key::Access(5) => "sticky-keys",
             Key::Access(_) => "screen-reader",
             Key::NightLight => "night-light",
             Key::Camera => "camera",
@@ -744,6 +746,9 @@ pub const NOT_SETTINGS: &[(&str, NotASetting)] = &[
     ("KeysModifier", NotASetting::Dialog),
     ("KeysDefault", NotASetting::Act),
     ("KeysKey", NotASetting::Dialog),
+    ("KeysMouse", NotASetting::Dialog),
+    ("KeysFind", NotASetting::Navigation),
+    ("KeysAdd", NotASetting::Act),
     ("LogRunSearch", NotASetting::Act),
     ("LogPackage", NotASetting::Act),
     ("LogDefault", NotASetting::PerMember),

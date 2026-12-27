@@ -29,6 +29,7 @@ pub use coquille_settings_hypr as settings_hypr;
 pub use coquille_memory as memory;
 pub mod cleanup;
 pub mod launching;
+pub mod lock_screen;
 pub mod short;
 pub use coquille_share as share;
 pub use coquille_piece as piece;

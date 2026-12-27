@@ -35,6 +35,7 @@ FONT = "/usr/share/kbd/consolefonts/eurlatgr.psfu.gz"  # the font assistant.sh s
 CURSOR_CELL = bytes(LINE - 2) + b"\xff\xff"
 UNKNOWN = "\ufffd"  # a cell drawn in another font than the one asked
 USER, PASSWORD = "camille", "azerty7x"
+GROUND = bytes.fromhex("1a1b26")  # the OS's own background, that of the screen before the start (outils/grub-phrase.sh)
 PHRASE = "azerty mw 24;"  # signs an American keyboard has on other keys: also read by essai.sh, which opens the disk with it
 
 
@@ -159,6 +160,10 @@ class Pc:
         w = self.screen()[0] * 3
         return sum(a[i:i + w] != b[i:i + w] for i in range(0, max(len(a), len(b)), w))
 
+    def settled(self, a, b):
+        """A text field blinks for ever and a clock changes: a drawn screen is settled when fewer than CURSOR lines move."""
+        return self.rows_changed(a, b) < CURSOR
+
     def until(self, what, limit, ready, settled=lambda a, b: a == b):
         """Polls until ready() is true three times in a row with the same picture of what it returns."""
         end, last, same = time.monotonic() + limit, None, 0
@@ -187,6 +192,13 @@ class Pc:
         _, _, rgb = self.screen()
         shades = {rgb[i:i + 3] for i in range(0, len(rgb), 3 * 7)}
         return rgb if len(shades) > 60 else None
+
+    def phrase_screen(self, refused=False):
+        """Our screen before the start: the OS's background nearly everywhere; refused = its yellow line is there."""
+        _, _, rgb = self.screen()
+        dots = [rgb[i:i + 3] for i in range(0, len(rgb), 3)]
+        yellow = any(d[0] > 200 and d[1] > 200 and d[2] < 130 for d in dots)
+        return rgb if dots.count(GROUND) > len(dots) * 0.8 and yellow == refused and len(set(dots)) > 2 else None
 
     def tried(self, disk, settled):
         """The desktop opened from the key, from « Try the desktop » to its « Install » icon."""
@@ -221,17 +233,9 @@ class Pc:
         self.press("ret")
 
 
-def main():
-    if sys.argv[1:] == ["phrase"]:
-        print(PHRASE)
-        return
-    pc = Pc(sys.argv[1], sys.argv[2])
-    mok, luks = "mok" in sys.argv[3:], "luks" in sys.argv[3:]
-
-    # A text field blinks for ever and a clock changes: a drawn screen is settled when fewer than CURSOR lines move.
-    def settled(a, b):
-        return pc.rows_changed(a, b) < CURSOR
-
+def answer(pc, user, password, phrase=None, disk=None):
+    """The assistant's six questions, up to the end of the installation. disk = the desktop is tried from the key first,
+    and that disk must stay the same to the byte. Also played by session.py."""
     t = time.monotonic()
     b = pc.question("language", None, 120)
     pc.write("France)", "us")
@@ -241,24 +245,28 @@ def main():
     b = pc.question("keyboard", b)
     pc.press("ret")
     b = pc.question("try-or-install", b)
-    pc.tried(os.path.dirname(sys.argv[1]) + "/disque.img", settled)
+    if disk:
+        pc.tried(disk, pc.settled)
+    else:
+        pc.press("down")
+        pc.press("ret")
     b = pc.question("time-zone", b, 60)
     pc.press("ret")
     b = pc.question("account", b)
-    pc.write(USER, "fr")
+    pc.write(user, "fr")
     pc.press("ret")
     for name in ("password", "password-again"):
         b = pc.question(name, b)
-        pc.write(PASSWORD, "fr")
+        pc.write(password, "fr")
         pc.press("ret")
     b = pc.question("disk", b)
     pc.press("ret")
     b = pc.question("encrypt", b)
-    if luks:
+    if phrase:
         pc.press("ret")
         for name in ("phrase", "phrase-again"):
             b = pc.question(name, b)
-            pc.write(PHRASE, "fr")
+            pc.write(phrase, "fr")
             pc.press("ret")
     else:
         pc.press("down")
@@ -271,6 +279,33 @@ def main():
     t = time.monotonic()
     pc.question("installed", b, 900)
     print(f"KEY-OS OK installation ended in {time.monotonic() - t:.0f} s", flush=True)
+
+
+def log_in(pc, password):
+    """From the welcome screen to the desktop. Also played by session.py."""
+    t = time.monotonic()
+    welcome = pc.until("welcome screen", 180, pc.drawn, pc.settled)
+    pc.picture("welcome-screen")
+    print(f"KEY-OS OK the PC restarted by itself on the installed system: welcome screen in {time.monotonic() - t:.0f} s", flush=True)
+    pc.write(password, "fr")
+    pc.press("ret")
+    t = time.monotonic()
+    def desktop():
+        s = pc.drawn()
+        # Another screen altogether: the welcome screen with its password typed differs by a few lines only.
+        return s if s is not None and pc.rows_changed(s, welcome) > len(s) // (pc.screen()[0] * 3) // 2 else None
+    pc.until("desktop", 120, desktop, pc.settled)
+    pc.picture("desktop")
+    print(f"KEY-OS OK desktop in {time.monotonic() - t:.0f} s", flush=True)
+
+
+def main():
+    if sys.argv[1:] == ["phrase"]:
+        print(PHRASE)
+        return
+    pc = Pc(sys.argv[1], sys.argv[2])
+    mok, luks = "mok" in sys.argv[3:], "luks" in sys.argv[3:]
+    answer(pc, USER, PASSWORD, PHRASE if luks else None, os.path.dirname(sys.argv[1]) + "/disque.img")
     shown = pc.text()
     if not any("coquille" in x for x in shown) or UNKNOWN in "".join(shown):
         raise SystemExit("KEY-OS RED: the screen is not in the font the assistant asks (letters of other languages lost)")
@@ -290,28 +325,18 @@ def main():
         print("KEY-OS OK the PC asked for the code once and took it", flush=True)
     t = time.monotonic()
     if luks:
-        journal = os.path.dirname(sys.argv[1]) + "/serie.log"
-        def asked():
-            return True if b"Enter passphrase" in open(journal, "rb").read() else None
-        pc.until("phrase asked before the start", 90, asked)
+        pc.until("phrase asked before the start", 90, pc.phrase_screen)
         pc.picture("phrase-at-start")
-        print(f"KEY-OS OK the PC asks for the phrase of the disk in {time.monotonic() - t:.0f} s", flush=True)
+        print(f"KEY-OS OK the PC asks for the phrase of the disk, in its own colours, in {time.monotonic() - t:.0f} s", flush=True)
+        pc.write("wrong", "us")
+        pc.press("ret")
+        pc.until("wrong phrase refused", 60, lambda: pc.phrase_screen(refused=True))
+        pc.picture("phrase-refused")
+        print("KEY-OS OK a wrong phrase is refused and asked again", flush=True)
         t = time.monotonic()
         pc.write(PHRASE, "fr")
         pc.press("ret")
-    welcome = pc.until("welcome screen", 180, pc.drawn, settled)
-    pc.picture("welcome-screen")
-    print(f"KEY-OS OK the PC restarted by itself on the installed system: welcome screen in {time.monotonic() - t:.0f} s", flush=True)
-    pc.write(PASSWORD, "fr")
-    pc.press("ret")
-    t = time.monotonic()
-    def desktop():
-        s = pc.drawn()
-        # Another screen altogether: the welcome screen with its password typed differs by a few lines only.
-        return s if s is not None and pc.rows_changed(s, welcome) > len(s) // (pc.screen()[0] * 3) // 2 else None
-    pc.until("desktop", 120, desktop, settled)
-    pc.picture("desktop")
-    print(f"KEY-OS OK desktop in {time.monotonic() - t:.0f} s", flush=True)
+    log_in(pc, PASSWORD)
     time.sleep(20)  # DECLARED time: the first startup works unseen: the desktop is looked at once it is over, no window left on it
     pc.picture("desktop-first-startup")
     pc.ask("system_powerdown")

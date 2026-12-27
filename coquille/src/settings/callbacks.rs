@@ -1,5 +1,6 @@
 //! Callbacks of the screen wired to the actions.
 use super::*;
+use crate::bus::hypr::shortcuts::Held;
 
 impl PieceSettings {
     pub(super) fn plug_callbacks(ui: &PanelSettings, ctx: &Context) {
@@ -69,7 +70,10 @@ impl PieceSettings {
         callback!(on_keys_toggle, | | Action::KeysToggle);
         callback!(on_keys_modifier, |i| Action::KeysModifier(i));
         callback!(on_keys_default, |i| Action::KeysDefault(i));
-        callback!(on_keys_key, |t, c, a, s, m| Action::KeysKey(t.to_string(), c, a, s, m));
+        callback!(on_keys_key, |t, ctrl, alt, shift, meta| Action::KeysKey(t.to_string(), crate::bridge::keyboard::last_key(), Held { ctrl, alt, shift, meta }));
+        callback!(on_keys_mouse, |b, ctrl, alt, shift, meta| Action::KeysMouse(b, Held { ctrl, alt, shift, meta }));
+        callback!(on_keys_find, |t| Action::KeysFind(t.to_string()));
+        callback!(on_keys_add, |id| Action::KeysAdd(id.to_string()));
         callback!(on_update_back_cancel, | | Action::UpdateBackCancel);
         callback!(on_update_restart, | | Action::UpdateRestart);
         callback!(on_update_pause, |d| Action::UpdatePause(d));

@@ -73,14 +73,13 @@ fn dialect_forms_and_refusals() {
     assert!(screen(&RuleScreen { name: "DP 1\"", ..r }).is_err());
     assert_eq!(shortcut("Escape", "a\"b"), None);
     assert_eq!(without_shortcut("Escape").unwrap().text(), "hl.unbind(\"Escape\")");
+    let table = |v: &[(&str, &str)]| v.iter().map(|(d, n)| (d.to_string(), n.to_string())).collect::<shortcuts::Table>();
     assert_eq!(
-        remapper(&[("SUPER + E", "SUPER + E", "SUPER + F"), ("SUPER + Q", "SUPER + W", "SUPER + Q")]).unwrap().text(),
-        "hl.unbind(\"SUPER + E\"); hl.unbind(\"SUPER + W\"); \
-         do local a = coquille_raccourcis.actions[\"SUPER + E\"]; if a then coquille_raccourcis.bind(\"SUPER + F\", a.d, a.o) end end; \
-         do local a = coquille_raccourcis.actions[\"SUPER + Q\"]; if a then coquille_raccourcis.bind(\"SUPER + Q\", a.d, a.o) end end;"
+        remapper(&table(&[("SUPER + E", "SUPER + F"), ("app:foot.desktop", "SUPER + code:59")])).unwrap().text(),
+        "coquille_raccourcis.changer({ [\"SUPER + E\"] = \"SUPER + F\", [\"app:foot.desktop\"] = \"SUPER + code:59\" })"
     );
-    assert_eq!(remapper(&[("SUPER + E", "SUPER + E", "SUPER + \"x")]), None);
-    assert_eq!(remapper(&[]), None);
+    assert_eq!(remapper(&table(&[("SUPER + E", "SUPER + \"x")])), None);
+    assert_eq!(remapper(&table(&[])).unwrap().text(), "coquille_raccourcis.changer({  })", "switch off: original shortcuts");
     assert_eq!(input_shortcut(true).text(), "hl.dsp.submap(\"coquille-saisie\")");
     assert_eq!(input_shortcut(false).text(), "hl.dsp.submap(\"reset\")");
     assert_eq!(env(Env::SizePointer, 48).text(), "hl.env(\"XCURSOR_SIZE\", \"48\")");
@@ -141,6 +140,7 @@ fn options_typed() {
         [OptionHypr::FollowMouse, OptionHypr::ScrollFactor, OptionHypr::Rounding, OptionHypr::GapsIn, OptionHypr::GapsOut, OptionHypr::BorderSize].map(OptionHypr::name),
         ["input:follow_mouse", "input:scroll_factor", "decoration:rounding", "general:gaps_in", "general:gaps_out", "general:border_size"]
     );
+    assert_eq!(OptionHypr::Options.name(), "input:kb_options");
     assert_eq!(OptionHypr::ScreenShader.name(), "decoration:screen_shader");
     assert_eq!(value_option(r#"{"option":"decoration:screen_shader","str":"/home/a/.config/coquille/filtre-greyscale.frag","set":true}"#).as_ref().and_then(|v| v.text()), Some("/home/a/.config/coquille/filtre-greyscale.frag"));
 }

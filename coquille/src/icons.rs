@@ -181,7 +181,7 @@ mod tests {
     fn notifications_every_kind_never_a_path() {
         let c = candidates("battery-low", &NOTIFICATIONS, None, &b());
         assert!(c.contains(&PathBuf::from("/usr/share/icons/Adwaita/32x32/status/battery-low.svg")));
-        assert!(candidates("nekora", &NOTIFICATIONS, None, &b()).contains(&PathBuf::from("/usr/share/icons/hicolor/96x96/apps/nekora.png")));
+        assert!(candidates("sample", &NOTIFICATIONS, None, &b()).contains(&PathBuf::from("/usr/share/icons/hicolor/96x96/apps/sample.png")));
         assert!(candidates("/etc/x.png", &NOTIFICATIONS, None, &b()).is_empty());
         assert!(candidates("/etc/passwd.svg", &NOTIFICATIONS, None, &b()).is_empty());
         assert!(candidates("../x", &NOTIFICATIONS, None, &b()).is_empty());

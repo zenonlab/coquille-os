@@ -129,9 +129,17 @@ incr() {   # incr <copie-incrementale.sh>: shows the defect
   rm -rf "$d"
 }
 m="$racine/outils/copie-incrementale.sh"; d=$(incr "$m")
-t=$(mktemp); sed 's/rsync -aR/rsync -aR --ignore-times/' "$m" > "$t"; a=$(incr "$t"); rm -f "$t"
+t=$(mktemp); sed 's/synchro -aR/synchro -aR --ignore-times/' "$m" > "$t"; a=$(incr "$t"); rm -f "$t"
 grep -q 'tar -cf - \$sessions\|tar -cf - \$excl' "$racine/outils/repliquer.sh" && d="$d repliquer.sh still copies through tar (everything copied again)"
 [ -z "$d" ] && [ -n "$a" ] && ok "incremental replication: 2nd pass = 0 file, exclusions kept (seen red on sabotage)" || ko "incremental copy: ${d:-blind guard}"
+# A file its owner's Windows removes during the copy (rsync: 24) does not stop the environment; a real failure (23) does.
+parti() {   # parti <copie-incrementale.sh> <code>: the code of a copy whose rsync ends with <code>
+  d=$(mktemp -d); printf '#!/bin/sh\nexit %s\n' "$2" > "$d/rsync"; chmod +x "$d/rsync"
+  ( . "$1"; PATH="$d:$PATH"; copier "$d" "$d" x ) >/dev/null 2>&1; echo $?; rm -rf "$d"
+}
+m="$racine/outils/copie-incrementale.sh"; t=$(mktemp); sed 's/"$_r" = 24/"$_r" = never/' "$m" > "$t"; a=$(parti "$t" 24); rm -f "$t"
+d="$(parti "$m" 24) $(parti "$m" 23) $(parti "$m" 0)"; nus=$(grep -nE '(^|[|&;({ ])rsync +-' "$racine"/outils/*.sh | grep -vE ':[0-9]+:[[:space:]]*#')
+[ "$d" = "0 23 0" ] && [ "$a" = 24 ] && [ -z "$nus" ] && ok "replication: a file gone during the copy is no failure, a real one is (seen red on sabotage)" || ko "copy of a living Windows (codes for 24, 23, 0): $d; sabotage: $a; rsync outside synchro: $nus"
 # Every build of a script delivered in outils/ goes through forge (23/12/2026): a bare cargo escapes the memory door,
 # takes every core and fills the session's small tmpfs (a tenth of the RAM) on a small PC.
 nu() { grep -nE '(^|[^-[:alnum:]])cargo +(build|install|test|run)|CARGO_TARGET_DIR=' "$@" | grep -vE '^([^:]*:)?[0-9]+:[[:space:]]*#'; }

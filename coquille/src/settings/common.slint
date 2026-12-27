@@ -27,8 +27,9 @@ export struct LinePhone { id: string, name: string, state: string, button: strin
 export struct LineProfile { code: string, name: string, current: bool }
 // Updates: package (name, « before → after ») or snapshot (what took it, date); texts made in Rust (majs.rs).
 export struct LineUpdate { title: string, detail: string }
-// Modifiable shortcut (raccourcis_piece.rs): action, readable effective keys, `change` = different from the default.
-export struct LineShortcut { title: string, keys: string, change: bool }
+// Modifiable shortcut (shortcuts_piece.rs): action, readable effective keys, `change` = different from the default,
+// `own` = created by the user (opens an application): removed, never « default ».
+export struct LineShortcut { title: string, keys: string, change: bool, own: bool }
 // Applications (logiciels.rs): package found or installed application (`nom` = package); default of a category.
 export struct LineSoftware { title: string, detail: string, name: string, installed: bool }
 export struct LineDefault { category: string, app: string }

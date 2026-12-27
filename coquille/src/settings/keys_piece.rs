@@ -226,6 +226,7 @@ impl PieceSettings {
                 0 => self.acc.state.without_animations,
                 1 => self.acc.state.contrast,
                 3 => self.acc.state.keyboard,
+                5 => self.input.sticky,
                 _ => self.acc.state.reader,
             })),
             Key::NightLight => Some(on(self.vei.state.scheduled)),

@@ -71,6 +71,13 @@ export component PanelSettings inherits Window {
     callback keys-modifier(int);
     callback keys-default(int);
     callback keys-key(string, bool, bool, bool, bool);
+    // Mouse button pressed on the capture zone (Linux code: 272 left, 273 right, 274 middle, 275 and 276 on the side).
+    callback keys-mouse(int, bool, bool, bool, bool);
+    // New shortcut: application it opens, found by its name.
+    in-out property <string> keys-search;
+    in property <[LineFound]> keys-results;
+    callback keys-find(string);
+    callback keys-add(string);
     // Accessibility (acces_piece.rs): neighbouring steps (0 text, 1 pointer, 2 magnifier), toggles (0 animations,
     // 1 contrast, 2 screen reader).
     in property <string> acc-text;
@@ -79,9 +86,10 @@ export component PanelSettings inherits Window {
     in property <bool> acc-without-animations;
     in property <bool> acc-contrast;
     in property <bool> acc-reader;
-    // 3 on-screen keyboard (squeekboard running), 4 live captions (Switch::LiveCaptions): access.rs TOGGLE_*.
+    // 3 on-screen keyboard (squeekboard running), 4 live captions (Switch::LiveCaptions), 5 sticky keys: access.rs TOGGLE_*.
     in property <bool> acc-keyboard;
     in property <bool> acc-captions;
+    in property <bool> acc-sticky;
     callback acc-neighbor(int, int);
     callback acc-toggle(int);
     // Colour filter (gap 18/21, access.rs FILTERS): its label, its position; the callback gets the position to set.
@@ -184,19 +192,51 @@ export component PanelSettings inherits Window {
                     }
                 }
             }
-            // Custom shortcuts (gap 6/21): « Change » then type the combination (Windows has none,
-            // macOS: Keyboard > Shortcuts; here live, conflict refused by naming the action, help Super+F1 followed).
+            // Custom shortcuts: « Edit » then type the combination or press a mouse button (Windows has none, macOS:
+            // Keyboard > Shortcuts; here every shortcut, the mouse and the digits included, live, conflict refused by
+            // naming the action, help Super+F1 followed), and shortcuts of one's own to open an application.
             Card {
                 VerticalLayout {
                     padding: Theme.space-wide;
                     spacing: Theme.space-snug;
                     TitleSwitch { text: @tr("SHORTCUTS"); active: root.keys-active; name: @tr("Custom shortcuts"); toggle => { root.keys-toggle(); } }
-                    if !root.keys-active: Empty { text: @tr("On: change any desktop shortcut by typing the new combination. Off, the original shortcuts come back; your choices are kept."); }
+                    if !root.keys-active: Empty { text: @tr("On: change or remove any desktop shortcut, and add your own to open an application. Off, the original shortcuts come back; your choices are kept."); }
                     if root.keys-active && root.keys-note != "": Label {
                         fit: Fit.wrap;
                         look: TextStyle.detail;
                         text: root.keys-note;
                         color: root.keys-input >= 0 ? Theme.neon : Theme.text-soft;
+                    }
+                    if root.keys-active && root.keys-input >= 0: Rectangle {
+                        height: Theme.dim-40;
+                        border-radius: Theme.radius-medium;
+                        border-width: Theme.size-stroke;
+                        border-color: Theme.neon;
+                        Target { name: @tr("Or press a mouse button here"); }
+                        Label {
+                            fit: Fit.line;
+                            look: TextStyle.detail;
+                            text: @tr("Or press a mouse button here");
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            pointer-event(ev) => {
+                                if (ev.kind == PointerEventKind.down && ev.button != PointerEventButton.other) {
+                                    root.keys-mouse(
+                                        ev.button == PointerEventButton.left ? 272 : ev.button == PointerEventButton.right ? 273 : ev.button == PointerEventButton.middle ? 274 : ev.button == PointerEventButton.back ? 275 : 276,
+                                        ev.modifiers.control, ev.modifiers.alt, ev.modifiers.shift, ev.modifiers.meta);
+                                }
+                            }
+                        }
+                    }
+                    if root.keys-active: SearchList {
+                        text <=> root.keys-search;
+                        hint: @tr("Add a shortcut: name of the application to open");
+                        name: @tr("Add a shortcut to open an application");
+                        results: root.keys-results;
+                        find(t) => { root.keys-find(t); }
+                        choose(c) => { scope.focus(); root.keys-add(c); }
                     }
                     for l[i] in root.keys-list: HorizontalLayout {
                         height: Theme.dim-36;
@@ -218,7 +258,7 @@ export component PanelSettings inherits Window {
                         }
                         if l.change: VerticalLayout {
                             alignment: center;
-                            Button { text: @tr("Default"); name: @tr("Default: {}", l.title); click => { root.keys-default(i); } }
+                            Button { text: l.own ? @tr("Remove") : @tr("Default"); name: l.own ? @tr("Remove: {}", l.title) : @tr("Default: {}", l.title); click => { root.keys-default(i); } }
                         }
                     }
                 }
@@ -361,6 +401,7 @@ export component PanelSettings inherits Window {
                         // ⚠️ Order = acc-toggle index (access.rs TOGGLE_*).
                         { n: @tr("On-screen keyboard"), a: root.acc-keyboard },
                         { n: @tr("Live captions"), a: root.acc-captions },
+                        { n: @tr("Sticky keys"), a: root.acc-sticky },
                     ]: HorizontalLayout {
                         height: Theme.dim-36;
                         Label { fit: Fit.line; text: b.n; vertical-alignment: center; horizontal-stretch: 1; }

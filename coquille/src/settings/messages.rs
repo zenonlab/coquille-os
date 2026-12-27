@@ -2,6 +2,7 @@
 //! 🛑 A variant added to `Action` needs a key or a typed exception (`keys.rs`, test `every_action_has_a_key_or_a_typed_exception`).
 
 use super::*;
+use crate::bus::hypr::shortcuts::Held;
 
 /// A radio of the system (see `Wait::Radio`): which property is switched, and where it is read again.
 #[derive(Clone, Debug)]
@@ -180,11 +181,15 @@ pub(super) enum Action {
     UpdatePause(i32),
     /// Automatic update (gap 17/21): switch.
     UpdateAutoToggle,
-    /// Custom shortcuts (gap 6/21): switch, « Change » and « Default » on line i, captured key.
+    /// Custom shortcuts (gap 6/21): switch, « Change » and « Default » on line i, captured key (text, XKB code), captured
+    /// mouse button, search and choice of the application a new one opens.
     KeysToggle,
     KeysModifier(i32),
     KeysDefault(i32),
-    KeysKey(String, bool, bool, bool, bool),
+    KeysKey(String, u32, Held),
+    KeysMouse(i32, Held),
+    KeysFind(String),
+    KeysAdd(String),
     LogRunSearch(String),
     LogPackage(String, bool),
     LogDefault(i32, i32),

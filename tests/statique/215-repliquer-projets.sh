@@ -3,7 +3,7 @@
 # leave a hook path of Windows (dead guards in silence), bring a key file without the operator's yes, keep silent about
 # what stays behind.
 # couvre: outils/repliquer-projets.sh outils/repliquer.sh outils/passage-linux.sh
-# sabotage: copy without git that keeps the project out ; hooks path left as Windows wrote it ; key file brought without the yes ; own commits overwritten ; uncommitted files kept silent ; tag of this side erased ; return that moves a branch of Windows ; disk of another account refused ; clone cut halfway taken for a finished one ; step removed from repliquer.sh ; one way missing from the hand-over
+# sabotage: copy without git that keeps the project out ; hooks path left as Windows wrote it ; key file brought without the yes ; own commits overwritten ; uncommitted files kept silent ; tag of this side erased ; return that moves a branch of Windows ; disk of another account refused ; clone cut halfway taken for a finished one ; step removed from repliquer.sh ; one way missing from the hand-over ; the installer's copy kept in place of the owner's ; work done in it lost
 . "$(dirname "$0")/commun.sh"
 command -v git >/dev/null || { ko "git missing (paquets.txt: git)"; exit $rouge; }
 s="$racine/outils/repliquer-projets.sh"
@@ -54,6 +54,15 @@ jouer() {   # jouer <repliquer-projets.sh>: defects, one name per line
   c=$l/Desktop/late; git clone -q "$p" "$w/Desktop/late"; mkdir "$c"; echo kept > "$c/old"
   o=$(sh "$1" "$w" 'C:\Users\w' 2>&1)
   [ -f "$c/f" ] && [ "$(cat "$c.without-git/old" 2>/dev/null)" = kept ] && has "$o" 'set aside in late.without-git' || echo "copy without git keeps the project out, or is lost"
+  # The installer's copy, on a history of its own: it gives way untouched, never once somebody worked in it.
+  for c in given worked; do
+    git clone -q "$p" "$w/Desktop/$c"; git init -q -b master "$l/Desktop/$c"; echo key > "$l/Desktop/$c/f"; echo key > "$l/Desktop/$c/only"
+    git -C "$l/Desktop/$c" add -A; git -C "$l/Desktop/$c" commit -q -m key; git -C "$l/Desktop/$c" config coquille.delivered "$(git -C "$l/Desktop/$c" rev-parse HEAD)"
+  done
+  c=$l/Desktop/worked; echo work > "$c/f"; git -C "$c" commit -q -a -m work; own2=$(git -C "$c" rev-parse HEAD)
+  sh "$1" "$w" 'C:\Users\w' >/dev/null 2>&1
+  [ "$(git -C "$c" rev-parse HEAD)" = "$own2" ] || echo "work done in the delivered copy lost"
+  c=$l/Desktop/given; [ "$(git -C "$c" rev-parse HEAD)" = "$(git -C "$w/Desktop/given" rev-parse HEAD)" ] && [ ! -e "$c/only" ] && [ -z "$(git -C "$c" status --porcelain 2>&1)" ] || echo "delivered copy kept in place of the owner's"
   # The way back: Windows' branches do not move, the Linux commits are there and said.
   loin=$(git -C "$p" rev-parse master); o=$(sh "$1" --retour "$l" "$w" 2>&1) || echo "return failed: $o"
   [ "$(git -C "$p" rev-parse master)" = "$loin" ] || echo "return moved a branch of Windows"
@@ -80,6 +89,8 @@ sab 6 'return moved a branch of Windows' 's/^    elif \[ -n "$retour" \]; then/ 
 sab 9 'old copy with dead hooks' 's/if \[ -z "$neuf$retour" \]; then/if false; then/' &
 sab 10 'copy without git keeps the project out' 's/^      mv "$d" "$d.without-git" .*/      return 0/' &
 sab 8 'half clone kept' 's/if \[ -f "$marque" \]/if false/' &
+sab 11 "delivered copy kept" 's/\[ -z "$neuf$retour" \] && livre "$d"/false/' &
+sab 12 "work done in the delivered copy lost" 's/ && \[ "$l" = "$(g -C "$1" rev-parse HEAD)" \]//' &
 [ "$(id -u)" != 0 ] || sab 7 "first pass failed" 's/directory = [*]/directory = nowhere/' &
 wait
 a=$(cat "$j"/*.v 2>/dev/null | tr '\n' ';'); rm -rf "$j"

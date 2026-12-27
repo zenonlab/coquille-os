@@ -116,6 +116,7 @@ impl PieceSettings {
                 d.choice_language = date::choice_after_reading(&d.languages, &d.language, &read, d.choice_language);
                 if let Some(l) = date::language_to_follow(std::mem::take(&mut d.language_applied), &read) {
                     ctx.change_language(l); // the shell follows at once (LanguageChanged redraws this page)
+                    coquille_foundation::lock_screen::write_words();
                 }
                 d.choice_format = date::choice_after_reading(&d.languages, &d.format, &format, d.choice_format);
                 d.language = read;

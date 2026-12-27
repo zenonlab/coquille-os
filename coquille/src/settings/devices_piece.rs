@@ -68,7 +68,7 @@ impl PieceSettings {
             let (layout, variant, _) = c.xkb();
             self.acc_keyboard_layout(&layout, &variant, ctx);
         }
-        self.input = s;
+        self.input = input::Input { system_options: input::options(&s), ..s };
         self.display();
     }
 
@@ -93,8 +93,10 @@ impl PieceSettings {
         let id = input::layout_shown(&self.input);
         let (code, variant) = layouts::split(id);
         let Some(latin) = crate::bridge::keyboard::types_latin(code, variant) else { return };
-        let (layout, variant, toggle) = layouts::Chosen { id: id.into(), latin }.xkb();
-        let words = [layout, self.login.model.clone(), variant, toggle.to_string()].map(Value::Str);
+        let chosen = layouts::Chosen { id: id.into(), latin };
+        let (layout, variant, _) = chosen.xkb();
+        let options = input::options(&input::Input { layout: Some(chosen), ..self.input.clone() });
+        let words = [layout, self.login.model.clone(), variant, options].map(Value::Str);
         let args = words.into_iter().chain([Value::Boolean(true), Value::Boolean(true)]).collect();
         self.call(ctx, date::LC, date::PATH_LC, date::LC, "SetX11Keyboard", args, Wait::Date(n_!("Login screen keyboard")));
     }

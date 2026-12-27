@@ -2,7 +2,7 @@
 # OFFICIAL `main` branch of the private repository on GitHub (the `origin` remote) (operator, 01/12/2026: « the official repository,
 # on which everything must pass all the tests to be validated »). SINGLE DOOR to `main`: only sends the current
 # commit there IF the three proofs are met, otherwise says which one is missing and sends nothing (code 0: this is not
-# an error: the « llama-local sauvegarde » scheduled task pushes ALL the work to `sauvegarde/<machine>` every
+# an error: the machine's own backup task pushes ALL the work to `sauvegarde/<machine>` every
 # 30 min):
 #   1. EVERY queue test has a green that still holds for HEAD's tree, none red, none waiting: asked to assay itself
 #      (`assay proven`, C38: the same marks and selector as a run);

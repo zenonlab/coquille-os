@@ -210,6 +210,8 @@ impl PointerHandler for Bridge {
                 0x110 => Some(PointerEventButton::Left),
                 0x111 => Some(PointerEventButton::Right),
                 0x112 => Some(PointerEventButton::Middle),
+                0x113 => Some(PointerEventButton::Back),
+                0x114 => Some(PointerEventButton::Forward),
                 _ => None,
             };
             let event = match ev.kind {

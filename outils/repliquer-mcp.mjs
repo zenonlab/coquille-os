@@ -45,7 +45,7 @@ if (mode === 'depots') {
     else if (d) console.error(`repository outside the home, not copied: ${d}`);
   }
   // 🛑 LOCAL dependencies (`"x": "file:../y"`) of each package.json of the repository, subpackages included, followed up to the
-  //    fixed point: without them `npm ci` places a DEAD link (seen on 01/12: infra-mcp → sites/webzenon/packages/image-conventions,
+  //    fixed point: without them `npm ci` places a DEAD link (seen on 01/12: a server → a package of another repository,
   //    ERR_MODULE_NOT_FOUND at the first call). A folder already covered by a copied repository is not added.
   const lots = (dir) => {
     const r = [];

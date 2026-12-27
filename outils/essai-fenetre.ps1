@@ -84,10 +84,10 @@ function Open-Fenetre([string]$Nom, [double]$CoupeS = 0) {
 }
 function Open-DisqueEntier([string]$Nom) {
   # The whole disk, as a real start sees it: no composition. The program is the one the window has just used.
-  $qemu = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'coquille-essai') -Directory | Where-Object Name -match '^qemu-\d+$' | Sort-Object Name | Select-Object -Last 1).FullName
-  $tube = "essai-$Nom-$PID"; Copy-Item "$qemu\OVMF_VARS.4m.fd" "$Photos\$Nom.fd" -Force
+  $qemu = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'coquille-essai') -Directory | Where-Object Name -match '^qemu-[\d-]+$' | Sort-Object Name | Select-Object -Last 1).FullName
+  $tube = "essai-$Nom-$PID"; Copy-Item "$qemu\blank-settings.fd" "$Photos\$Nom.fd" -Force
   $p = Start-Cache ("admit.exe run --name `"fake PC whole start`" --max 4796 --cores 4 --priority 2 -- `"$qemu\qemu-system-x86_64.exe`" " +
-    "-machine q35 -accel whpx -m 4096 -smp 4 -L `"$qemu\share`" -drive `"if=pflash,format=raw,readonly=on,file=$qemu\OVMF_CODE.4m.fd`" -drive `"if=pflash,format=raw,file=$Photos\$Nom.fd`" " +
+    "-machine q35 -accel whpx -m 4096 -smp 4 -L `"$qemu\share`" -drive `"if=pflash,format=raw,readonly=on,file=$qemu\share\edk2-x86_64-code.fd`" -drive `"if=pflash,format=raw,file=$Photos\$Nom.fd`" " +
     "-drive if=none,id=c,driver=raw,file.driver=host_device,file.filename=\\.\PhysicalDrive$n -device virtio-blk-pci,drive=c -nic none -vga std -display none " +
     "-chardev pipe,id=qmp,path=$tube -object monitor-qmp,id=e,chardev=qmp") $Nom
   $r = Watch-Demarrage $p $tube $Nom

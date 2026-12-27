@@ -9,7 +9,7 @@
 //!                                          `grim -T <stableId>` (ext-image-copy-capture protocol): nothing is brought
 //!                                          to the front, the user's desktop does not move (30/11/2026).
 //!   coquille ordi mcp                      the same door as an MCP SERVER on stdio (tools `computer_list`,
-//!                                          `computer_activate`; pure protocol in `computer_mcp.rs`): Nekora and any harness.
+//!                                          `computer_activate`; pure protocol in `computer_mcp.rs`): any harness.
 //! Codes: 0 done, 1 not found or refused, 2 usage or accessibility bus absent.
 //! SEPARATE process: the only place where a blocking D-Bus call is allowed (`BusConnection::call_blocking`, bounded to `DELAY_MS`).
 //! Bounded walk: `NODES_MAX` objects, `DEPTH_MAX` levels (a list of 10,000 files freezes nothing).

@@ -3,3 +3,5 @@
 fond-ram-rem.png the operator's own generated wallpaper (his images are private)
 fonds-prompts.md the operator's prompts for his wallpapers
 brief-chatgpt-fond.md the operator's brief for his wallpaper
+noms-prives.txt the names of his private projects (refused by outils/publier-public.sh in any public file)
+VERDICTS-WINDOWS.md which of the operator's own Windows tools follow him, his projects named

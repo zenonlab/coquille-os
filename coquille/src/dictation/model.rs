@@ -12,7 +12,7 @@
 //! day) + Silero = 1,765 MB (measured on 28/11: Canary 401 MiB, Parakeet 1,280 MiB, `du -sm`). The archive is deleted after extraction, `.partiel/` emptied before each attempt.
 //! The choice fits on ONE line (`$XDG_CONFIG_HOME/coquille/dictee`).
 //! Checksums: Parakeet measured at the download of 28/11/2026 (GitHub publishes none for this release);
-//! Canary measured at the download of 28/11/2026 (153,692,328 bytes); Silero = nekora-voix's (unchanged).
+//! Canary measured at the download of 28/11/2026 (153,692,328 bytes); Silero = the published one (unchanged).
 
 use coquille_foundation::{tr, trf};
 use std::path::{Path, PathBuf};

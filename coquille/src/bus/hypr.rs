@@ -300,6 +300,8 @@ pub enum OptionHypr {
     TouchClick,
     Layout,
     Variant,
+    /// XKB options (`grp:…`, sticky keys).
+    Options,
     RepetitionSpeed,
     RepetitionDelay,
     ZoomCursor,
@@ -328,6 +330,7 @@ impl OptionHypr {
             OptionHypr::TouchClick => "input:touchpad:tap-to-click",
             OptionHypr::Layout => "input:kb_layout",
             OptionHypr::Variant => "input:kb_variant",
+            OptionHypr::Options => "input:kb_options",
             OptionHypr::RepetitionSpeed => "input:repeat_rate",
             OptionHypr::RepetitionDelay => "input:repeat_delay",
             OptionHypr::ZoomCursor => "cursor:zoom_factor",
@@ -706,24 +709,14 @@ pub fn go_desktop(n: i32) -> Lua {
 pub fn shortcut(key: &str, command: &str) -> Option<Lua> {
     (name_on(key).is_ok() && !command.contains(['"', '\\', '\n'])).then(|| Lua(format!("hl.bind(\"{key}\", hl.dsp.exec_cmd(\"{command}\"))")))
 }
-/// Shortcuts CHANGED LIVE (gap 6/21): each `(default, old, new)` removes `old` (effective keys)
-/// and binds `new` to the default's action, kept by the wrapper of hyprland.lua (`coquille_shortcuts.actions`).
-/// 🛑 ALL removals BEFORE any binding: otherwise a chain (E ⇒ F then F ⇒ G) would remove the key just bound.
-/// 🛑 Binding through `coquille_shortcuts.bind` (the ORIGINAL `hl.bind`): the wrapper would redirect `new` if it is
-/// itself a moved default. Empty list or unsafe key (quote, backslash...) ⇒ `None`, nothing is applied.
-pub fn remapper(pairs: &[(&str, &str, &str)]) -> Option<Lua> {
-    use shortcuts::keys_safe as s;
-    if pairs.is_empty() || !pairs.iter().all(|(d, a, n)| s(d) && s(a) && s(n)) {
-        return None;
-    }
-    let mut l = String::new();
-    for (_, a, _) in pairs {
-        l.push_str(&format!("hl.unbind(\"{a}\"); "));
-    }
-    for (d, _, n) in pairs {
-        l.push_str(&format!("do local a = coquille_raccourcis.actions[\"{d}\"]; if a then coquille_raccourcis.bind(\"{n}\", a.d, a.o) end end; "));
-    }
-    Some(Lua(l.trim_end().to_string()))
+/// Shortcuts CHANGED LIVE: the WHOLE table in force (empty = original shortcuts) given to `coquille_raccourcis.changer`
+/// of hyprland.lua, which removes and binds only what differs. Unsafe entry (quote, backslash...) ⇒ `None`, nothing applied.
+pub fn remapper(t: &shortcuts::Table) -> Option<Lua> {
+    let safe = shortcuts::keys_safe;
+    t.iter().all(|(d, n)| safe(d) && safe(n)).then(|| {
+        let pairs: Vec<String> = t.iter().map(|(d, n)| format!("[\"{d}\"] = \"{n}\"")).collect();
+        Lua(format!("coquille_raccourcis.changer({{ {} }})", pairs.join(", ")))
+    })
 }
 /// Capture of a shortcut (Settings > Keyboard): submap `coquille-saisie` of hyprland.lua, WITHOUT shortcut (the
 /// keys go to the window), or back to the normal map.

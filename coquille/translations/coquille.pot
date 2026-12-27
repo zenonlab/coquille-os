@@ -175,6 +175,14 @@ msgid "Add a fingerprint"
 msgstr ""
 
 msgctxt "PanelSettings"
+msgid "Add a shortcut to open an application"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Add a shortcut: name of the application to open"
+msgstr ""
+
+msgctxt "PanelSettings"
 msgid "Add an IKEv2 VPN"
 msgstr ""
 
@@ -1648,6 +1656,10 @@ msgctxt "PanelSettings"
 msgid "Keep these settings? Reverting in {} s"
 msgstr ""
 
+#, rust-format
+msgid "Key {}"
+msgstr ""
+
 msgid "Keyboards"
 msgstr ""
 
@@ -2281,6 +2293,9 @@ msgstr ""
 msgid "No scanner plugged in or on the network."
 msgstr ""
 
+msgid "No shortcut"
+msgstr ""
+
 msgid "No snapshot yet."
 msgstr ""
 
@@ -2370,6 +2385,10 @@ msgid "Notifications"
 msgstr ""
 
 msgid "November"
+msgstr ""
+
+#, rust-format
+msgid "Num {}"
 msgstr ""
 
 msgid "ONNX Runtime missing: install the onnxruntime-cpu package"
@@ -2474,8 +2493,8 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid ""
-"On: change any desktop shortcut by typing the new combination. Off, the "
-"original shortcuts come back; your choices are kept."
+"On: change or remove any desktop shortcut, and add your own to open an "
+"application. Off, the original shortcuts come back; your choices are kept."
 msgstr ""
 
 msgid "On: first pass during the day."
@@ -2506,7 +2525,15 @@ msgstr ""
 msgid "Open settings"
 msgstr ""
 
+#, rust-format
+msgid "Open {}"
+msgstr ""
+
 msgid "OpenVPN file to import"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Or press a mouse button here"
 msgstr ""
 
 msgid "Other devices"
@@ -3663,6 +3690,10 @@ msgstr ""
 msgid "Stick “{}” removed without being ejected"
 msgstr ""
 
+msgctxt "PanelSettings"
+msgid "Sticky keys"
+msgstr ""
+
 msgctxt "ServicesCard"
 msgid "Stop"
 msgstr ""
@@ -4290,7 +4321,8 @@ msgid "Type"
 msgstr ""
 
 #, rust-format
-msgid "Type the new combination for “{}” (Esc: cancel)."
+msgid ""
+"Type the new combination for “{}” (Esc: cancel, Backspace: no shortcut)."
 msgstr ""
 
 msgid ""
@@ -4607,6 +4639,9 @@ msgstr ""
 msgid "already up to date"
 msgstr ""
 
+msgid "back button"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "blocked: hears nothing"
 msgstr ""
@@ -4632,6 +4667,9 @@ msgstr ""
 
 #, rust-format
 msgid "exception “{}” invalid"
+msgstr ""
+
+msgid "forward button"
 msgstr ""
 
 msgid "grim could not be started"
@@ -4688,6 +4726,9 @@ msgid "left thumb"
 msgstr ""
 
 msgid "listens to the microphone"
+msgstr ""
+
+msgid "middle click"
 msgstr ""
 
 msgctxt "History"
@@ -4880,6 +4921,9 @@ msgstr ""
 
 #, rust-format
 msgid "too long to be pinned ({} KiB at most)"
+msgstr ""
+
+msgid "type a digit of the top row: the ten digits move together"
 msgstr ""
 
 #, rust-format

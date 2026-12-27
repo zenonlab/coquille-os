@@ -1,0 +1,57 @@
+# Lock screen: desktop wallpaper (still frame written by fond.sh, fond-verrou.png), NO blur (Pareto), large time, neon password field.
+# 🛑 No picture of the desktop before locking: hyprlock took one for its fade and waited up to 2 s for it, desktop in view
+# (23/12/2026, no graphics driver: locked in 2,440 ms, 480 ms without). The PC also goes to sleep only once locked. Check 203.
+general {
+  hide_cursor = true
+  disable_screencopy = true
+}
+
+# Its words in the session's language: written by the coquille (src/lock_screen.rs). English stays when the file is not
+# there yet: hyprlock says so in the journal and locks all the same.
+$password = Password
+$wrong = Incorrect password.
+source = ~/.config/hypr/hyprlock-words.conf
+
+background {
+  path = ~/.config/hypr/fond-verrou.png
+  blur_passes = 0
+}
+
+label {
+  text = cmd[update:1000] date +"%H:%M"
+  font_family = {font interface}
+  font_size = {size text-clock}
+  color = {color text}
+  position = 0, 160
+  halign = center
+  valign = center
+}
+
+label {
+  text = cmd[update:60000] date +"%A %d %B"
+  font_family = {font interface}
+  font_size = {size text-heading}
+  color = {color blue}
+  position = 0, 60
+  halign = center
+  valign = center
+}
+
+# hyprlock writes the field's text at a quarter of its height: 56 gives the 14 of every other field.
+input-field {
+  size = 320, 56
+  outline_thickness = {size stroke}
+  outer_color = {color neon}
+  inner_color = {color background-deep}
+  font_family = {font interface}
+  font_color = {color text}
+  check_color = {color violet}
+  fail_color = {color red}
+  placeholder_text = $password
+  fail_text = $wrong
+  rounding = {radius large}
+  fade_on_empty = false
+  position = 0, -60
+  halign = center
+  valign = center
+}

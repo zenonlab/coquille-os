@@ -121,6 +121,9 @@ pub const KEYBOARD_PROGRAM: &str = "squeekboard";
 pub const TOGGLE_KEYBOARD: i32 = 3;
 /// Toggle index of the live captions (`AccToggle`, ui.slint COMFORT list, `Key::Switch(Switch::LiveCaptions)`).
 pub const TOGGLE_CAPTIONS: i32 = 4;
+/// Toggle index of the sticky keys (`AccToggle`, ui.slint COMFORT list, `Key::Access(5)`): kept with the keyboard's own
+/// settings (`input::Input::sticky`), one writer of the XKB options.
+pub const TOGGLE_STICKY: i32 = 5;
 
 /// On-screen keyboard command: on ⇒ shown at its start (`env SQUEEKBOARD_DEBUG=force-show squeekboard`); off ⇒ ended.
 pub fn command_keyboard(on: bool) -> Vec<String> {

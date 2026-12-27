@@ -11,16 +11,19 @@ efface() { grep -q '^[^#]*trap .rm -f "\$ecran"' "$1" && grep -q '^[^#]*-crop' "
 # The install key's trial pictures ANOTHER PC: a virtual one started on the image cle-usb.sh made, whose tree is the public
 # one (guard 202 plays it: no private file on it), so none of the operator's pictures can be on its screen. Held by a FACT:
 # essai.sh refuses any image but that one BEFORE it starts the PC. Without that refusal, essai.py is red like any other.
-publique() { avant "$1" 'sha256sum --status -c coquille[.]iso[.]sha256' 'lancer_par_porte essai-cle' && appelle "$1" '"[$]d/qmp" "[$]photos"'; }
+# The window's session (essayer-session.sh) starts from that same image, and its replication copies no picture (guard 66).
+publique() { avant "$1" 'sha256sum --status -c coquille[.]iso[.]sha256' 'lancer_par_porte essai-(cle|session) ' && appelle "$1" '"[$]d/qmp" "[$]photos"'; }
 # The window's trial pictures the FAKE PC up to its login screen: no session is opened, so no wallpaper of anyone is drawn.
 # Held by two facts: a real disk is refused before anything starts, and the laid service turns the PC off at the login.
 factice() { avant "$1" "File Backed Virtual.*exit 2|File Backed Virtual'[)]" 'screendump' && avant "$1" '= Invoke-CoteLinux lay' '= Open-Fenetre' && avant "$2" 'pgrep -u greeter Hyprland' '^systemctl poweroff'; }
-h=$(hors "$racine"); publique "$racine/outils/cle-usb/essai.sh" && h=$(echo "$h" | grep -v '/outils/cle-usb/essai[.]py$')
+h=$(hors "$racine"); publique "$racine/outils/cle-usb/essai.sh" && publique "$racine/outils/essayer-session.sh" && h=$(echo "$h" | grep -v '/outils/cle-usb/essai[.]py$')
 factice "$racine/outils/essai-fenetre.ps1" "$racine/outils/essai-fenetre.sh" && h=$(echo "$h" | grep -v '/outils/essai-fenetre[.]ps1$')
 t=$(mktemp); grep -v 'File Backed Virtual' "$racine/outils/essai-fenetre.ps1" > "$t"
 factice "$t" "$racine/outils/essai-fenetre.sh" && ko "captures guard BLIND: the window's trial on a real disk"; rm -f "$t"
-t=$(mktemp); grep -v 'sha256sum --status' "$racine/outils/cle-usb/essai.sh" > "$t"
-publique "$t" && ko "captures guard BLIND: the key's trial on an image nobody checked"; rm -f "$t"
+for x in cle-usb/essai.sh essayer-session.sh; do
+  t=$(mktemp); grep -v 'sha256sum --status' "$racine/outils/$x" > "$t"
+  publique "$t" && ko "captures guard BLIND: $x on an image nobody checked"; rm -f "$t"
+done
 [ -z "$h" ] && ok "captures: one single door (vm_capture.sh)" || ko "captures outside vm_capture.sh: $h"
 efface "$porte" && ok "captures: full screen cropped then erased" || ko "vm_capture.sh no longer erases the full screen"
 t=$(mktemp -d); mkdir -p "$t/tests"; printf 'printf "screendump /tmp/x.png\\n" | nc -U m\n' > "$t/tests/bis.sh"

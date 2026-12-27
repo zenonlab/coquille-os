@@ -61,11 +61,13 @@ pub mod ai;
 pub mod recent;
 pub mod search;
 pub mod sources;
+mod app_shortcut;
 
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use state::{POWER, Action, Data, Element, State, Key};
+use app_shortcut::{ARGUMENT_APP, start_app};
 use files::{Counters, Pins, CAP_APPS, CAP_EMOJIS};
 
 use crate::piece::prelude::*;
@@ -300,7 +302,9 @@ impl PieceLauncher {
                     Ok(t) => {
                         // Custom shortcuts (gap 6/21): the help shows the CHOSEN keys, only if active.
                         let choice = if crate::switches::Switch::Shortcuts.active() { ctx.shortcuts_guards() } else { Default::default() };
-                        self.d.help = crate::bus::hypr::shortcuts::help_followed(&t, &choice)
+                        let apps = if crate::bus::hypr::shortcuts::apps(&choice).next().is_some() { apps::load() } else { Vec::new() };
+                        let app = |id: &str| apps.iter().find(|a| a.id == id).map(|a| a.name.clone());
+                        self.d.help = crate::bus::hypr::shortcuts::help_followed(&t, &choice, &ctx.keyboard_names(), &app)
                     }
                     Err(e) => message = failure("launcher", n_!("A file of the launcher cannot be read."), &format!("{}: {e}", p.display())).to_string(),
                 },
@@ -725,6 +729,7 @@ impl PieceLauncher {
 
     fn event_launcher(&mut self, ev: &Event, ctx: &mut Context) {
         match ev {
+            Event::Open { argument } if argument.starts_with(ARGUMENT_APP) => start_app(&argument[ARGUMENT_APP.len()..], ctx),
             Event::Open { argument } => match Mode::from_argument(argument) {
                 None => eprintln!("coquille: launcher: unknown mode « {argument} » (modes: {})", Mode::ALL.map(Mode::text).join(", ")),
                 Some(m) => {

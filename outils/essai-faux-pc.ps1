@@ -121,7 +121,7 @@ if ($Fenetre) {
     $vu = $false
     for ($i = 0; $i -lt 100 -and -not $u.HasExited -and -not $vu; $i++) { $vu = (& $admit status 2>&1 | Out-String) -match 'fake PC user'; Start-Sleep -Milliseconds 100 }
     if (-not $vu) { Refus "the disk is not declared in use at the door: $(Get-Content "$Fichier.usage.log" -Raw -ErrorAction SilentlyContinue)" }
-    & $admit run --name fake-pc-window --max 5400 --priority $Rang --needs 'fake PC disk' -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier
+    Invoke-Natif $admit run --name fake-pc-window --max 5400 --priority $Rang --needs 'fake PC disk' '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier
     exit $LASTEXITCODE
 }
 if ($Chaine) {
@@ -184,7 +184,7 @@ if ($Installer) {
     $env:WSLENV = if ($env:WSLENV) { "FORGE_WSL_SCOPE:$($env:WSLENV)" } else { 'FORGE_WSL_SCOPE' }
     # The lease is ended first: during the install its room is counted by --beside (never twice), re-leased after.
     Stop-BailFauxPc
-    & $admit run --name 'fake PC install' --max $BesoinWslMo --beside $BesoinDisqueMo --priority $Rang --wsl-unit "$distro/faux-pc-$PID.scope" -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\installer-linux.ps1" @Reste
+    Invoke-Natif $admit run --name 'fake PC install' --max $BesoinWslMo --beside $BesoinDisqueMo --priority $Rang --wsl-unit "$distro/faux-pc-$PID.scope" '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\installer-linux.ps1" @Reste
     $code = $LASTEXITCODE
     # The disk's « installation finished » mark: code 0 ONLY (-Preparer keeps nothing else). Guard 176.
     if ($code -eq 0) { Set-Content -Encoding ascii -Path "$Fichier.installe" -Value (Get-Date -Format o) } else { Remove-Item "$Fichier.installe" -ErrorAction SilentlyContinue }

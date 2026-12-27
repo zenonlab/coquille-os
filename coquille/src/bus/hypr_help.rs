@@ -36,7 +36,7 @@ pub fn parse_line_help(l: &str) -> Option<(String, String)> {
     if let Some(x) = line.strip_prefix("mod .. ") {
         line = format!("Super{x}");
     }
-    line = one_times(&line, " + |", tr!(" + 1 to 0|"));
+    line = one_times(&line, " + code:|", tr!(" + 1 to 0|"));
     // s/ \((Super|digit)[^)]*\)$//
     if line.ends_with(')')
         && let Some(p) = line.rfind(" (")
@@ -62,6 +62,7 @@ pub fn parse_line_help(l: &str) -> Option<(String, String)> {
         ("+ down", "+ ↓"),
         ("+ equal", "+ ="),
         ("+ minus", "+ -"),
+        ("+ semicolon", "+ ;"),
     ] {
         line = one_times(&line, a, b);
     }
@@ -70,6 +71,9 @@ pub fn parse_line_help(l: &str) -> Option<(String, String)> {
     }
     line = one_times(&line, "mouse:272", tr!("left click"));
     line = one_times(&line, "mouse:273", tr!("right click"));
+    line = one_times(&line, "mouse:274", tr!("middle click"));
+    line = one_times(&line, "mouse:275", tr!("back button"));
+    line = one_times(&line, "mouse:276", tr!("forward button"));
     // Hardware keys read by family, never by raw XF86 name (s/XF86Audio[A-Za-z]*/Media key/).
     for (family, shown) in [("XF86Audio", tr!("Media key")), ("XF86MonBrightness", tr!("Brightness key"))] {
         if let Some(p) = line.find(family) {

@@ -36,7 +36,7 @@ apporter() {   # apporter <paths relative to the Windows home…>
     if [ -d "$src/$_p/.git" ] && [ -d "$HOME/$_p/.git" ]; then
       # shellcheck disable=SC2086
       git -c safe.directory='*' -C "$src/$_p" ls-files -oi --exclude-standard --directory -z |
-        rsync -ar --from0 --files-from=- --ignore-existing $sessions $excl "$src/$_p/" "$HOME/$_p/"
+        synchro -ar --from0 --files-from=- --ignore-missing-args --ignore-existing $sessions $excl "$src/$_p/" "$HOME/$_p/"
     else
       # shellcheck disable=SC2086
       copier "$src" "$HOME" $sessions $excl "$_p"

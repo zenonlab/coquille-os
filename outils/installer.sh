@@ -34,7 +34,7 @@ refus() { echo "REFUSED: $*"; exit 2; }
 [ "$(id -u)" -eq 0 ] || refus "to be run as root"
 # 🛑 Each command taken from WSL's Arch (outside arch-chroot) MUST be here AND its package in the launcher's list
 #    (installer-linux.ps1, guard 71): measured on 02/12, a new WSL Arch had neither GRUB nor git.
-for p in sgdisk mkfs.fat mkfs.btrfs pacstrap arch-chroot genfstab partprobe git gpg pacman-key modprobe; do
+for p in sgdisk mkfs.fat mkfs.btrfs pacstrap arch-chroot genfstab partprobe git gpg pacman-key modprobe bsdtar; do
   command -v "$p" >/dev/null || refus "$p missing: pacman -S gptfdisk dosfstools btrfs-progs arch-install-scripts parted git gnupg pacman"
 done
 [ -b "$disque" ] || refus "$disque is not a disk"
@@ -283,6 +283,7 @@ installer_grub() {
 avert=$(installer_grub)
 n=$(echo "$avert" | sed -n 's/.*build-time Global SBAT level \([0-9]*\).*/\1/p' | head -1)
 if [ -n "$n" ]; then sed -i "s/^grub,[0-9]*,/grub,$n,/" "$m$g/sbat.csv"; avert=$(installer_grub); fi
+[ -z "${CHIFFRER:-}" ] || sh "$ici/grub-phrase.sh" "$m" "$mods" "$langue"
 echo "$avert" | grep -q 'SBAT level' && { echo "REFUSED: inconsistent GRUB SBAT level: $avert"; exit 2; }
 install -m 755 "$ici/grub-signer.sh" "$m/usr/local/bin/grub-signer"
 # Package installed (above, step 5): a LINK to its copy, so every coquille update also updates the signer (guard 144).
@@ -326,6 +327,8 @@ FIN
 echo "8/8 first startup: desktop + Claude's environment, as $utilisateur"
 if [ -z "$essai" ]; then
   git clone -q "$depot" "$m/home/$utilisateur/Desktop/arch-config"
+  # Delivered, nobody's work yet: its owner's own copy takes its place when it comes over (repliquer-projets.sh).
+  git -C "$m/home/$utilisateur/Desktop/arch-config" config coquille.delivered "$(git -C "$m/home/$utilisateur/Desktop/arch-config" rev-parse HEAD)"
   mkdir -p "$m/home/$utilisateur/.config/autostart"
   printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=First startup' 'Name[fr]=Premier démarrage' \
     "Exec=sh /home/$utilisateur/Desktop/arch-config/outils/premier-demarrage.sh" > "$m/home/$utilisateur/.config/autostart/premier-demarrage.desktop"

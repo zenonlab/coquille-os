@@ -1,5 +1,5 @@
 //! `coquille ordi mcp` (01/12/2026): the AT-SPI door of `coquille ordi` offered as an MCP SERVER, so that any AI of the
-//! machine (Nekora first, any MCP harness next) uses the machine BY NAME, without taking the user's mouse or
+//! machine (any MCP harness) uses the machine BY NAME, without taking the user's mouse or
 //! keyboard. Specification read on 01/12 (modelcontextprotocol.io, revision 2025-11-25):
 //!   - stdio transport: one JSON-RPC 2.0 message per line, NEVER a newline inside; stdout = messages ONLY,
 //!     journal on stderr;

@@ -19,7 +19,7 @@
 # committed together, then the launch is played once more.
 # 🛑 EVERY line of a-faire.txt that is not the operator's has its verdict key here (`# ligne: <key> | <first words>`,
 # guard 176: a line without a key, or a key whose line is gone, is RED). A new line ⇒ its row AND its verdict below.
-# ligne: passphrase-screen | DISK PASSPHRASE SCREEN
+# ligne: session-in-window | HIS SESSION IN THE TRIAL WINDOW
 # ligne: spinning-program | SPINNING PROGRAM NAMED
 # ligne: hot-zone-reload | HOT ZONE RELOAD within
 # ligne: slow-boot | SLOW COLD BOOT NAMED
@@ -217,7 +217,7 @@ elif [ "$c_cl" -eq 0 ] && { [ "$c_rb" -eq 0 ] || [ "$c_rb" -eq 6 ]; } && [ "${jo
 elif [ "$c_rb" -eq 0 ] && ! grep -q "clean rebuild asked: our crates' fingerprints dropped" "$out/rebuild.log"; then ligne rebuild-speed UNKNOWN "our crates were never dropped (no « fingerprints dropped » line): a build of nothing, not a rebuild; $fin"
 elif [ "$c_cl" -ne 0 ] || [ "$c_rb" -ne 0 ] || [ -z "$s" ]; then ligne rebuild-speed RED "clean exit $c_cl, build exit $c_rb, « $fin »"
 else ligne rebuild-speed RED "$fin ($EXIGE_RECONSTRUCTION_S s max)"; fi
-ligne passphrase-screen UNKNOWN "judged on a capture of the install key's encrypted trial, never by this launch"
+ligne session-in-window UNKNOWN "judged on a capture of the trial window on Windows, never by this launch"
 ligne spinning-program UNKNOWN "no guard written yet"
 ligne hot-zone-reload UNKNOWN "judged on a bench that reloads the zone, never by this launch"
 grep -q '^background-copy' assay.conf && ligne frozen-queue GREEN "background-copy wired" || ligne frozen-queue RED "background-copy missing from assay.conf"

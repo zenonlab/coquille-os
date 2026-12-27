@@ -64,6 +64,9 @@ package() {
   install -Dm644 coquille-essai-initrd.service "$pkgdir/usr/lib/systemd/system/coquille-essai-initrd.service"
   install -Dm644 mkinitcpio-coquille-essai.conf "$pkgdir/etc/mkinitcpio.conf.d/coquille-essai.conf"
   install -Dm644 coquille-bureau-distance.service "$pkgdir/usr/lib/systemd/user/coquille-bureau-distance.service"
+  # Sticky keys (Settings > Accessibility): XKB rule and action, in the folder xkeyboard-config leaves to extensions.
+  install -Dm644 xkb/evdev.post "$pkgdir/usr/share/xkeyboard-config-2.d/coquille/rules/evdev.post"
+  install -Dm644 xkb/compat "$pkgdir/usr/share/xkeyboard-config-2.d/coquille/compat/coquille"
   install -Dm644 coquille-reglages.desktop "$pkgdir/usr/share/applications/coquille-reglages.desktop"
   install -Dm644 50-coquille-heure.rules "$pkgdir/usr/share/polkit-1/rules.d/50-coquille-heure.rules"
   install -Dm644 fr.coquille.paquets.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.paquets.policy"

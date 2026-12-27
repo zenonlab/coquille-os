@@ -299,9 +299,10 @@ impl PieceSettings {
             Action::KeysToggle => self.keys_toggle(ctx),
             Action::KeysModifier(i) => self.keys_modifier(*i, ctx),
             Action::KeysDefault(i) => self.keys_default(*i, ctx),
-            Action::KeysKey(t, c, a, s, m) => {
-                self.keys_key(t, *c, *a, *s, *m, ctx);
-            }
+            Action::KeysKey(t, code, held) => self.keys_key(t, *code, *held, ctx),
+            Action::KeysMouse(button, held) => self.keys_mouse(button.unsigned_abs(), *held, ctx),
+            Action::KeysFind(t) => self.keys_find(t),
+            Action::KeysAdd(id) => self.keys_add(id, ctx),
             Action::UpdateBackCancel => self.updates_back_cancel(),
             Action::UpdateBackSecond => self.updates_back_second(ctx),
             Action::UpdateRestart => self.updates_restart(ctx),

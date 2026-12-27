@@ -113,7 +113,7 @@ mod tests {
         let l = |s: &str| parse_line_help(s).unwrap();
         assert_eq!(l(r#"hl.bind(mod .. " + Return", hl.dsp.exec_cmd(terminal))   -- aide: Open a terminal"#), ("Super + Enter".into(), "Open a terminal".into()));
         assert_eq!(
-            l(r#"  hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))  -- aide: Send the window to desktop 1 to 10 (Super + Shift + digit)"#),
+            l(r#"  hl.bind(mod .. " + SHIFT + code:" .. (i + 9), hl.dsp.window.move({ workspace = i }))  -- aide: Send the window to desktop 1 to 10 (Super + Shift + digit)"#),
             ("Super + Shift + 1 to 0".into(), "Send the window to desktop 1 to 10".into())
         );
         assert_eq!(l(r#"hl.bind("XF86AudioMute", hl.dsp.exec_cmd("x"), { locked = true }) -- aide: Mute"#), ("Media key".into(), "Mute".into()));
@@ -138,6 +138,7 @@ mod tests {
                 assert!(!["SHIFT", "ALT", "CTRL", "Return", "Escape", "period", "space", "left", "right", "up", "down", "Print", "Super_L"].contains(&word), "key not translated: {key}");
                 // Every XKB name left raw (`equal`, `comma`…), without a list: a shown key is one sign or has a capital.
                 assert!(word.len() < 2 || !word.bytes().all(|b| b.is_ascii_lowercase()), "raw key name shown: {key}");
+                assert!(!word.contains("mouse:"), "raw mouse button shown: {key}");
             }
         }
         // Windows' gestures (operator, 28/11): Super alone opens the launcher, Alt+F4 closes, Ctrl+Shift+Esc = tasks.

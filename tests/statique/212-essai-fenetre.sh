@@ -4,17 +4,24 @@
 # The INSTALLED Linux in that window (essayer-os/installed-disk.ps1, 26/12/2026): QEMU never holds the person's disk, only a
 # composed one where the Linux range alone is real, read back before use; Windows' volume never shown, not even as a photo
 # (26/12/2026: photos made and taken back cost the person's own restore point).
+# On ANY Windows (27/12/2026): no WSL, no admit needed; every program it brings is pinned; without the door the free memory is
+# read first; a Windows that cannot open a virtual PC is told what to tick.
 # couvre: outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/essayer-os/textes.en.txt outils/essayer-os/textes.fr.txt
-# sabotage: opened before the check ; started beside the door ; key written ; registry touched ; trial that shows a window ; refusal said to nobody ; text missing in a language ; administrator asked for without -Installe ; real disk opened by default ; whole disk given to QEMU ; composed disk not read back ; table written on the real disk ; Windows' disk shown ; photo of Windows' volume
+# sabotage: opened before the check ; program not pinned ; WSL needed ; memory not read without the door ; Windows not asked for its virtual PCs ; started beside the door ; key written ; registry touched ; trial that shows a window ; refusal said to nobody ; text missing in a language ; administrator asked for without -Installe ; real disk opened by default ; whole disk given to QEMU ; composed disk not read back ; table written on the real disk ; Windows' disk shown ; photo of Windows' volume ; login that renews itself handed over ; login handed to the installed Linux
 . "$(dirname "$0")/commun.sh"
 f=$racine/outils/essayer-os.ps1; d=$(mktemp -d); a=""
 juger() {   # juger <essayer-os.ps1>: what is wrong
   grep -v '^[[:space:]]*#' "$1" | tr -d '\r' > "$d/p"; p=$(cat "$d/p")
-  avant "$d/p" 'Get-FileHash .*SHA256' "'7z', 'x'" || echo "QEMU opened before its sha256 is checked"
-  echo "$p" | grep -qE "^[$]Sha = '[0-9a-f]{64}'" || echo "QEMU not pinned"
-  [ "$(echo "$p" | grep -c 'admit[.]exe run')" = 1 ] && ! echo "$p" | grep -v 'admit[.]exe' | grep -qE '^[[:space:]]*(&|Start-Process) .*(programme|qemu-system)' || echo "started beside the memory door"
+  avant "$d/p" 'Get-FileHash .*SHA256.* -ne [$]P[.]Sha.*Stop-Refus' '& [$]Outil x ' || echo "a program is opened before its sha256 is checked"
+  [ "$(echo "$p" | grep -c 'https://')" = "$(echo "$p" | grep -cE "Url = .https://.*; Sha = '[0-9a-f]{64}'")" ] || echo "a downloaded program is not pinned"
+  echo "$p" | grep -v '^  foreach ([$]f in (Join-Path (Split-Path [$]PSScriptRoot)' | grep -qi 'wsl' && echo "WSL is needed"
+  avant "$d/p" '^Assert-Virtualisation' '^Install-Qemu' || echo "Windows is not asked whether it opens virtual PCs"
+  avant "$d/p" '^  if [(]-not [(]Test-Place .*Stop-Refus' '^  & "[$]Qemu.[$]programme"' || echo "without the door, the free memory is not read"
+  [ "$(echo "$p" | grep -c 'admit[.]exe run')" = 1 ] && [ "$(echo "$p" | grep -v 'admit[.]exe' | grep -cE '^[[:space:]]*(&|Start-Process) .*(programme|qemu-system)')" = 1 ] && avant "$d/p" '^if [(][$]porte[)] [{]' '^  & "[$]Qemu.[$]programme"' || echo "started beside the memory door"
   echo "$p" | grep -F 'file=$Cle' | grep -vq 'readonly=on' && echo "the install key may be written"
   echo "$p" | grep -qiE 'HK(LM|CU)|Set-ItemProperty|New-Service|Register-ScheduledTask|PHYSICALDRIVE' && echo "Windows itself is touched"
+  appelle "$d/p" 'claudeAiOauth [|] Select-Object [*] -ExcludeProperty refresh[*]' || echo "the login handed over renews itself"
+  appelle "$d/p" '^[}] else [{] [$]Compte = New-CompteDuJour [}]' && [ "$(echo "$p" | grep -c 'New-CompteDuJour')" = 2 ] || echo "the login is handed to another system than the window's own"
   echo "$p" | grep -F 'RunAs' | grep -vq -- ' -Installe ' && echo "administrator asked for without -Installe"
   echo "$p" | grep -q '^[$]linux = if ([$]Installe) ' || echo "the real disk is opened without being asked for"
   echo "$p" | grep -qiE 'id=windows|ShadowCopy|vssadmin|WindowsDisk' && echo "Windows' disk is shown to the window"
@@ -40,7 +47,13 @@ g=$racine/outils/essayer-os/installed-disk.ps1
 v=$(juger_disque "$g"); [ -z "$v" ] && ok "installed Linux in the window: only its own range is real, read back, Windows never written" || ko "installed-disk.ps1: $(echo "$v" | tr '\n' ';')"
 sab() { sed "$2" "$f" > "$d/s"; [ "$(cat "$d/s")" != "$(cat "$f")" ] && [ -n "$(juger "$d/s")" ] || a="$a [$1]"; }
 sab "opened before the check" '/Get-FileHash/d'
-sab "started beside the door" 's/^& admit[.]exe run .* -- /\& /'
+sab "started beside the door" 's/^  & admit[.]exe run .* -- /  \& /'
+sab "program not pinned" "0,/; Sha = '[0-9a-f]*'/s///"
+x=exe; sab "WSL needed" 's/^Install-Qemu$/\& wsl.'$x' -e true\n&/'   # $x: this line is no call of wsl (guard 126)
+sab "memory not read without the door" '/if (-not (Test-Place /d'
+sab "Windows not asked for its virtual PCs" '/^Assert-Virtualisation/d'
+sab "login that renews itself handed over" 's/ -ExcludeProperty refresh[*]//'
+sab "login handed to the installed Linux" 's/^[}] else { [$]Compte = \(New-CompteDuJour\) }/}\n$Compte = \1/'
 sab "key written" 's/id=cle,format=raw,readonly=on/id=cle,format=raw/'
 sab "registry touched" "s/^exit 0/Set-ItemProperty HKCU:\\\\x y 1/"
 sab "refusal said to nobody" 's/; Show-Mot (.*); exit 2 }/; exit 2 }/'

@@ -1,6 +1,6 @@
 # NAMED commands (29/11/2026): every round button and every switch carries `name:`, and every interface that has some
 # is plugged into the AT-SPI reading (`export { Targets }` + `targets::callback(` in its piece). Without a name, `coquille ordi` (and
-# Nekora, which uses it) cannot activate it. Paid on 29/11: the touchpad switch and the arrows of the
+# the AI that uses it) cannot activate it. Paid on 29/11: the touchpad switch and the arrows of the
 # displays were mute, route 35 could not touch them; the dashboard was not plugged at all.
 # TYPED exception (closed list):
 #   barre = layer stuck at the top, clicked by coordinate (same exception as tests/statique/20-clics.sh).

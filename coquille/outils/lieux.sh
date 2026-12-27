@@ -29,6 +29,10 @@
 ZONE=/run/chantier-coquille
 MONTAGE_PAQUETS=/mnt/disque-paquets
 : "${DISQUES_WINDOWS:=/mnt/disques-windows}"   # Windows' volumes, read-only, by UUID (outils/disques-windows.sh)
+# dossiers_confies: the folders of Windows that the PC running this virtual one lends it (outils/essayer-session.sh), by the
+# name each one carries (windows-<x>); a real PC has none, and says nothing. Read in the kernel, never guessed.
+: "${CONFIES:=/sys/bus/virtio/drivers/9pnet_virtio}"
+dossiers_confies() { cat "$CONFIES"/*/mount_tag 2>/dev/null | tr '\0' '\n' | grep '^windows-[a-z0-9]*$' || true; }
 DEPOT_NOM=coquille-depot
 # DEPOT_LOCAL: copy of the repository on the Linux disk, READ by pacman (coquille/depot-local.sh: D: absent never blocks
 # the updates).

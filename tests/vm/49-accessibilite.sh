@@ -1,4 +1,4 @@
-# couvre: coquille/src/settings/access.rs coquille/src/settings/access_piece.rs hyprland.lua coquille/src/settings/input coquille/src/settings/common.slint
+# couvre: coquille/src/settings/access.rs coquille/src/settings/access_piece.rs coquille/src/settings/input.rs coquille/xkb coquille/PKGBUILD hyprland.lua coquille/src/settings/input coquille/src/settings/common.slint
 # plafond: 40
 # --- Settings > Accessibility (feature 13), like a user, BY NAME; magnifier by KEYBOARD (Super+= / Super+-,
 # Windows gestures) without opening the window. Text ⇒ GSettings text-scaling-factor; pointer ⇒ cursor-size + block
@@ -15,10 +15,10 @@ menage() {
 }
 menage
 pkill -USR1 hyprlock
-# Magnifier by keyboard (kernel codes, input-event-codes.h): 13 = KEY_EQUAL, 125 = KEY_LEFTMETA (Super). « - » depends on
-# the LAYOUT: AZERTY (fr, the session's) = key 6 (code 7); QWERTY = KEY_MINUS (12). 12 in AZERTY types « ) »
-# and the shortcut never fires (red of 01/12, magnifier left at 1.5).
-case "$($HOPT input:kb_layout)" in fr*) moins=7 ;; *) moins=12 ;; esac
+# Magnifier by keyboard (kernel codes, input-event-codes.h): 125 = KEY_LEFTMETA (Super), 13 and 12 = the two keys left of
+# Backspace. hyprland.lua binds them by their PLACE (code:21, code:20 = kernel code + 8): the same keys on every keyboard,
+# whatever they type (« ) » for 12 in AZERTY).
+moins=$((20 - 8))
 ydotool key 125:1 13:1 13:0 125:0 >/dev/null
 attendre '[ "$($HOPT cursor:zoom_factor)" = 1.500000 ]' && vert "accessibility: magnifier enlarged by keyboard (Super+=)" || ko "accessibility: magnifier unchanged ($({ opt cursor:zoom_factor; } 2>&1 | extrait '' 3))"
 ydotool key 125:1 $moins:1 $moins:0 125:0 >/dev/null
@@ -40,6 +40,28 @@ cliquer_nom coquille-reglages "Lecteur d'écran"
 attendre 'pgrep -x orca >/dev/null' 80 && [ -f "$A" ] && vert "accessibility: screen reader started, restarted at each session" || ko "accessibility: screen reader missing ($(journalctl --user -u coquille -o cat -n 20 --no-pager 2>&1 | extrait -i 'accessibilit\|orca' 2))"
 cliquer_nom coquille-reglages "Lecteur d'écran"
 attendre '! pgrep -x orca >/dev/null' 80 && [ ! -f "$A" ] && vert "accessibility: screen reader off" || ko "accessibility: screen reader left"
+# Sticky keys: Super pressed ALONE and let go holds for the next key (Super, then F1 = the help), and does not open the
+# launcher; off, Super alone opens it again. Real keys: only the kernel's codes go through the keyboard's own rules.
+kb0=$(opt input:kb_options)
+cliquer_nom coquille-reglages "Touches rémanentes"
+attendre '$HOPT input:kb_options | grep -q "coquille:sticky"' && grep -q "coquille:sticky" "$U" \
+  && vert "accessibility: sticky keys on, kept for the next session" \
+  || ko "accessibility: sticky keys not applied ($({ opt input:kb_options; } 2>&1 | extrait '' 3); $(extrait_fichier "$U" kb_options 1))"
+ydotool key 125:1 125:0 >/dev/null
+ydotool key 59:1 59:0 >/dev/null
+attendre 'coquille ordi liste coquille-lanceur 2>/dev/null | grep -q "« Super + Espace »"' \
+  && vert "accessibility: Super then F1, one key at a time, opens the help" \
+  || ko "accessibility: Super then F1 opens nothing, or the applications ($(coquille ordi liste coquille-lanceur 2>&1 | extrait '' 3))"
+echap_si coquille-lanceur
+attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"' || ko "accessibility: the help stays open ($(hyprctl clients 2>&1 | extrait -i 'class:' 3))"
+cliquer_nom coquille-reglages "Touches rémanentes"
+attendre '! $HOPT input:kb_options | grep -q "coquille:sticky"' && [ "$(opt input:kb_options)" = "$kb0" ] \
+  && vert "accessibility: sticky keys off, the keyboard's own options given back" \
+  || ko "accessibility: sticky keys left ($({ opt input:kb_options; } 2>&1 | extrait '' 3))"
+ydotool key 125:1 125:0 >/dev/null
+attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"' && vert "accessibility: Super alone opens the launcher again" \
+  || ko "accessibility: Super alone opens nothing after sticky keys ($(hyprctl clients 2>&1 | extrait -i 'class:' 3))"
+echap_si coquille-lanceur
 menage
 fermer_ouverte coquille-reglages
 exit $rouge

@@ -308,11 +308,11 @@ impl<'a> Context<'a> {
 
     /// CHANGED SHORTCUTS (Settings > Keyboard, gap 6/21): KEEPS the WHOLE table in
     /// `~/.config/coquille/raccourcis.lua` (read again by hyprland.lua at start if the switch is on) THEN applies
-    /// `lua` (makers `remapper`). Same order as `set_hypr`: a PC turned off between the two restarts on the choice.
-    pub fn shortcuts_hypr(&mut self, t: &crate::bus::hypr::shortcuts::Table, lua: &[Lua]) -> Result<(), String> {
+    /// `lua` (maker `remapper`). Same order as `set_hypr`: a PC turned off between the two restarts on the choice.
+    pub fn shortcuts_hypr(&mut self, t: &crate::bus::hypr::shortcuts::Table, lua: Option<&Lua>) -> Result<(), String> {
         let f = crate::xdg::config().ok_or("neither XDG_CONFIG_HOME nor HOME: shortcuts not kept")?.join("coquille").join("raccourcis.lua");
         crate::files::write_atomic(&f, crate::bus::hypr::shortcuts::write(t).as_bytes()).map_err(|e| format!("shortcuts not kept: {e}"))?;
-        for l in lua {
+        if let Some(l) = lua {
             self.launch(&argv_eval(l)).map_err(|e| format!("shortcut kept, not applied: {e}"))?;
         }
         Ok(())
@@ -387,6 +387,13 @@ impl<'a> Context<'a> {
     /// Hyprland option, TYPED (closed list `OptionHypr`): the piece sees neither the name nor the JSON.
     pub fn option_hypr(&self, o: crate::bus::hypr::OptionHypr) -> Option<crate::bus::hypr::ValueHypr> {
         crate::bus::hypr::read(Reading::Option(o)).as_deref().and_then(crate::bus::hypr::value_option)
+    }
+
+    /// What is written on the keys of the keyboard in use (first layout of the session): names of the shortcuts.
+    pub fn keyboard_names(&self) -> crate::bus::hypr::shortcuts::Names {
+        use crate::bus::hypr::OptionHypr;
+        let first = |o| self.option_hypr(o).and_then(|v| v.text().and_then(|t| t.split(',').next()).map(str::to_string)).unwrap_or_default();
+        crate::bridge::keyboard::names(&first(OptionHypr::Layout), &first(OptionHypr::Variant))
     }
 
     /// TRANSIENT Hyprland GESTURE (`dispatch`: workspace, focus, move, logout): nothing kept.

@@ -263,6 +263,7 @@ impl Bridge {
     pub(super) fn key(&mut self, evdev: u32, pressed: bool) {
         let (Some(plan), Some(i)) = (self.plan.as_ref(), self.focus_keyboard) else { return };
         let (sym, text) = plan.key(evdev);
+        keyboard::note_key(evdev);
         let se_repeated = plan.se_repeated(evdev);
         let Some(text) = keyboard::text_slint(sym, &text) else { return };
         let window = self.surfaces[i].window.clone();

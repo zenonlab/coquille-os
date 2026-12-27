@@ -42,7 +42,7 @@ impl PieceSettings {
             u.present(ctx, id, s.index());
         }
         // 🛑 Changing section ends the capture of a shortcut (otherwise the desktop would stay without shortcuts).
-        self.keys_end_input(ctx);
+        self.keys_leave(ctx);
         if s != Section::Power {
             self.ba_stop(ctx);
         }
@@ -159,18 +159,7 @@ impl PieceSettings {
                 }
             }
             Section::Input => {
-                // Read at entry, never at rest: the REAL state of Hyprland, not a kept copy.
-                let mut s = input::Input::default();
-                for o in input::OPTIONS {
-                    if let Some(v) = ctx.option_hypr(o) {
-                        input::read_option(&mut s, o, &v);
-                    }
-                }
-                // 🛑 Then the KEPT line over it (input::read_kept): the live value lags an `eval` just sent.
-                if let Some(k) = crate::settings_hypr::get(input::KEY) {
-                    input::read_kept(&mut s, &k);
-                }
-                self.input = s;
+                self.input = input::now(ctx);
                 self.layouts = layouts::offered();
                 self.get_all(ctx, date::LC, date::PATH_LC, date::LC, Wait::LcProps);
                 self.keys_enter(ctx);
@@ -206,7 +195,7 @@ impl PieceSettings {
         self.ba_stop(ctx);
         // 🛑 Never a return started with the panel closed: the countdown falls with the window (failure note too).
         self.updates_close();
-        self.keys_end_input(ctx);
+        self.keys_leave(ctx);
         if let Some(l) = self.backgrounds_video.take() {
             l.output.close(ctx);
         }

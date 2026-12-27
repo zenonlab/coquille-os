@@ -11,6 +11,8 @@
 #    renders, models, build outputs, Windows venvs) for about 3 GB of history and sources.
 # 🛑 A commit is NEVER lost: a branch only moves forward (fast-forward). Commits on both sides = both kept, the other
 #    side readable under windows/<branch> or linux/<branch>, said by name. Never a merge, never a reset of an old clone.
+#    Only a copy the INSTALLER delivered (coquille.delivered = its commit, nothing changed since) gives way: the key's one
+#    has a neutral history of one commit, and its owner found it in place of their own (27/12/2026).
 # 🛑 What does not travel is SAID: uncommitted files, linked copies (worktrees), submodules, a setting naming a Windows path.
 # Guard: tests/statique/215-repliquer-projets.sh (played both ways on throwaway homes).
 set -eu
@@ -84,6 +86,12 @@ branches() {   # branches <clone>: each branch moves forward, or says why it doe
   done
 }
 
+# livre <clone> <source>: the clone is as the installer delivered it, on a history the source does not know.
+livre() {
+  l=$(g -C "$1" config --local coquille.delivered) && [ "$l" = "$(g -C "$1" rev-parse HEAD)" ] && ! g -C "$1" merge-base --is-ancestor HEAD "refs/$cote/HEAD" &&
+    [ -z "$(g -C "$1" status --porcelain --untracked-files=no)" ] && [ "$(g -C "$1" for-each-ref refs/heads | grep -c .)" = 1 ]
+}
+
 projet() {   # projet <path under the home>: one repository, from its fetch to what it left behind
   r=$1; s=$src/$r; d=$but/$r
   if [ -f "$s/.git" ]; then [ -n "$existants$retour" ] || dire "linked copy of another repository, not brought (its branches are)"; return 0; fi
@@ -97,7 +105,7 @@ projet() {   # projet <path under the home>: one repository, from its fetch to w
   elif [ ! -d "$d/.git" ]; then
     if [ -n "$retour" ]; then dire "exists only under Linux, NOT brought back: clone it by hand"; return 0; fi
     [ -z "$existants" ] || return 0
-    # An older hand-over copied some projects WITHOUT their git (zenon-infra, seen on 23/12/2026): such a copy would keep
+    # An older hand-over copied some projects WITHOUT their git (seen on 23/12/2026): such a copy would keep
     # the project itself out for good. It is set aside whole, never erased; a second one is left to the operator.
     if [ -e "$d" ] && [ -n "$(ls -A "$d")" ]; then
       if [ -e "$d.without-git" ]; then dire "a folder without git is already there, left as it is"; return 0; fi
@@ -115,6 +123,14 @@ projet() {   # projet <path under the home>: one repository, from its fetch to w
   fi
   [ -z "$neuf" ] || g -C "$d" fetch -q --no-tags --update-shallow "$s" "+refs/remotes/*:refs/remotes/*" 2>/dev/null || dire "what it knew of its remotes not brought"
   g -C "$d" fetch -q --no-tags --update-shallow "$s" "refs/tags/*:refs/tags/*" 2>/dev/null || dire "a tag differs on the two sides, the one here kept"
+  if [ -z "$neuf$retour" ] && livre "$d"; then
+    # Replaced file by file, never emptied: the first startup is running from this very folder.
+    b=$(g -C "$s" symbolic-ref -q HEAD || echo refs/heads/master); a=$(g -C "$d" symbolic-ref -q HEAD || true)
+    g -C "$d" reset -q --hard "refs/$cote/HEAD"; g -C "$d" update-ref "$b" HEAD; g -C "$d" symbolic-ref HEAD "$b"
+    [ -z "$a" ] || [ "$a" = "$b" ] || g -C "$d" update-ref -d "$a"
+    ! g -C "$d" remote | grep -qx origin || g -C "$d" remote remove origin
+    g -C "$d" config --local --unset coquille.delivered; reglages "$s" "$d"; dire "the installer's copy gave way to yours"
+  fi
   branches "$d"
   if [ -n "$neuf" ]; then
     reglages "$s" "$d"
@@ -153,9 +169,11 @@ fi
 PROJETS_SUIVI=$(mktemp); export PROJETS_SUIVI; suivi=$PROJETS_SUIVI
 trap 's=$?; set +e; rm -f "$reglage" "$suivi"; exit $s' EXIT
 o=; [ -z "$secrets" ] || o="$o --avec-secrets"; [ -z "$existants" ] || o="$o --existants"; [ -z "$retour" ] || o="$o --retour"
+# From a copy: this script's own folder may be replaced on the way (livre).
+moi=$(mktemp); cat "$0" > "$moi"; trap 's=$?; set +e; rm -f "$reglage" "$suivi" "$moi"; exit $s' EXIT
 # shellcheck disable=SC2086
 for s in "$src"/Desktop/* "$src"/Apps/*; do [ ! -e "$s/.git" ] || printf '%s\0' "${s#"$src"/}"; done |
-  xargs -0 -r -P "$(nproc)" -I '{}' sh "$0" $o --un '{}' "$src" "$vers"
+  xargs -0 -r -P "$(nproc)" -I '{}' sh "$moi" $o --un '{}' "$src" "$vers"
 n=$(grep -cE 'new|old' "$suivi" || true); neufs=$(grep -c new "$suivi" || true); rates=$(grep -c failed "$suivi" || true)
 if [ -n "$retour" ]; then echo "PROJECTS BACK: $n repositories read, $rates failed"
 else echo "PROJECTS: $n repositories up to date ($neufs new), $rates failed"; fi

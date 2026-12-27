@@ -14,13 +14,14 @@ use crate::bus::hypr::{self, Lua, OptionHypr, Value, ValueHypr};
 pub const KEY: &str = "saisie";
 
 /// Options read, in the order of the fields of `Input` (names: `bus::hypr::OptionHypr`, never here).
-pub const OPTIONS: [OptionHypr; 10] = [
+pub const OPTIONS: [OptionHypr; 11] = [
     OptionHypr::Sensitivity,
     OptionHypr::ScrollNatural,
     OptionHypr::BlockNatural,
     OptionHypr::TouchClick,
     OptionHypr::Layout,
     OptionHypr::Variant,
+    OptionHypr::Options,
     OptionHypr::RepetitionSpeed,
     OptionHypr::RepetitionDelay,
     OptionHypr::FollowMouse,
@@ -38,6 +39,10 @@ pub struct Input {
     pub layout: Option<Chosen>,
     /// The layout in use, as Hyprland answers it (`fr`, `fr(bepo)`).
     pub system_layout: String,
+    /// Sticky keys (Settings > Accessibility): Shift, Ctrl, Alt, Super pressed one after the other.
+    pub sticky: bool,
+    /// The XKB options in use, as Hyprland answers them: those of the PC are kept, whatever is chosen here.
+    pub system_options: String,
     /// Repeats per second (`repeat_rate`).
     pub repetition: i32,
     /// Wait before repeating, ms (`repeat_delay`).
@@ -51,7 +56,7 @@ pub struct Input {
 impl Default for Input {
     /// Hyprland's defaults measured on 29/11.
     fn default() -> Self {
-        Input { speed: 0.0, mouse_natural: false, block_natural: false, touch_click: true, layout: None, system_layout: String::new(), repetition: 25, delay: 600, follow_mouse: true, scroll: 1.0 }
+        Input { speed: 0.0, mouse_natural: false, block_natural: false, touch_click: true, layout: None, system_layout: String::new(), sticky: false, system_options: String::new(), repetition: 25, delay: 600, follow_mouse: true, scroll: 1.0 }
     }
 }
 
@@ -69,6 +74,41 @@ pub fn scroll_from_position(v: f32) -> f32 {
 /// Scroll multiplier ⇒ slider position 0..1.
 pub fn scroll_position(f: f32) -> f32 {
     ((f - SCROLL.0) / (SCROLL.1 - SCROLL.0)).clamp(0.0, 1.0)
+}
+
+/// XKB option of the sticky keys: our own rule (`coquille/xkb/`), libxkbcommon has the action, no layout uses it.
+pub const STICKY: &str = "coquille:sticky";
+
+/// XKB options to apply: those of the PC, then the switch between two layouts (without Latin letters) and the sticky
+/// keys, each only if chosen. 🛑 Only maker of this list: two writers would each drop the other's option.
+pub fn options(s: &Input) -> String {
+    let toggle = s.layout.as_ref().map(|c| c.xkb().2);
+    let safe = |w: &&str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_alphanumeric() || b"_:-+().".contains(&b));
+    let kept = |w: &&str| *w != STICKY && !(toggle.is_some() && *w == layouts::TOGGLE);
+    let ours = [toggle.unwrap_or_default(), if s.sticky { STICKY } else { "" }];
+    s.system_options.split(',').map(str::trim).filter(safe).filter(kept).chain(ours).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(",")
+}
+
+/// The state read NOW (section entered, switch toggled), never at rest: Hyprland's REAL one, then the KEPT line over it
+/// (`read_kept`): the live value lags an `eval` just sent.
+pub fn now(ctx: &crate::piece::Context) -> Input {
+    let mut s = Input::default();
+    for o in OPTIONS {
+        if let Some(v) = ctx.option_hypr(o) {
+            read_option(&mut s, o, &v);
+        }
+    }
+    if let Some(k) = crate::settings_hypr::get(KEY) {
+        read_kept(&mut s, &k);
+    }
+    s
+}
+
+/// Kept in the form `options` writes (no space, no empty word): « a, b » is not a change to write back.
+fn read_options(s: &mut Input, options: &str) {
+    let words: Vec<_> = options.split(',').map(str::trim).filter(|w| !w.is_empty()).collect();
+    s.sticky = words.contains(&STICKY);
+    s.system_options = words.join(",");
 }
 
 /// Applies the TYPED value of option `o`. Value of another type: nothing changes.
@@ -91,6 +131,11 @@ pub fn read_option(s: &mut Input, o: OptionHypr, v: &ValueHypr) {
         OptionHypr::Variant => {
             if let Some(c) = v.text() {
                 s.system_layout = layouts::id_of(layouts::split(&s.system_layout).0, c);
+            }
+        }
+        OptionHypr::Options => {
+            if let Some(c) = v.text() {
+                read_options(s, c);
             }
         }
         OptionHypr::RepetitionSpeed => s.repetition = v.number().map(|n| n as i32).unwrap_or(s.repetition),
@@ -118,6 +163,7 @@ pub fn read_kept(s: &mut Input, kept: &str) {
         let id = layouts::id_of(&l, &v("input.kb_variant").unwrap_or_default());
         if !id.is_empty() { s.layout = Some(Chosen { id, latin: !l.contains(',') }); }
     }
+    if let Some(o) = v("input.kb_options") { read_options(s, &o); }
     if let Some(n) = num("input.repeat_rate") { s.repetition = (n as i32).clamp(REPETITION.0, REPETITION.1); }
     if let Some(n) = num("input.repeat_delay") { s.delay = (n as i32).clamp(DELAY.0, DELAY.1); }
     if let Some(b) = yes("input.touchpad.natural_scroll") { s.block_natural = b; }
@@ -142,12 +188,14 @@ pub fn lua(s: &Input) -> Lua {
         ("input.scroll_factor", Value::Decimal(f64::from(s.scroll.clamp(SCROLL.0, SCROLL.1)), 1)),
     ];
     if let Some(c) = &s.layout {
-        let (layout, variant, toggle) = c.xkb();
+        let (layout, variant, _) = c.xkb();
         options.push(("input.kb_layout", Value::Text(layout)));
         options.push(("input.kb_variant", Value::Text(variant)));
-        if !toggle.is_empty() {
-            options.push(("input.kb_options", Value::Text(toggle.into())));
-        }
+    }
+    // Written once something here changes them (or is on): untouched, the PC's own stay in its own file.
+    let xkb = self::options(s);
+    if xkb != s.system_options || s.sticky || s.layout.as_ref().is_some_and(|c| !c.latin) {
+        options.push(("input.kb_options", Value::Text(xkb)));
     }
     hypr::config(&options).expect("fixed options, layout from the system's list")
 }
@@ -174,8 +222,8 @@ mod tests {
         let ru = Input { layout: Some(Chosen { id: "ru(phonetic)".into(), latin: false }), ..Input::default() };
         let mut again = Input::default();
         read_kept(&mut again, lua(&ru).text());
-        assert_eq!(again, ru, "a layout without Latin letters keeps its US companion");
-        let chosen = Input { speed: -0.5, mouse_natural: true, block_natural: false, touch_click: false, layout: Some(Chosen { id: "fr(bepo)".into(), latin: true }), system_layout: String::new(), repetition: 40, delay: 300, follow_mouse: false, scroll: 2.5 };
+        assert_eq!(again, Input { system_options: layouts::TOGGLE.into(), ..ru }, "a layout without Latin letters keeps its US companion");
+        let chosen = Input { speed: -0.5, mouse_natural: true, block_natural: false, touch_click: false, layout: Some(Chosen { id: "fr(bepo)".into(), latin: true }), system_layout: String::new(), sticky: true, system_options: STICKY.into(), repetition: 40, delay: 300, follow_mouse: false, scroll: 2.5 };
         let mut live = Input::default();
         read_kept(&mut live, lua(&chosen).text());
         assert_eq!(live, chosen);
@@ -220,6 +268,26 @@ mod tests {
         assert_eq!((scroll_from_position(0.0), scroll_from_position(1.0), scroll_from_position(0.3)), (0.2, 3.0, 1.0));
         assert!((scroll_position(1.0) - 0.8 / 2.8).abs() < 1e-6);
         assert_eq!((text_speed(0.0).as_str(), text_speed(-0.25).as_str(), text_speed(0.5).as_str()), ("Normal", "-25%", "+50%"));
+    }
+
+    /// Sticky keys on then off: the PC's own options stay, nothing of ours is left behind.
+    #[test]
+    fn sticky_keys_join_the_pcs_own_options() {
+        let mut s = Input::default();
+        read_option(&mut s, OptionHypr::Options, &ValueHypr::Text("compose:menu, caps:escape".into()));
+        assert!(!s.sticky && !lua(&s).text().contains("kb_options"), "untouched: not written");
+        s.sticky = true;
+        assert_eq!(options(&s), "compose:menu,caps:escape,coquille:sticky");
+        s.layout = Some(Chosen { id: "ru".into(), latin: false });
+        assert_eq!(options(&s), "compose:menu,caps:escape,grp:alt_shift_toggle,coquille:sticky");
+        assert!(lua(&s).text().contains("kb_options = \"compose:menu,caps:escape,grp:alt_shift_toggle,coquille:sticky\""));
+        let mut again = Input::default();
+        read_kept(&mut again, lua(&s).text());
+        assert!(again.sticky, "read again from the kept line");
+        let off = Input { sticky: false, layout: Some(Chosen { id: "fr".into(), latin: true }), ..again };
+        assert_eq!(options(&off), "compose:menu,caps:escape", "back to the PC's own");
+        assert!(lua(&off).text().contains("kb_options = \"compose:menu,caps:escape\""), "written: the live one must go");
+        assert_eq!(options(&Input { system_options: "a\"b,grp:alt_shift_toggle".into(), ..Input::default() }), "grp:alt_shift_toggle", "unsafe word dropped, the PC's own toggle kept");
     }
 
     /// The PC's own layout is shown and survives every other change of the page.

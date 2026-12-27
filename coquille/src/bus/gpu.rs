@@ -3,7 +3,7 @@
 //!
 //! SINGLE SOURCE (core): Settings WRITES the choice, the kernel READS it when starting each application (`launch_app`).
 //! - Cards = `/sys/class/drm/card*/device` (PCI address + ids + name from `pci.ids`). 🛑 NO role written in code
-//!   (« the AI card » is Nekora's choice, not the system's): we show what the machine has.
+//!   (« the AI card » is the AI program's choice, not the system's): we show what the machine has.
 //! - Choice = `~/.config/coquille/gpu.conf`: `global = auto|aucune|<PCI address>` then `<app>.desktop = ...`.
 //!   Application without a line = the global choice. `auto` = nothing is imposed (Mesa chooses).
 //! - Environment (Mesa doc `envvars.html`, read on 29/11): card ⇒ `DRI_PRIME=pci-0000_03_00_0` (OpenGL AND Vulkan:

@@ -166,7 +166,7 @@ pub(super) fn phrase_unreachable(using: Use, pipewire: bool) -> &'static str {
     }
 }
 
-/// PURE: shown level (0..1) of a piece of audio: RMS in dBFS brought from [-50, -10] to [0, 1] (nekora-voix).
+/// PURE: shown level (0..1) of a piece of audio: RMS in dBFS brought from [-50, -10] to [0, 1].
 pub fn level_affiche(sound: &[f32]) -> f32 {
     if sound.is_empty() {
         return 0.0;

@@ -91,7 +91,7 @@ pub const SILENCE_STOP: Duration = Duration::from_secs(10);
 pub const GUARD_MODEL: Duration = Duration::from_secs(60);
 /// Cap of the microphone buffer between two wake-ups (30 s): bounds the memory if the loop falls behind.
 const BUFFER_MICRO: usize = RATE as usize * 30;
-/// Shown level set again at most every 50 ms of audio, and only if it moves by 2 % (setting of nekora-voix).
+/// Shown level set again at most every 50 ms of audio, and only if it moves by 2 %.
 const STEP_LEVEL: usize = 800;
 const GAP_LEVEL: f32 = 0.02;
 const GLYPH_MICRO: &str = "\u{F036C}";

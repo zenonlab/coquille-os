@@ -23,6 +23,8 @@ fn names_unique_and_every_switch_has_a_key() {
 fn keyboard_and_captions_keys() {
     let none: Vec<String> = Vec::new();
     assert_eq!(Key::from_name("on-screen-keyboard"), Some(Key::Access(3)));
+    assert_eq!(Key::from_name("sticky-keys"), Some(Key::Access(5)));
+    assert!(matches!(to_actions(Key::Access(5), "on", &now(Some("off"), &none, None)), Ok((ref a, _)) if matches!(a[..], [Action::AccToggle(super::super::access::TOGGLE_STICKY)])));
     assert_eq!(Key::from_name("live-captions"), Some(Key::Switch(Switch::LiveCaptions)));
     assert!(matches!(to_actions(Key::Access(3), "on", &now(Some("off"), &none, None)), Ok((ref a, _)) if matches!(a[..], [Action::AccToggle(super::super::access::TOGGLE_KEYBOARD)])));
     assert!(matches!(to_actions(Key::Switch(Switch::LiveCaptions), "on", &now(Some("off"), &none, None)), Ok((ref a, _)) if matches!(a[..], [Action::AccToggle(super::super::access::TOGGLE_CAPTIONS)])));

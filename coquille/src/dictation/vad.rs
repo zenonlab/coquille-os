@@ -1,8 +1,8 @@
 //! SPEECH DETECTOR: Silero VAD v4 (ONNX, 16 kHz, windows of 512 samples = 32 ms, LSTM state h/c [2,1,64])
 //! computed by ONNX Runtime, and cut into SENTENCES by a PURE state machine (`Split`, tested without a model).
-//! Settings taken from nekora-voix (proven on 31/10/2026): threshold 0.5, minimum speech 0.25 s, window 512.
+//! Settings (proven on 31/10/2026): threshold 0.5, minimum speech 0.25 s, window 512.
 //! 🔑 End of sentence = `SILENCE_END_S` (0.8 s) of silence: in DICTATION a hesitation must not cut the sentence
-//! (Nekora cuts at 0.1 s then glues back up to 0.2 s to answer fast; here the text is typed, a cut in the middle
+//! (a conversation cuts at 0.1 s then glues back up to 0.2 s to answer fast; here the text is typed, a cut in the middle
 //! of a sentence would put a full stop there). Speech exit: probability < threshold - 0.15 (Silero's hysteresis).
 //! Borders: `BEFORE` (320 ms) kept before the detected start, `AFTER` (256 ms) of the final silence.
 //! ⚠️ DO NOT reduce them: measured on 28/11/2026 on 12 FLEURS sentences, with 64 ms before / 64 ms after / end at 0.5 s,

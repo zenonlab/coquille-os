@@ -3,14 +3,24 @@
 # the lock, is late by as much. How fast it really locks is judged in the VM by route 103.
 # A route that types on a lock waits for the event that opens its keyboard, never for `hyprctl locked` alone (true as soon as
 # the lock is asked, hyprlock then still throws keys away: password cut, GitHub run 51283704887).
-# couvre: hyprlock.conf hypridle.conf tests/vm
-# sabotage: the picture asked again ; the desktop's picture as background ; sleep that no longer locks first ; a password typed as soon as the lock is asked
+# couvre: hyprlock.conf coquille/theme/hyprlock.modele hypridle.conf tests/vm
+# sabotage: the picture asked again ; the desktop's picture as background ; sleep that no longer locks first ; a password typed as soon as the lock is asked ; a field without its typeface ; a word written by hand
 . "$(dirname "$0")/commun.sh"
 fautes() {   # fautes <hyprlock.conf> <hypridle.conf>
   awk '/^[[:space:]]*#/ { next } { gsub(/[[:space:]]/, "") } $0 == "disable_screencopy=true" { v = 1 } $0 == "path=screenshot" { print "background waits for a picture of the desktop" }
     END { if (!v) print "hyprlock waits for a picture of the desktop before it locks" }' "$1"
   awk '/^[[:space:]]*#/ { next } /before_sleep_cmd *=.*lock-session/ { s = 1 } /^[[:space:]]*lock_cmd *=.*hyprlock/ { l = 1 } /inhibit_sleep/ { i = 1 }
     END { if (!s || !l || i) print "the PC may sleep before it is locked" }' "$2"; }
+# Drawn like the rest of the desktop, in the PC's language (27/12/2026: the field alone had another typeface, and its words
+# were French on every PC): each text names its typeface, no word is written by hand.
+style() {   # style <hyprlock.conf>
+  awk '/^(label|input-field) *[{]/ { b = $1; p = 0 } /^  font_family *= *./ { p = 1 } b && /^}/ { if (!p) print b " without its typeface"; b = "" }
+    /^  (placeholder|fail)_text *=/ { n++; if ($3 !~ /^[$][a-z]+$/) print $1 " written by hand" } /^source *= .*hyprlock-words[.]conf$/ { s = 1 }
+    END { if (n != 2 || !s) print "its words do not follow the language" }' "$1"; }
+f=$(style "$racine/hyprlock.conf"); t=$(mktemp)
+[ -z "$f" ] && ok "lock screen: the desktop's typeface and language" || ko "lock screen: $f"
+sed '/^input-field/,/^}/{/font_family/d}' "$racine/hyprlock.conf" > "$t"; a=$(style "$t"); sed 's/= [$]password$/= Mot de passe/' "$racine/hyprlock.conf" > "$t"; b=$(style "$t"); rm -f "$t"
+[ -n "$a" ] && [ -n "$b" ] && ok "lock screen guard seen red (typeface, words)" || ko "lock screen guard BLIND (typeface: $a; words: $b)"
 f=$(fautes "$racine/hyprlock.conf" "$racine/hypridle.conf")
 [ -z "$f" ] && ok "lock screen: locks without waiting for a picture, and before sleep" || ko "lock screen: $f"
 t=$(mktemp)

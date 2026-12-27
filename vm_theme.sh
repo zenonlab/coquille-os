@@ -226,11 +226,11 @@ fi
 # read on demand, never copied. No such folder (every other start) = nothing done. Guard 153.
 _u=$(printf '%s\n' '[Unit]' 'Description=Bench program given by the host, before the session (bench)' 'After=local-fs.target' \
   'Before=greetd.service getty@tty1.service systemd-user-sessions.service' '[Service]' 'Type=oneshot' 'RemainAfterExit=yes' \
-  'ExecStart=/usr/local/lib/banc-vm/programme-donne' '[Install]' 'WantedBy=multi-user.target')
+  "ExecStart=/usr/local/lib/banc-vm/programme-donne $CONFIES" '[Install]' 'WantedBy=multi-user.target')
 _p=$(cat <<'FIN'
 #!/bin/sh
 modprobe -q 9pnet_virtio
-grep -qa programme /sys/bus/virtio/drivers/9pnet_virtio/*/mount_tag 2>/dev/null || exit 0
+grep -qa programme "$1"/*/mount_tag 2>/dev/null || exit 0
 mkdir -p /run/coquille-dev
 mount -t 9p -o trans=virtio,version=9p2000.L,ro,cache=loose,msize=1048576 programme /run/coquille-dev
 mount --bind /run/coquille-dev/coquille /usr/bin/coquille

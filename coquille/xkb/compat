@@ -1,0 +1,16 @@
+// Sticky keys (Settings > Accessibility): a modifier pressed ALONE holds for the next key, pressed twice it locks,
+// pressed again it lets go; held down with a key it acts as ever. Read through the option `coquille:sticky`.
+default partial xkb_compatibility "sticky" {
+    virtual_modifiers Alt,Super,LevelThree,LevelFive;
+    interpret.repeat= False;
+    interpret Shift_L+AnyOf(all) { action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Shift_R+AnyOf(all) { action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Control_L+AnyOf(all) { action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Control_R+AnyOf(all) { action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Alt_L+AnyOf(all) { virtualModifier = Alt; action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Alt_R+AnyOf(all) { virtualModifier = Alt; action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Super_L+AnyOf(all) { virtualModifier = Super; action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret Super_R+AnyOf(all) { virtualModifier = Super; action = LatchMods(modifiers=modMapMods,clearLocks,latchToLock); };
+    interpret ISO_Level3_Shift+AnyOf(all) { virtualModifier = LevelThree; useModMapMods = level1; action = LatchMods(modifiers=LevelThree,clearLocks,latchToLock); };
+    interpret ISO_Level3_Shift { action = LatchMods(modifiers=LevelThree,clearLocks,latchToLock); };
+};

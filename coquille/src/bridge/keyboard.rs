@@ -7,8 +7,11 @@
 
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use slint::platform::Key;
+
+use coquille_bus::hypr::shortcuts::{KeyName, Names};
 
 #[repr(C)]
 struct XkbContext(c_void);
@@ -29,6 +32,8 @@ unsafe extern "C" {
     fn xkb_state_unref(s: *mut XkbState);
     fn xkb_state_update_mask(s: *mut XkbState, dep: u32, lat: u32, lock: u32, dl: u32, ll: u32, lkl: u32) -> c_int;
     fn xkb_state_key_get_one_sym(s: *mut XkbState, key: u32) -> u32;
+    fn xkb_keysym_get_name(sym: u32, buf: *mut c_char, size: usize) -> c_int;
+    fn xkb_keysym_to_utf8(sym: u32, buf: *mut c_char, size: usize) -> c_int;
     fn xkb_state_key_get_utf8(s: *mut XkbState, key: u32, buf: *mut c_char, size: usize) -> c_int;
 }
 
@@ -49,13 +54,13 @@ struct RuleNames {
     options: *const c_char,
 }
 
-/// Does this layout type a Latin « a », without a modifier? `None` = the system does not know the layout.
-pub fn types_latin(layout: &str, variant: &str) -> Option<bool> {
+/// Keyboard the system's own data describe; `None` = it does not know this layout.
+fn plan_of(layout: &str, variant: &str) -> Option<PlanKeyboard> {
     let (l, v) = (CString::new(layout).ok()?, CString::new(variant).ok()?);
     let none = std::ptr::null();
     let names = RuleNames { rules: none, model: none, layout: l.as_ptr(), variant: v.as_ptr(), options: none };
     // SAFETY: the strings outlive the call; the plan owns the three objects and gives them back on drop.
-    let plan = unsafe {
+    unsafe {
         let ctx = xkb_context_new(0);
         if ctx.is_null() {
             return None;
@@ -65,9 +70,48 @@ pub fn types_latin(layout: &str, variant: &str) -> Option<bool> {
             xkb_context_unref(ctx);
             return None;
         }
-        PlanKeyboard { ctx, plan, state: xkb_state_new(plan) }
-    };
-    Some((1..248).any(|evdev| plan.key(evdev).0 == u32::from('a')))
+        Some(PlanKeyboard { ctx, plan, state: xkb_state_new(plan) })
+    }
+}
+
+/// evdev codes of a keyboard's keys.
+const KEYS: std::ops::Range<u32> = 1..248;
+
+/// Does this layout type a Latin « a », without a modifier? `None` = the system does not know the layout.
+pub fn types_latin(layout: &str, variant: &str) -> Option<bool> {
+    let plan = plan_of(layout, variant)?;
+    Some(KEYS.into_iter().any(|evdev| plan.key(evdev).0 == u32::from('a')))
+}
+
+/// What each key of this layout types without a modifier, by its XKB code (shortcuts: `code:11` ⇒ « É » in French).
+/// Layout unknown to the system ⇒ empty.
+pub fn names(layout: &str, variant: &str) -> Names {
+    let Some(plan) = plan_of(layout, variant) else { return Names::new() };
+    KEYS.filter_map(|evdev| {
+        let sym = plan.key(evdev).0;
+        let text = |f: unsafe extern "C" fn(u32, *mut c_char, usize) -> c_int| {
+            let mut b = [0 as c_char; 64];
+            // SAFETY: both functions write at most `b.len()` bytes, final NUL included.
+            let n = unsafe { f(sym, b.as_mut_ptr(), b.len()) };
+            let bytes: Vec<u8> = b.iter().take(usize::try_from(n).unwrap_or(0)).map(|c| *c as u8).take_while(|c| *c != 0).collect();
+            String::from_utf8(bytes).unwrap_or_default()
+        };
+        let label: String = text(xkb_keysym_to_utf8).chars().filter(|c| !c.is_control()).flat_map(char::to_uppercase).collect();
+        (sym != 0).then(|| (evdev + 8, KeyName { name: text(xkb_keysym_get_name), label }))
+    })
+    .collect()
+}
+
+/// XKB code of the last key pressed in our windows: Slint only passes the TEXT of a key on; a shortcut needs its place.
+static LAST_KEY: AtomicU32 = AtomicU32::new(0);
+
+pub fn note_key(evdev: u32) {
+    LAST_KEY.store(evdev + 8, Ordering::Relaxed);
+}
+
+/// To read in the callback of the key itself (same thread, same call).
+pub fn last_key() -> u32 {
+    LAST_KEY.load(Ordering::Relaxed)
 }
 
 impl PlanKeyboard {
@@ -186,6 +230,19 @@ mod tests {
         assert_eq!((types_latin("fr", ""), types_latin("fr", "bepo"), types_latin("us", "dvorak")), (Some(true), Some(true), Some(true)));
         assert_eq!((types_latin("ru", ""), types_latin("gr", "")), (Some(false), Some(false)));
         assert_eq!((types_latin("no-such-layout", ""), types_latin("f\0r", "")), (None, None));
+    }
+
+    /// Asked to the system's own XKB data: the keys of an AZERTY keyboard, by their place.
+    #[test]
+    fn keys_named_by_their_place() {
+        let fr = names("fr", "");
+        let k = |c: u32| fr.get(&c).map(|k| (k.name.as_str(), k.label.as_str()));
+        assert_eq!((k(10), k(11), k(15)), (Some(("ampersand", "&")), Some(("eacute", "É")), Some(("minus", "-"))));
+        assert_eq!((k(59), k(24), k(36)), (Some(("semicolon", ";")), Some(("a", "A")), Some(("Return", ""))));
+        assert_eq!(names("us", "").get(&11).map(|k| k.label.clone()), Some("2".into()));
+        assert!(names("no-such-layout", "").is_empty());
+        note_key(3);
+        assert_eq!(last_key(), 11);
     }
 
     #[test]

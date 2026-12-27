@@ -138,29 +138,74 @@ end)
 -- Windows, the Nth app of the dock; tiling needs it more).
 local mod = "SUPER"
 
--- 🛑 EDITABLE SHORTCUTS (Settings > Keyboard, OS gap 6/21, measured in the VM on 04/12): BEFORE any hl.bind.
+-- 🛑 EDITABLE SHORTCUTS (Settings > Keyboard): BEFORE any hl.bind. Every shortcut goes through ONE place, here:
+-- Super alone, the digits of the desktops, the mouse, and the shortcuts the user creates to open an application.
 -- Switch `raccourcis` on (file ~/.config/coquille/raccourcis.conf, line « actif = oui », format of the
--- door coquille/src/switches.rs, drift test `raccourcis_lus_par_hyprland`) ⇒ the table
--- ~/.config/coquille/raccourcis.lua (default ⇒ new, written by the coquille ALONE, coquille/src/bus/hypr_shortcuts.rs)
--- redirects each hl.bind. Each action is kept under its DEFAULT key for the live change (`remapper`).
--- `coquille_raccourcis.bind` = the ORIGINAL hl.bind (kept if the Lua state survives a reload: never a wrapper
--- wrapped). Off ⇒ original shortcuts, choices kept.
+-- door coquille/src/switches.rs, drift test `shortcuts_read_by_hyprland`) ⇒ the table
+-- ~/.config/coquille/raccourcis.lua (default ⇒ new, written by the coquille ALONE, coquille/src/bus/hypr_shortcuts.rs):
+--   ["SUPER + E"] = "SUPER + F5"             other keys;            = "none": no shortcut at all
+--   ["SUPER + code:"] = "SUPER + ALT + code:"  the ten digits together (key codes 10 to 19)
+--   ["app:foot.desktop"] = "SUPER + F6"      a shortcut of the user's own: opens that application
+-- Off ⇒ original shortcuts, choices kept. `bind` = the ORIGINAL hl.bind (kept if the Lua state survives a reload:
+-- never a wrapper wrapped). `changer` = the same table applied LIVE (Settings calls it, never a second way).
 coquille_raccourcis = { touches = {}, actions = {}, bind = rawget(_G, "coquille_raccourcis") and coquille_raccourcis.bind or hl.bind }
 do
+  local r = coquille_raccourcis
+  -- Keys in force for the default `k` (nil = none).
+  function r.choisi(k)
+    local famille, chiffre = k:match("^(.*code:)(1%d)$")
+    local n = r.touches[k]
+    if not n and famille and r.touches[famille] then
+      n = r.touches[famille]
+      if n ~= "none" then n = n .. chiffre end
+    end
+    if n == "none" or (not n and k:sub(1, 4) == "app:") then return nil end
+    return n or k
+  end
+  function r.poser(k)
+    local n, a = r.choisi(k), r.actions[k]
+    if not n then return end
+    -- A key alone acts on its release; the combination that replaces it acts at once, like every other.
+    local o = a.o
+    if o and o.release and n ~= k then o = nil end
+    return r.bind(n, a.d, o)
+  end
+  function r.applis()
+    for k in pairs(r.touches) do
+      if k:sub(1, 4) == "app:" and not r.actions[k] then
+        r.actions[k] = { d = hl.dsp.exec_cmd(coquille("lanceur", "appli:" .. k:sub(5))) }
+      end
+    end
+  end
+  -- 🛑 ALL removals BEFORE any binding: otherwise a chain (E ⇒ F then F ⇒ G) would remove the key just bound.
+  function r.changer(touches)
+    local avant, change = {}, {}
+    for k in pairs(r.actions) do avant[k] = r.choisi(k) end
+    r.touches = touches
+    r.applis()
+    for k in pairs(r.actions) do
+      if r.choisi(k) ~= avant[k] then
+        change[#change + 1] = k
+        if avant[k] then hl.unbind(avant[k]) end
+      end
+    end
+    for _, k in ipairs(change) do r.poser(k) end
+  end
   local dossier = os.getenv("HOME") .. "/.config/coquille/"
   local c = io.open(dossier .. "raccourcis.conf")
   local actif = c and c:read("a"):find("actif = oui", 1, true)
   if c then c:close() end
   local f = actif and io.open(dossier .. "raccourcis.lua")
-  if f then f:close(); coquille_raccourcis.touches = dofile(dossier .. "raccourcis.lua") or {} end
-  local bind = coquille_raccourcis.bind
+  if f then f:close(); r.touches = dofile(dossier .. "raccourcis.lua") or {} end
+  r.applis()
+  for k in pairs(r.actions) do r.poser(k) end
   hl.bind = function(k, d, o)
-    coquille_raccourcis.actions[k] = { d = d, o = o }
-    return bind(coquille_raccourcis.touches[k] or k, d, o)
+    r.actions[k] = { d = d, o = o }
+    return r.poser(k)
   end
   -- Typing a combination (Settings > Keyboard): submap WITHOUT a shortcut, the keys go to the window. An
   -- empty submap is not registered (measured): Ctrl+Alt+Esc leaves it if the coquille did not.
-  hl.define_submap("coquille-saisie", function() bind("CTRL + ALT + Escape", hl.dsp.submap("reset")) end)
+  hl.define_submap("coquille-saisie", function() r.bind("CTRL + ALT + Escape", hl.dsp.submap("reset")) end)
 end
 
 -- Show the desktop (Super+D, Super+M): toggle WITHOUT polling. The windows of the current workspace go into the special
@@ -203,7 +248,15 @@ local function restaurer()
   end
 end
 
-hl.bind("Super_L", hl.dsp.exec_cmd(coquille("lanceur", "applications")), { release = true }) -- aide: Launch an application (key alone)
+-- Super alone opens the launcher, EXCEPT with sticky keys (Settings > Accessibility): there, Super pressed alone is the
+-- first half of a combination typed one key after the other. Super+Space always opens it.
+local function super_seule()
+  local collantes = (hl.get_config("input.kb_options") or ""):find("coquille:sticky", 1, true)
+  if collantes and coquille_raccourcis.choisi("Super_L") == "Super_L" then return end
+  hl.dispatch(hl.dsp.exec_cmd(coquille("lanceur", "applications")))
+end
+
+hl.bind("Super_L", super_seule, { release = true }) -- aide: Launch an application (key alone)
 hl.bind(mod .. " + space",  hl.dsp.exec_cmd(coquille("lanceur", "applications"))) -- aide: Launch an application
 hl.bind(mod .. " + S",      hl.dsp.exec_cmd(coquille("lanceur", "applications"))) -- aide: Search for an application
 hl.bind(mod .. " + Tab",    hl.dsp.exec_cmd(coquille("lanceur", "fenetres")))     -- aide: See all open windows
@@ -211,8 +264,13 @@ hl.bind(mod .. " + R",      hl.dsp.exec_cmd(coquille("lanceur", "applications"))
 hl.bind(mod .. " + Return", hl.dsp.exec_cmd(terminal))                          -- aide: Open a terminal
 -- Accessibility, Windows 11 gestures (Win+Plus / Win+Minus = magnifier, Win+Ctrl+Enter = Narrator): applied by
 -- Settings WITHOUT opening the window (acces.rs).
-hl.bind(mod .. " + equal", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe+")))  -- aide: Magnifier: zoom in
-hl.bind(mod .. " + minus", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe-")))  -- aide: Magnifier: zoom out
+-- 🛑 A digit or a sign is bound by its KEY CODE (`code:N` = the place of the key), never by the sign it types: on an
+-- AZERTY keyboard the digits need Shift and « - » is the key of the 6, so `SUPER + 2` never fired (measured 27/12/2026).
+-- code:21 and code:20 = the two keys left of Backspace; code:86 and code:82 = + and - of the number pad.
+hl.bind(mod .. " + code:21", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe+")))  -- aide: Magnifier: zoom in
+hl.bind(mod .. " + code:20", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe-")))  -- aide: Magnifier: zoom out
+hl.bind(mod .. " + code:86", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe+")))  -- aide: Magnifier: zoom in
+hl.bind(mod .. " + code:82", hl.dsp.exec_cmd(coquille("reglages", "acces:loupe-")))  -- aide: Magnifier: zoom out
 hl.bind(mod .. " + CTRL + Return", hl.dsp.exec_cmd(coquille("reglages", "acces:lecteur"))) -- aide: Screen reader (turn on or off)
 -- Win+Ctrl+O = on-screen keyboard (squeekboard, started only while open); Win+Ctrl+L = live captions (dictation piece).
 hl.bind(mod .. " + CTRL + O", hl.dsp.exec_cmd(coquille("reglages", "acces:clavier"))) -- aide: On-screen keyboard (open or close)
@@ -241,15 +299,16 @@ hl.bind(mod .. " + CTRL + left",   hl.dsp.focus({ workspace = "e-1" }))         
 hl.bind(mod .. " + CTRL + right",  hl.dsp.focus({ workspace = "e+1" }))         -- aide: Next desktop
 hl.bind(mod .. " + CTRL + D",      hl.dsp.focus({ workspace = "empty" }))       -- aide: New empty desktop
 hl.bind(mod .. " + CTRL + F4",     fermer_bureau)                               -- aide: Close the desktop (windows to the previous one)
+-- Key codes 10 to 19 = the keys 1 to 0 of the top row, on every keyboard (see the magnifier above).
 for i = 1, 10 do
-  local key = i % 10
-  hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))        -- aide: Go to desktop 1 to 10 (Super + digit)
-  hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))  -- aide: Send the window to desktop 1 to 10 (Super + Shift + digit)
+  hl.bind(mod .. " + code:" .. (i + 9),         hl.dsp.focus({ workspace = i }))        -- aide: Go to desktop 1 to 10 (Super + digit)
+  hl.bind(mod .. " + SHIFT + code:" .. (i + 9), hl.dsp.window.move({ workspace = i }))  -- aide: Send the window to desktop 1 to 10 (Super + Shift + digit)
 end
 hl.bind(mod .. " + X",             hl.dsp.exec_cmd(coquille("lanceur", "alimentation")))         -- aide: Lock, log out, restart, shut down
 hl.bind(mod .. " + Escape",        hl.dsp.exec_cmd(coquille("lanceur", "alimentation")))         -- aide: Lock, log out, restart, shut down
 hl.bind(mod .. " + V",             hl.dsp.exec_cmd(coquille("lanceur", "presse-papiers")))       -- aide: Clipboard history
 hl.bind(mod .. " + period",        hl.dsp.exec_cmd(coquille("lanceur", "emojis")))               -- aide: Insert an emoji
+hl.bind(mod .. " + semicolon",     hl.dsp.exec_cmd(coquille("lanceur", "emojis")))               -- aide: Insert an emoji
 hl.bind(mod .. " + N",             hl.dsp.exec_cmd(coquille("notifications", "historique")))     -- aide: Notification centre
 hl.bind(mod .. " + SHIFT + N",     hl.dsp.exec_cmd(coquille("notifications", "ne-pas-deranger"))) -- aide: Do not disturb
 hl.bind(mod .. " + A",             hl.dsp.exec_cmd(coquille("tableau", "")))                     -- aide: Quick settings

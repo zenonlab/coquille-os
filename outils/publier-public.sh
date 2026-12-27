@@ -29,6 +29,14 @@ arbre=$(GIT_INDEX_FILE=$index git write-tree)
 for p in $prives; do
   git cat-file -e "$arbre:$p" 2>/dev/null && refus "$p is still in the public tree $arbre"
 done
+# Names of private projects (27/12/2026: twelve public files named some): the tree sent is searched whole, contents and paths.
+noms=noms-prives.txt; [ -s "$noms" ] || refus "$noms is missing: a private project's name could leave unseen"
+motifs=$(sed 's/#.*//' "$noms" | grep -v '^[[:space:]]*$' || true); [ -n "$motifs" ] || refus "$noms lists nothing"
+code=0; cites=$(git grep -ilwF -e "$motifs" "$arbre") || code=$?
+[ "$code" -le 1 ] || refus "the public tree could not be searched for private names (git grep: $code)"
+chemins=$(git ls-tree -r --name-only "$arbre") || refus "the public tree could not be listed"
+cites="$cites$(echo "$chemins" | MOTIFS=$motifs awk 'BEGIN { n = split(tolower(ENVIRON["MOTIFS"]), m, "\n") } { for (i = 1; i <= n; i++) if (index(tolower($0), m[i])) { print " " $0; next } }')"
+[ -z "$cites" ] || refus "a private project is named in: $(echo $cites | sed "s/$arbre://g")"
 if [ -n "$seul_arbre" ]; then echo "public tree: $arbre (without: $(echo $prives))"; exit 0; fi
 : "${COQUILLE_OS_ZENONLAB_PAT:?REFUSED: COQUILLE_OS_ZENONLAB_PAT is not set (secrets/github-zenonlab-coquille-os.env)}"
 : "${COQUILLE_OS_AUTHOR_EMAIL:?REFUSED: COQUILLE_OS_AUTHOR_EMAIL is not set (same secrets file: the public author, never written here)}"

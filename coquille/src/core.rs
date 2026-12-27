@@ -556,6 +556,7 @@ pub fn start(all: Vec<Box<dyn crate::piece::Piece>>, coverage: Option<Coverage>)
                 no_longer_waiting(&mut app.waiting, i);
             }
             start_pieces(&mut app, &second);
+            crate::lock_screen::write_words();
             continue; // their surfaces and events: this same loop, next turn, before any sleep
         }
         if start_finished_now(announced, settled, app.bridge.all_presented()) {

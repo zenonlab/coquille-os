@@ -7,7 +7,7 @@
 use coquille_foundation::{failure, n_, tr};
 use std::path::PathBuf;
 
-use super::{PieceSettings, access as a};
+use super::{PieceSettings, access as a, input};
 use crate::piece::Context;
 use crate::output::Output;
 
@@ -36,6 +36,7 @@ impl PieceSettings {
 
     pub(super) fn acc_enter(&mut self, ctx: &mut Context) {
         self.acc_read_fast(ctx);
+        self.input = input::now(ctx);
         self.acc.rest = a::SCHEMAS.iter().rev().copied().collect();
         if self.acc.reading.is_none() {
             self.acc_next(ctx);
@@ -173,6 +174,10 @@ impl PieceSettings {
             2 => self.acc_reader(!self.acc.state.reader, ctx),
             a::TOGGLE_KEYBOARD => self.acc_keyboard(!self.acc.state.keyboard, ctx),
             a::TOGGLE_CAPTIONS => self.acc_captions(ctx),
+            a::TOGGLE_STICKY => {
+                let now = input::now(ctx);
+                self.set_input(input::Input { sticky: !now.sticky, ..now }, ctx);
+            }
             _ => return,
         }
         eprintln!("coquille: settings: accessibility: toggle {i} ⇒ {:?}", self.acc.state);
@@ -288,6 +293,7 @@ impl PieceSettings {
         u.set_acc_reader(e.reader);
         u.set_acc_keyboard(e.keyboard);
         u.set_acc_captions(e.captions);
+        u.set_acc_sticky(self.input.sticky);
         let f = e.filter.min(a::FILTERS.len() - 1);
         u.set_acc_filter(crate::i18n::translate(a::FILTERS[f].1).into());
         u.set_acc_filter_index(f as i32);

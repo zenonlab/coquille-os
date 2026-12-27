@@ -66,7 +66,7 @@ fn pill_width_bounded() {
 }
 
 #[test]
-fn nekora_displayed_level() {
+fn displayed_level_of_a_voice() {
     assert_eq!(level_affiche(&[]), 0.0);
     assert_eq!(level_affiche(&[0.0; 100]), 0.0);
     assert_eq!(level_affiche(&[1.0; 100]), 1.0);

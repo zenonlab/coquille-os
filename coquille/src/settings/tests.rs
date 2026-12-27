@@ -219,6 +219,18 @@ fn judge_sections(next: &std::sync::atomic::AtomicUsize) -> Vec<(&'static str, V
     let ui = p.ui.as_ref().unwrap();
     // The status line filled with a message longer than the sidebar (23/12: centred on one line, cut on the left).
     ui.set_status(tr!("Ethernet unavailable: NetworkManager is not running.").into());
+    // The shortcuts as a user leaves them: one being captured, one changed, one of their own with a long name.
+    let line = |title: &str, keys: &str, change, own| LineShortcut { title: title.into(), keys: keys.into(), change, own };
+    p.models.keys_list.set_vec(vec![
+        line("Send the window to desktop 1 to 10", "Super + Shift + 1 to 0", false, false),
+        line("Capture the active window", "Super + Ctrl + Alt + Shift + Print Screen", true, false),
+        line("Open Firefox Web Browser Developer Edition Nightly", "Super + forward button", true, true),
+    ]);
+    p.models.keys_results.set_vec(vec![LineFound { code: "firefox.desktop".into(), name: "Firefox Web Browser Developer Edition Nightly".into(), current: true }]);
+    ui.set_keys_active(true);
+    ui.set_keys_input(0);
+    ui.set_keys_note("Type the new combination for “Send the window to desktop 1 to 10” (Esc: cancel, Backspace: no shortcut).".into());
+    ui.set_keys_search("fire".into());
     let mut judged = Vec::new();
     while let Some(&s) = Section::ALL.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
         let window = &windows[PanelSettings::view_of(s.index())];

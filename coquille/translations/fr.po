@@ -187,6 +187,14 @@ msgid "Add a fingerprint"
 msgstr "Ajouter une empreinte"
 
 msgctxt "PanelSettings"
+msgid "Add a shortcut to open an application"
+msgstr "Ajouter un raccourci qui ouvre une application"
+
+msgctxt "PanelSettings"
+msgid "Add a shortcut: name of the application to open"
+msgstr "Ajouter un raccourci : nom de l'application à ouvrir"
+
+msgctxt "PanelSettings"
 msgid "Add an IKEv2 VPN"
 msgstr "Ajouter un VPN IKEv2"
 
@@ -1688,6 +1696,10 @@ msgctxt "PanelSettings"
 msgid "Keep these settings? Reverting in {} s"
 msgstr "Conserver ces paramètres ? Retour automatique dans {} s"
 
+#, rust-format
+msgid "Key {}"
+msgstr "Touche {}"
+
 msgid "Keyboards"
 msgstr "Claviers"
 
@@ -2240,7 +2252,8 @@ msgid "No battery: computer on mains power."
 msgstr "Aucune batterie : ordinateur sur secteur."
 
 msgid "No correction is published yet: it will arrive with the updates."
-msgstr "Aucune correction n'est encore publiée : elle arrivera avec les mises à jour."
+msgstr ""
+"Aucune correction n'est encore publiée : elle arrivera avec les mises à jour."
 
 msgid "No desktop installed."
 msgstr "Aucun bureau installé."
@@ -2333,6 +2346,9 @@ msgstr "Aucun résultat"
 
 msgid "No scanner plugged in or on the network."
 msgstr "Aucun scanner branché ni sur le réseau."
+
+msgid "No shortcut"
+msgstr "Aucun raccourci"
 
 msgid "No snapshot yet."
 msgstr "Aucun instantané pour l'instant."
@@ -2427,6 +2443,10 @@ msgstr "Notifications"
 
 msgid "November"
 msgstr "novembre"
+
+#, rust-format
+msgid "Num {}"
+msgstr "Pavé {}"
 
 msgid "ONNX Runtime missing: install the onnxruntime-cpu package"
 msgstr "ONNX Runtime absent : installer le paquet onnxruntime-cpu"
@@ -2544,12 +2564,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid ""
-"On: change any desktop shortcut by typing the new combination. Off, the "
-"original shortcuts come back; your choices are kept."
-msgstr ""
-"Activé : chaque raccourci du bureau se change en tapant la nouvelle "
-"combinaison. Coupé, les raccourcis d'origine reviennent ; vos choix sont "
-"gardés."
+"On: change or remove any desktop shortcut, and add your own to open an "
+"application. Off, the original shortcuts come back; your choices are kept."
+msgstr "Activé : changez ou retirez n'importe quel raccourci du bureau, et ajoutez les vôtres pour ouvrir une application. Coupé, les raccourcis d'origine reviennent ; vos choix sont gardés."
 
 msgid "On: first pass during the day."
 msgstr "Allumée : premier passage dans la journée."
@@ -2581,8 +2598,16 @@ msgstr "Ouvrir les fichiers"
 msgid "Open settings"
 msgstr "Ouvrir les réglages"
 
+#, rust-format
+msgid "Open {}"
+msgstr "Ouvrir {}"
+
 msgid "OpenVPN file to import"
 msgstr "Fichier OpenVPN à importer"
+
+msgctxt "PanelSettings"
+msgid "Or press a mouse button here"
+msgstr "Ou cliquez ici avec un bouton de la souris"
 
 msgid "Other devices"
 msgstr "Autres périphériques"
@@ -3752,6 +3777,10 @@ msgstr "Clé « {} » montée"
 msgid "Stick “{}” removed without being ejected"
 msgstr "Clé « {} » retirée sans être éjectée"
 
+msgctxt "PanelSettings"
+msgid "Sticky keys"
+msgstr "Touches rémanentes"
+
 msgctxt "ServicesCard"
 msgid "Stop"
 msgstr "Arrêter"
@@ -4086,7 +4115,8 @@ msgstr "Le téléphone relié ne répond pas."
 msgid ""
 "The list of known flaws could not be read. Check the internet connection."
 msgstr ""
-"La liste des failles connues n'a pas pu être lue. Vérifiez la connexion à Internet."
+"La liste des failles connues n'a pas pu être lue. Vérifiez la connexion à "
+"Internet."
 
 msgid "The live captions setting could not be saved."
 msgstr "Le réglage des sous-titres en direct n'a pas pu être enregistré."
@@ -4411,8 +4441,9 @@ msgid "Type"
 msgstr "Type"
 
 #, rust-format
-msgid "Type the new combination for “{}” (Esc: cancel)."
-msgstr "Tapez la nouvelle combinaison pour « {} » (Échap : annuler)."
+msgid ""
+"Type the new combination for “{}” (Esc: cancel, Backspace: no shortcut)."
+msgstr "Tapez la nouvelle combinaison pour « {} » (Échap : annuler, Retour arrière : aucun raccourci)."
 
 msgid ""
 "Type your question then Enter: this PC's AI answers here, nothing goes out "
@@ -4735,6 +4766,9 @@ msgstr ""
 msgid "already up to date"
 msgstr "déjà à jour"
 
+msgid "back button"
+msgstr "bouton précédent"
+
 msgctxt "PanelSettings"
 msgid "blocked: hears nothing"
 msgstr "coupée : n'entend plus rien"
@@ -4761,6 +4795,9 @@ msgstr "réseau d'entreprise ou WEP : non géré par la coquille"
 #, rust-format
 msgid "exception “{}” invalid"
 msgstr "exception « {} » invalide"
+
+msgid "forward button"
+msgstr "bouton suivant"
 
 msgid "grim could not be started"
 msgstr "grim n'a pas pu être lancé"
@@ -4817,6 +4854,9 @@ msgstr "pouce gauche"
 
 msgid "listens to the microphone"
 msgstr "écoute le micro"
+
+msgid "middle click"
+msgstr "clic du milieu"
 
 msgctxt "History"
 msgid "missed"
@@ -5016,6 +5056,9 @@ msgstr "ce VPN n'est pas un OpenVPN"
 #, rust-format
 msgid "too long to be pinned ({} KiB at most)"
 msgstr "trop long pour être épinglé ({} Kio au plus)"
+
+msgid "type a digit of the top row: the ten digits move together"
+msgstr "tapez un chiffre de la rangée du haut : les dix chiffres changent ensemble"
 
 #, rust-format
 msgid "unknown section “{}”"
@@ -5612,6 +5655,19 @@ msgstr "↑ ↓ : parcourir   ·   Échap : fermer"
 #, rust-format
 msgid "↓ {}  ↑ {}"
 msgstr "↓ {}  ↑ {}"
+
+#~ msgctxt "PanelSettings"
+#~ msgid ""
+#~ "On: change any desktop shortcut by typing the new combination. Off, the "
+#~ "original shortcuts come back; your choices are kept."
+#~ msgstr ""
+#~ "Activé : chaque raccourci du bureau se change en tapant la nouvelle "
+#~ "combinaison. Coupé, les raccourcis d'origine reviennent ; vos choix sont "
+#~ "gardés."
+
+#, rust-format
+#~ msgid "Type the new combination for “{}” (Esc: cancel)."
+#~ msgstr "Tapez la nouvelle combinaison pour « {} » (Échap : annuler)."
 
 #~ msgid "Belgian (AZERTY)"
 #~ msgstr "Belge (AZERTY)"
