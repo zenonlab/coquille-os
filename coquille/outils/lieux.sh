@@ -386,6 +386,19 @@ place_hote() {
   [ -f "$ARBRE_COMPILE/coquille/outils/chantier.sh" ] || return 0
   env "BIBLIOTHEQUES=${BIBLIOTHEQUES:-$BIBLIOTHEQUES_MACHINE}" sh "$ARBRE_COMPILE/coquille/outils/chantier.sh" rendre
 }
+# vm_figee_cede <MB> <command...>: the bench's FROZEN VM (off, 1.5 GB of state kept in memory) gives way BEFORE a job that does
+# not fit waits at the door: no process holds that memory, so the door can ask nobody for it. 🛑 27/12/2026: the install key
+# waited ten minutes and gave up beside it; the key asked the VM to give way only once let in. Who may stop it stays
+# vm-idle-stop.sh's (a live bench or a player keeps it). A job whose command reads that very state never drops it
+# (a copy of the VM): told by its command, never by its name. Door unreadable: nothing dropped. Guard 98 plays it.
+vm_figee_cede() {
+  _vf=$1; shift
+  [ -n "${VM_ETAT:-}" ] && [ -e "$VM_ETAT" ] || return 0
+  case " $* " in *"$VM_ETAT"*) return 0 ;; esac
+  _vf_p=$(place_porte) || return 0
+  [ "${_vf_p% *}" -lt "$_vf" ] || return 0
+  sh "$ARBRE_COMPILE/tests/banc/vm-idle-stop.sh"
+}
 lancer_par_porte() {
   _lpp_unite=$1 _lpp_nom=$2 _lpp_max=$3 _lpp_coeurs=$4 _lpp_rang=${PORTE_RANG:-0}; shift 4
   case $_lpp_coeurs in ''|*[!0-9]*) echo "ROUGE: $_lpp_nom: no core count for the door (« $_lpp_coeurs »): not started"; return 1;; esac
@@ -397,6 +410,7 @@ lancer_par_porte() {
   [ -n "$_lpp_porte" ] && [ -x "$_lpp_porte" ] || { echo "ROUGE: memory door (admit) missing at ${_lpp_porte:-?}: $_lpp_nom not started"; return 1; }
   alleger_memoire_hote 2>/dev/null || true
   place_hote "$_lpp_max" || true
+  vm_figee_cede "$_lpp_max" "$@" || true
   systemctl reset-failed "$_lpp_unite.service" 2>/dev/null || true
   # shellcheck disable=SC2046 # hote_linux and unite_porte are word lists on purpose (empty under native Linux)
   # PORTE_RAPPORT=<file>: admit writes its door waits there (porte_ms reads them); without one, the report of the bench

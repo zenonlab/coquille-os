@@ -9,7 +9,7 @@
 # Replaces the 04/12 hand-made 5,120 MB commit check (a second door nobody counted) and the 07/12 vm_demarrer.sh-only form.
 # Its inputs are the shell scripts it scans, not « tout » (19/12/2026: 1.6 s of CPU replayed by every commit).
 # couvre: *.sh
-# sabotage: declaration that holds a core ; declaration written by hand ; wait report of the step lost ; daemonised under the door ; door missing accepted ; --no-wait put back ; door wait read as QEMU dead ; door called outside lieux.sh ; refusal said late ; door missing natively ; WSL unit not handed ; WSL unit empty ; job outside its scope ; fixed rank ; unknown rank accepted ; foreground bench without its rank ; pass build without the pass rank ; fake PC without the pass rank
+# sabotage: frozen VM kept from a waiting job ; frozen VM dropped under its own copy ; declaration that holds a core ; declaration written by hand ; wait report of the step lost ; daemonised under the door ; door missing accepted ; --no-wait put back ; door wait read as QEMU dead ; door called outside lieux.sh ; refusal said late ; door missing natively ; WSL unit not handed ; WSL unit empty ; job outside its scope ; fixed rank ; unknown rank accepted ; foreground bench without its rank ; pass build without the pass rank ; fake PC without the pass rank
 . "$(dirname "$0")/commun.sh"
 VM='qemu-system'   # not a list of heavy programs: the -daemonize rule is about the VM alone
 L="$racine/coquille/outils/lieux.sh"
@@ -64,7 +64,7 @@ rapport() {
   _b=$(mktemp -d); printf '#!/bin/sh\necho "$@"\n' > "$_b/systemd-run"; printf '#!/bin/sh\n' > "$_b/systemctl"; chmod +x "$_b/systemd-run" "$_b/systemctl"
   awk '/^(lancer_par_porte|declarer_besoin)\(\) \{/,/^\}/' "$1" > "$_b/f"
   joue() ( PATH="$_b:$PATH"; ATELIER=wsl; PORTE_RANG=0; ADMIT_WAIT_REPORT=$1; PORTE_RAPPORT=$2
-    porte_memoire() { echo /bin/true; }; alleger_memoire_hote() { :; }; place_hote() { :; }; unite_porte() { :; }; hote_linux() { :; }
+    porte_memoire() { echo /bin/true; }; alleger_memoire_hote() { :; }; place_hote() { :; }; vm_figee_cede() { :; }; unite_porte() { :; }; hote_linux() { :; }
     . "$_b/f"; if [ -n "${3-}" ]; then declarer_besoin u n "$3"; else lancer_par_porte u n 9 1 x; fi 2>&1 )
   has "$(joue /r/step '')" '--setenv=ADMIT_WAIT_REPORT=/r/step ' || echo "lancer_par_porte: the wait report of the bench step is lost (a door wait judged as the step's own time)"
   has "$(joue /r/step /r/own)" '--setenv=ADMIT_WAIT_REPORT=/r/own ' || echo "lancer_par_porte: the caller's own wait report does not win"
@@ -77,7 +77,21 @@ rapport() {
   has "$_o" '--needs some job ' && has "$_o" "tail --pid=$$ " || echo "declarer_besoin: the job used is not named to the door for the caller's life"
   rm -rf "$_b"
 }
-r=$(juge "$racine"; rapport "$L")
+# figee <lieux.sh>: vm_figee_cede PLAYED: the frozen VM gives way to a job that does not fit, and to nothing else.
+figee() {
+  _g=$(mktemp -d); mkdir -p "$_g/tests/banc"; echo 'echo gave-way-4c1' > "$_g/tests/banc/vm-idle-stop.sh"
+  awk '/^vm_figee_cede\(\) \{/,/^\}/' "$1" > "$_g/f"
+  cede() ( ARBRE_COMPILE=$_g; VM_ETAT=$_g/etat; p=$1; shift; place_porte() { [ -n "$p" ] && echo "$p 4"; }; . "$_g/f"; vm_figee_cede "$@" 2>&1 )
+  has "$(cede 7000 9200 qemu)" 'gave-way-4c1' && echo "vm_figee_cede: asked with nothing frozen"
+  : > "$_g/etat"
+  has "$(cede 7000 9200 qemu)" 'gave-way-4c1' || echo "vm_figee_cede: a job waits beside a frozen VM nobody asks to give way"
+  has "$(cede 9900 9200 qemu)" 'gave-way-4c1' && echo "vm_figee_cede: the frozen VM dropped though the job fits"
+  has "$(cede 7000 9200 qemu -incoming "file:$_g/etat")" 'gave-way-4c1' && echo "vm_figee_cede: the state dropped under the copy that reads it"
+  has "$(cede '' 9200 qemu)" 'gave-way-4c1' && echo "vm_figee_cede: the frozen VM dropped on an unreadable door"
+  avant "$1" '^  vm_figee_cede "[$]_lpp_max" "[$]@"' '^  systemd-run --quiet --collect --unit="[$]_lpp_unite"' || echo "lancer_par_porte: a job goes to the door without the frozen VM asked first"
+  rm -rf "$_g"
+}
+r=$(juge "$racine"; rapport "$L"; figee "$L")
 [ -z "$r" ] && ok "heavy jobs: the door through lancer_par_porte only (admit, waits for the room, own unit), never daemonised" || ko "heavy jobs: $(echo "$r" | tr '\n' ';')"
 # Sabotages on a copy of the scripts the rules read (lieux.sh, the two launchers, one new launcher).
 d=$(mktemp -d); a=""
@@ -100,6 +114,8 @@ copie; sed -i 's/{PORTE_RAPPORT:-\${ADMIT_WAIT_REPORT:-}}/{PORTE_RAPPORT:-}/' "$
 copie; sed -i 's/ 512 0 tail / 512 1 tail /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [declaration that holds a core]"
 copie; sed -i 's/lancer_par_porte "\$1-\$\$" /lancer_par_porte "$1" /' "$d/c/coquille/outils/lieux.sh"; [ -n "$(rapport "$d/c/coquille/outils/lieux.sh")" ] || a="$a [one unit for every declaration]"
 copie; printf 'PORTE_BESOIN=x lancer_par_porte u "n" 512 1 tail --pid=$$ -f /dev/null\n' >> "$d/c/vm_demarrer.sh"; [ -n "$(juge "$d/c")" ] || a="$a [declaration written by hand]"
+copie; sed -i '/^  vm_figee_cede "/d' "$d/c/coquille/outils/lieux.sh"; [ -n "$(figee "$d/c/coquille/outils/lieux.sh")" ] || a="$a [frozen VM kept from a waiting job]"
+copie; sed -i '/^  case " \$\* " in \*"\$VM_ETAT"/d' "$d/c/coquille/outils/lieux.sh"; [ -n "$(figee "$d/c/coquille/outils/lieux.sh")" ] || a="$a [frozen VM dropped under its own copy]"
 rm -rf "$d"
-[ -z "$a" ] && ok "heavy-job guard seen red on its seventeen sabotages" || ko "heavy-job guard BLIND:$a"
+[ -z "$a" ] && ok "heavy-job guard seen red on its nineteen sabotages" || ko "heavy-job guard BLIND:$a"
 exit $rouge
