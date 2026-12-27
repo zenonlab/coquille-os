@@ -16,13 +16,18 @@ fuite=""; for p in $prives; do git -C "$racine" cat-file -e "$arbre:$p" 2>/dev/n
 [ "$code" = 0 ] && [ -n "$arbre" ] && [ -n "$prives" ] && [ -z "$fuite" ] \
   && ok "public copy: the tree sent lacks every private path ($(echo $prives | wc -w))" \
   || ko "public copy: code $code, tree '${arbre:-none}', leaked:${fuite:- none} ($sortie)"
+# The sabotages play the real script on a small repository of three files: the real tree is searched once, above (27/12/2026:
+# searched three times, 5 s under the bench's load, static step over its budget).
 t=$(mktemp -d); mkdir -p "$t/outils"; cp "$racine/outils/publier-public.sh" "$t/outils/"
-{ cat "$racine/publication-privee.txt"; echo "fichier-renomme-ailleurs.png dead line"; } > "$t/publication-privee.txt"
-GIT_DIR="$racine/.git" sh "$t/outils/publier-public.sh" "$m" --arbre > /dev/null 2>&1; c2=$?
-[ "$c2" = 2 ] && ok "public copy guard seen red on a dead line of the private list" || ko "public copy guard BLIND: a dead line was accepted (code $c2)"
-cp "$racine/publication-privee.txt" "$t/"; echo hyprland > "$t/noms-prives.txt"
-s3=$(GIT_DIR="$racine/.git" sh "$t/outils/publier-public.sh" "$m" --arbre 2>&1); c3=$?
-[ "$c3" = 2 ] && has "$s3" 'private project is named in: ' && ok "public copy guard seen red on a private name in a public file" || ko "public copy guard BLIND: a private name was accepted (code $c3: $(echo "$s3" | cut -c1-200))"
+echo "a public word" > "$t/public.txt"; echo x > "$t/private.png"; echo hidden > "$t/noms-prives.txt"
+printf 'private.png his picture\nnoms-prives.txt the names\n' > "$t/publication-privee.txt"
+envoi() { ( unset GIT_CONFIG_COUNT; sh "$t/outils/publier-public.sh" "$m" --arbre 2>&1 ); }
+git -C "$t" init -q; git -C "$t" add -A; git -C "$t" -c user.name=t -c user.email=t@t commit -q -m t
+s0=$(envoi); c0=$?
+echo "renamed-elsewhere.png dead line" >> "$t/publication-privee.txt"; s2=$(envoi); c2=$?; sed -i '$d' "$t/publication-privee.txt"
+echo WORD > "$t/noms-prives.txt"; s3=$(envoi); c3=$?; echo public.t > "$t/noms-prives.txt"; s4=$(envoi); c4=$?
+[ "$c0" = 0 ] && [ "$c2" = 2 ] && has "$s2" 'dead line' && ok "public copy guard seen red on a dead line of the private list" || ko "public copy guard BLIND: intact $c0 ($s0), a dead line was accepted (code $c2)"
+[ "$c3$c4" = 22 ] && has "$s3" 'named in: public.txt' && has "$s4" 'named in: public.txt' && ok "public copy guard seen red on a private name in a public file and in its path" || ko "public copy guard BLIND: a private name was accepted (contents $c3: $s3; path $c4: $s4)"
 rm -rf "$t" "$m"
 [ "$rouge" = 0 ] && memo_garder 189-publication "$km" vert
 exit $rouge
