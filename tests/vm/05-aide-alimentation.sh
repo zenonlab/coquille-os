@@ -14,7 +14,7 @@ touche_4=$((13 - 8))
 ouvrir lanceur alimentation
 attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-lanceur"' || ko "digits: the power menu does not open"
 ydotool key "$touche_4:1" "$touche_4:0" 1:1 1:0 >/dev/null
-cliquer_nom coquille-lanceur "Aide" && vert "digits: the key marked 4 chooses on this keyboard ($($HOPT input:kb_layout))" \
+cliquer_nom coquille-lanceur "Mode : Aide" && vert "digits: the key marked 4 chooses on this keyboard ($($HOPT input:kb_layout))" \
   || ko "digits: the key marked 4 is typed instead of choosing ($(hyprctl activewindow 2>&1 | extrait 'class' 2))"
 wtype -k Escape
 attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur"' || ko "digits: the launcher stays open"
