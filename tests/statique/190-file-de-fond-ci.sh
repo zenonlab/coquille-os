@@ -5,9 +5,10 @@
 # GitHub (it removes the checkout's public key); the workflow never runs on a push (tens of minutes each) and calls
 # each step the CI script knows, and only those.
 # The remote template (tests/ci/distant.sh) never sends a tree that is not HEAD's: UNKNOWN (3), named.
-# couvre: outils/image-banc.sh outils/paquets-atelier.txt coquille/outils/compiler.sh tests/banc/assay/demarrer.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh coquille/outils/lieux.sh
+# couvre: outils/image-banc.sh outils/paquets-atelier.txt coquille/outils/compiler.sh tests/banc/assay/demarrer.sh tests/ci/borne.sh tests/ci/file-de-fond.sh tests/ci/distant.sh .github/workflows/file-de-fond.yml vm_theme.sh coquille/outils/lieux.sh assay.conf
 # sabotage: the archive date written in image-banc.sh
 # sabotage: a concurrency group with cancel-in-progress in the workflow
+# sabotage: a call given up that leaves its run going ; a finished run cancelled ; the bench never calling a stale one off
 # sabotage: a plain run value holding ": " (invalid YAML)
 # sabotage: a command that never ends, run by borne (it must end with its process tree, code 124)
 # sabotage: the runner without qemu-hw-display-virtio-gpu (QEMU crashes without a word, run 50953783411)
@@ -50,6 +51,23 @@ remote_run_plays_its_own_commit "$w" "$d" && ok "remote: the run plays its calle
 sed 's/^permissions:/concurrency:\n  group: q\n  cancel-in-progress: true\npermissions:/' "$w" > "$t/annule.yml"
 remote_run_plays_its_own_commit "$t/annule.yml" "$d" && ko "remote guard BLIND to cancel-in-progress" \
   || ok "remote guard seen red on cancel-in-progress"
+# 28/12/2026: a queue made stale by a newer commit played its 17 minutes to the end while the new one waited. EXECUTED: what
+# the call does when it is ended, against a GitHub of paper: its own run cancelled, found by its id when not yet known,
+# nothing once the run is over.
+annulation() {  # $1 distant.sh: what is wrong
+  sed -n '/^annuler() {/,/^}/p' "$1" > "$t/annuler.sh"
+  joue() { sh -c 'api=A; id=uuid-1; parti=$2; run=$3; trouver() { echo 77; }; journal=$4; appel() { echo "$*" >> "$journal"; }; : > "$4"; . "$1"; annuler; cat "$4"' "$t/annuler.sh" "$t/annuler.sh" "$1" "$2" "$t/appels" 2>&1; }
+  has "$(joue 1 42)" 'POST A/actions/runs/42/cancel' && has "$(joue 1 '')" 'POST A/actions/runs/77/cancel' || echo "a call given up leaves its run going"
+  ! has "$(joue '' 42)" POST && avant "$1" 'status[)]" = completed' '^parti= ' || echo "a finished run is cancelled"
+  appelle "$1" '^trap .*annuler;.* EXIT' && appelle "$1" '^trap .exit 143. TERM' || echo "a call ended from outside cancels nothing"
+}
+jeune() { grep -qE '^remote-superseded [0-9]+$' "$1" || echo "assay.conf: a stale queue is never called off"; }
+v=$(annulation "$d"; jeune "$racine/assay.conf"); [ -z "$v" ] && ok "remote: a call given up cancels its own run, and no other" || ko "remote: $v"
+b=
+sed 's/; annuler;/;/' "$d" > "$t/s"; [ -n "$(annulation "$t/s")" ] || b="$b [call given up]"
+sed '/^parti= /d' "$d" > "$t/s"; [ -n "$(annulation "$t/s")" ] || b="$b [finished run]"
+sed '/^remote-superseded/d' "$racine/assay.conf" > "$t/s"; [ -n "$(jeune "$t/s")" ] || b="$b [stale never called off]"
+[ -z "$b" ] && ok "cancellation guard seen red on its sabotages" || ko "cancellation guard BLIND:$b"
 # Paid on 2026-12-22: `run: echo "assay-remote-commit: $(...)"` is a PLAIN scalar holding ": ", invalid YAML (GitHub:
 # « error in your yaml syntax on line 36 »); every dispatch was refused « no workflow_dispatch trigger » for a day.
 # A plain value (not quoted, not a block) never holds ": " before its comment; lines inside a block are skipped.

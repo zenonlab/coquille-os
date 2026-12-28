@@ -78,6 +78,9 @@ package() {
   # GPG signer of GRUB (12/12/2026: its fix reached the real disk only by a reinstall): SAME script as the installer's
   # /usr/local/bin/grub-signer (single source outils/grub-signer.sh; coquille.install makes it a link to this copy).
   install -Dm755 ../outils/grub-signer.sh "$pkgdir/usr/lib/coquille/grub-signer.sh"
+  # Its two units are laid by the installer; what keeps them alive comes with every update (guard 229).
+  install -Dm644 grub-signer-service.conf "$pkgdir/usr/lib/systemd/system/grub-signer.service.d/coquille.conf"
+  install -Dm644 grub-signer-path.conf "$pkgdir/usr/lib/systemd/system/grub-signer.path.d/coquille.conf"
   install -Dm644 fr.coquille.sauvegarde.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.sauvegarde.policy"
   install -Dm755 sauvegarde.sh "$pkgdir/usr/lib/coquille/sauvegarde.sh"
   install -Dm644 fr.coquille.parefeu.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.parefeu.policy"

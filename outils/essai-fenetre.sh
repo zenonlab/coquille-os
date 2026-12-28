@@ -4,20 +4,11 @@
 #   lay     a witness file, and a service that notes what each start sees, then turns the PC off by itself
 #   read    one line per start (« START ... »), then the file system's verdict (« FILES ok » or « FILES RED ... »)
 #   remove  what lay wrote
-#   key     (alone, any user) the key of the code this trial proves, kept in tests/banc/preuve-fenetre.txt and preuve-vraie-fenetre.txt (guard 221)
 # 🛑 The disk is refused unless it carries the fake PC's Windows label (essai-faux-pc.ps1 -Creer): this script writes a service
 #    that turns the PC off, never to be laid on a real one.
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd)
-mode=${1:?usage: essai-fenetre.sh key, or lay|read|remove <GPT GUID>}
-if [ "$mode" = key ]; then
-  # What the trial proves: the text of these files, comments and line ends left out. 🛑 Read as BYTES, one key in every
-  # locale: 28/12/2026, `tr` cut the letters of « » in two, grep called the rest binary and said so INSIDE the proof.
-  cd "$ici"
-  LC_ALL=C sed 's/\r$//; s/^\xef\xbb\xbf//' essayer-os.ps1 essayer-os/installed-disk.ps1 essayer-os/keyboard.cs linux-gpt.ps1 disque-wsl.ps1 natif.ps1 etat-windows.ps1 essai-fenetre.ps1 essai-vraie-fenetre.ps1 essai-tube.ps1 essai-fenetre.sh \
-    | LC_ALL=C grep -av '^[[:space:]]*#' | sha256sum | cut -c1-32
-  exit 0
-fi
+mode=${1:?usage: essai-fenetre.sh lay|read|remove <GPT GUID>}
 guid=${2:?GPT GUID missing}
 disque=$(sh "$ici/disque-gpt.sh" "$guid")
 parties=$(sh "$ici/disque-gpt.sh" partitions "$disque")

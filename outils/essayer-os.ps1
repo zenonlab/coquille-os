@@ -52,7 +52,9 @@ $PlaceGo = 15   # the disk of an installed system: 5.4 GB just installed, 11.6 w
 $Affichage = @('-device', 'virtio-vga', '-display', 'gtk,show-menubar=off,show-tabs=off,zoom-to-fit=on,grab-on-hover=on')
 $Journal = Join-Path $Dossier 'window.log'
 $Touches = "coquille-keys-$PID"   # the pipe of the keyboard, this window's alone
-. "$PSScriptRoot\essayer-os\installed-disk.ps1"
+if (-not $SansEcran) { $Vue = $true }   # a person always gets the window
+# 🛑 What only one option uses is loaded under `if ($Option) {`: that line tells which trial proves it (essai-cle.sh).
+if ($Installe) { . "$PSScriptRoot\essayer-os\installed-disk.ps1" }
 
 $Textes = Join-Path $PSScriptRoot "essayer-os\textes.$((Get-UICulture).TwoLetterISOLanguageName).txt"
 if (-not (Test-Path $Textes)) { $Textes = Join-Path $PSScriptRoot 'essayer-os\textes.en.txt' }
@@ -190,9 +192,9 @@ function Get-Arguments {
   if ($SansEcran -and -not $Vue) { return $a + @('-vga', 'std', '-display', 'none') }
   $a + $Affichage + @('-chardev', "pipe,id=keys,path=$Touches", '-object', 'monitor-qmp,id=keyboard,chardev=keys') + @('-audiodev', "$(Get-Son),id=son", '-device', 'ich9-intel-hda', '-device', 'hda-duplex,audiodev=son')
 }
-function Start-Clavier {
+function Start-Clavier([string]$Source) {
   # Compiled here, before QEMU: it waits for this pipe to be opened, a failure must be a refusal said, never a window that never comes.
-  Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\essayer-os\keyboard.cs"))
+  Add-Type -TypeDefinition ([IO.File]::ReadAllText($Source))
   [Coquille.Keyboard]::Start($Touches)
 }
 function Start-Taille {
@@ -272,7 +274,9 @@ if ($porte -and -not $SansEcran) {
     }
   }
 }
-if (-not $SansEcran -or $Vue) { Start-Clavier; Start-Taille }
+# Room taken by a Linux that does nothing is given back first; not when the image itself is read there (a network path).
+if ($porte -and "$Cle" -notlike '\\*') { . "$PSScriptRoot\linux-au-repos.ps1"; Clear-LinuxAuRepos ($MemoireMo + 700) }
+if ($Vue) { Start-Clavier "$PSScriptRoot\essayer-os\keyboard.cs"; Start-Taille }
 $ErrorActionPreference = 'Continue'   # what QEMU says goes to the log, it is no refusal of this script
 if ($porte) {
   & admit.exe run --name 'OS tried in a window' --max ($MemoireMo + 700) --cores $Coeurs --priority 2 -- "$Qemu\$programme" @(Get-Arguments) 2> $Journal

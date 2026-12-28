@@ -140,7 +140,7 @@ Write-Verdict (-not $ecart) "Windows as before the trial (restore points, disks,
 Write-Verdict ((Get-EmpreinteDisque $n $debuts $tailles) -eq $empreinte) "partition table and Windows ESP of the disk untouched to the byte"
 if (-not $script:Rouges) {
   # The proof goes with the code: commit it (guard 221 asks for it as soon as this code changes).
-  $cle = (Invoke-Natif wsl.exe -d archlinux sh "$depot/outils/essai-fenetre.sh" key).Trim()
+  $cle = (Invoke-Natif wsl.exe -d archlinux sh "$depot/outils/essai-cle.sh" window).Trim()
   [IO.File]::WriteAllText((Join-Path (Split-Path -Parent $PSScriptRoot) 'tests\banc\preuve-fenetre.txt'), "$cle green $(Get-Date -Format yyyy-MM-dd) fake PC`n")
 }
 "WINDOW FIN $script:Rouges"

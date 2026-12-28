@@ -63,7 +63,7 @@ natif() {   # natif <folder>: every external programme of the .ps1 goes through 
     $0 ~ ENVIRON["N3"] { nu[++n] = "bare -- eaten by PowerShell before Invoke-Natif (" b "), write \047--\047 : " $0 }
     END { flush() }' "$1"/*.ps1
 }
-esp() {   # esp <esp-linux.ps1> <installer-linux.ps1>: ESP edge to edge with a Linux partition, disk passed
+esp() {   # esp <linux-gpt.ps1> <installer-linux.ps1>: ESP edge to edge with a Linux partition, disk passed
   grep -qF '$_.Offset -ge ($e.Offset + $e.Size)' "$1" || echo "BootNext: ESP not tied to ITS Linux partition (the neighbouring Windows counts)"
   grep -qF 'demarrer-linux-une-fois.ps1" -Disque $d.Number' "$2" || echo "launcher: BootNext without the installed disk"
 }
@@ -108,7 +108,7 @@ bureau() {   # bureau <installer-linux.ps1>: a missing -Bureau refused BEFORE th
 }
 d="$d$(bureau "$o/installer-linux.ps1")"
 d="$d$(secret "$o/installer-linux.ps1" "$o/installer-trouver.sh" "$o/installer.sh" "$o/natif.ps1")"
-d="$d$(guides "$o")$(types "$o/linux-gpt.ps1")$(natif "$o")$(disque "$o")$(hote "$o/installer-linux.ps1")$(esp "$o/esp-linux.ps1" "$o/installer-linux.ps1")"
+d="$d$(guides "$o")$(types "$o/linux-gpt.ps1")$(natif "$o")$(disque "$o")$(hote "$o/installer-linux.ps1")$(esp "$o/linux-gpt.ps1" "$o/installer-linux.ps1")"
 a=""; t=$(mktemp)
 sed 's/^\$modele = \$d.FriendlyName/Clear-Disk 9\r\n&/' "$o/installer-linux.ps1" > "$t"; [ -n "$(juger "$t" "$o/installer-trouver.sh")" ] || a="$a [Clear-Disk]"
 sed 's/^\$modele = \$d.FriendlyName/Set-Disk -Number 9 -IsOffline $true\r\n&/' "$o/installer-linux.ps1" > "$t"; [ -n "$(juger "$t" "$o/installer-trouver.sh")" ] || a="$a [before]"
@@ -126,7 +126,7 @@ n=$(mktemp -d); cp "$o"/*.ps1 "$n/"; sed -i "s/ '--' pacman/ -- pacman/" "$n/ins
 case "$(natif "$n")" in *"bare -- eaten"*) ;; *) a="$a [bare --]" ;; esac; rm -rf "$n"
 sed 's/ parted git / parted /' "$o/installer-linux.ps1" > "$t"; [ -n "$(hote "$t")" ] || a="$a [host]"
 grep -v 'wsl-premier-lancement.sh' "$o/installer-linux.ps1" > "$t"; [ -n "$(juger "$t" "$o/installer-trouver.sh")" ] || a="$a [first-launch]"
-sed 's/ -Disque $d.Number -Appliquer/ -Appliquer/' "$o/installer-linux.ps1" > "$t"; [ -n "$(esp "$o/esp-linux.ps1" "$t")" ] || a="$a [esp]"
+sed 's/ -Disque $d.Number -Appliquer/ -Appliquer/' "$o/installer-linux.ps1" > "$t"; [ -n "$(esp "$o/linux-gpt.ps1" "$t")" ] || a="$a [esp]"
 s="$o/installer-linux.ps1 $o/installer-trouver.sh $o/installer.sh $o/natif.ps1"
 sed 's/^ *\$mdp | Invoke-Natif \(.*installer-trouver.sh" "\$guid" "\$Utilisateur"\)/  Invoke-Natif \1 "$mdp"/' "$o/installer-linux.ps1" > "$t"
 [ -n "$(secret "$t" "$o/installer-trouver.sh" "$o/installer.sh" "$o/natif.ps1")" ] || a="$a [password-argument]"

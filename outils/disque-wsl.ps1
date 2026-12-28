@@ -19,10 +19,20 @@ function Use-DisqueWsl([int]$Numero, [scriptblock]$Travail) {
 # WSL keeps the memory of what it read until it stops: 28/12/2026, woken by the window's trial to read the disk, it left the next
 # start 90 MB short, and the memory door ended by taking the trial's own disk. Who found it stopped leaves it stopped:
 #   $eteint = Test-WslEteint; ...work...; Stop-WslRallume $eteint
-# 🛑 Never a WSL somebody uses: found running before, a wsl.exe alive in Windows, or a job started inside = left alone.
 function Test-WslEteint { -not @(Invoke-Natif wsl.exe --list --running --quiet | Where-Object { "$_".Trim() }).Count }
-function Stop-WslRallume([bool]$Eteint) {
-    if (-not $Eteint -or (Test-WslEteint) -or (Get-Process -Name 'wsl' -ErrorAction SilentlyContinue)) { return }
-    $travaux = @(Invoke-Natif wsl.exe -d archlinux -u root -e find /run/systemd/transient -name '*.service')
-    if (-not $LASTEXITCODE -and -not $travaux.Count) { $null = Invoke-Natif wsl.exe --shutdown }
+function Stop-WslRallume([bool]$Eteint) { if ($Eteint -and -not (Test-WslEteint)) { $null = Stop-LinuxLibre } }
+# THE ONE WAY WSL IS STOPPED: never one somebody uses. Another Linux open, a wsl.exe alive in Windows (a terminal, a command), a job
+# or a program left inside (outils/linux-au-repos.sh asks the system) = left alone. Returns what it did, in words.
+function Stop-LinuxLibre {
+  # WSL writes its list in UTF-16: the zeros between the letters are taken out before a name is compared.
+  $ouvertes = @(Invoke-Natif wsl.exe --list --running --quiet | ForEach-Object { "$_".Replace("$([char]0)", '').Trim() } | Where-Object { $_ })
+  if (-not $ouvertes.Count) { return 'already stopped' }
+  if ("$ouvertes" -ne 'archlinux') { return "kept, another Linux is open ($ouvertes)" }
+  if (Get-Process -Name 'wsl' -ErrorAction SilentlyContinue) { return 'kept, a window or a command uses it' }
+  $ici = "$(Invoke-Natif wsl.exe -d archlinux -u root -e wslpath -a ($PSScriptRoot -replace '\\', '/'))".Trim()
+  $dit = @(Invoke-Natif wsl.exe -d archlinux -u root -e sh "$ici/linux-au-repos.sh")
+  if ($LASTEXITCODE -or $dit[-1] -ne 'IDLE') { return "kept, $($dit[-1])" }
+  if (Get-Process -Name 'wsl' -ErrorAction SilentlyContinue) { return 'kept, a window or a command uses it' }
+  $null = Invoke-Natif wsl.exe --shutdown
+  'stopped, its memory given back'
 }

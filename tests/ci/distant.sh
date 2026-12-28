@@ -8,6 +8,8 @@
 #    verdict about another tree. Every failure before the line ran (token, publication, dispatch, machine) = UNKNOWN.
 # Token and author: the secrets file beside the repository key (cle_depot, lieux.sh), never written here, sent by
 # curl's header from a file descriptor (never an argument: `ps` would show it).
+# Called off (assay `remote-superseded`: a newer tree waits, 28/12/2026) or given up: the run of THIS call, and no other, is
+# cancelled there, so the next one starts at once instead of 17 minutes later.
 # Waiting: GitHub tells this machine nothing when a run ends; the run is ASKED every 20 s, bounded (3 h).
 set -u
 cd "$(dirname "$0")/../.."
@@ -21,7 +23,15 @@ s=$(dirname "$(cle_depot)")/github-zenonlab-coquille-os.env
 [ -r "$s" ] || inconnu "secrets file missing ($s)"
 . "$s"
 [ -n "${COQUILLE_OS_ZENONLAB_PAT:-}" ] || inconnu "COQUILLE_OS_ZENONLAB_PAT missing in the secrets file"
-m=$(mktemp); trap 's=$?; set +e; rm -f "$m"; exit $s' EXIT
+m=$(mktemp); parti=; run=
+annuler() {   # what this call started and nobody will read any more
+  [ -n "$parti" ] || return 0
+  [ -n "$run" ] || run=$(trouver)
+  [ -n "$run" ] || { echo "remote: run $id not found, not cancelled"; return 0; }
+  appel --max-time 5 -X POST "$api/actions/runs/$run/cancel" > /dev/null && echo "remote: GitHub run $run cancelled" || echo "remote: GitHub run $run not cancelled"
+}
+trap 's=$?; set +e; annuler; rm -f "$m"; exit $s' EXIT
+trap 'exit 143' TERM INT
 printf 'Bench remote run\n' > "$m"
 pub=$(sh outils/publier-public.sh "$m") || inconnu "publication refused (outils/publier-public.sh)"
 # 🛑 The run plays THIS commit, never `main` as it is when its machine starts: another publication may have moved it
@@ -33,20 +43,22 @@ appel() { curl -fsSL -H @/dev/fd/3 -H 'Accept: application/vnd.github+json' "$@"
 Authorization: Bearer $COQUILLE_OS_ZENONLAB_PAT
 EOF
 }
+trouver() { appel --max-time 10 "$api/actions/runs?event=workflow_dispatch&per_page=20" | jq -r --arg i "$id" 'first(.workflow_runs[] | select(.display_title | endswith($i)) | .id)'; }
 id=$(cat /proc/sys/kernel/random/uuid)
 corps=$(jq -nc --arg l "$ligne" --arg i "$id" --arg s "$sha" '{ref:"main",inputs:{run:$l,id:$i,sha:$s}}')
 appel -X POST "$api/actions/workflows/file-de-fond.yml/dispatches" -d "$corps" > /dev/null || inconnu "dispatch refused"
-t0=$(date +%s); run=
+parti=1; t0=$(date +%s)
 until [ -n "$run" ]; do
   [ $(( $(date +%s) - t0 )) -lt 300 ] || inconnu "run $id never appeared"
   sleep 5   # DECLARED time: distant (GitHub sends this machine no event when a dispatched run is created)
-  run=$(appel "$api/actions/runs?event=workflow_dispatch&per_page=20" | jq -r --arg i "$id" '.workflow_runs[] | select(.display_title | endswith($i)) | .id' | head -1)
+  run=$(trouver)
 done
 echo "remote: GitHub run $run"
 until [ "$(appel "$api/actions/runs/$run" | jq -r .status)" = completed ]; do
   [ $(( $(date +%s) - t0 )) -lt 10800 ] || inconnu "run $run still running after 3 h"
   sleep 20   # DECLARED time: distant (GitHub sends this machine no event when a run ends)
 done
+parti=   # over: nothing left to cancel
 job=$(appel "$api/actions/runs/$run/jobs" | jq -r '.jobs[0].id')
 appel "$api/actions/jobs/$job/logs" | sed 's/^[0-9TZ:.-]* //' | tr -d '\r' > "$m" || inconnu "log of run $run unreadable"
 grep -q '^assay-remote-begin$' "$m" || inconnu "run $run ended before the line ran: $(grep -m1 '##\[error\]' "$m")"

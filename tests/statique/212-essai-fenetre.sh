@@ -93,7 +93,7 @@ sab "image that depends on the card" "s/'-display', 'gtk,/'-display', 'gtk,gl=on
 sab "window frozen under the mouse" "s/'-display', 'gtk,.*')/'-display', 'sdl')/"
 sab "window too small" '/^if .*Start-Taille/d'
 sab "Windows key kept by Windows" 's/,grab-on-hover=on//'
-sab "Windows key lost when the mouse leaves the picture" 's/Start-Clavier; Start-Taille/Start-Taille/'
+sab "Windows key lost when the mouse leaves the picture" 's/Start-Clavier "[^"]*"; Start-Taille/Start-Taille/'
 sab "refused opening that never ends" 's/^  .Coquille[.]Keyboard.::Start(/  $null = [PowerShell]::Create().AddScript(/'
 sab "trial that never sees the real window" 's/ -and -not [$]Vue//'
 sab "refusal without its cause" '/QEMU: code/s/Get-Content [$]Journal/$null/'

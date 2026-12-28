@@ -78,6 +78,15 @@ v "coquille repository known to pacman ([coquille] in pacman.conf)" "pacman-conf
 v "project key ${fpr:-unreadable} in the installed keyring" "[ -n \"$fpr\" ] && pacman-key --list-keys \"$fpr\" >/dev/null 2>&1"
 v "GRUB's signer updated by the package (/usr/local/bin/grub-signer -> /usr/lib/coquille/grub-signer.sh)" \
   "[ \"\$(readlink /usr/local/bin/grub-signer)\" = /usr/lib/coquille/grub-signer.sh ]"
+# A burst of writes in /boot, as an update makes (28/12/2026: refused at the 6th start in 10 s, /boot watched no more).
+i=0
+while [ $i -lt 12 ]; do
+  i=$((i+1)); echo $i > /boot/grub/essai-rafale; n=0
+  until [ /boot/grub/essai-rafale.sig -nt /boot/grub/essai-rafale ] || [ $n -ge 50 ]; do n=$((n+1)); sleep 0.1; done
+done
+v "GRUB's signer still watching after 12 writes in a row in /boot, the last one signed" \
+  "[ /boot/grub/essai-rafale.sig -nt /boot/grub/essai-rafale ] && systemctl is-active -q grub-signer.path"
+rm -f /boot/grub/essai-rafale /boot/grub/essai-rafale.sig
 v "Windows' Wi-Fi networks carried (keyfiles root 600, when the PC had some)" \
   "[ -z \"\$(find /etc/NetworkManager/system-connections -name '*.nmconnection' ! -perm 600 2>/dev/null)\" ]"
 # NEXT-BOOT TRIAL (armed by `essai-disque.sh retour`, mark present only in snapshot 999): the initramfs hook swapped @

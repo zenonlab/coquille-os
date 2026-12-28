@@ -37,6 +37,19 @@ services_inutiles() {
     || echo "coquille: systemd-nsresourced still on (2.6 s at each start: systemctl disable systemd-nsresourced.socket)"
 }
 
+# 🛑 GRUB's signer watching again BEFORE the rest of the update that brings its fix (28/12/2026, guard 229): the hooks after
+#    this script write the kernel's files and the snapshots, and a signer refused by its old start limit would leave them
+#    unsigned (GRUB then refuses to start Linux). One reload, for the versions without the fix only; nothing in a chroot
+#    (the installer signs by itself) nor on a PC without this signer.
+signataire_repris() {
+  systemd-detect-virt -q --chroot && return 0
+  [ -e "${SIGNATAIRE:-/etc/systemd/system/grub-signer.path}" ] || return 0
+  systemctl daemon-reload
+  systemctl reset-failed grub-signer.service grub-signer.path 2>/dev/null
+  systemctl restart grub-signer.path \
+    || echo "coquille: GRUB's signer NOT watching /boot (systemctl restart grub-signer.path)"
+}
+
 # 🛑 Firewall ACTIVE from the first install (worksite brief: « VPN installed BY DEFAULT + firewall »; seen off
 #    in the VM on 30/11). FIRST install ONLY: an update never turns back on a firewall that
 #    the user turned off in Settings. Guard: tests/statique/37-parefeu-defaut.sh.
@@ -61,6 +74,7 @@ post_upgrade() {
   reglages_systeme
   if [ "$(vercmp "${2:-0}" 0.1.0.r909)" -lt 0 ]; then services_systeme; fi
   if [ "$(vercmp "${2:-0}" 0.1.0.r929)" -lt 0 ]; then services_inutiles; fi
+  if [ "$(vercmp "${2:-0}" 0.1.0.r1068)" -lt 0 ]; then signataire_repris; fi
   if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.

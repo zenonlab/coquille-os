@@ -153,7 +153,7 @@ finally {
 }
 if (-not $script:Rouges) {
   $depot = (Invoke-Natif wsl.exe -d archlinux wslpath -a ((Split-Path -Parent $PSScriptRoot) -replace '\\', '/')).Trim()
-  $cle = (Invoke-Natif wsl.exe -d archlinux sh "$depot/outils/essai-fenetre.sh" key).Trim()
+  $cle = (Invoke-Natif wsl.exe -d archlinux sh "$depot/outils/essai-cle.sh" real).Trim()
   [IO.File]::WriteAllText((Join-Path (Split-Path -Parent $PSScriptRoot) 'tests\banc\preuve-vraie-fenetre.txt'), "$cle green $(Get-Date -Format yyyy-MM-dd) real window`n")
 }
 "REAL WINDOW FIN $script:Rouges"

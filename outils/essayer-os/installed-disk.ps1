@@ -17,9 +17,10 @@ function Get-InstalledLinux([int]$Only = -1) {
     $parts = @(Get-Partition -DiskNumber $d.Number | Sort-Object Offset)
     $linux = @($parts | Where-Object { Test-PartitionLinux $_ })
     if (-not $linux) { continue }
-    # Its own ESP: the one that ends where Linux starts, never Windows'.
-    $esp = $parts | Where-Object { "$($_.GptType)".ToLower() -eq $TypeEsp -and $_.Offset + $_.Size -eq $linux[0].Offset }
+    $esp = @(Find-EspLinux $parts)
     if (-not $esp) { continue }
+    if ($esp.Count -gt 1) { throw "disk $($d.Number): $($esp.Count) Linux startup partitions" }
+    $esp = $esp[0]
     $end = $esp.Offset
     foreach ($p in @($esp) + $linux) {
       if ($p.Offset -ne $end) { throw "disk $($d.Number): the Linux partitions are not side by side" }

@@ -125,7 +125,7 @@ if ($Fenetre) {
     $vu = $false
     for ($i = 0; $i -lt 100 -and -not $u.HasExited -and -not $vu; $i++) { $vu = (& $admit status 2>&1 | Out-String) -match 'fake PC user'; Start-Sleep -Milliseconds 100 }
     if (-not $vu) { Refus "the disk is not declared in use at the door: $(Get-Content "$Fichier.usage.log" -Raw -ErrorAction SilentlyContinue)" }
-    . "$PSScriptRoot\disque-wsl.ps1"; $eteint = Test-WslEteint; $rendre = @(if ($eteint) { '-RendreWsl' })
+    . "$PSScriptRoot\linux-au-repos.ps1"; $eteint = Test-WslEteint
     $img = if (Test-Path $Fichier) { Get-DiskImage -ImagePath $Fichier -ErrorAction SilentlyContinue }
     # 🛑 ...and made again when its installation never FINISHED: 28/12/2026, an install refused by the door left an EMPTY
     #    disk plugged, the next trial tried its window on it (« no Linux on /dev/sdc »). -Preparer judges it, in one place.
@@ -134,6 +134,10 @@ if ($Fenetre) {
         if ($LASTEXITCODE) { Refus "no fake PC to try the window on (-Preparer code $LASTEXITCODE)" }
         Stop-WslRallume $eteint
     }
+    # 🛑 LAST before the door: the install above leaves Linux awake. 28/12/2026: asked before it, the window was 900 MB short
+    #    and the door, out of any other room, took back the very disk of the trial. Guard 228.
+    Clear-LinuxAuRepos 5100
+    $rendre = @(if (Test-WslEteint) { '-RendreWsl' })
     Invoke-Natif $admit run --name fake-pc-window --max 5100 --priority $Rang --needs 'fake PC disk' '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier @rendre
     exit $LASTEXITCODE
 }
@@ -178,21 +182,28 @@ if ($Installer) {
     # Waits for room (never --no-wait: the room must exist BEFORE the first package); rank 0, nothing waits on it.
     $admit = (Get-Command admit -ErrorAction SilentlyContinue).Source
     if (-not $admit) { Refus 'admit missing: the fake PC is never installed outside the memory door' }
-    # WSL's freed pages go back to Windows BEFORE the door counts (like forge's make-room and lancer_par_porte): on
-    # 08/12/2026 the door saw 8 942 MB right after -Creer and refused; dropped and compacted, 14 128 MB. Guard 114.
-    $distro = 'archlinux'; $i = if ($Reste) { [array]::IndexOf($Reste, '-Distro') } else { -1 }; if ($i -ge 0) { $distro = $Reste[$i + 1] }
-    $w = (Invoke-Natif wsl.exe -d $distro wslpath -a ((Split-Path -Parent $PSScriptRoot) -replace '\\', '/')).Trim()
-    Invoke-Natif wsl.exe -d $distro -u root '--' sh "$w/coquille/outils/rendre-cache.sh" | Out-Null
-    # The install's WSL work (installer.sh under sous_plafond_porte) runs in a scope WE name, passed to the door:
-    # admit reads that scope's memory instead of counting the whole ceiling while vmmemWSL holds the same pages
-    # (counted twice, 09/12/2026). FORGE_WSL_SCOPE = the scope name sous_plafond_porte takes (lieux.sh), handed to
-    # WSL by WSLENV. Guard 114.
-    $env:FORGE_WSL_SCOPE = "faux-pc-$PID"
     # 🛑 A VHDX ALREADY WRITTEN already holds its blocks on R: (RamDyn): counted again as --beside, the door waited
     # forever IN SILENCE (17/12/2026: 4 600 + 6 144 + floor 3 072 MB asked while the 5 511 MB file was already in
     # « memory left »; two reinstalls hung 12 min each, nothing written). Only what the file can still GROW is beside.
     $deja = if (Test-Path $Fichier) { [int]((Get-Item $Fichier).Length / 1MB) } else { 0 }
     $BesoinDisqueMo = [Math]::Max(512, $BesoinDisqueMo - $deja)
+    . "$PSScriptRoot\linux-au-repos.ps1"
+    # WSL's freed pages go back to Windows BEFORE the door counts (like forge's make-room and lancer_par_porte): on
+    # 08/12/2026 the door saw 8 942 MB right after -Creer and refused; dropped and compacted, 14 128 MB. Guard 114.
+    $distro = 'archlinux'; $i = if ($Reste) { [array]::IndexOf($Reste, '-Distro') } else { -1 }; if ($i -ge 0) { $distro = $Reste[$i + 1] }
+    # 🛑 Only a WSL ALREADY AWAKE has anything to give, and an idle one is stopped LAST: from there to the door, not a word
+    #    to WSL. 28/12/2026: stopped, then woken by this very cache drop, it held 1 GB more beside its whole part already
+    #    asked (--max): 300 MB short for ten minutes, refused. Guard 228.
+    if (-not (Test-WslEteint)) {
+        $w = (Invoke-Natif wsl.exe -d $distro wslpath -a ((Split-Path -Parent $PSScriptRoot) -replace '\\', '/')).Trim()
+        Invoke-Natif wsl.exe -d $distro -u root '--' sh "$w/coquille/outils/rendre-cache.sh" | Out-Null
+    }
+    Clear-LinuxAuRepos ($BesoinWslMo + $BesoinDisqueMo)
+    # The install's WSL work (installer.sh under sous_plafond_porte) runs in a scope WE name, passed to the door:
+    # admit reads that scope's memory instead of counting the whole ceiling while vmmemWSL holds the same pages
+    # (counted twice, 09/12/2026). FORGE_WSL_SCOPE = the scope name sous_plafond_porte takes (lieux.sh), handed to
+    # WSL by WSLENV. Guard 114.
+    $env:FORGE_WSL_SCOPE = "faux-pc-$PID"
     "fake PC install: asking the door for $BesoinWslMo MB in WSL + $BesoinDisqueMo MB beside (VHDX already $deja MB)"
     $env:WSLENV = if ($env:WSLENV) { "FORGE_WSL_SCOPE:$($env:WSLENV)" } else { 'FORGE_WSL_SCOPE' }
     # The lease is ended first: during the install its room is counted by --beside (never twice), re-leased after.
@@ -216,7 +227,6 @@ if ($Detruire) {
     #    assigned to it = « cannot convert to SwitchParameter », -Detruire dead). Shared gate `ps-param-shadow` (assay gates).
     $fichierBail = "$Fichier.bail"
     if ((Test-Path $fichierBail) -and [int](Get-Content $fichierBail) -ne (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId) { Stop-BailFauxPc }
-    Remove-Item $fichierBail -ErrorAction SilentlyContinue
     Remove-Item "$Fichier.installe" -ErrorAction SilentlyContinue
     # 🛑 Unplugged from WSL FIRST (03/12: plugged bare for the fake PC's bench, `wsl --mount --bare`): otherwise the
     #    disk stays held by WSL. Number READ on the image, never assumed; not plugged ⇒ non-zero code ignored.
@@ -225,7 +235,15 @@ if ($Detruire) {
     if (Test-Path $Fichier) { Invoke-ScriptDiskpart @("select vdisk file=`"$Fichier`"", 'detach vdisk') | Out-Null; Remove-Item $Fichier }
     # 🛑 The RAM disk gives a deleted file's memory back to Windows only on TRIM: measured 08/12/2026, VHDX deleted =
     #    6 425 => 6 373 MB left at the door; ReTrim = 11 297 MB in 3.4 s. Without it the next -Installer was refused.
-    Optimize-Volume -DriveLetter $lettre -ReTrim | Out-Null
+    # 🛑 The disk IS destroyed by now: a retrim refused never makes this fail, or admit keeps a lease on nothing. 28/12/2026:
+    #    « another optimization is in progress » (the disque-ram service, each minute), 5,700 MB counted for a file gone, and
+    #    every later lease refused. The other one's end is waited for, 20 s at most; past it that service gives the room back.
+    for ($i = 1; $i -le 20; $i++) {
+        try { Optimize-Volume -DriveLetter $lettre -ReTrim -ErrorAction Stop | Out-Null; break }
+        catch { if ($i -eq 20) { "retrim left to the disque-ram service: $($_.Exception.Message)" } else { Start-Sleep -Seconds 1 } }
+    }
+    # The lease's pid LAST: gone before, a destruction that fails half-way leaves a lease nobody can find any more.
+    Remove-Item $fichierBail -ErrorAction SilentlyContinue
     "FAKE PC DESTROYED: $Fichier"; exit 0
 }
 if (Test-Path $Fichier) { Refus "$Fichier already exists (-Detruire first)" }

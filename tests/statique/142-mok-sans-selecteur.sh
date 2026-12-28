@@ -8,7 +8,8 @@
 #   or that stages a FAKE PC's key (virtual disk) in the HOST's firmware instead of files (16/12/2026: a trial wrote
 #   MokNew into the real PC's NVRAM);
 # - mok-depuis-windows.ps1 whose MokAuth stops hashing MokNew + the UCS-2 password, or whose password comes as an argument;
-# - a second copy of the Linux ESP search outside outils/esp-linux.ps1: a script that asks for BOTH an ESP and a Linux
+# - a second copy of the Linux ESP search outside outils/linux-gpt.ps1 (Find-EspLinux), subfolders read too (28/12/2026: one
+#   had grown in essayer-os/, unseen): a script that asks for BOTH an ESP and a Linux
 #   partition (27/12/2026: the window's trial reads Windows' ESP alone and was accused; the red stayed unseen for a
 #   day, because `couvre` named four scripts while the rule reads them all);
 # - prouver-mok.sh (end-to-end proof in a VM) writing the shim URL itself instead of reading poser-shim.sh, or losing its sabotage.
@@ -28,8 +29,8 @@ juger() {   # juger <outils folder> <bench mok.sh> <assay.conf> <tests/banc.sh>:
   has "$m" '$mokNew + [Text.Encoding]::Unicode.GetBytes($mdp)' || echo "mok-depuis-windows.ps1: MokAuth is not SHA-256(MokNew || UCS-2 password)"
   has "$m" '$mdp = @($input)[0]' || echo "mok-depuis-windows.ps1: password not read from the pipe"
   echo "$m" | grep -qiE '^param\(.*mdp|^param\(.*(MotDePasse|Password)' && echo "mok-depuis-windows.ps1: password as an argument"
-  c=$(grep -l 'TypeEsp' "$1"/*.ps1 | xargs grep -l 'Test-PartitionLinux' | grep -v -e '/esp-linux\.ps1$' -e '/linux-gpt\.ps1$')
-  [ -n "$c" ] && echo "Linux ESP search copied outside esp-linux.ps1: $c"
+  c=$(find "$1" -name '*.ps1' ! -name linux-gpt.ps1 -exec grep -l 'TypeEsp' {} + | xargs -r grep -l 'Test-PartitionLinux')
+  [ -n "$c" ] && echo "Linux ESP search copied outside linux-gpt.ps1: $c"
   p=$(cat "$1/prouver-mok.sh")
   echo "$p" | grep -q "^url=\|dl.fedoraproject" && echo "prouver-mok.sh: shim URL written twice (read it in poser-shim.sh)"
   has "$p" "--sabotage" || echo "prouver-mok.sh: sabotage lost (the proof could never be seen red)"
@@ -41,7 +42,7 @@ juger() {   # juger <outils folder> <bench mok.sh> <assay.conf> <tests/banc.sh>:
   grep -qE "^etapes=\"--steps [a-z,]*mok" "$4" || echo "tests/banc.sh: mok not in the default steps (it would run only with --vm)"
 }
 o="$racine/outils"; m="$racine/tests/banc/assay/mok.sh"; c="$racine/assay.conf"; e="$racine/tests/banc.sh"; d=$(juger "$o" "$m" "$c" "$e")
-a=""; t=$(mktemp -d)
+a=""; t=$(mktemp -d); mkdir "$t/essayer-os"
 cp "$o"/prouver-mok.sh "$o"/guide-premier-demarrage*.txt "$o"/installer-linux.ps1 "$o"/mok-depuis-windows.ps1 "$o"/esp-linux.ps1 "$o"/linux-gpt.ps1 "$t/"
 echo 'Enroll key from disk' >> "$t/guide-premier-demarrage.txt"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [guide]"
 cp "$o/guide-premier-demarrage.txt" "$t/"
@@ -51,8 +52,8 @@ sed 's/\.Number -Sortie \$Bureau }/.Number -Appliquer }/' "$o/installer-linux.ps
 cp "$o/installer-linux.ps1" "$t/"
 sed 's/^param(/param([string]$MotDePasse, /' "$o/mok-depuis-windows.ps1" > "$t/mok-depuis-windows.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [argument]"
 cp "$o/mok-depuis-windows.ps1" "$t/"
-echo '$x = $p.GptType -eq $TypeEsp -and (Test-PartitionLinux $n)' > "$t/copie.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [copy]"
-rm -f "$t/copie.ps1"; echo '4) vu "Enroll the key" && touches down ret ;;' > "$t/marche.sh"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [walk-copied]"
+echo '$x = $p.GptType -eq $TypeEsp -and (Test-PartitionLinux $n)' > "$t/essayer-os/copie.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [copy]"
+rm -f "$t/essayer-os/copie.ps1"; echo '4) vu "Enroll the key" && touches down ret ;;' > "$t/marche.sh"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [walk-copied]"
 rm -f "$t/marche.sh"; echo "url=https://dl.fedoraproject.org/x.rpm" >> "$t/prouver-mok.sh"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [url]"
 sed "s/ outils\/esp-linux.ps1//" "$m" > "$t/mok.sh"; [ -n "$(juger "$o" "$t/mok.sh" "$c" "$e")" ] || a="$a [bench-path]"
 grep -vx "step mok" "$c" > "$t/assay.conf"; [ -n "$(juger "$o" "$m" "$t/assay.conf" "$e")" ] || a="$a [bench-step]"

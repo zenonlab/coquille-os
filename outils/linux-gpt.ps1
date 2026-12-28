@@ -15,3 +15,9 @@ $TypesLinux = @(
 )
 $TypeEsp = "{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}"
 function Test-PartitionLinux($p) { $TypesLinux -contains "$($p.GptType)".ToLower() }
+# The Linux ESP among the partitions of ONE disk: an EFI partition not used by Windows and FOLLOWED, edge to edge (alignment gap of
+# 1 MiB at most), by a Linux partition; installer.sh lays them so. THE ONE rule (guard 142): esp-linux.ps1, essayer-os/installed-disk.ps1.
+function Find-EspLinux($Parts) {
+  $Parts | Where-Object { "$($_.GptType)".ToLower() -eq $TypeEsp -and -not $_.IsSystem } | Where-Object { $e = $_
+    $Parts | Where-Object { (Test-PartitionLinux $_) -and $_.Offset -ge ($e.Offset + $e.Size) -and $_.Offset -le ($e.Offset + $e.Size + 1MB) } }
+}
