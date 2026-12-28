@@ -1,0 +1,13 @@
+# Watches /boot for GRUB's GPG signer (grub-signer.service). Enabled by outils/installer.sh, only on a PC started by our GRUB.
+[Unit]
+Description=GPG signatures of GRUB at each change of /boot
+# One pass at each start of the PC: a path unit only sees what is written while it watches, so whatever was written
+# while it was off or failed is caught up here (28/12/2026, guard 229).
+Wants=grub-signer.service
+
+[Path]
+PathChanged=/boot
+PathChanged=/boot/grub
+
+[Install]
+WantedBy=multi-user.target

@@ -289,10 +289,9 @@ echo "$avert" | grep -q 'SBAT level' && { echo "REFUSED: inconsistent GRUB SBAT 
 install -m 755 "$ici/grub-signer.sh" "$m/usr/local/bin/grub-signer"
 # Package installed (above, step 5): a LINK to its copy, so every coquille update also updates the signer (guard 144).
 [ -x "$m/usr/lib/coquille/grub-signer.sh" ] && ln -sf /usr/lib/coquille/grub-signer.sh "$m/usr/local/bin/grub-signer"
-printf '%s\n' '[Unit]' 'Description=GPG signatures of GRUB at each change of /boot' '[Path]' 'PathChanged=/boot' \
-  'PathChanged=/boot/grub' '[Install]' 'WantedBy=multi-user.target' > "$m/etc/systemd/system/grub-signer.path"
-printf '%s\n' '[Unit]' 'Description=Signatures GPG de GRUB' '[Service]' 'Type=oneshot' 'ExecStart=/usr/local/bin/grub-signer' \
-  > "$m/etc/systemd/system/grub-signer.service"
+# 🛑 Its units come from the package, never written here (guard 229). --essai has no package: the SAME two files, copied.
+[ -f "$m/usr/lib/systemd/system/grub-signer.path" ] \
+  || install -m 644 "$depot/coquille/grub-signer.service" "$depot/coquille/grub-signer.path" "$m/etc/systemd/system/"
 # OUR keys (sbctl, man sbctl(8) 0.18): GRUB and both kernels signed and REGISTERED (-s) to be signed again at
 # each update. The ENROLMENT in the firmware happens at the first startup (premier-demarrage.sh), PC in
 # « Setup Mode », with Microsoft's certificates (-m): Windows and the graphics cards stay validly signed.
