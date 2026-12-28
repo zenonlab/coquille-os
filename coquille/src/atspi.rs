@@ -6,7 +6,10 @@
 //! - objet = `(so)` (nom de bus, chemin) ; nul = `("", "/org/a11y/atspi/null")` ; racine de l'appli =
 //!   `/org/a11y/atspi/accessible/root` (Application + Accessible); registration = `Socket.Embed((so))` to the registry.
 //! - Tree: root (application, role 75) → one WINDOW per visible class (frame, 23) → its elements (button, 43).
-//!   Paths: `.../accessible/c/<window>` and `.../accessible/c/<window>/<element>`, indices of the current survey.
+//!   Paths: `.../accessible/c/<window>` and `.../accessible/c/<window>/<element>`, IDENTITIES made of the names.
+//! - 🛑 A path NEVER carries the place in the survey. A client reads a name, then acts on the path in ANOTHER question: when
+//!   the screen changed in between, the same place was another button (28/12/2026, route 36: « Conserver » asked,
+//!   « Position suivante de Virtual-2 » activated). Now the element is found by its identity, or said gone.
 //! - 🛑 `Action.DoAction(0)` ACTIVATES the element IN its window (`Bridge::activate`, injected event): the user's mouse and
 //!   keyboard NEVER move (they work while the AI works). NEVER go through
 //!   ydotool or a real mouse here.
@@ -16,6 +19,9 @@
 //!   (not done, said to the client); a masked field NEVER returns its text.
 //! - Coordinates: RELATIVE to the window for every `coord_type` (Wayland gives a client no place on the screen;
 //!   same limit as GTK 4). Said, never guessed.
+
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::bus::names::{ERROR_INVALID_ARGS, ERROR_UNKNOWN_METHOD, ERROR_UNKNOWN_OBJECT, ERROR_UNKNOWN_PROPERTY, PROPERTIES};
 use crate::tr;
@@ -54,27 +60,56 @@ pub enum Object {
     Element(usize, usize),
 }
 
-/// Object designated by a D-Bus path (None = not an object of the shell).
-pub fn object(path: &str) -> Option<Object> {
+/// A path of the shell's tree, living or gone (asked BEFORE any survey: a foreign path costs nothing).
+pub fn known(path: &str) -> bool {
+    path == ROOT || path.starts_with(PREFIX)
+}
+
+/// Object designated by a D-Bus path in the survey `a` (None = no longer there: tree changed).
+pub fn object(a: &[Window], path: &str) -> Option<Object> {
     if path == ROOT {
         return Some(Object::Root);
     }
     let rest = path.strip_prefix(PREFIX)?;
-    let mut parts = rest.split('/');
-    let f = parts.next()?.parse().ok()?;
-    match (parts.next(), parts.next()) {
-        (None, _) => Some(Object::Window(f)),
-        (Some(e), None) => Some(Object::Element(f, e.parse().ok()?)),
-        _ => None,
+    let (window, element) = rest.split_once('/').map_or((rest, None), |(w, e)| (w, Some(e)));
+    let f = a.iter().position(|w| w.id == window)?;
+    match element {
+        None => Some(Object::Window(f)),
+        Some(e) => a[f].ids.iter().position(|i| i == e).map(|e| Object::Element(f, e)),
     }
 }
 
-pub fn path(o: Object) -> String {
+pub fn path(a: &[Window], o: Object) -> String {
     match o {
         Object::Root => ROOT.into(),
-        Object::Window(f) => format!("{PREFIX}{f}"),
-        Object::Element(f, e) => format!("{PREFIX}{f}/{e}"),
+        Object::Window(f) => format!("{PREFIX}{}", a[f].id),
+        Object::Element(f, e) => format!("{PREFIX}{}/{}", a[f].id, a[f].ids[e]),
     }
+}
+
+/// Name ⇒ characters a D-Bus path accepts.
+fn identity(name: &str) -> String {
+    let mut h = DefaultHasher::new();
+    name.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// Identity of each element of a window: its name, its rank among its namesakes AND how many they are. One « Apply » per
+/// screen card: when one of them goes, the others' ranks no longer say which is which, so every path of that name is gone
+/// and the client asks again, never a click on the neighbour's « Apply ». O(N).
+fn identities(elements: &[Target]) -> Vec<String> {
+    let mut total: HashMap<&str, usize> = HashMap::new();
+    for c in elements {
+        *total.entry(&c.name).or_default() += 1;
+    }
+    let mut seen: HashMap<&str, usize> = HashMap::new();
+    let mut ids = Vec::with_capacity(elements.len());
+    for c in elements {
+        let rank = seen.entry(&c.name).or_default();
+        ids.push(format!("{}_{rank}_{}", identity(&c.name), total[c.name.as_str()]));
+        *rank += 1;
+    }
+    ids
 }
 
 /// A visible window and its elements, in survey order.
@@ -82,6 +117,9 @@ pub fn path(o: Object) -> String {
 pub struct Window {
     pub class: String,
     pub elements: Vec<Target>,
+    id: String,
+    /// One per element, same order (`identities`).
+    ids: Vec<String>,
 }
 
 /// Groups a survey by window (order of first appearance). O(N × windows), windows ≤ a handful.
@@ -90,8 +128,11 @@ pub fn tree(targets: Vec<Target>) -> Vec<Window> {
     for c in targets {
         match a.iter_mut().find(|f| f.class == c.window) {
             Some(f) => f.elements.push(c),
-            None => a.push(Window { class: c.window.clone(), elements: vec![c] }),
+            None => a.push(Window { class: c.window.clone(), id: identity(&c.window), elements: vec![c], ids: Vec::new() }),
         }
+    }
+    for w in &mut a {
+        w.ids = identities(&w.elements);
     }
     a
 }
@@ -109,8 +150,8 @@ pub enum Suite {
     SetId(i32),
 }
 
-fn reference(me: &str, o: Object) -> Value {
-    Value::Struct(vec![Value::Str(me.into()), Value::Path(path(o))])
+fn reference(a: &[Window], me: &str, o: Object) -> Value {
+    Value::Struct(vec![Value::Str(me.into()), Value::Path(path(a, o))])
 }
 
 fn null() -> Value {
@@ -203,8 +244,8 @@ fn property(a: &[Window], me: &str, id: i32, o: Object, iface: &str, p: &str) ->
         (ACCESSIBLE, "ChildCount") => Value::I32(children(a, o).len() as i32),
         (ACCESSIBLE, "Parent") => match o {
             Object::Root => null(),
-            Object::Window(_) => reference(me, Object::Root),
-            Object::Element(f, _) => reference(me, Object::Window(f)),
+            Object::Window(_) => reference(a, me, Object::Root),
+            Object::Element(f, _) => reference(a, me, Object::Window(f)),
         },
         (APPLICATION, "ToolkitName") if o == Object::Root => Value::Str("coquille".into()),
         (APPLICATION, "Version" | "ToolkitVersion") if o == Object::Root => Value::Str(env!("CARGO_PKG_VERSION").into()),
@@ -235,7 +276,7 @@ const PROPERTIES_KNOWN: [(&str, &str); 13] = [
 pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &str, args: &[Value]) -> Suite {
     use Value::*;
     if !exists(a, o) {
-        return Suite::Error(ERROR_UNKNOWN_OBJECT, format!("{}: element gone (tree changed)", path(o)));
+        return Suite::Error(ERROR_UNKNOWN_OBJECT, format!("{o:?}: element gone (tree changed)"));
     }
     let arg_s = |i: usize| args.get(i).and_then(Value::string).unwrap_or("");
     let arg_i = |i: usize| match args.get(i) {
@@ -245,7 +286,7 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
     };
     let v = |x: Vec<Value>| Suite::Values(x);
     if !(iface == PROPERTIES || interfaces(a, o).contains(&iface)) {
-        return Suite::Error(ERROR_UNKNOWN_METHOD, format!("{iface} missing on {}", path(o)));
+        return Suite::Error(ERROR_UNKNOWN_METHOD, format!("{iface} missing on {}", path(a, o)));
     }
     match (iface, member) {
         (PROPERTIES, "Get") => match property(a, me, id, o, arg_s(0), arg_s(1)) {
@@ -269,9 +310,9 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
             _ => Suite::Error(ERROR_INVALID_ARGS, "Id: variant expected".into()),
         },
         (PROPERTIES, _) => Suite::Error(ERROR_UNKNOWN_METHOD, format!("Properties.{member}")),
-        (ACCESSIBLE, "GetChildren") => v(vec![Array("(so)".into(), children(a, o).into_iter().map(|e| reference(me, e)).collect())]),
+        (ACCESSIBLE, "GetChildren") => v(vec![Array("(so)".into(), children(a, o).into_iter().map(|e| reference(a, me, e)).collect())]),
         (ACCESSIBLE, "GetChildAtIndex") => match children(a, o).get(arg_i(0).max(0) as usize).filter(|_| arg_i(0) >= 0) {
-            Some(e) => v(vec![reference(me, *e)]),
+            Some(e) => v(vec![reference(a, me, *e)]),
             None => Suite::Error(ERROR_INVALID_ARGS, format!("no child {}", arg_i(0))),
         },
         (ACCESSIBLE, "GetIndexInParent") => v(vec![I32(match o {
@@ -307,7 +348,7 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
             Object::Element(..) => states(&[STATE_ENABLED, STATE_SENSITIVE, STATE_SHOWING, STATE_VISIBLE, STATE_FOCUSABLE]),
         }]),
         (ACCESSIBLE, "GetAttributes") => v(vec![Dict("s".into(), "s".into(), Vec::new())]),
-        (ACCESSIBLE, "GetApplication") => v(vec![reference(me, Object::Root)]),
+        (ACCESSIBLE, "GetApplication") => v(vec![reference(a, me, Object::Root)]),
         (ACCESSIBLE, "GetInterfaces") => v(vec![Array("s".into(), interfaces(a, o).into_iter().map(|i| Str(i.into())).collect())]),
         (ACCESSIBLE, "GetRelationSet") => v(vec![Array("(ua(so))".into(), Vec::new())]),
         (COMPONENT, "GetExtents") => {
@@ -325,7 +366,7 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
                 let (x, y, l, h) = container(a, *e);
                 px >= x && px < x + l && py >= y && py < y + h
             });
-            v(vec![found.map_or_else(null, |e| reference(me, e))])
+            v(vec![found.map_or_else(null, |e| reference(a, me, e))])
         }
         (COMPONENT, "GrabFocus") => v(vec![Boolean(false)]),
         (ACTION, "GetName") => v(vec![Str(if arg_i(0) == 0 { "click".into() } else { String::new() })]),
@@ -400,11 +441,31 @@ mod tests {
 
     #[test]
     fn paths_go_back() {
-        for o in [Object::Root, Object::Window(3), Object::Element(2, 17)] {
-            assert_eq!(object(&path(o)), Some(o));
+        let a = reading();
+        for o in [Object::Root, Object::Window(1), Object::Element(0, 1), Object::Element(1, 0)] {
+            let p = path(&a, o);
+            assert_eq!((known(&p), object(&a, &p)), (true, Some(o)));
+            assert!(p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'/'), "accepted by D-Bus: {p}");
         }
-        assert_eq!(object("/fr/coquille/Coquille"), None);
-        assert_eq!(object("/org/a11y/atspi/accessible/c/1/2/3"), None);
+        assert!(!known("/fr/coquille/Coquille") && !known(NULL));
+        assert_eq!(object(&a, "/fr/coquille/Coquille"), None);
+        assert_eq!(object(&a, &format!("{}/3", path(&a, Object::Element(0, 1)))), None);
+    }
+
+    /// 🛑 A path read BEFORE the screen changed designates the same button after, or nothing: never its neighbour.
+    #[test]
+    fn a_path_follows_its_element_never_its_place() {
+        let c = |n: &str| Target { window: "coquille-reglages".into(), surface: IdSurface::for_test(1), name: n.into(), genre: Genre::Button, active: true, x: 0, y: 10, width: 80, height: 32 };
+        let survey = |names: &[&str]| tree(names.iter().map(|n| c(n)).collect());
+        let named = |a: &[Window], p: &str| object(a, p).map(|o| name(a, o));
+        let before = survey(&["Appliquer", "Conserver", "Appliquer", "Position suivante"]);
+        let kept = path(&before, Object::Element(0, 1));
+        let apply = path(&before, Object::Element(0, 2));
+        assert_eq!(named(&survey(&["Titre", "Appliquer", "Conserver", "Appliquer"]), &kept).as_deref(), Some("Conserver"), "moved");
+        assert_eq!(named(&survey(&["Appliquer", "Position suivante", "Appliquer"]), &kept), None, "gone, never the next one");
+        assert_eq!(object(&survey(&["Titre", "Appliquer", "Conserver", "Appliquer"]), &apply), Some(Object::Element(0, 3)), "second namesake");
+        assert_eq!(object(&survey(&["Conserver", "Appliquer"]), &apply), None, "a namesake left: which one is no longer known");
+        assert_eq!(object(&survey(&["Conserver", "Appliquer"]), &path(&before, Object::Element(0, 0))), None);
     }
 
     #[test]

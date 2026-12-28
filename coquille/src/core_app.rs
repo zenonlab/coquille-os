@@ -211,11 +211,15 @@ impl App {
 
     /// AT-SPI question: collection on demand, PURE reply of `atspi::answer`, action injected into the window.
     pub(super) fn call_atspi(&mut self, c: &BusConnection, m: &Message) -> Result<Message, String> {
-        let Some(o) = m.path().as_deref().and_then(crate::atspi::object) else {
+        let path = m.path().unwrap_or_default();
+        if !crate::atspi::known(&path) {
             return m.error(ERROR_UNKNOWN_OBJECT, "object unknown to the shell");
-        };
+        }
         self.collect_targets();
         let tree = crate::atspi::tree(crate::targets::snapshot());
+        let Some(o) = crate::atspi::object(&tree, &path) else {
+            return m.error(ERROR_UNKNOWN_OBJECT, "element gone (tree changed)");
+        };
         let me = c.name_unique().unwrap_or_default();
         let (iface, member) = (m.interface().unwrap_or_default(), m.member().unwrap_or_default());
         match crate::atspi::answer(&tree, &me, self.core.atspi_id, o, &iface, &member, &m.arguments()) {
