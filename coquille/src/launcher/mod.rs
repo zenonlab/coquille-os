@@ -714,6 +714,7 @@ impl PieceLauncher {
         let e = env.clone();
         ui.on_key(move |t| e.send(Message::Key(key_from(t))));
         let e = env.clone();
+        ui.on_digit_of(|t, shift| coquille_foundation::bridge::keyboard::digit_key(&t, shift));
         ui.on_digit(move |n| {
             if (1..=9).contains(&n) {
                 e.send(Message::Key(Key::Digit(n as u8)));

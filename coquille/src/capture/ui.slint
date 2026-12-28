@@ -56,6 +56,8 @@ export component Capture inherits Window {
     in property <int> sl;
     in property <int> sh;
     callback mode-chosen(int);
+    // Digit of a key, by its place (`bridge::keyboard::digit_key`), 0 = none.
+    callback digit-of(string, bool) -> int;
     callback cancel();
     callback input();
     callback press(int, int);
@@ -126,9 +128,8 @@ export component Capture inherits Window {
         key-pressed(ev) => {
             if (ev.text == Key.Escape) { root.cancel(); return accept; }
             if (ev.text == Key.Return) { root.input(); return accept; }
-            if (ev.text == "1") { root.mode-chosen(0); return accept; }
-            if (ev.text == "2") { root.mode-chosen(1); return accept; }
-            if (ev.text == "3") { root.mode-chosen(2); return accept; }
+            let n = root.digit-of(ev.text, ev.modifiers.shift);
+            if (n > 0 && n <= 3) { root.mode-chosen(n - 1); return accept; }
             return reject;
         }
         // DRAWN zone (typed exception `drawn` of guard 130): the area is the pointer's path, no name can say it.

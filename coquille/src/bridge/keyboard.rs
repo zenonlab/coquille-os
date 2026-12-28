@@ -114,6 +114,25 @@ pub fn last_key() -> u32 {
     LAST_KEY.load(Ordering::Relaxed)
 }
 
+/// XKB codes of the keys 1 to 9 of the top row, on every keyboard (evdev 2 to 10, + 8).
+const DIGITS: std::ops::RangeInclusive<u32> = 10..=18;
+
+/// Digit a key means where a digit CHOOSES: the digit it types (keypad, Shift in French), otherwise its PLACE in the
+/// top row. 🛑 Never the typed text alone: a French keyboard types « ' » on the key marked 4 (paid on 28/12/2026).
+/// With Shift the place says nothing: German Shift+7 types « / », which changes the mode of the launcher.
+fn digit_of(text: &str, code: u32, shift: bool) -> Option<u8> {
+    match text.as_bytes() {
+        [c @ b'1'..=b'9'] => Some(c - b'0'),
+        _ if !shift && DIGITS.contains(&code) => u8::try_from(code - DIGITS.start() + 1).ok(),
+        _ => None,
+    }
+}
+
+/// `digit-of` of a window: digit of the key being handled, 0 = none. To read in the callback of the key itself.
+pub fn digit_key(text: &str, shift: bool) -> i32 {
+    digit_of(text, last_key(), shift).map_or(0, i32::from)
+}
+
 impl PlanKeyboard {
     /// Reads the keymap sent by `wl_keyboard.keymap` (text format v1, read-only fd, size with the final NUL).
     pub fn from_fd(fd: OwnedFd, size: u32) -> Result<Self, String> {
@@ -243,6 +262,22 @@ mod tests {
         assert!(names("no-such-layout", "").is_empty());
         note_key(3);
         assert_eq!(last_key(), 11);
+    }
+
+    /// The nine digit keys choose by their place on a French keyboard, whose top row types « &é"'(-è_ç ».
+    #[test]
+    fn digits_choose_by_their_place_on_every_layout() {
+        for (layout, variant) in [("fr", ""), ("fr", "bepo"), ("us", ""), ("de", ""), ("cz", "")] {
+            let plan = plan_of(layout, variant).unwrap();
+            let read: Vec<_> = (2..=10).map(|evdev| digit_of(&plan.key(evdev).1, evdev + 8, false)).collect();
+            assert_eq!(read, (1..=9).map(Some).collect::<Vec<_>>(), "{layout} {variant}");
+        }
+        assert_eq!(plan_of("fr", "").unwrap().key(5).1, "'", "the key marked 4 types no digit in French");
+        assert_eq!(digit_of("4", 83, false), Some(4), "keypad");
+        assert_eq!(digit_of("4", 13, true), Some(4), "Shift in French");
+        assert_eq!(digit_of("/", 16, true), None, "German Shift+7 stays a slash");
+        assert_eq!((digit_of("à", 19, false), digit_of("0", 19, false), digit_of("=", 9, false)), (None, None, None));
+        assert_eq!((digit_of("12", 40, false), digit_of("", 40, false)), (None, None));
     }
 
     #[test]

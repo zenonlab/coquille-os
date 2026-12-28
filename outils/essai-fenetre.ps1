@@ -7,9 +7,9 @@
 # Output: « WINDOW green|RED: <what> », then « WINDOW FIN <number of reds> » (exit code 1 if any).
 # 🛑 A start is WATCHED, never waited for (26/12/2026: 10 min in front of « No bootable option »): a picture every 4 s; the
 #    no new screen for $FigeS s = STUCK, cut, its picture named; $MaxS s at most in all cases.
-param([Parameter(Mandatory)][string]$Fichier, [int]$MaxS = 110, [int]$FigeS = 30)
+param([Parameter(Mandatory)][string]$Fichier, [int]$MaxS = 110, [int]$FigeS = 30, [switch]$RendreWsl)
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\disque-wsl.ps1"; . "$PSScriptRoot\etat-windows.ps1"; . "$PSScriptRoot\linux-gpt.ps1"
+. "$PSScriptRoot\disque-wsl.ps1"; . "$PSScriptRoot\etat-windows.ps1"; . "$PSScriptRoot\linux-gpt.ps1"; . "$PSScriptRoot\essai-tube.ps1"
 $script:Rouges = 0
 function Write-Verdict([bool]$Bon, [string]$Quoi) {
   if ($Bon) { "WINDOW green: $Quoi" } else { $script:Rouges++; "WINDOW RED: $Quoi" }
@@ -25,6 +25,7 @@ $depot = (Invoke-Natif wsl.exe -d archlinux wslpath -a ((Split-Path -Parent $PSS
 function Invoke-CoteLinux([string]$Mode) {
   $cote = { Invoke-Natif wsl.exe -d archlinux -u root -e sh "$depot/outils/essai-fenetre.sh" $Mode $guid; $script:CodeLinux = $LASTEXITCODE }
   $sortie = @(Use-DisqueWsl -Numero $n -Travail $cote)
+  Stop-WslRallume $RendreWsl
   if ($script:CodeLinux) { throw "$Mode on the fake PC: code $script:CodeLinux, $($sortie -join ' ')" }
   $sortie
 }
@@ -46,7 +47,8 @@ function Watch-Demarrage($P, [string]$Tube, [string]$Nom, [double]$CoupeS = 0) {
   $canal = New-Object IO.Pipes.NamedPipeClientStream('.', $Tube, [IO.Pipes.PipeDirection]::InOut, [IO.Pipes.PipeOptions]::Asynchronous)
   $t = [Diagnostics.Stopwatch]::StartNew()
   try {
-    $canal.Connect(45000); $t.Restart()
+    $porte = Connect-Tube $P $canal "$Photos\$Nom.wait"; $t.Restart()
+    if ($porte) { $detail = "($porte s waited at the memory door first)" }
     $ecrit = New-Object IO.StreamWriter($canal); $ecrit.AutoFlush = $true; $lit = New-Object IO.StreamReader($canal)
     Send-Qmp $ecrit $lit '{"execute":"qmp_capabilities"}'
     while ($true) {
@@ -73,6 +75,7 @@ function Watch-Demarrage($P, [string]$Tube, [string]$Nom, [double]$CoupeS = 0) {
 }
 function Start-Cache([string]$Ligne, [string]$Nom) {
   # Hidden, its words in files, nothing of ours inherited (guard 165); its exit code is the program's.
+  $env:ADMIT_WAIT_REPORT = "$Photos\$Nom.wait"
   Start-Process cmd.exe -WindowStyle Hidden -PassThru -ArgumentList @('/d', '/c', "`"$Ligne 1>`"$Photos\$Nom.out`" 2>`"$Photos\$Nom.err`"`"")
 }
 function Open-Fenetre([string]$Nom, [double]$CoupeS = 0) {

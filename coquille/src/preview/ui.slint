@@ -33,7 +33,7 @@ export component Preview inherits Window {
 
     keyboard := FocusScope {
         key-pressed(ev) => {
-            if (ev.text == " ") { root.key(PreviewKey.space); return accept; }
+            if (ev.text == Key.Space) { root.key(PreviewKey.space); return accept; }
             if (ev.text == Key.Escape) { root.key(PreviewKey.escape); return accept; }
             if (ev.text == Key.Return) { root.key(PreviewKey.enter); return accept; }
             return reject;

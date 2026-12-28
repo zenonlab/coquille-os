@@ -2,18 +2,39 @@
 # screen, a trial kept in throwaway scripts, a restore point of the person lost with nothing comparing before and after).
 # (1) the code of the window is the one the trial saw GREEN: tests/banc/preuve-fenetre.txt holds the key of these files
 #     (outils/essai-fenetre.sh key: comments left out); changed since = RED until `essai-faux-pc.ps1 -Fenetre` is green again;
+#     tests/banc/preuve-vraie-fenetre.txt holds it too, written by outils/essai-vraie-fenetre.ps1: the window ON THE SCREEN, to
+#     the desktop (27/12/2026: every trial green without a screen, dead at the operator's first click);
 # (2) the trial refuses a real disk before it touches one, cuts a start that no longer moves, compares Windows before and after;
 # (3) every admin job of this repository announces how long it may last;
 # (4) nothing under outils/ makes or takes back a photo of a Windows volume (reading their number is free);
 # (5) the fake PC's chain gives up on a trial PC that says nothing more, and the launch plays the window's trial.
-# (6) the fake disk is declared in use by another live job before the trial asks its room (else its own request frees the disk).
-# couvre: outils/essai-fenetre.ps1 outils/essai-fenetre.sh outils/etat-windows.ps1 outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/disque-wsl.ps1 outils/linux-gpt.ps1 outils/essai-chaine.sh outils/essai-faux-pc.ps1 outils/passer-a-linux.ps1 tests/banc/faux-pc-porte.sh tests/banc/preuve-fenetre.txt outils/*.ps1
-# sabotage: window changed after its proof ; real disk accepted ; still screen never cut ; blinking cursor taken for progress ; no limit ; Windows not compared ; job without its duration ; photo of a volume ; silent chain waited for ; window's trial not played ; disk not declared in use
+# (6) the fake disk is declared in use by another live job before the trial asks its room (else its own request frees the disk),
+#     and a disk freed all the same, by that very declaration, is made again before the trial (28/12/2026).
+# couvre: outils/essai-fenetre.ps1 outils/essai-vraie-fenetre.ps1 outils/essai-fenetre.sh outils/etat-windows.ps1 outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/essayer-os/keyboard.cs outils/disque-wsl.ps1 outils/linux-gpt.ps1 outils/essai-chaine.sh outils/essai-faux-pc.ps1 outils/passer-a-linux.ps1 tests/banc/faux-pc-porte.sh tests/banc/preuve-fenetre.txt tests/banc/preuve-vraie-fenetre.txt outils/*.ps1
+# sabotage: window changed after its proof ; real window never opened ; real window judged without its desktop ; Windows key never pressed on the real keyboard ; real disk accepted ; still screen never cut ; blinking cursor taken for progress ; no limit ; Windows not compared ; job without its duration ; photo of a volume ; silent chain waited for ; window's trial not played ; disk not declared in use ; freed disk not made again ; empty disk taken for ready ; wait at the memory door taken for a death ; key of another locale ; WSL left swollen by the trial ; WSL of somebody stopped
 . "$(dirname "$0")/commun.sh"
 o=$racine/outils; d=$(mktemp -d); a=""
-prouve() {   # prouve <repository>: the window's code against its proof
-  c=$(sh "$1/outils/essai-fenetre.sh" key); p=$(awk 'NR == 1 { print $1 }' "$1/tests/banc/preuve-fenetre.txt" 2>/dev/null)
+prouve() {   # prouve <repository>: the window's code against its two proofs
+  c=$(sh "$1/outils/essai-fenetre.sh" key)
+  p=$(awk 'NR == 1 { print $1 }' "$1/tests/banc/preuve-fenetre.txt" 2>/dev/null)
   [ -n "$c" ] && [ "$c" = "$p" ] || echo "the window changed since its last green trial (powershell -File outils/essai-faux-pc.ps1 -Fenetre, by the admin door)"
+  p=$(awk 'NR == 1 { print $1 }' "$1/tests/banc/preuve-vraie-fenetre.txt" 2>/dev/null)
+  [ -n "$c" ] && [ "$c" = "$p" ] || echo "the window changed since it was last seen on a screen (powershell -File outils/essai-vraie-fenetre.ps1, in the person's session)"
+}
+wsl() {   # wsl <essai-faux-pc.ps1> <essai-fenetre.ps1> <disque-wsl.ps1>: woken by the trial = stopped again, in use = left alone
+  avant "$1" '[$]eteint = Test-WslEteint' '[-]Preparer -Fichier' && appelle "$1" 'essai-fenetre[.]ps1.* @rendre' && appelle "$2" 'Stop-WslRallume [$]RendreWsl' || echo "WSL, woken to read the disk, keeps the room of the next start"
+  appelle "$3" 'if [(]-not [$]Eteint -or [(]Test-WslEteint[)] -or [(]Get-Process -Name .wsl. .*return' && appelle "$3" '[-]not [$]travaux[.]Count[)] .*--shutdown' || echo "a WSL somebody uses can be stopped"
+}
+langue() {   # langue <essai-fenetre.sh>: one key, and nothing else, whatever the locale
+  c=$(LC_ALL=C sh "$1" key 2>&1); [ "${#c}" = 32 ] && [ "$c" = "$(LC_ALL=C.UTF-8 sh "$1" key 2>&1)" ] || echo "its key changes with the locale, or carries a message"
+}
+attente() {   # attente <trial.ps1>: the time held at the memory door is told apart from a dead start
+  appelle "$1" 'env:ADMIT_WAIT_REPORT = .*[.]wait' && appelle "$1" '[$]porte = Connect-Tube [$][Pp] [$]canal .*[.]wait' && ! appelle "$1" '[$]canal[.]Connect[(]' || echo "a wait at the memory door passes for a death"
+}
+vraie() {   # vraie <essai-vraie-fenetre.ps1>: the real image, to the desktop, from a name QEMU does not read
+  appelle "$1" 'essayer-os[.]ps1.* -SansEcran [$]tube -Vue' && avant "$1" "Wait-Image 'login'" "Wait-Image 'desktop'" && avant "$1" "Wait-Image 'desktop'" "Wait-Image 'windows-key'" || echo "the real window is not followed to its desktop"
+  appelle "$1" 'Send-Vraie 0x5B, 0x5B, 1, 0x32' && ! appelle "$1" "Send-Touche 'meta" || echo "the Windows key is not pressed as a person presses it"
+  appelle "$1" '^[$]base = .*0xC9.*0x5F20.*, John' || echo "the person's name is an easy one"
 }
 essai() {   # essai <essai-fenetre.ps1>
   avant "$1" "File Backed Virtual.*exit 2|File Backed Virtual'[)]" 'PhysicalDrive|Use-DisqueWsl|Remove-Item' || echo "a real disk is not refused first"
@@ -30,24 +51,41 @@ chaine() {   # chaine <essai-chaine.sh> <faux-pc-porte.sh>
   appelle "$1" '^until .*BANC-OS FIN.*muet. -ge [0-9]+ []]; do' || echo "a silent trial PC is waited for to the end"
   appelle "$2" '^job -Fenetre; c_fenetre=' && appelle "$2" 'c_fenetre. -eq 0 []] [|][|] exit' || echo "the launch does not play the window's trial, or drops its verdict"
 }
-usage() { avant "$1" 'run --name .*fake PC user.*--needs .*fake PC disk.*Wait-Process -Id [$]PID' 'run --name fake-pc-window' || echo "the disk is not declared in use before the trial asks its room"; }
+usage() {
+  avant "$1" 'run --name .*fake PC user.*--needs .*fake PC disk.*Wait-Process -Id [$]PID' 'run --name fake-pc-window' || echo "the disk is not declared in use before the trial asks its room"
+  avant "$1" 'run --name .*fake PC user.*--needs .*fake PC disk' 'Invoke-Natif powershell[.]exe .*-File [$]PSCommandPath -Preparer' || echo "a disk freed at the last moment is not made again"
+  appelle "$1" '[-]not [(][$]img -and [$]img[.]Attached -and [(]Test-Path "[$]Fichier[.]installe"[)][)]' || echo "an empty disk, its installation refused, is tried as if it were ready"
+}
 v=$(prouve "$racine"); [ -z "$v" ] && ok "window: its code is the one its whole trial saw green" || ko "$v"
+v=$(attente "$o/essai-fenetre.ps1"; attente "$o/essai-vraie-fenetre.ps1"); [ -z "$v" ] && ok "both trials: a wait at the memory door is no death" || ko "$v"
+v=$(wsl "$o/essai-faux-pc.ps1" "$o/essai-fenetre.ps1" "$o/disque-wsl.ps1"); [ -z "$v" ] && ok "window's trial: WSL left as it was found" || ko "$v"
+v=$(langue "$o/essai-fenetre.sh"); [ -z "$v" ] && ok "window: one key in every locale" || ko "essai-fenetre.sh: $v"
+v=$(vraie "$o/essai-vraie-fenetre.ps1"); [ -z "$v" ] && ok "real window: followed on the screen to its desktop" || ko "essai-vraie-fenetre.ps1: $(echo "$v" | tr '\n' ';')"
 v=$(essai "$o/essai-fenetre.ps1"); [ -z "$v" ] && ok "window's trial: fake disk only, a still screen cut, Windows compared" || ko "essai-fenetre.ps1: $(echo "$v" | tr '\n' ';')"
 v=$(durees "$o"/*.ps1 "$racine/tests/banc/faux-pc-porte.sh"; photos "$o"/*.ps1 "$o"/essayer-os/*.ps1); [ -z "$v" ] && ok "admin jobs announce their duration, no photo of a Windows volume" || ko "$(echo "$v" | tr '\n' ';')"
 v=$(chaine "$o/essai-chaine.sh" "$racine/tests/banc/faux-pc-porte.sh"); [ -z "$v" ] && ok "fake PC chain: silence ends the wait, the window's trial is played" || ko "$(echo "$v" | tr '\n' ';')"
 v=$(usage "$o/essai-faux-pc.ps1"); [ -z "$v" ] && ok "window's trial: its disk declared in use before its room is asked" || ko "essai-faux-pc.ps1: $v"
 # Sabotages, each on a copy that really differs.
 mkdir -p "$d/r/outils/essayer-os" "$d/r/tests/banc"
-cp "$o"/*.ps1 "$o/essai-fenetre.sh" "$d/r/outils/"; cp "$o/essayer-os/installed-disk.ps1" "$d/r/outils/essayer-os/"
+cp "$o"/*.ps1 "$o/essai-fenetre.sh" "$d/r/outils/"; cp "$o/essayer-os/installed-disk.ps1" "$o/essayer-os/keyboard.cs" "$d/r/outils/essayer-os/"
 echo "$(sh "$d/r/outils/essai-fenetre.sh" key) copy" > "$d/r/tests/banc/preuve-fenetre.txt"
+[ -n "$(prouve "$d/r")" ] || a="$a [real window never opened]"
+cp "$d/r/tests/banc/preuve-fenetre.txt" "$d/r/tests/banc/preuve-vraie-fenetre.txt"
 [ -z "$(prouve "$d/r")" ] || a="$a [intact copy judged changed]"
 echo '# a comment' >> "$d/r/outils/essayer-os.ps1"; [ -z "$(prouve "$d/r")" ] || a="$a [a comment judged a change]"
 echo 'exit 0' >> "$d/r/outils/essayer-os.ps1"; [ -n "$(prouve "$d/r")" ] || a="$a [window changed after its proof]"
 sab() { sed "$3" "$2" > "$d/s"; [ "$(cat "$d/s")" != "$(cat "$2")" ] || a="$a [$1: nothing changed]"; }
+f=$o/essai-vraie-fenetre.ps1
+sab "real window judged without its desktop" "$f" "/Wait-Image 'desktop'/d"; [ -n "$(vraie "$d/s")" ] || a="$a [real window judged without its desktop]"
+sab "Windows key never pressed on the real keyboard" "$f" 's/Send-Vraie 0x5B, 0x5B, 1$/Send-Touche "x"/;/0x32, 0x03/d'; [ -n "$(vraie "$d/s")" ] || a="$a [Windows key never pressed on the real keyboard]"
 f=$o/essai-fenetre.ps1
 sab "real disk accepted" "$f" '/File Backed Virtual/d'; [ -n "$(essai "$d/s")" ] || a="$a [real disk accepted]"
 sab "still screen never cut" "$f" 's/-ge [$]FigeS/-ge 99999/'; [ -n "$(essai "$d/s")" ] || a="$a [still screen never cut]"
 sab "blinking cursor taken for progress" "$f" 's/[$]vues[.]Add([$]h)/$h -ne $image/'; [ -n "$(essai "$d/s")" ] || a="$a [blinking cursor taken for progress]"
+sab "wait at the memory door taken for a death" "$f" '/env:ADMIT_WAIT_REPORT/d'; [ -n "$(attente "$d/s")" ] || a="$a [wait at the memory door taken for a death]"
+sab "WSL left swollen by the trial" "$f" '/Stop-WslRallume/d'; [ -n "$(wsl "$o/essai-faux-pc.ps1" "$d/s" "$o/disque-wsl.ps1")" ] || a="$a [WSL left swollen by the trial]"
+sab "WSL of somebody stopped" "$o/disque-wsl.ps1" 's/ -or (Get-Process -Name [^)]*)//'; [ -n "$(wsl "$o/essai-faux-pc.ps1" "$f" "$d/s")" ] || a="$a [WSL of somebody stopped]"
+sab "key of another locale" "$o/essai-fenetre.sh" "s/LC_ALL=C grep -av/tr -d '\\\\273' | grep -v/"; cp "$d/s" "$d/r/outils/langue.sh"; [ -n "$(langue "$d/r/outils/langue.sh")" ] || a="$a [key of another locale]"
 sab "no limit" "$f" '/-ge [$]MaxS/d'; [ -n "$(essai "$d/s")" ] || a="$a [no limit]"
 sab "Windows not compared" "$f" 's/^Write-Verdict (-not [$]ecart)/Write-Verdict ($true)/'; [ -n "$(essai "$d/s")" ] || a="$a [Windows not compared]"
 p=$racine/tests/banc/faux-pc-porte.sh
@@ -55,6 +93,8 @@ sab "job without its duration" "$p" 's/ -DureeMaxS 1700//'; [ -n "$(durees "$d/s
 sab "photo of a volume" "$o/etat-windows.ps1" 's/Get-CimInstance Win32_ShadowCopy/Invoke-CimMethod Win32_ShadowCopy/'; [ -n "$(photos "$d/s")" ] || a="$a [photo of a volume]"
 sab "silent chain waited for" "$o/essai-chaine.sh" 's/ || \[ "[$]muet" -ge 240 \]; do/; do/'; [ -n "$(chaine "$d/s" "$p")" ] || a="$a [silent chain waited for]"
 sab "window's trial not played" "$p" '/^job -Fenetre/d'; [ -n "$(chaine "$o/essai-chaine.sh" "$d/s")" ] || a="$a [window's trial not played]"
+sab "freed disk not made again" "$o/essai-faux-pc.ps1" '/Invoke-Natif powershell.exe .*PSCommandPath -Preparer/d'; [ -n "$(usage "$d/s")" ] || a="$a [freed disk not made again]"
+sab "empty disk taken for ready" "$o/essai-faux-pc.ps1" 's/ -and (Test-Path "[$]Fichier[.]installe")//'; [ -n "$(usage "$d/s")" ] || a="$a [empty disk taken for ready]"
 sab "disk not declared in use" "$o/essai-faux-pc.ps1" '/fake PC user.*Wait-Process/d'; [ -n "$(usage "$d/s")" ] || a="$a [disk not declared in use]"
 rm -rf "$d"
 [ -z "$a" ] && ok "window trial guard seen red on its sabotages" || ko "window trial guard BLIND:$a"

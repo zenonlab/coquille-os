@@ -314,6 +314,7 @@ impl PieceCapture {
         let env = std::rc::Rc::new(ctx.sender());
         let e = env.clone();
         ui.on_mode_chosen(move |i| e.send(Msg::Mode(i)));
+        ui.on_digit_of(|t, shift| coquille_foundation::bridge::keyboard::digit_key(&t, shift));
         let e = env.clone();
         ui.on_cancel(move || e.send(Msg::Cancel));
         let e = env.clone();

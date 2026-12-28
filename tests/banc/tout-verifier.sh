@@ -20,7 +20,6 @@
 # 🛑 EVERY line of a-faire.txt that is not the operator's has its verdict key here (`# ligne: <key> | <first words>`,
 # guard 176: a line without a key, or a key whose line is gone, is RED). A new line ⇒ its row AND its verdict below.
 # ligne: key-by-change | A SMALL CHANGE NEVER REMAKES THE WHOLE KEY
-# ligne: profile-step | VIRTUAL PC STEP PAST ITS 20 S
 # ligne: key-firmware | KEY TRIAL HELD BY ITS FIRMWARE
 # ligne: spinning-program | SPINNING PROGRAM NAMED
 # ligne: hot-zone-reload | HOT ZONE RELOAD within
@@ -220,7 +219,6 @@ elif [ "$c_rb" -eq 0 ] && ! grep -q "clean rebuild asked: our crates' fingerprin
 elif [ "$c_cl" -ne 0 ] || [ "$c_rb" -ne 0 ] || [ -z "$s" ]; then ligne rebuild-speed RED "clean exit $c_cl, build exit $c_rb, « $fin »"
 else ligne rebuild-speed RED "$fin ($EXIGE_RECONSTRUCTION_S s max)"; fi
 ligne key-by-change UNKNOWN "the key is made by its own command (outils/cle-usb.sh) and tried by assay's step cle, on request, never by this launch"
-ligne profile-step UNKNOWN "judged on two benches in a row that play a virtual PC, never by this launch"
 ligne key-firmware UNKNOWN "judged on the next key trial held at its restart, never by this launch"
 ligne spinning-program UNKNOWN "no guard written yet"
 ligne hot-zone-reload UNKNOWN "judged on a bench that reloads the zone, never by this launch"

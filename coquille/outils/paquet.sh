@@ -11,7 +11,7 @@
 #   the oldest deleted here; R: is emptied at reboot.
 # ⚠️ makepkg refuses root: under root, it runs as user uid 1000. `-d`: the RUN-TIME dependencies
 #   (papirus, inter-font...) concern the installing machine, not WSL's Arch that builds.
-# ⚠️ Build in /dev/shm (tmpfs = WSL's RAM), NOT on R:: makepkg does chmods that R:'s drvfs mount
+# ⚠️ Build in /run or /dev/shm (tmpfs = WSL's RAM), NOT on R:: makepkg does chmods that R:'s drvfs mount
 #   refuses to the user (« Operation not permitted », seen on 28/11). Ceiling: ONE build folder and ONE
 #   cargo target, rewritten in place (incremental cache); /dev/shm is emptied when WSL stops.
 set -eu
@@ -46,6 +46,12 @@ if [ "$profil" = outils ]; then
   export OUTILS_FORGE="$M/src/forge" OUTILS_ASSAY="$M/src/assay" OUTILS_ADMIT="$M/src/admit" OUTILS_DEPOT="$(cd "$ici/.." && pwd)"
 else
   nom=coquille; pk=$ici; M=/dev/shm/coquille-paquet
+  # 🛑 Libraries kept on D: (chantier.sh paquet-monter/paquet-garder, guard 226): compiled in /run, never in /dev/shm, which
+  #    logind empties while they are copied. The target goes away with this script, whatever its end: no undeclared RAM.
+  if [ "$(id -u)" = 0 ] && [ -n "$BIBLIOTHEQUES_MACHINE" ]; then
+    M=/run/coquille-paquet; copie=$BIBLIOTHEQUES_MACHINE; rm -rf "$M/cible"
+    trap 's=$?; set +e; rm -rf "$M/cible" "$M/build"; exit $s' EXIT
+  fi
   mkdir -p "$M"
   # Version = Cargo.toml + number of commits, written into a COPY of the PKGBUILD (never into the tracked file).
   v=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ici/Cargo.toml" | head -1)
@@ -67,9 +73,12 @@ if [ "$(id -u)" = 0 ]; then set -- runuser -u "$u" --; else set --; fi
 # open it, cargo then took EVERY core, uncounted (seen on 23/12/2026: « failed to connect to jobserver »).
 jetons=$(printf '%s' "${CARGO_MAKEFLAGS:-}" | sed -n 's/.*fifo:\([^ ]*\).*/\1/p')
 if [ "$(id -u)" = 0 ] && [ -p "$jetons" ]; then chown "$u" "$jetons"; fi
+avant=':;'
+[ -z "${copie:-}" ] || avant="BIBLIOTHEQUES=$copie sh '$ici/outils/chantier.sh' paquet-monter $M/cible $profil;"
 PLAFOND_SURVEILLE=1
 sous_plafond_porte "$@" sh -c \
-  "mkdir -p $M/build $M/tmp $M/cible && cd $M && COQUILLE_PROFIL=$profil COQUILLE_DEPOT='$ici' OUTILS_FORGE='${OUTILS_FORGE:-}' OUTILS_ASSAY='${OUTILS_ASSAY:-}' OUTILS_ADMIT='${OUTILS_ADMIT:-}' OUTILS_DEPOT='${OUTILS_DEPOT:-}' BUILDDIR=$M/build SRCDEST=$M/build PKGDEST=$PAQUETS TMPDIR=$M/tmp CARGO_TARGET_DIR=$M/cible makepkg -f -d --noconfirm"
+  "mkdir -p $M/build $M/tmp $M/cible && { $avant } && cd $M && COQUILLE_PROFIL=$profil COQUILLE_DEPOT='$ici' OUTILS_FORGE='${OUTILS_FORGE:-}' OUTILS_ASSAY='${OUTILS_ASSAY:-}' OUTILS_ADMIT='${OUTILS_ADMIT:-}' OUTILS_DEPOT='${OUTILS_DEPOT:-}' BUILDDIR=$M/build SRCDEST=$M/build PKGDEST=$PAQUETS TMPDIR=$M/tmp CARGO_TARGET_DIR=$M/cible makepkg -f -d --noconfirm"
+[ -z "${copie:-}" ] || BIBLIOTHEQUES=$copie sh "$ici/outils/chantier.sh" paquet-garder "$M/cible" "$profil"
 # Ceiling: the last 3 packages kept PER NAME (`<name>-<digit>`: coquille never matches zenonlab-outils).
 ls -t "$PAQUETS"/$nom-[0-9]*.pkg.tar.zst | tail -n +4 | xargs -r rm -f
 ls -t "$PAQUETS"/$nom-[0-9]*.pkg.tar.zst | head -1

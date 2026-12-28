@@ -9,7 +9,7 @@
 # - would call an external programme (wsl.exe, bcdedit, diskpart) outside Invoke-Natif (outils/natif.ps1): under
 #   $ErrorActionPreference = "Stop" and redirected output, a warning on stderr kills the script (measured on 02/12).
 # couvre: outils/installer-linux.ps1 outils/disque-wsl.ps1 outils/passer-a-linux.ps1 outils/mettre-a-jour-linux.ps1 outils/passage-linux.sh outils/installer.sh outils/wsl-premier-lancement.sh outils/installer-trouver.sh outils/linux-gpt.ps1 outils/esp-linux.ps1 outils/demarrer-linux-une-fois.ps1 outils/natif.ps1 outils/essai-faux-pc.ps1 outils/guide-premier-demarrage.txt outils/guide-premier-demarrage.fr.txt outils/disque-gpt.sh outils/*.sh outils/*.ps1
-# sabotage: different size floor ; x86-64 root type removed from linux-gpt.ps1 ; guide copied with -Force ; Clear-Disk added ; write before read-only ; serial hard-coded ; finally removed ; disk door copied ; wsl.exe outside Invoke-Natif ; the memory door outside Invoke-Natif ; BootNext without -Disque ; new Arch without first launch ; git removed from the launcher's pacman -Sy ; variable born in a -Travail block ; missing -Bureau refused late ; password as argument, on installer.sh's command line, in arch-chroot, BOM kept (trouver, natif) ; first-startup guide not chosen by language ; translated guide missing a step ; bare -- given to Invoke-Natif ; GPT GUID read from udev
+# sabotage: different size floor ; x86-64 root type removed from linux-gpt.ps1 ; guide copied with -Force ; Clear-Disk added ; write before read-only ; serial hard-coded ; finally removed ; disk door copied ; wsl.exe outside Invoke-Natif ; the memory door outside Invoke-Natif ; one argument given letter by letter ; BootNext without -Disque ; new Arch without first launch ; git removed from the launcher's pacman -Sy ; variable born in a -Travail block ; missing -Bureau refused late ; password as argument, on installer.sh's command line, in arch-chroot, BOM kept (trouver, natif) ; first-startup guide not chosen by language ; translated guide missing a step ; bare -- given to Invoke-Natif ; GPT GUID read from udev
 . "$(dirname "$0")/commun.sh"
 juger() {   # juger <installer-linux.ps1> <installer-trouver.sh>: shows each defect
   p=$(grep -v '^[[:space:]]*#' "$1" | tr -d '\r'); t=$(grep -v '^[[:space:]]*#' "$2")
@@ -47,6 +47,7 @@ types() {   # types <linux-gpt.ps1>: the single source of the Linux GPT types, a
 #    `wsl.exe … -- sh` worked by luck (wsl tolerates its absence). Write it quoted: '--'.
 natif() {   # natif <folder>: every external programme of the .ps1 goes through Invoke-Natif, which never throws on stderr
   grep -qF "\$ErrorActionPreference = 'Continue'" "$1/natif.ps1" || echo "natif.ps1: stderr still fatal"
+  grep -qF '$reste = @($args | Select-Object -Skip 1)' "$1/natif.ps1" || echo "natif.ps1: one argument alone given letter by letter"
   # 🛑 ONE awk over every .ps1, never a pipeline of 4 to 5 processes per file (19/12/2026: ~300 processes, rerun by each
   # sabotage, the 2nd heaviest check of the step). Same three expressions, given through the environment (no escape
   # rewritten); per file the « outside » lines first, then the « bare -- » ones, as the pipelines printed them.
@@ -150,6 +151,8 @@ rm -f "$t" "$t.sh"
 [ -z "$d" ] && ok "launcher: nothing hard-coded, read-only first, nothing erased, disk always given back" || ko "launcher: $d"
 n=$(mktemp -d); cp "$o"/*.ps1 "$n/"; sed 's/Invoke-Natif [$]admit run --name fake-pc-window/\& $admit run --name fake-pc-window/' "$o/essai-faux-pc.ps1" > "$n/essai-faux-pc.ps1"
 case "$(natif "$n")" in *"the door outside"*) ;; *) a="$a [door-outside]" ;; esac; rm -rf "$n"
+n=$(mktemp -d); cp "$o"/*.ps1 "$n/"; sed 's/[$]reste = @([$]args | Select-Object -Skip 1)/$reste = $args[1]/' "$o/natif.ps1" > "$n/natif.ps1"
+case "$(natif "$n")" in *"letter by letter"*) ;; *) a="$a [letter by letter]" ;; esac; rm -rf "$n"
 [ -z "$a" ] && ok "launcher guard seen red on its twenty-two sabotages" || ko "launcher guard BLIND:$a"
 # 20/12/2026: a disk's GPT GUID, partition names and filesystems are asked of the disk (blkid -p) by outils/disque-gpt.sh ONLY; lsblk reads the udev
 # database, empty right after `wsl --mount --bare` (fake PC install refused, disk plugged).

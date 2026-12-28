@@ -13,7 +13,7 @@
 #     coquille/src/dictation/voice/<code>.txt). A dead
 #     exception is RED.
 # 🛑 EVERY line msgcmp prints is RED (untranslated, used but not defined, not used): never filter one out to pass.
-# couvre: coquille/src coquille/theme/components.slint coquille/translations coquille/crates coquille/Cargo.lock coquille/.cargo coquille/outils/traductions.sh coquille/outils/lieux.sh coquille/theme/theme.slint hyprland.lua
+# couvre: .gitattributes coquille/src coquille/theme/components.slint coquille/translations coquille/crates coquille/Cargo.lock coquille/.cargo coquille/outils/traductions.sh coquille/outils/lieux.sh coquille/theme/theme.slint hyprland.lua
 # sabotage: an English text without its entry; a French entry nobody uses; an untranslated entry; a displayed literal outside @tr; a long comment wrapped above an @tr not refused; a literal inside @tr, an import, an image path or a comparison taken for a displayed one; a French Rust literal (word, phrase, accent, hand-glued percentage) missed, or tr!, a log, an identifier, a sign, a comment or test code taken for one; an exception of unknown type or dead; a test-only module file missed an n_! constant shown untranslated; the extraction cache put back in /dev/shm
 . "$(dirname "$0")/commun.sh"
 . "$racine/coquille/outils/lieux.sh"

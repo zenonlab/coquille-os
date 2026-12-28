@@ -13,6 +13,7 @@
 #                                                         `admit run --max 512 --needs "fake PC disk"`, ALWAYS unplugged after
 #   essai-faux-pc.ps1 -Fenetre [-Fichier …]              the window that opens the installed Linux, tried whole on this disk
 #                                                         (outils/essai-fenetre.ps1: both ways, brutal cut, Windows intact)
+#                                                         disk not there = made first (-Preparer), by itself
 # 🛑 -Installer is the ONLY way to install on the fake PC (installer-linux.ps1 refuses a virtual disk without
 #    ADMIT_CEILING_MB; guard 114). The memory it takes lives OUTSIDE its processes (vmmemWSL, RamDyn), so it is
 #    declared as --beside: MEASURED on 07/12/2026 when the uncounted trial froze the PC at step 3/8 (vmmemWSL
@@ -109,20 +110,31 @@ if ($Preparer) {
 # -Bail: (re)declares the lease of a disk already there (made before leases, or its lease process ended), idempotent.
 if ($Bail) { if (-not (Test-Path $Fichier)) { Refus "$Fichier missing: no disk to lease" }; Set-BailFauxPc; exit 0 }
 if ($Fenetre) {
-    # 🛑 --max covers the 4 GB virtual PC started inside (a ceiling is inherited, 26/12/2026: 512 left it no room).
+    # 🛑 --max covers the 4 GB virtual PC started inside (a ceiling is inherited, 26/12/2026: 512 left it no room): its 4,796
+    #    MB door job + this trial's own scripts. Room asked for nothing is waited for: 28/12/2026, 5,400 + 512 (56 used by the
+    #    declaration) refused after 10 min for 800 MB nobody was going to touch.
     # 🛑 The disk is DECLARED in use by ANOTHER live job, before that room is asked. A request's own --needs is only its last
     #    resort: 26/12/2026, the room was short for a minute (WSL's cache after the install) and the trial made the door
     #    destroy the very disk it was going to try. Needed by a live job = never released, the trial waits. Guard 221.
     $admit = (Get-Command admit -ErrorAction SilentlyContinue).Source
     if (-not $admit) { Refus 'admit missing: the window trial never runs outside the memory door' }
-    $img = if (Test-Path $Fichier) { Get-DiskImage -ImagePath $Fichier -ErrorAction SilentlyContinue }
-    if (-not ($img -and $img.Attached)) { Refus "$Fichier is not plugged (-Preparer first)" }
-    $usage = "`"`"$admit`" run --name `"fake PC user`" --max 512 --needs `"fake PC disk`" -- powershell.exe -NoProfile -Command `"Wait-Process -Id $PID`" >nul 2>`"$Fichier.usage.log`"`""
+    # 🛑 Declared FIRST, the disk looked at AFTER, made here when it is not there: 28/12/2026, right after an install (WSL's
+    #    cache still held, 2,746 MB left), the declaration itself waited for room and the door freed the disk for it.
+    $usage = "`"`"$admit`" run --name `"fake PC user`" --max 128 --needs `"fake PC disk`" -- powershell.exe -NoProfile -Command `"Wait-Process -Id $PID`" >nul 2>`"$Fichier.usage.log`"`""
     $u = Start-Process -FilePath cmd.exe -WindowStyle Hidden -PassThru -ArgumentList @('/d', '/c', $usage)
     $vu = $false
     for ($i = 0; $i -lt 100 -and -not $u.HasExited -and -not $vu; $i++) { $vu = (& $admit status 2>&1 | Out-String) -match 'fake PC user'; Start-Sleep -Milliseconds 100 }
     if (-not $vu) { Refus "the disk is not declared in use at the door: $(Get-Content "$Fichier.usage.log" -Raw -ErrorAction SilentlyContinue)" }
-    Invoke-Natif $admit run --name fake-pc-window --max 5400 --priority $Rang --needs 'fake PC disk' '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier
+    . "$PSScriptRoot\disque-wsl.ps1"; $eteint = Test-WslEteint; $rendre = @(if ($eteint) { '-RendreWsl' })
+    $img = if (Test-Path $Fichier) { Get-DiskImage -ImagePath $Fichier -ErrorAction SilentlyContinue }
+    # 🛑 ...and made again when its installation never FINISHED: 28/12/2026, an install refused by the door left an EMPTY
+    #    disk plugged, the next trial tried its window on it (« no Linux on /dev/sdc »). -Preparer judges it, in one place.
+    if (-not ($img -and $img.Attached -and (Test-Path "$Fichier.installe"))) {
+        Invoke-Natif powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Preparer -Fichier $Fichier
+        if ($LASTEXITCODE) { Refus "no fake PC to try the window on (-Preparer code $LASTEXITCODE)" }
+        Stop-WslRallume $eteint
+    }
+    Invoke-Natif $admit run --name fake-pc-window --max 5100 --priority $Rang --needs 'fake PC disk' '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier @rendre
     exit $LASTEXITCODE
 }
 if ($Chaine) {

@@ -1,10 +1,12 @@
 # THE OS TRIED IN A WINDOW ON WINDOWS (operator, 20/12/2026: « I'll look for bugs myself » before the real PC): a virtual
 # PC of its own, started on the install key the first time, on its own disk afterwards. Nothing of Windows is touched.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File essayer-os.ps1 [-Installe [-NumeroDisque <n>]] [-Neuf] [-Raccourci] [-Image <file>] [-SansEcran <pipe> [-Garder]]
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File essayer-os.ps1 [-Installe [-NumeroDisque <n>]] [-Neuf] [-Raccourci] [-Image <file>] [-SansEcran <pipe> [-Garder] [-Vue]]
 #   (nothing)    opens the window on a system apart: on the install key first, on its own disk afterwards.
 #   -Installe    the Linux installed on this PC, the same session as at a real startup
 #                (essayer-os/installed-disk.ps1: Windows' side out of reach). ASKED FOR only, until proven on a whole trial.
 #   -Garder      with -SansEcran: what the trial writes is kept (proof that the real startup finds it again).
+#   -Vue         with -SansEcran: the window a person gets, its image and its sound, driven by the same pipe. 🛑 Without it a
+#                trial never sees them: the real window had never been opened, it died at once (27/12/2026).
 #   -Neuf        forgets the installed system: the next window starts on the key again.
 #   -Image       the install image (.iso) to start on; without it: coquille.iso beside the project, the one made on this PC, else
 #                the window asks for the file.
@@ -20,7 +22,7 @@
 #    in the PC's language (essayer-os/textes.<language>.txt), never a click that does nothing.
 # 🛑 Through the memory door (admit), like every virtual PC: never beside a bench that needs the room. A PC without admit:
 #    the free memory is read before the start, refused if the window does not fit.
-param([switch]$Neuf, [switch]$Raccourci, [switch]$Installe, [string]$SansEcran, [switch]$Garder, [int]$NumeroDisque = -1, [string]$Image)
+param([switch]$Neuf, [switch]$Raccourci, [switch]$Installe, [string]$SansEcran, [switch]$Garder, [switch]$Vue, [int]$NumeroDisque = -1, [string]$Image)
 $ErrorActionPreference = 'Stop'
 $Version = '20261218'
 $Programmes = @(
@@ -38,6 +40,18 @@ $Session = Join-Path $Dossier 'session.txt'
 $Cle = $null
 $Compte = $null
 $MemoireMo = 4096; $Coeurs = 4
+$PlaceGo = 15   # the disk of an installed system: 5.4 GB just installed, 11.6 with a whole session (27/12/2026)
+# What draws the window. 🛑 Never `gl=`, never virtio-vga-gl: the image would then depend on the card and its driver. Measured
+# 27/12/2026 on an AMD card, nobody having opened the window before: `gl=es` dies at once (« compile vertex error »), `gl=on`
+# dies without a word when the OS takes the screen. This one asks nothing of the card.
+# 🛑 Never `sdl`: at startup, the window in front and the mouse on it, a virtual processor changes the title and waits for the
+# window, which waits for that processor: frozen for good (28/12/2026, stacks read, made again at will). gtk only changes the
+# mouse pointer there. `grab-on-hover` holds the keyboard only while the mouse is on the picture: the net under Start-Clavier,
+# which gives every key to the OS as soon as the window is in front (essayer-os/keyboard.cs). The OS takes the size of its
+# window, which gtk opens at 640x480 (a menu cut in two): Start-Taille gives it a real one; enlarged, the picture grows too.
+$Affichage = @('-device', 'virtio-vga', '-display', 'gtk,show-menubar=off,show-tabs=off,zoom-to-fit=on,grab-on-hover=on')
+$Journal = Join-Path $Dossier 'window.log'
+$Touches = "coquille-keys-$PID"   # the pipe of the keyboard, this window's alone
 . "$PSScriptRoot\essayer-os\installed-disk.ps1"
 
 $Textes = Join-Path $PSScriptRoot "essayer-os\textes.$((Get-UICulture).TwoLetterISOLanguageName).txt"
@@ -51,10 +65,24 @@ function Show-Mot([string]$Texte, [int]$Secondes = 0) {
 }
 function Stop-Refus([string]$Texte) { Write-Host "REFUSED: $Texte"; Show-Mot ($Mots.refused -f $Texte); exit 2 }
 trap { Stop-Refus "$_" }
+function Get-Nom([string]$F) {
+  # 🛑 How a file is named to QEMU, ALWAYS: from our own folder, where it starts. Its command line is read in the PC's old
+  # code page and split on commas: measured 27/12/2026, an accent, a Polish or Chinese letter, a comma in the person's name, and no window.
+  if ($F.StartsWith("$Dossier\")) { return $F.Substring($Dossier.Length + 1) }
+  if ($F -match '[^\x20-\x7E]') {
+    # Elsewhere (the image in somebody's downloads): its folder is reached by a link of ours, taken away at the next one.
+    $nom = Split-Path -Leaf $F; $lien = Join-Path $Dossier 'image'
+    if ($nom -match '[^\x20-\x7E]') { Stop-Refus $Mots.rename }
+    if (Test-Path $lien) { [IO.Directory]::Delete($lien) }
+    $null = New-Item -ItemType Junction -Path $lien -Value (Split-Path $F)
+    $F = "image\$nom"
+  }
+  $F.Replace(',', ',,')
+}
 function Get-Programme($P) {
   # Downloaded, then checked, before anybody opens it.
   $f = Join-Path $Dossier $P.Nom
-  & curl.exe -sfL -C - -o $f $P.Url
+  & curl.exe -sfL -C - -o (Get-Nom $f) $P.Url
   if ($LASTEXITCODE -ne 0) { Stop-Refus "$($P.Nom) not downloaded (curl $LASTEXITCODE)" }
   if ((Get-FileHash $f -Algorithm SHA256).Hash -ne $P.Sha) { Remove-Item $f -Force; Stop-Refus "$($P.Nom): unexpected sha256, file erased" }
   $f
@@ -90,7 +118,7 @@ function Install-Qemu {
 }
 function Find-Image {
   # The image given, the one beside the project, the one this PC made; else the person shows it.
-  if ($Image) { if (Test-Path $Image) { return (Resolve-Path $Image).ProviderPath }; Stop-Refus "$Image does not exist" }
+  if ($Image) { if (Test-Path $Image) { return $Image }; Stop-Refus "$Image does not exist" }
   foreach ($f in (Join-Path (Split-Path $PSScriptRoot) 'coquille.iso'), '\\wsl.localhost\archlinux\var\lib\coquille-cle\coquille.iso') {
     if (Test-Path $f -ErrorAction SilentlyContinue) { return $f }
   }
@@ -103,10 +131,22 @@ function Find-Image {
 }
 function Assert-Virtualisation {
   # Asked to Windows itself (WHvCapabilityCodeHypervisorPresent): without it QEMU dies with a code nobody understands.
+  if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { Stop-Refus $Mots.arm }
   Add-Type -Namespace Coquille -Name Hyperviseur -MemberDefinition '[DllImport("WinHvPlatform.dll")] public static extern int WHvGetCapability(int code, out int value, int size, out int written);'
   $la = 0; $n = 0
   try { $r = [Coquille.Hyperviseur]::WHvGetCapability(0, [ref]$la, 4, [ref]$n) } catch [DllNotFoundException] { $r = -1 }
-  if ($r -ne 0 -or -not $la) { Stop-Refus $Mots.no_hypervisor }
+  if ($r -eq 0 -and $la) { return }
+  # Two causes, two gestures: turned off in the PC's own settings (BIOS), or a feature of Windows not ticked.
+  if (@(Get-CimInstance Win32_Processor)[0].VirtualizationFirmwareEnabled) { Stop-Refus $Mots.no_hypervisor } else { Stop-Refus $Mots.no_firmware }
+}
+function Assert-Disque {
+  # A disk that fills up freezes the OS in the middle of its installation: said before the first byte.
+  if ((New-Object IO.DriveInfo $Dossier.Substring(0, 1)).AvailableFreeSpace -lt $PlaceGo * 1GB) { Stop-Refus ($Mots.no_disk -f $PlaceGo) }
+}
+function Get-Son {
+  # A PC with no loudspeaker plugged has no DirectSound to open: the OS then gets a silent card, never a dead window.
+  Add-Type -Namespace Coquille -Name Son -MemberDefinition '[DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();'
+  if ([Coquille.Son]::waveOutGetNumDevs() -gt 0) { 'dsound' } else { 'none' }
 }
 function Test-Place([long]$LibreKo, [long]$EngageableKo) { [Math]::Min($LibreKo, $EngageableKo) -ge ($MemoireMo + 700) * 1024 }
 
@@ -135,17 +175,50 @@ function New-CompteDuJour {
 }
 function Get-Arguments {
   # What does not change from one start to the next; the key only while nothing is installed.
-  $a = @('-name', 'coquille', '-machine', 'q35', '-accel', 'whpx', '-m', $MemoireMo, '-smp', $Coeurs, '-L', "$Qemu\share",
-    '-drive', "if=pflash,format=raw,readonly=on,file=$Qemu\share\edk2-x86_64-code.fd", '-drive', "if=pflash,format=raw,file=$Reglages",
-    '-drive', $(if ($Compose) { "if=none,id=cible,$Compose" } else { "if=none,id=cible,format=qcow2,discard=unmap,file=$Disque" }),
+  # -cpu host: without it the OS sees a 2006 processor (no AVX), and programs of today die at once: Claude Code, code 134,
+  # its terminal gone in half a second (27/12/2026).
+  $a = @('-name', 'coquille', '-machine', 'q35', '-accel', 'whpx', '-cpu', 'host', '-m', $MemoireMo, '-smp', $Coeurs, '-L', (Get-Nom "$Qemu\share"),
+    '-drive', "if=pflash,format=raw,readonly=on,file=$(Get-Nom "$Qemu\share\edk2-x86_64-code.fd")", '-drive', "if=pflash,format=raw,file=$(Get-Nom $Reglages)",
+    '-drive', $(if ($Compose) { "if=none,id=cible,$Compose" } else { "if=none,id=cible,format=qcow2,discard=unmap,file=$(Get-Nom $Disque)" }),
     # A REAL disk goes through virtio: behind QEMU's nvme the firmware found nothing to start on it, the same bytes in a file
     # started (measured 26/12/2026, four 6 s starts).
     '-device', $(if ($Compose) { 'virtio-blk-pci,drive=cible' } else { 'nvme,serial=essai,drive=cible' }),
     '-device', 'qemu-xhci', '-device', 'usb-tablet', '-nic', 'user,model=virtio-net-pci')
   if (-not $Compose -and -not (Test-Installe)) { $a += @('-drive', "if=none,id=cle,format=raw,readonly=on,file=$Cle", '-device', 'usb-storage,drive=cle') }
-  if ($Compte) { $a += @('-smbios', "type=11,path=$($Compte.Replace(',', ',,'))") }
-  if ($SansEcran) { return $a + @(if (-not $Garder) { '-snapshot' }) + @('-vga', 'std', '-display', 'none', '-chardev', "pipe,id=qmp,path=$SansEcran", '-object', 'monitor-qmp,id=essai,chardev=qmp') }
-  $a + @('-device', 'virtio-vga-gl', '-display', 'sdl,gl=es', '-audiodev', 'dsound,id=son', '-device', 'ich9-intel-hda', '-device', 'hda-duplex,audiodev=son')
+  if ($Compte) { $a += @('-smbios', "type=11,path=$(Get-Nom $Compte)") }
+  if ($SansEcran) { $a += @(if (-not $Garder) { '-snapshot' }) + @('-chardev', "pipe,id=qmp,path=$SansEcran", '-object', 'monitor-qmp,id=essai,chardev=qmp') }
+  if ($SansEcran -and -not $Vue) { return $a + @('-vga', 'std', '-display', 'none') }
+  $a + $Affichage + @('-chardev', "pipe,id=keys,path=$Touches", '-object', 'monitor-qmp,id=keyboard,chardev=keys') + @('-audiodev', "$(Get-Son),id=son", '-device', 'ich9-intel-hda', '-device', 'hda-duplex,audiodev=son')
+}
+function Start-Clavier {
+  # Compiled here, before QEMU: it waits for this pipe to be opened, a failure must be a refusal said, never a window that never comes.
+  Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\essayer-os\keyboard.cs"))
+  [Coquille.Keyboard]::Start($Touches)
+}
+function Start-Taille {
+  # A thread of this script, gone with it: the window gets its size as soon as it shows, long before the OS reads it. Never
+  # larger than the screen; asked without waiting for the window's answer.
+  $fil = [PowerShell]::Create().AddScript({
+    Add-Type -Namespace Coquille -Name Cadre -MemberDefinition @'
+public struct R { public int L, T, Ri, B; }
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out R r);
+[DllImport("user32.dll")] public static extern bool GetClientRect(System.IntPtr h, out R r);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
+[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, out R r, uint c);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int w, int t, uint f);
+'@
+    do {
+      [Threading.Thread]::Sleep(200)
+      $w = Get-Process 'qemu-system-x86_64w' -ErrorAction SilentlyContinue | Select-Object -First 1
+    } until ($w -and $w.MainWindowHandle -ne 0 -and [Coquille.Cadre]::IsWindowVisible($w.MainWindowHandle))
+    $h = $w.MainWindowHandle; $o = New-Object Coquille.Cadre+R; $i = New-Object Coquille.Cadre+R; $e = New-Object Coquille.Cadre+R
+    $null = [Coquille.Cadre]::GetWindowRect($h, [ref]$o); $null = [Coquille.Cadre]::GetClientRect($h, [ref]$i)
+    $null = [Coquille.Cadre]::SystemParametersInfo(0x30, 0, [ref]$e, 0)
+    $l = [Math]::Min(1280 + ($o.Ri - $o.L) - $i.Ri, $e.Ri - $e.L); $t = [Math]::Min(800 + ($o.B - $o.T) - $i.B, $e.B - $e.T)
+    # 0x4014: asked and not waited for, order of the windows and focus untouched.
+    $null = [Coquille.Cadre]::SetWindowPos($h, [IntPtr]::Zero, $e.L + ($e.Ri - $e.L - $l) / 2, $e.T + ($e.B - $e.T - $t) / 2, $l, $t, 0x4014)
+  })
+  $null = $fil.BeginInvoke()
 }
 function Test-Installe {
   # An installed system weighs 5.4 GB (measured 23/12/2026); below 4, the installation was cut: it starts again on the key.
@@ -153,9 +226,15 @@ function Test-Installe {
 }
 
 if ($Raccourci) { Write-Raccourci; exit 0 }
-if (Get-Process 'qemu-system-x86_64w' -ErrorAction SilentlyContinue) { Stop-Refus $Mots.already }
+# ONE at a time from the first instant, its wait at the memory door included: the kernel holds the answer and frees it if this
+# script dies. Two clicks while it waited gave two openings, the first one's end erasing the login of the other (27/12/2026).
+$Seul = New-Object Threading.Mutex($false, 'Local\coquille-window')
+$libre = try { $Seul.WaitOne(0) } catch [Threading.AbandonedMutexException] { $true }
+if (-not $libre -or (Get-Process 'qemu-system-x86_64w' -ErrorAction SilentlyContinue)) { Stop-Refus $Mots.already }
 Assert-Virtualisation
 $null = New-Item -ItemType Directory -Force $Dossier
+if ($Image -and (Test-Path $Image)) { $Image = (Resolve-Path $Image).ProviderPath }
+Set-Location $Dossier   # QEMU starts here: Get-Nom
 if ($Neuf) { Remove-Item $Disque, $Reglages, $Session -Force -ErrorAction SilentlyContinue }
 Install-Qemu
 $Compose = $null
@@ -164,7 +243,8 @@ if ($Installe -and -not $linux) { Stop-Refus 'no Linux installed on this PC' }
 if ($linux) {
   $moi = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
   if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    # Windows gives a disk to an administrator only: its own question, once per opening.
+    # Windows gives a disk to an administrator only: its own question, once per opening. The place goes to that second one.
+    $Seul.ReleaseMutex()
     Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Installe -NumeroDisque $NumeroDisque"
     exit 0
   }
@@ -172,12 +252,13 @@ if ($linux) {
   $Reglages = Join-Path $Dossier "reglages-uefi-$($linux.Id).fd"
   $Compose = New-ComposedDisk $linux $Dossier "$Qemu\qemu-img.exe"
 } elseif (-not (Test-Installe)) {
-  $Cle = Find-Image
+  Assert-Disque
+  $Cle = Get-Nom (Find-Image)
   Remove-Item $Disque, $Reglages, $Session -Force -ErrorAction SilentlyContinue
-  & "$Qemu\qemu-img.exe" create -q -f qcow2 $Disque 120G
+  & "$Qemu\qemu-img.exe" create -q -f qcow2 (Get-Nom $Disque) 120G
 } else { $Compte = New-CompteDuJour }
 if (-not (Test-Path $Reglages)) { Copy-Item "$Qemu\blank-settings.fd" $Reglages }
-$programme = if ($SansEcran) { 'qemu-system-x86_64.exe' } else { 'qemu-system-x86_64w.exe' }
+$programme = if ($SansEcran -and -not $Vue) { 'qemu-system-x86_64.exe' } else { 'qemu-system-x86_64w.exe' }
 # The door waits in silence: said once when the window is not there after a few seconds (this script's end comes first
 # when it opens and closes at once).
 $guet = $null
@@ -191,18 +272,20 @@ if ($porte -and -not $SansEcran) {
     }
   }
 }
+if (-not $SansEcran -or $Vue) { Start-Clavier; Start-Taille }
+$ErrorActionPreference = 'Continue'   # what QEMU says goes to the log, it is no refusal of this script
 if ($porte) {
-  & admit.exe run --name 'OS tried in a window' --max ($MemoireMo + 700) --cores $Coeurs --priority 2 -- "$Qemu\$programme" @(Get-Arguments)
+  & admit.exe run --name 'OS tried in a window' --max ($MemoireMo + 700) --cores $Coeurs --priority 2 -- "$Qemu\$programme" @(Get-Arguments) 2> $Journal
 } else {
   $m = Get-CimInstance Win32_OperatingSystem
   if (-not (Test-Place $m.FreePhysicalMemory $m.FreeVirtualMemory)) { Stop-Refus $Mots.gave_up }
   # A program with a window gives the hand back at once: the pipe waits for its end.
-  & "$Qemu\$programme" @(Get-Arguments) | Out-Null
+  & "$Qemu\$programme" @(Get-Arguments) 2> $Journal | Out-Null
 }
 $code = $LASTEXITCODE
 if ($Compte) { Remove-Item $Compte -Force -ErrorAction SilentlyContinue }
 if ($guet) { Remove-Job $guet -Force }
 if ($code -eq 4) { Stop-Refus $Mots.gave_up }
 if ($code -eq 5) { Show-Mot $Mots.stopped; exit 5 }
-if ($code -ne 0) { Stop-Refus "QEMU: code $code" }
+if ($code -ne 0) { Stop-Refus "QEMU: code $code`n$((Get-Content $Journal -ErrorAction SilentlyContinue | Where-Object { $_ -match 'qemu' -and $_ -notmatch 'WHPX|warning' } | Select-Object -Last 2) -join "`n")" }
 exit 0

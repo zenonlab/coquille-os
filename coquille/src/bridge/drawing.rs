@@ -278,6 +278,8 @@ impl Bridge {
                 let t = text.clone();
                 let tick: Tick = Box::new(move |bridge| {
                     let i = bridge.focus_keyboard?;
+                    // Another key released meanwhile must not lend its place to this one.
+                    keyboard::note_key(evdev);
                     bridge.surfaces[i].window.window().dispatch_event(WindowEvent::KeyPressRepeated { text: t.clone().into() });
                     Some(interval)
                 });

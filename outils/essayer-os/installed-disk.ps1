@@ -45,7 +45,9 @@ function New-HollowDisk($Piece, [string]$Folder, [string]$QemuImg, [string]$Name
   if ($Piece.Sector -ne 512) { throw "sectors of $($Piece.Sector) bytes: not supported" }
   $real = "\\.\PhysicalDrive$($Piece.Number)"; $hollow = Join-Path $Folder "$Name-hollow.raw"
   Remove-Item $hollow -Force -ErrorAction SilentlyContinue
-  $null = & $QemuImg create -q -f raw $hollow $Piece.Size
+  # Named from its folder: QEMU does not read every person's name (Get-Nom, essayer-os.ps1).
+  Push-Location $Folder
+  try { $null = & $QemuImg create -q -f raw "$Name-hollow.raw" $Piece.Size } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { throw "hollow file: code $LASTEXITCODE" }
   # The partition table, at both ends (GPT: 34 sectors, then 33), COPIED: the window may write its copy, never the real one.
   Copy-Range $real $hollow 0 (34 * 512)
@@ -59,8 +61,9 @@ function New-ComposedDisk($Linux, [string]$Folder, [string]$QemuImg) {
   $s = $Linux.Start / 512; $e = $Linux.End / 512; $t = $Linux.Size / 512
   [IO.File]::WriteAllText($desc, (@('# Disk DescriptorFile', 'version=1', 'CID=fffffffe', 'parentCID=ffffffff', 'createType="monolithicFlat"', '# Extent description',
     "RW $s FLAT `"$hollow`" 0", "RW $($e - $s) FLAT `"$real`" $s", "RW $($t - $e) FLAT `"$hollow`" $e", 'ddb.adapterType = "ide"', '') -join "`n"))
-  $disk = "driver=vmdk,file.driver=file,file.filename=$desc,extents.0.driver=raw,extents.1.driver=raw,extents.2.driver=raw"
-  $map = & $QemuImg map --output=json --image-opts $disk | Out-String
+  $disk = "driver=vmdk,file.driver=file,file.filename=composed.vmdk,extents.0.driver=raw,extents.1.driver=raw,extents.2.driver=raw"
+  Push-Location $Folder
+  try { $map = & $QemuImg map --output=json --image-opts $disk | Out-String } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { throw "composed disk not readable: code $LASTEXITCODE" }
   Assert-Composed ($map | ConvertFrom-Json) $Linux
   $disk

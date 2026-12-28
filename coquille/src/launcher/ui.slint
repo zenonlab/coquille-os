@@ -38,12 +38,14 @@ export component Launcher inherits Window {
     in property <string> foot;
     // AI mode (kind 4): the local AI's answer, written as it comes under the 2 action rows.
     in property <string> reply;
-    // Power without a query: the digits 1 to 4 choose instead of being typed.
+    // Power without a query: a digit key chooses instead of being typed.
     in property <bool> digits;
     callback edited(string);
     // Key name: haut, bas, page-haut, page-bas, entree, echap, tab, 1..9.
     callback key(LauncherKey);
-    // A digit key (1 to 4) of the power mode.
+    // Digit of a key, by its place (`bridge::keyboard::digit_key`), 0 = none.
+    callback digit-of(string, bool) -> int;
+    // A digit key of the power mode, among the choices shown.
     callback digit(int);
     callback click(int);
     callback tab(int);
@@ -95,9 +97,13 @@ export component Launcher inherits Window {
                 if (ev.text == Key.Return) { root.key(LauncherKey.enter); return accept; }
                 if (ev.text == Key.Escape) { root.key(LauncherKey.escape); return accept; }
                 if (ev.text == Key.Tab || ev.text == Key.Backtab) { root.key(LauncherKey.tab); return accept; }
-                if (root.digits && (ev.text == "1" || ev.text == "2" || ev.text == "3" || ev.text == "4")) {
-                    root.digit(ev.text.to-float());
-                    return accept;
+                if (root.digits) {
+                    let n = root.digit-of(ev.text, ev.modifiers.shift);
+                    if (n > 0 && n <= root.lines.length) {
+                        // Held down, a key never answers twice: the second answer would skip the countdown.
+                        if (!ev.repeat) { root.digit(n); }
+                        return accept;
+                    }
                 }
                 return reject;
             }

@@ -109,7 +109,8 @@ graphe() {
 #    workshop, you MUST add it here (guard 12-chantier.sh: no coquille member in the archive).
 EXCLUS="--exclude=debug/build/coquille* --exclude=debug/deps/*coquille* --exclude=debug/.fingerprint/coquille*
   --exclude=debug/coquille --exclude=debug/coquille.d --exclude=debug/incremental"
-archiver() { tar -C "$1" $EXCLUS -cf - debug; }
+# archiver <folder> [cargo profile folder, debug by default]
+archiver() { tar -C "$1" $(printf '%s ' "$EXCLUS" | sed "s#=debug/#=${2:-debug}/#g") -cf - "${2:-debug}"; }
 
 # What decides the third-party libraries, and NOTHING else (PURE on the given folder): third-party packages of Cargo.lock
 # (blocks with `source`), dependency and profile lines of the Cargo.toml files OUTSIDE our crates (sorted, without duplicate:
@@ -122,6 +123,11 @@ entree_empreinte() {
 }
 empreinte() {
   { entree_empreinte "$ici"; rustc -vV; echo "${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS:-}"; } \
+    | sha256sum | cut -d' ' -f1
+}
+# The package's libraries depend on makepkg's own flags too, and on the PKGBUILD's.
+empreinte_paquet() {
+  { entree_empreinte "$ici"; rustc -vV; cat /etc/makepkg.conf /etc/makepkg.conf.d/*.conf 2>/dev/null; grep RUSTFLAGS "$ici/PKGBUILD"; } \
     | sha256sum | cut -d' ' -f1
 }
 
@@ -312,6 +318,28 @@ garder)   # needs-lock: zone shared
   echo "$e" > "$D/.empreinte"
   echo "D: copy rewritten (fingerprint changed): $(( $(stat -c %s "$A") / 1048576 )) MiB in $(( ($(date +%s%N) - s) / 1000000 )) ms"
   ;;
+# THE INSTALLED PACKAGE'S LIBRARIES (28/12/2026): paquet.sh compiled in /dev/shm under uid 1000, which systemd-logind
+# empties ~10 s after that account's last process: every package build redid every library (3 min 53). Same copy on D: as
+# the zone's (third-party only, one file per profile, rewritten only if the fingerprint changes); nothing stays in RAM.
+paquet-monter)   # paquet-monter <target folder> <profile>: libraries put back, only those of THIS fingerprint
+  a=$D/paquet-$3.tar.zst
+  if [ -z "$D" ] || [ ! -f "$a" ]; then echo "package libraries: no copy, compiled"; exit 0; fi
+  # A copy of another fingerprint is left alone: restored, its dead versions would be copied again for ever.
+  [ "$(cat "$a.empreinte" 2>/dev/null || true)" = "$(empreinte_paquet)" ] || { echo "package libraries: changed since the copy, compiled"; exit 0; }
+  s=$(date +%s%N); mkdir -p "$2"
+  # Half restored = dropped: a truncated library dated « fresh » would be trusted by cargo.
+  zstd -dqc "$a" | tar -x -C "$2" && [ -d "$2/$3" ] || { rm -rf "${2:?}/$3"; echo "package libraries: copy unreadable, compiled"; exit 0; }
+  echo "package libraries restored from D: in $(( ($(date +%s%N) - s) / 1000000 )) ms"
+  ;;
+paquet-garder)   # paquet-garder <target folder> <profile>: the copy, after a finished build
+  [ -n "$D" ] || { echo "D: copy off"; exit 0; }
+  a=$D/paquet-$3.tar.zst; e=$(empreinte_paquet)
+  if [ -f "$a" ] && [ "$(cat "$a.empreinte" 2>/dev/null || true)" = "$e" ]; then echo "package libraries: copy up to date"; exit 0; fi
+  mkdir -p "$D"; s=$(date +%s%N)
+  # The mark goes first and comes back last: a copy cut in the middle is never believed.
+  rm -f "$a.empreinte"; archiver "$2" "$3" | zstd -1 -T0 -q > "$a.tmp"; mv -f "$a.tmp" "$a"; echo "$e" > "$a.empreinte"
+  echo "package libraries copied to D: $(( $(stat -c %s "$a") / 1048576 )) MiB in $(( ($(date +%s%N) - s) / 1000000 )) ms"
+  ;;
 taille)
   du -sm "$Z" | cut -f1
   ;;
@@ -441,6 +469,6 @@ evincer)   # needs-lock: zone shared
   true
   ;;
 *)
-  echo "usage: chantier.sh monter|garder|taille|armer|rendre|evincer|graphe|racine|graphe-empreinte"; exit 2
+  echo "usage: chantier.sh monter|garder|paquet-monter|paquet-garder|taille|armer|rendre|evincer|graphe|racine|graphe-empreinte"; exit 2
   ;;
 esac

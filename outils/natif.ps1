@@ -9,7 +9,9 @@
 #    instead of UTF-16, Microsoft doc) and UTF-8 decoding for the time of the call, then restored.
 function Invoke-Natif {
     $ErrorActionPreference = 'Continue'   # local to the function: stderr stays text, never an exception
-    $exe, $reste = $args
+    # 🛑 Always a LIST: 28/12/2026, one argument alone was a text, and `@reste` gave it to the program letter by letter
+    #    (`wsl --shutdown` never arrived, no error said).
+    $exe = $args[0]; $reste = @($args | Select-Object -Skip 1)
     # Standard input: what arrives through the pipe (`$secret | Invoke-Natif …`), for a secret that must never be
     # an argument (readable in the process list). Nothing received = no input, as before.
     $entree = @($input)
