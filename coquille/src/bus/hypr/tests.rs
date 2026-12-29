@@ -12,6 +12,9 @@ fn hyprland_windows_and_safe_focus() {
     assert_eq!(lua_focus("0x5a1bF0").as_ref().map(Lua::text), Some("hl.dsp.focus({ window = \"address:0x5a1bF0\" })"));
     assert_eq!(lua_focus("5a\" }) os.execute(\""), None);
     assert_eq!(lua_focus(""), None);
+    let moved = "hl.dsp.window.move({ window = \"address:0x5a\", workspace = \"special:coquille-behind\", follow = false })";
+    assert_eq!(lua_move("0x5a", front::BEHIND).as_ref().map(Lua::text), Some(moved));
+    assert_eq!([lua_move("5g", "1"), lua_move("", "1"), lua_move("5a", ""), lua_move("5a", "1\" })")], [None, None, None, None]);
 }
 
 /// End of game mode: the KEPT look wins over hyprland.lua's 6 / 14 / 1 (07/12/2026); only digits are taken
@@ -111,6 +114,7 @@ fn reading_typed() {
     let c = client_read(r#"{"address":"0x5a","class":"foot","workspace":{"id":3,"name":"3"},"monitor":1,"hidden":true,"at":[10,20],"size":[300,200]}"#).unwrap();
     assert_eq!((c.address.as_str(), c.desktop_id, c.screen, c.hidden, c.position, c.size), ("5a", 3, 1, true, (10, 20), (300, 200)));
     assert!(!c.fullscreen, "no `fullscreen` field: not full screen");
+    assert!(!c.floating && client_read(r#"{"address":"0x1","floating":true}"#).unwrap().floating);
     // `fullscreen`: integer mode since 0.42 (2 = full screen, 3 = both, 1 = maximized only), boolean before.
     let f = |v: &str| client_read(&format!(r#"{{"address":"0x1","fullscreen":{v}}}"#)).unwrap().fullscreen;
     assert_eq!((f("0"), f("1"), f("2"), f("3"), f("true"), f("false")), (false, false, true, true, true, false));

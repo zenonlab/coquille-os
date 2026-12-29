@@ -34,7 +34,7 @@ const TOKEN_GREETD: u64 = 1;
 const SESSIONS: &str = "/usr/share/wayland-sessions";
 
 pub fn spec() -> SpecWindow {
-    SpecWindow::fixed("coquille-accueil", tr!("Sign in"), WIDTH, HEIGHT)
+    SpecWindow { gives_way: false, ..SpecWindow::fixed("coquille-accueil", tr!("Sign in"), WIDTH, HEIGHT) }
 }
 
 #[derive(Clone)]

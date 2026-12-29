@@ -124,6 +124,11 @@ fermer_ouverte() {
   attendre "hyprctl clients | grep -qix '[[:space:]]*class: $1'" || ko "window « $1 » never appeared, nothing to close"
   fermer_fenetre "$1"
 }
+# derriere <label>: Settings went BEHIND the program that opens (kept, never closed: coquille/src/bus/hypr_front.rs).
+derriere() {
+  attendre 'hyprctl clients | awk -v RS= "/class: coquille-reglages\n/" | grep -q "special:coquille-behind"' \
+    && vert "$1: seen, Settings behind it" || ko "$1: Settings not behind it ($(fenetre coquille-reglages 2>&1 | extrait 'workspace:' 2))"
+}
 # arreter <program>...: stops a program and waits until it is REALLY gone, its windows included (by its pids, never a
 # class written here). A bare `pkill` returns before the window leaves: the probe that follows the route still saw it
 # (23/12/2026, GitHub 51226572758: 02 « windows (none) -> foot,foot », every check green). Guard 161.

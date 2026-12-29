@@ -217,12 +217,15 @@ pub struct SpecWindow {
     pub width: u32,
     pub height: u32,
     pub size_by_rule: bool,
+    /// Goes behind a program that opens and that it would hide (`bridge/front.rs`): the rule. `false` = the user
+    /// must answer it first (password, sign in).
+    pub gives_way: bool,
 }
 
 impl SpecWindow {
     /// Window of FIXED size (common case: Settings, launcher).
     pub fn fixed(app_id: &'static str, title: &'static str, width: u32, height: u32) -> SpecWindow {
-        SpecWindow { app_id, title, width, height, size_by_rule: false }
+        SpecWindow { app_id, title, width, height, size_by_rule: false, gives_way: true }
     }
 
     /// NAMED refusal of an invalid declaration.

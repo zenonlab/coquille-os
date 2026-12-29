@@ -36,7 +36,7 @@ const TOKEN_HELPER: u64 = 1;
 const LOGIN1: &str = "org.freedesktop.login1";
 
 pub fn spec() -> SpecWindow {
-    SpecWindow::fixed("coquille-motdepasse", tr!("Authentication"), WIDTH, HEIGHT)
+    SpecWindow { gives_way: false, ..SpecWindow::fixed("coquille-motdepasse", tr!("Authentication"), WIDTH, HEIGHT) }
 }
 
 enum Wait {

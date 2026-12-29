@@ -2,6 +2,9 @@
 # GAMES (Settings > Games, 29/12/2026): run as ROOT by `pkexec /usr/lib/coquille/jeux.sh` (polkit action fr.coquille.jeux,
 # administrator password). 🛑 NO argument, nothing read from the caller: one fixed thing, idempotent (played twice = the
 # second changes nothing).
+# Installed: Steam, and Lutris for every OTHER store (GOG, Epic, Ubisoft, EA, Battle.net…), the official package that
+# gathers them; `umu-launcher` = the official way to run Proton outside Steam (Lutris' own default), `lib32-gnutls` =
+# what Lutris names for signing in to those stores.
 #   1. the official `multilib` repository (Steam is a 32-bit program) opened in /etc/pacman.conf: the new file is judged by
 #      pacman-conf BEFORE it takes the place of the old one;
 #   2. the 32-bit twin of every graphics driver ALREADY installed. 🛑 The installed packages say which ones (what they
@@ -12,7 +15,7 @@
 #      Hyprland stays held by IgnorePkg (maj-hyprland.sh alone moves it). 🛑 Until then the questions are asked to a COPY of
 #      the package lists (as checkupdates does): refreshed lists over a system not updated would make the next
 #      `pacman -S` of any program a partial upgrade.
-# Proton is NOT a package: Steam downloads it itself, with the first Windows game.
+# Proton is NOT a package: Steam and Lutris each download theirs, with the first Windows game.
 # Standard output = one fact per line, read by settings/games.rs: `driver none` (no card driver: the processor draws).
 # Codes read by games::message: 0 done · 3 multilib could not be opened · 4 no 32-bit driver matches this PC · 5 pacman failed.
 set -u
@@ -44,7 +47,7 @@ provides() {
     /^Provides[[:space:]]*:/ { for (i = 3; i <= NF; i++) { p = $i; sub(/[<>=].*/, "", p); if (p == what && name !~ /^lib32-/) print name } }'
 }
 vulkan=$(provides vulkan-driver)
-want=steam
+want="steam lutris umu-launcher lib32-gnutls"
 if [ -z "$vulkan" ]; then echo "driver none"; vulkan=vulkan-swrast; want="$want $vulkan"; fi
 found=no
 for p in $vulkan; do

@@ -13,6 +13,7 @@ pub mod clip;
 mod drawing;
 
 mod events;
+mod front;
 pub mod keyboard;
 mod slots;
 #[allow(dead_code)] // published contract (see main.rs)
@@ -377,6 +378,8 @@ pub struct Bridge {
     /// Fractional scale + viewport: absent ⇒ the compositor's whole scale (`scale_factor_changed`).
     management_scale: Option<WpFractionalScaleManagerV1>,
     cropper: Option<WpViewporter>,
+    /// Our windows waiting behind a program (`front.rs`).
+    behind: Vec<front::Behind>,
     conn: Connection,
     qh: QueueHandle<Bridge>,
     timers: Box<dyn LoopTimers>,
@@ -455,6 +458,7 @@ impl Bridge {
         last: Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>,
     ) -> Result<Self, String> {
         Ok(Bridge {
+            behind: Vec::new(),
             wait_compositor: CompositorWait::default(),
             registry: RegistryState::new(globals),
             seats: SeatState::new(globals, qh),
@@ -597,6 +601,8 @@ impl Bridge {
     pub fn show(&mut self, id: IdSurface) -> Result<(), String> {
         let s = self.surfaces.get(id.slot(), id.generation()).ok_or("surface inconnue")?;
         if s.layer.is_some() {
+            let class = s.decl.name();
+            self.bring_back(|c| c.class == class);
             return Ok(());
         }
         let sp = match &s.decl {

@@ -9,7 +9,7 @@
 #    no new screen for $FigeS s = STUCK, cut, its picture named; $MaxS s at most in all cases.
 param([Parameter(Mandatory)][string]$Fichier, [int]$MaxS = 110, [int]$FigeS = 30, [switch]$RendreWsl)
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\disque-wsl.ps1"; . "$PSScriptRoot\etat-windows.ps1"; . "$PSScriptRoot\linux-gpt.ps1"; . "$PSScriptRoot\essai-tube.ps1"
+. "$PSScriptRoot\disque-wsl.ps1"; . "$PSScriptRoot\etat-windows.ps1"; . "$PSScriptRoot\linux-gpt.ps1"; . "$PSScriptRoot\essai-tube.ps1"; . "$PSScriptRoot\essayer-os\room.ps1"
 $script:Rouges = 0
 $MemoireMo = 2048   # the least the window gives (essayer-os.ps1): the hardest case, and the room most often there
 function Write-Verdict([bool]$Bon, [string]$Quoi) {
@@ -90,7 +90,7 @@ function Open-DisqueEntier([string]$Nom) {
   # The whole disk, as a real start sees it: no composition. The program is the one the window has just used.
   $qemu = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'coquille-essai') -Directory | Where-Object Name -match '^qemu-[\d-]+$' | Sort-Object Name | Select-Object -Last 1).FullName
   $tube = "essai-$Nom-$PID"; Copy-Item "$qemu\blank-settings.fd" "$Photos\$Nom.fd" -Force
-  $p = Start-Cache ("admit.exe run --name `"fake PC whole start`" --max $($MemoireMo + 700) --cores 4 --priority 2 -- `"$qemu\qemu-system-x86_64.exe`" " +
+  $p = Start-Cache ("admit.exe run --name `"fake PC whole start`" --max $($MemoireMo + $AutourMo) --cores 4 --priority 2 -- `"$qemu\qemu-system-x86_64.exe`" " +
     "-machine q35 -accel whpx -m $MemoireMo -smp 4 -L `"$qemu\share`" -drive `"if=pflash,format=raw,readonly=on,file=$qemu\share\edk2-x86_64-code.fd`" -drive `"if=pflash,format=raw,file=$Photos\$Nom.fd`" " +
     "-drive if=none,id=c,driver=raw,file.driver=host_device,file.filename=\\.\PhysicalDrive$n -device virtio-blk-pci,drive=c -nic none -vga std -display none " +
     "-chardev pipe,id=qmp,path=$tube -object monitor-qmp,id=e,chardev=qmp") $Nom

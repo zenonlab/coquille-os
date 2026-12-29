@@ -148,7 +148,7 @@ impl PieceSettings {
             return tr!("Another installation is running: try again when it ends.").into();
         }
         self.software_launch(Task::Games, games::INSTALL.map(String::from).to_vec(), ctx);
-        if self.software.games_running() { tr!("Installing Steam… This takes a few minutes.").into() } else { std::mem::take(&mut self.software.message) }
+        if self.software.games_running() { tr!("Installing Steam and Lutris… This takes a few minutes.").into() } else { std::mem::take(&mut self.software.message) }
     }
 
     fn software_launch(&mut self, t: Task, argv: Vec<String>, ctx: &mut Context) {

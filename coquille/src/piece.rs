@@ -402,6 +402,13 @@ impl<'a> Context<'a> {
         crate::bus::hypr::gesture(l).ok_or_else(|| "Hyprland unreachable".to_string())
     }
 
+    /// A window already open is asked by the user (dock, windows list): ours comes back if it was behind, a program's is
+    /// hidden by nothing of ours. A window that OPENS needs no call: the core does it for every one of them.
+    pub fn brought_forward(&mut self, address: &str) {
+        self.bridge.bring_back(|c| c.address == address);
+        self.bridge.give_way_to(address);
+    }
+
     /// TRANSIENT SETTING wanted unkept (`eval`: game mode, dictation, corner). 🛑 Only for the pieces of the closed
     /// list `TRANSIENTS` of tests/statique/62-reglages-persistants.sh; any other setting goes through `set_hypr`.
     pub fn transient_hypr(&mut self, l: &Lua) -> Result<(), String> {

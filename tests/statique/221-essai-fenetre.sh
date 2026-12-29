@@ -11,7 +11,7 @@
 # (5) the fake PC's chain gives up on a trial PC that says nothing more, and the launch plays the window's trial.
 # (6) the fake disk is declared in use by another live job before the trial asks its room (else its own request frees the disk),
 #     and a disk freed all the same, by that very declaration, is made again before the trial (28/12/2026).
-# couvre: outils/essai-fenetre.ps1 outils/essai-vraie-fenetre.ps1 outils/essai-son.cs outils/essai-fenetre.sh outils/essai-cle.sh outils/linux-au-repos.sh outils/disque-gpt.sh outils/etat-windows.ps1 outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/essayer-os/keyboard.cs outils/disque-wsl.ps1 outils/linux-gpt.ps1 outils/essai-chaine.sh outils/essai-faux-pc.ps1 outils/passer-a-linux.ps1 tests/banc/faux-pc-porte.sh tests/banc/preuve-fenetre.txt tests/banc/preuve-vraie-fenetre.txt outils/*.ps1
+# couvre: outils/essai-fenetre.ps1 outils/essai-vraie-fenetre.ps1 outils/essai-son.cs outils/essai-fenetre.sh outils/essai-cle.sh outils/linux-au-repos.sh outils/disque-gpt.sh outils/etat-windows.ps1 outils/essayer-os.ps1 outils/essayer-os/installed-disk.ps1 outils/essayer-os/room.ps1 outils/essayer-os/keyboard.cs outils/disque-wsl.ps1 outils/linux-gpt.ps1 outils/essai-chaine.sh outils/essai-faux-pc.ps1 outils/passer-a-linux.ps1 tests/banc/faux-pc-porte.sh tests/banc/preuve-fenetre.txt tests/banc/preuve-vraie-fenetre.txt outils/*.ps1
 # sabotage: chain takes the disk undeclared ; replacement takes the disk undeclared ; window changed after its proof ; sound never listened to ; Alt+F4 never pressed ; window cut instead of shut down ; real window never opened ; real window judged without its desktop ; Windows key never pressed on the real keyboard ; real disk accepted ; still screen never cut ; blinking cursor taken for progress ; no limit ; Windows not compared ; job without its duration ; photo of a volume ; silent chain waited for ; window's trial not played ; disk not declared in use ; freed disk not made again ; empty disk taken for ready ; wait at the memory door taken for a death ; key of another locale ; WSL left swollen by the trial ; keyboard changed asks for the wrong trial ; installed disk changed asks for the wrong trial ; loaded file not counted
 . "$(dirname "$0")/commun.sh"
 o=$racine/outils; d=$(mktemp -d); a=""
@@ -71,7 +71,7 @@ v=$(chaine "$o/essai-chaine.sh" "$racine/tests/banc/faux-pc-porte.sh"); [ -z "$v
 v=$(usage "$o/essai-faux-pc.ps1"); [ -z "$v" ] && ok "window's trial: its disk declared in use before its room is asked" || ko "essai-faux-pc.ps1: $v"
 # Sabotages, each on a copy that really differs.
 mkdir -p "$d/r/outils/essayer-os" "$d/r/tests/banc"
-cp "$o"/*.ps1 "$o/essai-son.cs" "$o/essai-fenetre.sh" "$o/essai-cle.sh" "$o/linux-au-repos.sh" "$o/disque-gpt.sh" "$d/r/outils/"; cp "$o/essayer-os/installed-disk.ps1" "$o/essayer-os/keyboard.cs" "$d/r/outils/essayer-os/"
+cp "$o"/*.ps1 "$o/essai-son.cs" "$o/essai-fenetre.sh" "$o/essai-cle.sh" "$o/linux-au-repos.sh" "$o/disque-gpt.sh" "$d/r/outils/"; cp "$o"/essayer-os/*.ps1 "$o"/essayer-os/*.cs "$d/r/outils/essayer-os/"
 echo "$(sh "$d/r/outils/essai-cle.sh" window) copy" > "$d/r/tests/banc/preuve-fenetre.txt"
 [ -n "$(prouve "$d/r")" ] || a="$a [real window never opened]"
 echo "$(sh "$d/r/outils/essai-cle.sh" real) copy" > "$d/r/tests/banc/preuve-vraie-fenetre.txt"

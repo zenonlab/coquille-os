@@ -14,7 +14,7 @@ pub(super) struct Games {
 
 #[cfg(test)]
 impl Games {
-    /// The fullest page there is (render tests): Steam installed, a long message.
+    /// The fullest page there is (render tests): programs installed, a long message.
     pub(super) fn demo() -> Games {
         Games { installed: true, message: games::message(Some(0), "driver none") }
     }
@@ -27,12 +27,12 @@ impl PieceSettings {
         self.games_reread();
         // Window closed then opened again during the installation: it is still said.
         if self.software.games_running() {
-            self.games.message = tr!("Installing Steam… This takes a few minutes.").into();
+            self.games.message = tr!("Installing Steam and Lutris… This takes a few minutes.").into();
         }
     }
 
     fn games_reread(&mut self) {
-        self.games.installed = crate::pacman::installed(|n| n == games::PACKAGE).next().is_some();
+        self.games.installed = games::complete(|p| crate::pacman::installed(|n| n == p).next().is_some());
     }
 
     pub(super) fn games_empty(&mut self) {
@@ -82,9 +82,14 @@ impl PieceSettings {
         }
     }
 
-    pub(super) fn games_open(&mut self, ctx: &mut Context) {
-        if let Err(e) = ctx.launch_app(&[games::PACKAGE], games::STEAM) {
-            self.say(failure("settings", n_!("Steam cannot be started."), &e));
+    pub(super) fn games_open(&mut self, button: i32, ctx: &mut Context) {
+        let Some((program, id)) = games::opened(button) else { return };
+        match ctx.launch_app(&[program], id) {
+            Ok(_) => {
+                self.games.message = games::starting(program);
+                self.display();
+            }
+            Err(e) => self.say(failure("settings", n_!("This program cannot be started."), &e)),
         }
     }
 

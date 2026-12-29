@@ -41,6 +41,7 @@ $Cle = $null
 $Compte = $null
 # The OS gets what the PC can lend, from $MemoireMinMo to $MemoireMo (29/12/2026: 4 GB or nothing, the window was refused after ten
 # minutes on a PC of 32 GB whose browser was open, 3.7 GB still to give).
+. "$PSScriptRoot\essayer-os\room.ps1"   # $AutourMo
 $MemoireMinMo = 2048; $Coeurs = 4
 $PlaceGo = 15   # the disk of an installed system: 5.4 GB just installed, 11.6 with a whole session (27/12/2026)
 # What draws the window. 🛑 Never `gl=`, never virtio-vga-gl: the image would then depend on the card and its driver. Measured
@@ -151,11 +152,11 @@ function Get-Son {
   if ([Coquille.Son]::waveOutGetNumDevs() -gt 0) { 'dsound' } else { 'none' }
 }
 function Get-Memoire($PlaceMo) {
-  # 700: what QEMU takes beside the OS; 256: what the other programs may take between this reading and the start. Unreadable = the most.
+  # $AutourMo: what QEMU takes beside the OS; 256: what the other programs may take between this reading and the start. Unreadable = the most.
   if ($null -eq $PlaceMo) { return $MemoireMo }
-  [int][Math]::Max($MemoireMinMo, [Math]::Min($MemoireMo, [Math]::Floor(($PlaceMo - 700 - 256) / 256) * 256))
+  [int][Math]::Max($MemoireMinMo, [Math]::Min($MemoireMo, [Math]::Floor(($PlaceMo - $AutourMo - 256) / 256) * 256))
 }
-function Test-Place([long]$LibreKo, [long]$EngageableKo) { [Math]::Min($LibreKo, $EngageableKo) -ge ($MemoireMo + 700) * 1024 }
+function Test-Place([long]$LibreKo, [long]$EngageableKo) { [Math]::Min($LibreKo, $EngageableKo) -ge ($MemoireMo + $AutourMo) * 1024 }
 
 function Write-Raccourci {
   $lien = Join-Path ([Environment]::GetFolderPath('Desktop')) "$($Mots.shortcut).lnk"
@@ -281,12 +282,12 @@ if ($porte -and -not $SansEcran) {
 }
 # Room taken by a Linux that does nothing is given back first; not when the image itself is read there (a network path).
 if ($porte) { . "$PSScriptRoot\linux-au-repos.ps1" }
-if ($porte -and "$Cle" -notlike '\\*') { Clear-LinuxAuRepos ($MemoireMo + 700) }
+if ($porte -and "$Cle" -notlike '\\*') { Clear-LinuxAuRepos ($MemoireMo + $AutourMo) }
 if ($porte) { $MemoireMo = Get-Memoire $(try { Get-PlacePorte @(Invoke-Natif admit.exe status) } catch { $null }) }
 if ($Vue) { Start-Clavier "$PSScriptRoot\essayer-os\keyboard.cs"; Start-Taille }
 $ErrorActionPreference = 'Continue'   # what QEMU says goes to the log, it is no refusal of this script
 if ($porte) {
-  & admit.exe run --name 'OS tried in a window' --max ($MemoireMo + 700) --cores $Coeurs --priority 2 -- "$Qemu\$programme" @(Get-Arguments) 2> $Journal
+  & admit.exe run --name 'OS tried in a window' --max ($MemoireMo + $AutourMo) --cores $Coeurs --priority 2 -- "$Qemu\$programme" @(Get-Arguments) 2> $Journal
 } else {
   $m = Get-CimInstance Win32_OperatingSystem
   # Without the door nobody keeps a floor for Windows: 1 GB is left to it.

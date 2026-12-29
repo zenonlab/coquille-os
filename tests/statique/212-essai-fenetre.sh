@@ -6,8 +6,8 @@
 # (26/12/2026: photos made and taken back cost the person's own restore point).
 # On ANY Windows (27/12/2026): no WSL, no admit needed; every program it brings is pinned; without the door the free memory is
 # read first; a Windows that cannot open a virtual PC is told what to tick.
-# couvre: outils/essayer-os.ps1 outils/mots.ps1 outils/essayer-os/installed-disk.ps1 outils/essayer-os/keyboard.cs outils/essayer-os/textes.en.txt outils/essayer-os/textes.fr.txt
-# sabotage: memory of the PC not looked at ; person whose name QEMU cannot read ; dead window without a loudspeaker ; full disk not said ; ARM not said ; BIOS taken for Windows ; image that depends on the card ; window frozen under the mouse ; Windows key kept by Windows ; Windows key lost when the mouse leaves the picture ; refused opening that never ends ; window too small ; trial that never sees the real window ; refusal without its cause ; the OS shown a processor of 2006 ; two windows at once ; place kept from the administrator's opening ; opened before the check ; program not pinned ; WSL needed ; memory not read without the door ; Windows not asked for its virtual PCs ; started beside the door ; key written ; registry touched ; trial that shows a window ; refusal said to nobody ; text missing in a language ; administrator asked for without -Installe ; real disk opened by default ; whole disk given to QEMU ; composed disk not read back ; table written on the real disk ; Windows' disk shown ; photo of Windows' volume ; login that renews itself handed over ; login handed to the installed Linux
+# couvre: outils/essayer-os.ps1 outils/mots.ps1 outils/essayer-os/installed-disk.ps1 outils/essayer-os/keyboard.cs outils/essayer-os/room.ps1 outils/essai-fenetre.ps1 outils/essayer-os/textes.en.txt outils/essayer-os/textes.fr.txt
+# sabotage: ceiling written by hand ; ceiling too low for an update ; memory of the PC not looked at ; person whose name QEMU cannot read ; dead window without a loudspeaker ; full disk not said ; ARM not said ; BIOS taken for Windows ; image that depends on the card ; window frozen under the mouse ; Windows key kept by Windows ; Windows key lost when the mouse leaves the picture ; refused opening that never ends ; window too small ; trial that never sees the real window ; refusal without its cause ; the OS shown a processor of 2006 ; two windows at once ; place kept from the administrator's opening ; opened before the check ; program not pinned ; WSL needed ; memory not read without the door ; Windows not asked for its virtual PCs ; started beside the door ; key written ; registry touched ; trial that shows a window ; refusal said to nobody ; text missing in a language ; administrator asked for without -Installe ; real disk opened by default ; whole disk given to QEMU ; composed disk not read back ; table written on the real disk ; Windows' disk shown ; photo of Windows' volume ; login that renews itself handed over ; login handed to the installed Linux
 . "$(dirname "$0")/commun.sh"
 f=$racine/outils/essayer-os.ps1; d=$(mktemp -d); a=""
 juger() {   # juger <essayer-os.ps1>: what is wrong
@@ -25,6 +25,8 @@ juger() {   # juger <essayer-os.ps1>: what is wrong
   [ "$(echo "$p" | grep -c 'admit[.]exe run')" = 1 ] && [ "$(echo "$p" | grep -v 'admit[.]exe' | grep -cE '^[[:space:]]*(&|Start-Process) .*(programme|qemu-system)')" = 1 ] && avant "$d/p" '^if [(][$]porte[)] [{]' '^ *& "[$]Qemu.[$]programme"' || echo "started beside the memory door"
   # 29/12/2026: 4 GB or nothing, refused after ten minutes beside an open browser.
   avant "$d/p" '^if [(][$]porte[)] [{] [$]MemoireMo = Get-Memoire .*Get-PlacePorte' 'admit[.]exe run' && avant "$d/p" '^  [$]MemoireMo = Get-Memoire .*FreePhysicalMemory' 'if [(]-not [(]Test-Place' || echo "the window asks the same memory whatever the PC can lend"
+  # 29/12/2026: 700 MB beside the OS, written in four places; an update took 892 and QEMU died in the middle of it.
+  [ "$(echo "$p" | grep -o 'MemoireMo + [^)]*' | sort -u)" = 'MemoireMo + $AutourMo' ] && appelle "$d/p" '^[.] .*essayer-os.room[.]ps1' || echo "what the virtual PC takes beside its OS is written by hand"
   echo "$p" | grep -F 'file=$Cle' | grep -vq 'readonly=on' && echo "the install key may be written"
   echo "$p" | grep -qiE 'HK(LM|CU)|Set-ItemProperty|New-Service|Register-ScheduledTask|PHYSICALDRIVE' && echo "Windows itself is touched"
   appelle "$d/p" 'claudeAiOauth [|] Select-Object [*] -ExcludeProperty refresh[*]' || echo "the login handed over renews itself"
@@ -64,6 +66,10 @@ langues() {   # langues <folder>: a text the script names, absent in one languag
   noms=$(grep -o '[$]Mots[.][a-z_]*' "$f" | cut -d. -f2 | sort -u)
   for x in "$1"/textes.*.txt; do for n in $noms; do grep -q "^$n=." "$x" || echo "$(basename "$x"): $n missing"; done; done
 }
+place() { [ "$(sed -n 's/^[$]AutourMo = \([0-9]*\)$/\1/p' "$1")" -ge 1100 ] 2>/dev/null || echo "less room beside the OS than an update takes (892 MB, measured)"; }
+q=$racine/outils/essayer-os/room.ps1; v=$(place "$q"); [ -z "$v" ] && ok "try-out window: room beside the OS above what an update takes" || ko "$v"
+sed 's/^[$]AutourMo = .*/$AutourMo = 700/' "$q" > "$d/s"; [ -n "$(place "$d/s")" ] || a="$a [ceiling too low for an update]"
+grep -v '^ *#' "$racine/outils/essai-fenetre.ps1" | grep -qE 'MemoireMo [+] [0-9]' && ko "essai-fenetre.ps1: its own number for what the virtual PC takes beside its OS"
 t=$racine/outils/essayer-os; v=$(langues "$t"); [ -z "$v" ] && ok "try-out window: every message exists in every language" || ko "$v"
 mkdir "$d/t"; cp "$t"/textes.*.txt "$d/t/"; sed '/^waiting=/d' "$t/textes.fr.txt" > "$d/t/textes.fr.txt"
 [ -n "$(langues "$d/t")" ] || a="$a [text missing in a language]"
@@ -76,6 +82,7 @@ sab "two windows at once" 's/^if (-not [$]libre -or /if (/'
 sab "place kept from the administrator's opening" '/ReleaseMutex/d'
 sab "opened before the check" '/Get-FileHash/d'
 sab "started beside the door" 's/^  & admit[.]exe run .* -- /  \& /'
+sab "ceiling written by hand" 's/--max ([$]MemoireMo + [$]AutourMo)/--max ($MemoireMo + 700)/'
 sab "memory of the PC not looked at" '/^if ([$]porte) { [$]MemoireMo/d'
 sab "program not pinned" "0,/; Sha = '[0-9a-f]*'/s///"
 x=exe; sab "WSL needed" 's/^Install-Qemu$/\& wsl.'$x' -e true\n&/'   # $x: this line is no call of wsl (guard 126)

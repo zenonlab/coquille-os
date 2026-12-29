@@ -13,6 +13,8 @@ pub mod common;
 pub mod help;
 #[path = "hypr_shortcuts.rs"]
 pub mod shortcuts;
+#[path = "hypr_front.rs"]
+pub mod front;
 
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -105,6 +107,8 @@ pub struct Client {
     pub screen: i64,
     /// `hidden` (collapsed group, closed special workspace): covers nothing.
     pub hidden: bool,
+    /// `floating`: drawn above every tiled window, whatever has the keyboard.
+    pub floating: bool,
     /// `at` and `size`, global pixels; absent ⇒ (0, 0) (null size: covers nothing).
     pub position: (i32, i32),
     pub size: (i32, i32),
@@ -140,6 +144,7 @@ fn client_of(c: &crate::json::Json) -> Client {
         desktop_id: c.field("workspace").and_then(|w| w.field("id")).and_then(Json::integer).unwrap_or(i64::MIN),
         screen: c.field("monitor").and_then(Json::integer).unwrap_or(i64::MIN),
         hidden: c.field("hidden").and_then(Json::boolean).unwrap_or(false),
+        floating: c.field("floating").and_then(Json::boolean).unwrap_or(false),
         position: pair("at"),
         size: pair("size"),
         fullscreen: fullscreen_of(c.field("fullscreen")),
@@ -736,6 +741,14 @@ pub fn without_shortcut(key: &str) -> Option<Lua> {
 pub fn lua_focus(a: &str) -> Option<Lua> {
     let a = address(a);
     (!a.is_empty() && a.len() <= 16 && a.bytes().all(|b| b.is_ascii_hexdigit())).then(|| Lua(format!("hl.dsp.focus({{ window = \"address:0x{a}\" }})")))
+}
+
+/// Lua that moves a window to a workspace without following it. Same refusal as `lua_focus`: only a hexadecimal address
+/// and a plain workspace name enter the Lua.
+pub fn lua_move(window: &str, desktop: &str) -> Option<Lua> {
+    let a = address(window);
+    let safe = !a.is_empty() && a.bytes().all(|b| b.is_ascii_hexdigit()) && !desktop.is_empty() && desktop.chars().all(|c| c.is_alphanumeric() || ":-_ ".contains(c));
+    safe.then(|| Lua(format!("hl.dsp.window.move({{ window = \"address:0x{a}\", workspace = \"{desktop}\", follow = false }})")))
 }
 
 #[cfg(test)]

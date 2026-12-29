@@ -23,6 +23,8 @@
 # ligne: key-firmware | KEY TRIAL HELD BY ITS FIRMWARE
 # ligne: spinning-program | SPINNING PROGRAM NAMED
 # ligne: hot-zone-reload | HOT ZONE RELOAD within
+# ligne: asked-again | PROGRAM ALREADY OPEN ASKED AGAIN
+# ligne: static-step | STATIC STEP back under
 # ligne: slow-boot | SLOW COLD BOOT NAMED
 # ligne: replay-round | REPLAY ROUND
 # ligne: arch-on-e | The Arch installed on E:
@@ -221,6 +223,8 @@ else ligne rebuild-speed RED "$fin ($EXIGE_RECONSTRUCTION_S s max)"; fi
 ligne key-by-change UNKNOWN "the key is made by its own command (outils/cle-usb.sh) and tried by assay's step cle, on request, never by this launch"
 ligne key-firmware UNKNOWN "judged on the next key trial held at its restart, never by this launch"
 ligne spinning-program UNKNOWN "no guard written yet"
+ligne asked-again UNKNOWN "no code written yet"
+ligne static-step UNKNOWN "judged by the static step's own budget on a bench, never by this launch"
 ligne hot-zone-reload UNKNOWN "judged on a bench that reloads the zone, never by this launch"
 grep -q '^background-copy' assay.conf && ligne frozen-queue GREEN "background-copy wired" || ligne frozen-queue RED "background-copy missing from assay.conf"
 if [ "$c_sd" -ne 0 ]; then

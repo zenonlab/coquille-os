@@ -273,7 +273,10 @@ impl PieceDock {
                     Ok(())
                 }
                 Action::Show(adr) => match crate::bus::hypr::lua_focus(&adr) {
-                    Some(lua) => ctx.gesture_hypr(&lua),
+                    Some(lua) => {
+                        ctx.brought_forward(&adr);
+                        ctx.gesture_hypr(&lua)
+                    },
                     None => Err(format!("window address refused: {adr:?}")),
                 },
                 Action::Nothing => Ok(()),

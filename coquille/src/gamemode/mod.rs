@@ -8,8 +8,8 @@
 //!   visible window on its active workspace; a full screen is one), resumed (`awww unpause`) as soon as an empty workspace shows it. Decided
 //!   ONLY if awww-daemon runs and only on the events that change the occupation of the workspaces; command
 //!   started on a state CHANGE only. Fixed wallpaper (swaybg): nothing to do, it never redraws.
-//! - A GAME is open (`game_open`: a window of Steam's Windows games, of gamescope, or of a program Steam started as a
-//!   game) ⇒ `coquille-jeu.target` started; last one closed ⇒ stopped. The programs that share the graphics card (a local AI)
+//! - A GAME is open (`game_open`: a window of Proton's Windows games, of gamescope, or of a program Steam or Lutris
+//!   started as a game) ⇒ `coquille-jeu.target` started; last one closed ⇒ stopped. The programs that share the graphics card (a local AI)
 //!   subscribe to it by systemd: NO program is named here. Decided on a window opening or closing, sent on a CHANGE only.
 //! 🛑 The values put back MUST stay equal to those of hyprland.lua (`general`): tests/verifier.sh compares.
 
@@ -47,9 +47,11 @@ pub fn game_open(clients: &[Client], closed: Option<&str>, started_as_game: impl
         .any(|c| c.class.starts_with("steam_app_") || c.class == "gamescope" || started_as_game(c.pid))
 }
 
-/// Does this environment (`/proc/<pid>/environ`) come from Steam starting a game? `SteamAppId=<number>`, 0 = none. PURE.
-pub fn steam_game(environ: &[u8]) -> bool {
-    environ.split(|b| *b == 0).filter_map(|v| v.strip_prefix(b"SteamAppId=")).any(|n| n.iter().any(|b| *b != b'0'))
+/// Does this environment (`/proc/<pid>/environ`) come from a game being started? `SteamAppId=<id>` (Steam, and umu, which
+/// runs Proton for the other stores; 0 = none) or `LUTRIS_GAME_UUID=<id>` (any game of Lutris, native ones too). PURE.
+pub fn game_environment(environ: &[u8]) -> bool {
+    let mark = |v: &[u8], name: &[u8]| v.strip_prefix(name).is_some_and(|n| n.iter().any(|b| *b != b'0'));
+    environ.split(|b| *b == 0).any(|v| mark(v, b"SteamAppId=") || mark(v, b"LUTRIS_GAME_UUID="))
 }
 
 /// Is the wallpaper VISIBLE somewhere? A screen on whose active workspace has no visible window
@@ -78,7 +80,7 @@ fn change_occupation(ev: &EventHypr) -> bool {
 impl PieceModeGame {
     fn game(&mut self, closed: Option<&str>, ctx: &mut Context) -> Result<(), String> {
         let Some(c) = ctx.windows_hypr() else { return Ok(()) };
-        let open = game_open(&c, closed, |pid| std::fs::read(format!("/proc/{pid}/environ")).is_ok_and(|e| steam_game(&e)));
+        let open = game_open(&c, closed, |pid| std::fs::read(format!("/proc/{pid}/environ")).is_ok_and(|e| game_environment(&e)));
         if self.game == Some(open) {
             return Ok(());
         }
@@ -187,8 +189,10 @@ mod tests {
         assert!(game_open(&native, None, |p| p == 77) && !game_open(&native, None, no));
         assert!(!game_open(&c(r#"[{"address":"0x1","class":"steam","pid":77}]"#), None, |_| true), "Steam itself is not a game");
         assert!(!game_open(&[], None, |_| true));
-        assert!(steam_game(b"HOME=/h\0SteamAppId=570\0") && steam_game(b"SteamAppId=100"));
-        assert!(!steam_game(b"SteamAppId=0\0X=1") && !steam_game(b"SteamAppId=\0") && !steam_game(b"XSteamAppId=5"));
+        assert!(game_environment(b"HOME=/h\0SteamAppId=570\0") && game_environment(b"SteamAppId=100"));
+        assert!(!game_environment(b"SteamAppId=0\0X=1") && !game_environment(b"SteamAppId=\0") && !game_environment(b"XSteamAppId=5"));
+        assert!(game_environment(b"SteamAppId=default\0X=1"), "umu's name for a game it does not know");
+        assert!(game_environment(b"A=1\0LUTRIS_GAME_UUID=5f3c-11\0") && !game_environment(b"LUTRIS_GAME_UUID=\0LUTRIS_SKIP_INIT=1\0"));
         assert!(include_str!("../../PKGBUILD").contains(&format!("systemd/user/{TARGET_GAME}")), "the target is shipped");
     }
 

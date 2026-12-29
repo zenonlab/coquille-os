@@ -1598,7 +1598,7 @@ msgid "Install"
 msgstr ""
 
 msgctxt "PanelSettings"
-msgid "Install Steam"
+msgid "Install Steam and Lutris"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -1615,7 +1615,7 @@ msgstr ""
 msgid "Install: {}"
 msgstr ""
 
-msgid "Installing Steam… This takes a few minutes."
+msgid "Installing Steam and Lutris… This takes a few minutes."
 msgstr ""
 
 #, rust-format
@@ -1632,8 +1632,8 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid ""
-"Installs Steam and the graphics drivers games need. The system is updated at "
-"the same time."
+"Installs Steam, Lutris (GOG, Epic, Ubisoft, EA, Battle.net) and the graphics "
+"drivers games need. The system is updated at the same time."
 msgstr ""
 
 msgid "Interface"
@@ -2548,6 +2548,10 @@ msgid "Only display"
 msgstr ""
 
 msgid "Open"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Open Lutris"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -3716,18 +3720,24 @@ msgstr ""
 msgid "Startup unchanged (password cancelled)."
 msgstr ""
 
-msgid "Steam cannot be started."
+msgid ""
+"Steam and Lutris are installed, but this PC has no graphics driver: games "
+"will be slow."
+msgstr ""
+
+msgid "Steam and Lutris are installed. A snapshot was taken before."
 msgstr ""
 
 msgid ""
-"Steam could not be installed. Check the Internet connection, then try again."
+"Steam and Lutris could not be installed. Check the Internet connection, then "
+"try again."
 msgstr ""
 
+msgctxt "PanelSettings"
 msgid ""
-"Steam is installed, but this PC has no graphics driver: games will be slow."
-msgstr ""
-
-msgid "Steam is installed. A snapshot was taken before."
+"Steam opens your Steam games. Lutris gathers the other stores: GOG, Epic, "
+"Ubisoft, EA, Battle.net. Windows games run too, except some online games "
+"whose anti-cheat refuses Linux."
 msgstr ""
 
 #, rust-format
@@ -4296,6 +4306,9 @@ msgstr ""
 msgid "This keyboard layout cannot be used."
 msgstr ""
 
+msgid "This program cannot be started."
+msgstr ""
+
 msgid "This video could not be read."
 msgstr ""
 
@@ -4659,11 +4672,6 @@ msgid "Window"
 msgstr ""
 
 msgid "Windows"
-msgstr ""
-
-msgctxt "PanelSettings"
-msgid ""
-"Windows games run too: Steam downloads what they need with the first one."
 msgstr ""
 
 msgid "Windows overview"
@@ -5213,6 +5221,10 @@ msgstr[1] ""
 
 #, rust-format
 msgid "{} is already taken by “{}”. Choose another combination."
+msgstr ""
+
+#, rust-format
+msgid "{} is opening… The first time, this can take a minute."
 msgstr ""
 
 #, rust-format

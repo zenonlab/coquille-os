@@ -656,7 +656,10 @@ impl PieceLauncher {
             Element::Window(i) => {
                 let Some(f) = self.d.windows.get(i) else { return };
                 match crate::bus::hypr::lua_focus(&f.address) {
-                    Some(lua) => commands.push(crate::bus::hypr::argv_gesture(&lua).map(String::from).to_vec()),
+                    Some(lua) => {
+                        commands.push(crate::bus::hypr::argv_gesture(&lua).map(String::from).to_vec());
+                        ctx.brought_forward(&f.address);
+                    }
                     None => eprintln!("coquille: launcher: window address refused: {:?}", f.address),
                 }
             }

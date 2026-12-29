@@ -197,7 +197,8 @@ pub(super) enum Action {
     LogStartup,
     /// Settings > Games: Steam and the drivers installed, Steam opened, card of the games (± 1).
     GamesInstall,
-    GamesOpen,
+    /// Place of the program in `games::PROGRAMS`.
+    GamesOpen(i32),
     GamesCard(i32),
     EspClean(i32),
     EspAuto,

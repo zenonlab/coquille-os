@@ -16,6 +16,9 @@ impl App {
         loop {
             while let Some((a, ev)) = self.core.file.take() {
                 n += 1;
+                if let Event::Hypr(e) = &ev {
+                    self.bridge.windows_changed(e);
+                }
                 for i in 0..self.pieces.len() {
                     let (name, ab) = (self.pieces[i].0.name(), self.pieces[i].1);
                     let waits = self.waiting.contains(&i);

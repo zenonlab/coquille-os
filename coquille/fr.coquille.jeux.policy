@@ -8,8 +8,8 @@
   <action id="fr.coquille.jeux">
     <description>Install what games need</description>
     <description xml:lang="fr">Installer ce qu'il faut pour les jeux</description>
-    <message>Install Steam and the graphics drivers for games. The system is updated at the same time; a snapshot is taken before.</message>
-    <message xml:lang="fr">Installer Steam et les pilotes graphiques pour les jeux. Le système est mis à jour en même temps ; un instantané est pris avant.</message>
+    <message>Install Steam, Lutris and the graphics drivers for games. The system is updated at the same time; a snapshot is taken before.</message>
+    <message xml:lang="fr">Installer Steam, Lutris et les pilotes graphiques pour les jeux. Le système est mis à jour en même temps ; un instantané est pris avant.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

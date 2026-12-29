@@ -1635,8 +1635,8 @@ msgid "Install"
 msgstr "Installer"
 
 msgctxt "PanelSettings"
-msgid "Install Steam"
-msgstr "Installer Steam"
+msgid "Install Steam and Lutris"
+msgstr "Installer Steam et Lutris"
 
 msgctxt "PanelSettings"
 msgid ""
@@ -1655,8 +1655,8 @@ msgstr "Installer {}"
 msgid "Install: {}"
 msgstr "Installation : {}"
 
-msgid "Installing Steam… This takes a few minutes."
-msgstr "Installation de Steam… Cela prend quelques minutes."
+msgid "Installing Steam and Lutris… This takes a few minutes."
+msgstr "Installation de Steam et Lutris… Cela prend quelques minutes."
 
 #, rust-format
 msgid "Installing the model ({} MB)…"
@@ -1672,9 +1672,11 @@ msgstr "Installation : {} sur {}…"
 
 msgctxt "PanelSettings"
 msgid ""
-"Installs Steam and the graphics drivers games need. The system is updated at "
-"the same time."
-msgstr "Installe Steam et les pilotes graphiques dont les jeux ont besoin. Le système est mis à jour en même temps."
+"Installs Steam, Lutris (GOG, Epic, Ubisoft, EA, Battle.net) and the graphics "
+"drivers games need. The system is updated at the same time."
+msgstr ""
+"Installe Steam, Lutris (GOG, Epic, Ubisoft, EA, Battle.net) et les pilotes "
+"graphiques dont les jeux ont besoin. Le système est mis à jour en même temps."
 
 msgid "Interface"
 msgstr "Interface"
@@ -2324,7 +2326,9 @@ msgid "No graphics card read."
 msgstr "Aucune carte graphique lue."
 
 msgid "No graphics driver for games matches this PC: nothing was installed."
-msgstr "Aucun pilote graphique pour les jeux ne convient à ce PC : rien n'a été installé."
+msgstr ""
+"Aucun pilote graphique pour les jeux ne convient à ce PC : rien n'a été "
+"installé."
 
 msgctxt "PanelSettings"
 msgid "No images: drop images or videos (MP4, WEBM…) into {}."
@@ -2625,6 +2629,10 @@ msgstr "Seul écran"
 
 msgid "Open"
 msgstr "Ouvrir"
+
+msgctxt "PanelSettings"
+msgid "Open Lutris"
+msgstr "Ouvrir Lutris"
 
 msgctxt "PanelSettings"
 msgid "Open Steam"
@@ -3806,19 +3814,32 @@ msgstr "Applications au démarrage"
 msgid "Startup unchanged (password cancelled)."
 msgstr "Démarrage inchangé (mot de passe annulé)."
 
-msgid "Steam cannot be started."
-msgstr "Steam ne peut pas démarrer."
+msgid ""
+"Steam and Lutris are installed, but this PC has no graphics driver: games "
+"will be slow."
+msgstr ""
+"Steam et Lutris sont installés, mais ce PC n'a aucun pilote graphique : les "
+"jeux seront lents."
+
+msgid "Steam and Lutris are installed. A snapshot was taken before."
+msgstr "Steam et Lutris sont installés. Un instantané a été pris avant."
 
 msgid ""
-"Steam could not be installed. Check the Internet connection, then try again."
-msgstr "Steam n'a pas pu être installé. Vérifiez la connexion Internet, puis réessayez."
+"Steam and Lutris could not be installed. Check the Internet connection, then "
+"try again."
+msgstr ""
+"Steam et Lutris n'ont pas pu être installés. Vérifiez la connexion Internet, "
+"puis réessayez."
 
+msgctxt "PanelSettings"
 msgid ""
-"Steam is installed, but this PC has no graphics driver: games will be slow."
-msgstr "Steam est installé, mais ce PC n'a aucun pilote graphique : les jeux seront lents."
-
-msgid "Steam is installed. A snapshot was taken before."
-msgstr "Steam est installé. Un instantané a été pris avant."
+"Steam opens your Steam games. Lutris gathers the other stores: GOG, Epic, "
+"Ubisoft, EA, Battle.net. Windows games run too, except some online games "
+"whose anti-cheat refuses Linux."
+msgstr ""
+"Steam ouvre vos jeux Steam. Lutris réunit les autres magasins : GOG, Epic, "
+"Ubisoft, EA, Battle.net. Les jeux Windows marchent aussi, sauf certains jeux "
+"en ligne dont l'anti-triche refuse Linux."
 
 #, rust-format
 msgid "Stick “{}” ejected"
@@ -4388,7 +4409,9 @@ msgstr "Le réglage de l'apparence des fenêtres n'a pas pu être appliqué."
 msgid ""
 "This PC has several graphics cards: the one with the most memory is chosen "
 "first."
-msgstr "Ce PC a plusieurs cartes graphiques : celle qui a le plus de mémoire est choisie d'abord."
+msgstr ""
+"Ce PC a plusieurs cartes graphiques : celle qui a le plus de mémoire est "
+"choisie d'abord."
 
 msgid "This accessibility setting could not be applied."
 msgstr "Ce réglage d'accessibilité n'a pas pu être appliqué."
@@ -4414,6 +4437,9 @@ msgstr "Cet élément n'a pas pu être épinglé."
 
 msgid "This keyboard layout cannot be used."
 msgstr "Cette disposition de clavier ne peut pas être utilisée."
+
+msgid "This program cannot be started."
+msgstr "Ce programme ne peut pas démarrer."
 
 msgid "This video could not be read."
 msgstr "Cette vidéo n'a pas pu être lue."
@@ -4791,11 +4817,6 @@ msgstr "Fenêtre"
 
 msgid "Windows"
 msgstr "Fenêtres"
-
-msgctxt "PanelSettings"
-msgid ""
-"Windows games run too: Steam downloads what they need with the first one."
-msgstr "Les jeux Windows marchent aussi : Steam télécharge ce qu'il leur faut avec le premier."
 
 msgid "Windows overview"
 msgstr "Vue des fenêtres"
@@ -5362,6 +5383,10 @@ msgid "{} is already taken by “{}”. Choose another combination."
 msgstr "{} est déjà pris par « {} ». Choisissez une autre combinaison."
 
 #, rust-format
+msgid "{} is opening… The first time, this can take a minute."
+msgstr "{} s'ouvre… La première fois, cela peut prendre une minute."
+
+#, rust-format
 msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] "{} élément"
@@ -5724,108 +5749,13 @@ msgstr "↑ ↓ : parcourir   ·   Échap : fermer"
 msgid "↓ {}  ↑ {}"
 msgstr "↓ {}  ↑ {}"
 
-#~ msgctxt "PanelSettings"
-#~ msgid ""
-#~ "On: change any desktop shortcut by typing the new combination. Off, the "
-#~ "original shortcuts come back; your choices are kept."
-#~ msgstr ""
-#~ "Activé : chaque raccourci du bureau se change en tapant la nouvelle "
-#~ "combinaison. Coupé, les raccourcis d'origine reviennent ; vos choix sont "
-#~ "gardés."
-
 #, rust-format
 #~ msgid "Type the new combination for “{}” (Esc: cancel)."
 #~ msgstr "Tapez la nouvelle combinaison pour « {} » (Échap : annuler)."
 
-#~ msgid "Belgian (AZERTY)"
-#~ msgstr "Belge (AZERTY)"
-
-#~ msgid "Canadian French"
-#~ msgstr "Canadien français"
-
-#~ msgid "French (AZERTY)"
-#~ msgstr "Français (AZERTY)"
-
-#~ msgid "German (QWERTZ)"
-#~ msgstr "Allemand (QWERTZ)"
-
-#~ msgctxt "PanelSettings"
-#~ msgid "Next layout"
-#~ msgstr "Disposition suivante"
-
-#~ msgctxt "PanelSettings"
-#~ msgid "Previous layout"
-#~ msgstr "Disposition précédente"
-
-#~ msgid "Swiss"
-#~ msgstr "Suisse"
-
-#~ msgid "UK English"
-#~ msgstr "Anglais britannique"
-
-#~ msgid "US English (QWERTY)"
-#~ msgstr "Anglais américain (QWERTY)"
-
-#~ msgctxt "Dashboard"
-#~ msgid "At startup"
-#~ msgstr "Au démarrage"
-
-#~ msgctxt "Dashboard"
-#~ msgid "Restart"
-#~ msgstr "Redémarrer"
-
-#~ msgctxt "Dashboard"
-#~ msgid "SCOPE"
-#~ msgstr "LIEU"
-
-#~ msgctxt "Dashboard"
-#~ msgid "SERVICE"
-#~ msgstr "SERVICE"
-
-#~ msgctxt "Dashboard"
-#~ msgid "STATUS"
-#~ msgstr "ÉTAT"
-
-#~ msgctxt "Dashboard"
-#~ msgid "Search for a service"
-#~ msgstr "Rechercher un service"
-
-#~ msgctxt "Dashboard"
-#~ msgid "Start"
-#~ msgstr "Démarrer"
-
-#~ msgctxt "Dashboard"
-#~ msgid "Start the service at boot"
-#~ msgstr "Lancer le service au démarrage"
-
-#~ msgctxt "Dashboard"
-#~ msgid "Stop"
-#~ msgstr "Arrêter"
-
-#~ msgid "default Bluetooth agent"
-#~ msgstr "agent Bluetooth par défaut"
-
 #, rust-format
 #~ msgid "{} problem(s) found at startup: {}"
 #~ msgstr "{} problème(s) trouvé(s) au démarrage : {}"
-
-#~ msgid "1 to 4 or Enter: choose   ·   Esc: close"
-#~ msgstr "1 à 4 ou Entrée : choisir   ·   Échap : fermer"
-
-#~ msgid "Power: keys 1 to 4  ·  / to change mode"
-#~ msgstr "Alimentation : touches 1 à 4  ·  / pour changer de mode"
-
-#~ msgctxt "PanelSettings"
-#~ msgid "Magnifier: Super+= and Super+-. Screen reader: Super+Ctrl+Enter."
-#~ msgstr "Loupe : Super+= et Super+-. Lecteur d'écran : Super+Ctrl+Entrée."
-
-#~ msgctxt "PanelSettings"
-#~ msgid ""
-#~ "The time zone changes the time at once. The language applies at the next "
-#~ "sign-in."
-#~ msgstr ""
-#~ "Le fuseau change l'heure tout de suite. La langue s'applique à la "
-#~ "prochaine ouverture de session."
 
 #, rust-format
 #~ msgid "{}.{} GB"
@@ -5850,14 +5780,6 @@ msgstr "↓ {}  ↑ {}"
 #, rust-format
 #~ msgid "{}.{}×"
 #~ msgstr "{},{} ×"
-
-#~ msgctxt "PanelSettings"
-#~ msgid "Printers"
-#~ msgstr "Imprimantes"
-
-#~ msgctxt "PanelSettings"
-#~ msgid "Private network"
-#~ msgstr "Réseau privé"
 
 #, rust-format
 #~ msgid "Automatic cleanup: {}"
@@ -6002,3 +5924,106 @@ msgstr "↓ {}  ↑ {}"
 #, rust-format
 #~ msgid "Disk {}{}"
 #~ msgstr "Disque {}{}"
+
+#~ msgctxt "PanelSettings"
+#~ msgid ""
+#~ "On: change any desktop shortcut by typing the new combination. Off, the "
+#~ "original shortcuts come back; your choices are kept."
+#~ msgstr ""
+#~ "Activé : chaque raccourci du bureau se change en tapant la nouvelle "
+#~ "combinaison. Coupé, les raccourcis d'origine reviennent ; vos choix sont "
+#~ "gardés."
+
+#~ msgid "Belgian (AZERTY)"
+#~ msgstr "Belge (AZERTY)"
+
+#~ msgid "Canadian French"
+#~ msgstr "Canadien français"
+
+#~ msgid "French (AZERTY)"
+#~ msgstr "Français (AZERTY)"
+
+#~ msgid "German (QWERTZ)"
+#~ msgstr "Allemand (QWERTZ)"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Next layout"
+#~ msgstr "Disposition suivante"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Previous layout"
+#~ msgstr "Disposition précédente"
+
+#~ msgid "Swiss"
+#~ msgstr "Suisse"
+
+#~ msgid "UK English"
+#~ msgstr "Anglais britannique"
+
+#~ msgid "US English (QWERTY)"
+#~ msgstr "Anglais américain (QWERTY)"
+
+#~ msgctxt "Dashboard"
+#~ msgid "At startup"
+#~ msgstr "Au démarrage"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Restart"
+#~ msgstr "Redémarrer"
+
+#~ msgctxt "Dashboard"
+#~ msgid "SCOPE"
+#~ msgstr "LIEU"
+
+#~ msgctxt "Dashboard"
+#~ msgid "SERVICE"
+#~ msgstr "SERVICE"
+
+#~ msgctxt "Dashboard"
+#~ msgid "STATUS"
+#~ msgstr "ÉTAT"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Search for a service"
+#~ msgstr "Rechercher un service"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Start"
+#~ msgstr "Démarrer"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Start the service at boot"
+#~ msgstr "Lancer le service au démarrage"
+
+#~ msgctxt "Dashboard"
+#~ msgid "Stop"
+#~ msgstr "Arrêter"
+
+#~ msgid "default Bluetooth agent"
+#~ msgstr "agent Bluetooth par défaut"
+
+#~ msgid "1 to 4 or Enter: choose   ·   Esc: close"
+#~ msgstr "1 à 4 ou Entrée : choisir   ·   Échap : fermer"
+
+#~ msgid "Power: keys 1 to 4  ·  / to change mode"
+#~ msgstr "Alimentation : touches 1 à 4  ·  / pour changer de mode"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Magnifier: Super+= and Super+-. Screen reader: Super+Ctrl+Enter."
+#~ msgstr "Loupe : Super+= et Super+-. Lecteur d'écran : Super+Ctrl+Entrée."
+
+#~ msgctxt "PanelSettings"
+#~ msgid ""
+#~ "The time zone changes the time at once. The language applies at the next "
+#~ "sign-in."
+#~ msgstr ""
+#~ "Le fuseau change l'heure tout de suite. La langue s'applique à la "
+#~ "prochaine ouverture de session."
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Printers"
+#~ msgstr "Imprimantes"
+
+#~ msgctxt "PanelSettings"
+#~ msgid "Private network"
+#~ msgstr "Réseau privé"

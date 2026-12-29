@@ -44,7 +44,7 @@ judge() {   # judge <script>: the faults, one per line
   [ "$code" = 0 ] && [ -z "$said" ] || echo "usual PC: code $code, said « $said »"
   t=$(transaction)
   [ "$(grep -c '^-S[^i]' "$d/calls")" = 2 ] && [ "$(echo "$t" | wc -l)" = 1 ] || echo "usual PC: not one whole transaction"
-  for w in steam lib32-vulkan-one lib32-mesa ntsync-autoload; do case " $t " in *" $w "*) ;; *) echo "usual PC: $w not named to pacman" ;; esac; done
+  for w in steam lutris umu-launcher lib32-gnutls lib32-vulkan-one lib32-mesa ntsync-autoload; do case " $t " in *" $w "*) ;; *) echo "usual PC: $w not named to pacman" ;; esac; done
   has "$t" other && echo "usual PC: another maker's driver"
   grep '^-Sy ' "$d/calls" | grep -v -- "--dbpath " | grep -q . && echo "the system's own lists refreshed before the update"
   [ "$(printf "$opened")" = "$(cat "$d/pacman.conf")" ] || echo "pacman.conf: not the delivered one with multilib opened"

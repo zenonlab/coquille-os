@@ -1,4 +1,4 @@
-# couvre: coquille/src/launcher coquille/src/bus/hypr.rs coquille/src/apps.rs hyprland.lua
+# couvre: coquille/src/launcher coquille/src/bus/hypr.rs coquille/src/bus/hypr_front.rs coquille/src/apps.rs hyprland.lua
 # plafond: 10
 # --- Super+Tab: view of the open windows (`fenetres` mode of the launcher). Typed on the REAL keyboard (ydotool: wtype does not
 # trigger the shortcuts with Super), the PREVIOUS window is chosen at once (like Alt+Tab) and Enter goes there,
@@ -16,4 +16,17 @@ attendre 'hyprctl activewindow | grep -q "title: fenetre-a"' \
   && vert "Super+Tab then Enter: back to the previous window" || ko "Super+Tab then Enter: active = $(hyprctl activewindow 2>&1 | extrait -E 'title:|class:' 5)"
 hyprctl activeworkspace | grep -qE '^workspace (ID )?2 ' && vert "Super+Tab: workspace 2 shown to go there" || ko "Super+Tab: workspace $(hyprctl activeworkspace 2>&1 | extrait '' 1)"
 ! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur" && vert "Super+Tab: closed after the choice" || ko "Super+Tab: launcher still open"
-arreter foot; hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null
+# What comes forward is SEEN, and nothing is lost: Settings floats, it would hide any program; it goes behind (its page
+# kept) and comes back when asked or when the program leaves. ONE rule of the core (bridge/front.rs), for a window already
+# open chosen in the list as for a new one the coquille did not start itself.
+reglages_devant() { ouvrir reglages son; attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-reglages"' || ko "Settings not in front before $1"; }
+reglages_devant "the list"
+ouvrir lanceur fenetres; attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-lanceur"' || ko "window list missing over Settings"
+wtype -k Return; derriere "window chosen in the list"
+reglages_devant "a new program"
+hyprctl dispatch 'hl.dsp.exec_cmd("foot -T fenetre-c")' >/dev/null
+derriere "new program"
+arreter foot
+attendre 'hyprctl clients | awk -v RS= "/class: coquille-reglages\n/" | grep -q "workspace: 2 "' \
+  && vert "programs gone: Settings back in its place" || ko "programs gone: Settings not back ($(fenetre coquille-reglages 2>&1 | extrait 'workspace:' 2))"
+fermer_ouverte coquille-reglages; hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null

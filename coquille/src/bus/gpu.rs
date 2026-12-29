@@ -198,13 +198,19 @@ pub fn cards_with_screen() -> Vec<String> {
     v
 }
 
-/// Choice of an application AT ITS START: its own line, otherwise the line of the program it starts (a game's shortcut
-/// runs `steam steam://rungameid/570` under its own id, « Dota 2.desktop »: it follows Steam's card), otherwise the global
-/// one. PURE.
+/// Line of `gpu.conf` that ALL the games share (Settings > Games): Steam's.
+pub const GAMES: &str = "steam.desktop";
+/// Programs that start games (installed by `jeux.sh`): one card for all of them, never one line each.
+pub const GAME_STARTERS: [&str; 2] = ["steam", "lutris"];
+
+/// Choice of an application AT ITS START: its own line, otherwise the games' line for what starts games (a game's
+/// shortcut runs `steam steam://rungameid/570` or `env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/12` under its own id,
+/// « Dota 2.desktop »), otherwise the line of the program it starts, otherwise the global one. PURE.
 pub fn choice_for_launch(r: &Settings, id: &str, argv: &[&str]) -> Choice {
     let own = |id: &str| r.apps.iter().any(|(i, _)| i == id);
-    let program = argv.first().map(|p| format!("{}.desktop", p.rsplit('/').next().unwrap_or(p)));
-    match program {
+    let program = argv.iter().map(|p| p.rsplit('/').next().unwrap_or(p)).find(|p| *p != "env" && !p.contains('='));
+    let line = program.map(|p| if GAME_STARTERS.contains(&p) { GAMES.to_string() } else { format!("{p}.desktop") });
+    match line {
         Some(p) if !own(id) && own(&p) => choice_for(r, &p),
         _ => choice_for(r, id),
     }
@@ -286,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn a_game_shortcut_follows_the_card_of_steam() {
+    fn everything_that_starts_games_follows_one_card() {
         let r = read("steam.desktop = 0000:0c:00.0\nDota.desktop = auto\n");
         let game = ["/usr/bin/steam", "steam://rungameid/570"];
         assert_eq!(choice_for_launch(&r, "Counter Strike 2.desktop", &game), Choice::Card("0000:0c:00.0".into()));
@@ -294,6 +300,13 @@ mod tests {
         assert_eq!(choice_for_launch(&r, "steam.desktop", &["steam"]), Choice::Card("0000:0c:00.0".into()));
         assert_eq!(choice_for_launch(&r, "foot.desktop", &["foot"]), Choice::None, "another program keeps the global choice");
         assert_eq!(choice_for_launch(&r, "foot.desktop", &[]), Choice::None);
+        let big = Choice::Card("0000:0c:00.0".into());
+        assert_eq!(choice_for_launch(&r, "net.lutris.Lutris.desktop", &["lutris"]), big, "the other stores: same card");
+        let gog = ["env", "LUTRIS_SKIP_INIT=1", "/usr/bin/lutris", "lutris:rungameid/12"];
+        assert_eq!(choice_for_launch(&r, "cyberpunk.desktop", &gog), big);
+        assert_eq!(choice_for_launch(&r, "x.desktop", &["env", "A=steam", "foot"]), Choice::None, "a variable is not a program");
+        assert_eq!(choice_for_launch(&read("foot.desktop = auto\n"), "x.desktop", &["/usr/bin/env", "foot"]), Choice::Auto);
+        assert_eq!(choice_for_launch(&read(""), "net.lutris.Lutris.desktop", &["lutris"]), Choice::None);
     }
 
     #[test]

@@ -313,7 +313,7 @@ impl PieceSettings {
             Action::LogDefault(c, s) => self.software_default(*c, *s),
             Action::LogStartup => ctx.open(NamePiece::Dashboard, software::OPEN_STARTUP),
             Action::GamesInstall => self.games_install(ctx),
-            Action::GamesOpen => self.games_open(ctx),
+            Action::GamesOpen(button) => self.games_open(*button, ctx),
             Action::GamesCard(d) => self.games_card(*d),
             Action::EspClean(i) => self.space_clean(*i, ctx),
             Action::EspAuto => self.space_auto_toggle(ctx),
