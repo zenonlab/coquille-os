@@ -56,6 +56,10 @@ package() {
   install -Dm755 maj-auto-retour.sh "$pkgdir/usr/lib/coquille/maj-auto-retour.sh"
   install -Dm644 fr.coquille.maj-hyprland.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-hyprland.policy"
   install -Dm755 maj-hyprland.sh "$pkgdir/usr/lib/coquille/maj-hyprland.sh"
+  # Settings > Games: Steam and the 32-bit drivers (root, no argument), and the target that says a game is open.
+  install -Dm644 fr.coquille.jeux.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.jeux.policy"
+  install -Dm755 jeux.sh "$pkgdir/usr/lib/coquille/jeux.sh"
+  install -Dm644 coquille-jeu.target "$pkgdir/usr/lib/systemd/user/coquille-jeu.target"
   install -Dm644 fr.coquille.maj-demarrage-ok.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-demarrage-ok.policy"
   install -Dm755 maj-demarrage-ok.sh "$pkgdir/usr/lib/coquille/maj-demarrage-ok.sh"
   install -Dm755 essai-demarrage.sh "$pkgdir/usr/lib/coquille/essai-demarrage.sh"

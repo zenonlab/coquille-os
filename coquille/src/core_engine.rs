@@ -28,7 +28,7 @@ impl Engine for Core {
     /// 🛑 ONLY door that sets the GRAPHICS CARD chosen in Settings (`bus::gpu`, read at each start: nothing kept).
     fn launch_app(&mut self, argv: &[&str], id: &str, piece: NamePiece) -> Result<u32, String> {
         let id = if id.ends_with(".desktop") { id.to_string() } else { format!("{id}.desktop") };
-        let env = crate::bus::gpu::env_for(&id);
+        let env = crate::bus::gpu::env_for(&id, argv);
         if !env.is_empty() {
             eprintln!("coquille: {id} started with {}", env.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" "));
         }

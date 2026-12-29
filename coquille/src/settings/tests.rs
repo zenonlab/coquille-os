@@ -331,6 +331,10 @@ fn demo() -> PieceSettings {
     .unwrap();
     p.screens = e.into_iter().map(view::ScreenChosen::from).collect();
     p.screens[1].scale = 1;
+    p.games = games_piece::Games::demo();
+    p.cards = [("0000:03:00.0", "Graphics card with a long commercial name 16 GB"), ("0000:0c:00.0", "Other card")]
+        .map(|(a, n)| crate::bus::gpu::Card { address: a.into(), name: n.into() })
+        .to_vec();
     p
 }
 

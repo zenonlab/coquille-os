@@ -5,3 +5,5 @@
 l3afpad
 ffmpegthumbnailer
 https://archive.archlinux.org/packages/f/ffmpegthumbnailer/ffmpegthumbnailer-2.3.0-2-x86_64.pkg.tar.zst
+vulkan-swrast
+ntsync-autoload

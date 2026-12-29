@@ -8,6 +8,9 @@
 //!   visible window on its active workspace; a full screen is one), resumed (`awww unpause`) as soon as an empty workspace shows it. Decided
 //!   ONLY if awww-daemon runs and only on the events that change the occupation of the workspaces; command
 //!   started on a state CHANGE only. Fixed wallpaper (swaybg): nothing to do, it never redraws.
+//! - A GAME is open (`game_open`: a window of Steam's Windows games, of gamescope, or of a program Steam started as a
+//!   game) ⇒ `coquille-jeu.target` started; last one closed ⇒ stopped. The programs that share the graphics card (a local AI)
+//!   subscribe to it by systemd: NO program is named here. Decided on a window opening or closing, sent on a CHANGE only.
 //! 🛑 The values put back MUST stay equal to those of hyprland.lua (`general`): tests/verifier.sh compares.
 
 // Core seen under `crate::` (one crate per piece since 29/11/2026: the paths stay those of before).
@@ -25,6 +28,28 @@ use crate::bus::hypr;
 pub struct PieceModeGame {
     /// Last state sent to awww (`Some(true)` = paused); `None` = nothing sent (new daemon: it animates).
     background_en_pause: Option<bool>,
+    /// Last state of the game target (`Some(true)` = started); `None` = unknown (a coquille started again does not know
+    /// what the one before left: the first decision is always sent).
+    game: Option<bool>,
+}
+
+/// systemd user unit started while a game is open.
+const TARGET_GAME: &str = "coquille-jeu.target";
+
+/// Is a game's window open, the window `closed` being ALREADY gone (Hyprland still lists it at `closewindow`)? Windows
+/// games of Steam = class `steam_app_<number>` (Proton's); native ones carry no mark on the window: `started_as_game` asks
+/// their process. Steam's own windows are never a game. PURE.
+pub fn game_open(clients: &[Client], closed: Option<&str>, started_as_game: impl Fn(u32) -> bool) -> bool {
+    let closed = closed.map(crate::bus::hypr::address);
+    clients
+        .iter()
+        .filter(|c| closed.as_deref() != Some(c.address.as_str()) && c.class != "steam")
+        .any(|c| c.class.starts_with("steam_app_") || c.class == "gamescope" || started_as_game(c.pid))
+}
+
+/// Does this environment (`/proc/<pid>/environ`) come from Steam starting a game? `SteamAppId=<number>`, 0 = none. PURE.
+pub fn steam_game(environ: &[u8]) -> bool {
+    environ.split(|b| *b == 0).filter_map(|v| v.strip_prefix(b"SteamAppId=")).any(|n| n.iter().any(|b| *b != b'0'))
 }
 
 /// Is the wallpaper VISIBLE somewhere? A screen on whose active workspace has no visible window
@@ -51,6 +76,18 @@ fn change_occupation(ev: &EventHypr) -> bool {
 }
 
 impl PieceModeGame {
+    fn game(&mut self, closed: Option<&str>, ctx: &mut Context) -> Result<(), String> {
+        let Some(c) = ctx.windows_hypr() else { return Ok(()) };
+        let open = game_open(&c, closed, |pid| std::fs::read(format!("/proc/{pid}/environ")).is_ok_and(|e| steam_game(&e)));
+        if self.game == Some(open) {
+            return Ok(());
+        }
+        ctx.launch(&["systemctl", "--user", if open { "start" } else { "stop" }, TARGET_GAME])?;
+        eprintln!("coquille: game mode: {}", if open { "a game is open" } else { "no game open" });
+        self.game = Some(open);
+        Ok(())
+    }
+
     fn background_animated(&mut self, closed: Option<&str>, ctx: &mut Context) -> Result<(), String> {
         if !process_present("awww-daemon") {
             self.background_en_pause = None;
@@ -99,6 +136,14 @@ impl Piece for PieceModeGame {
         {
             eprintln!("coquille: game mode: animated wallpaper: {e}");
         }
+        let game = match ev {
+            Event::Hypr(EventHypr::WindowOpen { .. }) => self.game(None, ctx),
+            Event::Hypr(EventHypr::WindowClosed { address }) => self.game(Some(address), ctx),
+            _ => Ok(()),
+        };
+        if let Err(e) = game {
+            eprintln!("coquille: game mode: {TARGET_GAME}: {e}");
+        }
         let r = match ev {
             Event::Hypr(EventHypr::FullScreen(full)) => {
                 ctx.transient_hypr(&hypr::mode_game(*full))
@@ -127,6 +172,24 @@ mod tests {
         assert!(thunar_open(&c("[{\"class\": \"foot\"}, {\"class\": \"thunar\", \"title\": \"Images\"}]")));
         assert!(!thunar_open(&c("[{\"class\": \"foot\", \"title\": \"thunar\"}]")));
         assert!(!thunar_open(&[]));
+    }
+
+    #[test]
+    fn a_game_is_known_by_its_window_or_its_process() {
+        let c = |j: &str| crate::bus::hypr::clients(j).unwrap();
+        let no = |_: u32| false;
+        let proton = c(r#"[{"address":"0xa1","class":"foot"},{"address":"0xb2","class":"steam_app_1091500"}]"#);
+        assert!(game_open(&proton, None, no));
+        assert!(!game_open(&proton, Some("0xb2"), no), "the closing window no longer counts");
+        assert!(game_open(&proton, Some("0xa1"), no));
+        assert!(game_open(&c(r#"[{"address":"0x1","class":"gamescope"}]"#), None, no));
+        let native = c(r#"[{"address":"0x1","class":"dota2","pid":77}]"#);
+        assert!(game_open(&native, None, |p| p == 77) && !game_open(&native, None, no));
+        assert!(!game_open(&c(r#"[{"address":"0x1","class":"steam","pid":77}]"#), None, |_| true), "Steam itself is not a game");
+        assert!(!game_open(&[], None, |_| true));
+        assert!(steam_game(b"HOME=/h\0SteamAppId=570\0") && steam_game(b"SteamAppId=100"));
+        assert!(!steam_game(b"SteamAppId=0\0X=1") && !steam_game(b"SteamAppId=\0") && !steam_game(b"XSteamAppId=5"));
+        assert!(include_str!("../../PKGBUILD").contains(&format!("systemd/user/{TARGET_GAME}")), "the target is shipped");
     }
 
     #[test]

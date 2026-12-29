@@ -88,6 +88,14 @@ export component PanelSettings inherits Window {
     in property <bool> gpu-desktop-changed;
     callback gpu-desktop-choice(int);
     callback gpu-sign-out();
+    in property <bool> games-installed;
+    in property <bool> games-busy;
+    in property <string> games-message;
+    in property <string> games-card;
+    in property <string> games-note;
+    callback games-install();
+    callback games-open();
+    callback games-card-choice(int);
     in property <int> keys-input: -1;
     callback keys-key(string, bool, bool, bool, bool);
     // Night light (function 16, Displays section).
@@ -557,6 +565,37 @@ export component PanelSettings inherits Window {
                 }
                 Choice { label: l.name; value: l.choice; box-width: Theme.dim-230; dimmed: !l.own; name-previous: @tr("Previous GPU for {}", l.name); name-next: @tr("Next GPU for {}", l.name); neighbor(d) => { root.gpu-choice(l.id, d); } }
             }
+        }
+        // ======== GAMES ========
+        // Not installed ⇒ one button; installed ⇒ open Steam and the card games run on (never the processor: games.rs).
+        if root.section == 21: VerticalLayout {
+            spacing: Theme.space-roomy;
+            EnHead {
+                title: @tr("Games");
+                help: root.games-installed
+                    ? @tr("Windows games run too: Steam downloads what they need with the first one.")
+                    : @tr("Installs Steam and the graphics drivers games need. The system is updated at the same time.");
+            }
+            HorizontalLayout {
+                spacing: Theme.space-medium;
+                if !root.games-installed: Button { text: @tr("Install Steam"); main: true; active: !root.games-busy; click => { root.games-install(); } }
+                if root.games-installed: Button { text: @tr("Open Steam"); main: true; click => { root.games-open(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if root.games-message != "": InfoText { text: root.games-message; tone: Theme.text-soft; }
+            if root.games-installed: HorizontalLayout {
+                spacing: Theme.space-medium;
+                height: Theme.dim-36;
+                Label {
+                    fit: Fit.elide;
+                    look: TextStyle.strong;
+                    text: @tr("Graphics card for games");
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Choice { label: @tr("Graphics card for games"); value: root.games-card; box-width: Theme.dim-230; name-previous: @tr("Previous GPU for {}", @tr("Games")); name-next: @tr("Next GPU for {}", @tr("Games")); neighbor(d) => { root.games-card-choice(d); } }
+            }
+            if root.games-installed && root.games-note != "": InfoText { text: root.games-note; }
         }
     }
 }

@@ -272,6 +272,9 @@ msgstr "Une application demande à lancer un programme en administrateur."
 msgid "An application asks to run as administrator: {}"
 msgstr "Une application demande à lancer en administrateur : {}"
 
+msgid "Another installation is running: try again when it ends."
+msgstr "Une autre installation est en cours : réessayez quand elle sera finie."
+
 msgctxt "PanelSettings"
 msgid ""
 "Anyone who turns on the computer gets into your session without a password. "
@@ -1450,6 +1453,17 @@ msgctxt "Dashboard"
 msgid "Game mode"
 msgstr "Mode jeu"
 
+msgid "Games"
+msgstr "Jeux"
+
+msgctxt "PanelSettings"
+msgid "Games"
+msgstr "Jeux"
+
+msgctxt "SettingsFrame"
+msgid "Games"
+msgstr "Jeux"
+
 msgctxt "PanelSettings"
 msgid "Gap at screen edges"
 msgstr "Marge au bord de l'écran"
@@ -1478,6 +1492,10 @@ msgstr "Aller à la fenêtre de gauche"
 
 msgid "Go to the window on the right"
 msgstr "Aller à la fenêtre de droite"
+
+msgctxt "PanelSettings"
+msgid "Graphics card for games"
+msgstr "Carte graphique des jeux"
 
 msgid "Graphics cards"
 msgstr "Cartes graphiques"
@@ -1617,6 +1635,10 @@ msgid "Install"
 msgstr "Installer"
 
 msgctxt "PanelSettings"
+msgid "Install Steam"
+msgstr "Installer Steam"
+
+msgctxt "PanelSettings"
 msgid ""
 "Install or uninstall software from Arch's official repositories, and choose "
 "the app that opens each type of file. A snapshot is taken before each change."
@@ -1633,6 +1655,9 @@ msgstr "Installer {}"
 msgid "Install: {}"
 msgstr "Installation : {}"
 
+msgid "Installing Steam… This takes a few minutes."
+msgstr "Installation de Steam… Cela prend quelques minutes."
+
 #, rust-format
 msgid "Installing the model ({} MB)…"
 msgstr "Installation du modèle ({} Mo)…"
@@ -1644,6 +1669,12 @@ msgstr "Installation de « {} »…"
 #, rust-format
 msgid "Installing: {} of {}…"
 msgstr "Installation : {} sur {}…"
+
+msgctxt "PanelSettings"
+msgid ""
+"Installs Steam and the graphics drivers games need. The system is updated at "
+"the same time."
+msgstr "Installe Steam et les pilotes graphiques dont les jeux ont besoin. Le système est mis à jour en même temps."
 
 msgid "Interface"
 msgstr "Interface"
@@ -2292,6 +2323,9 @@ msgctxt "PanelSettings"
 msgid "No graphics card read."
 msgstr "Aucune carte graphique lue."
 
+msgid "No graphics driver for games matches this PC: nothing was installed."
+msgstr "Aucun pilote graphique pour les jeux ne convient à ce PC : rien n'a été installé."
+
 msgctxt "PanelSettings"
 msgid "No images: drop images or videos (MP4, WEBM…) into {}."
 msgstr "Aucune image : déposez des images ou des vidéos (MP4, WEBM…) dans {}."
@@ -2566,7 +2600,10 @@ msgctxt "PanelSettings"
 msgid ""
 "On: change or remove any desktop shortcut, and add your own to open an "
 "application. Off, the original shortcuts come back; your choices are kept."
-msgstr "Activé : changez ou retirez n'importe quel raccourci du bureau, et ajoutez les vôtres pour ouvrir une application. Coupé, les raccourcis d'origine reviennent ; vos choix sont gardés."
+msgstr ""
+"Activé : changez ou retirez n'importe quel raccourci du bureau, et ajoutez "
+"les vôtres pour ouvrir une application. Coupé, les raccourcis d'origine "
+"reviennent ; vos choix sont gardés."
 
 msgid "On: first pass during the day."
 msgstr "Allumée : premier passage dans la journée."
@@ -2588,6 +2625,10 @@ msgstr "Seul écran"
 
 msgid "Open"
 msgstr "Ouvrir"
+
+msgctxt "PanelSettings"
+msgid "Open Steam"
+msgstr "Ouvrir Steam"
 
 msgid "Open a terminal"
 msgstr "Ouvrir un terminal"
@@ -3765,6 +3806,20 @@ msgstr "Applications au démarrage"
 msgid "Startup unchanged (password cancelled)."
 msgstr "Démarrage inchangé (mot de passe annulé)."
 
+msgid "Steam cannot be started."
+msgstr "Steam ne peut pas démarrer."
+
+msgid ""
+"Steam could not be installed. Check the Internet connection, then try again."
+msgstr "Steam n'a pas pu être installé. Vérifiez la connexion Internet, puis réessayez."
+
+msgid ""
+"Steam is installed, but this PC has no graphics driver: games will be slow."
+msgstr "Steam est installé, mais ce PC n'a aucun pilote graphique : les jeux seront lents."
+
+msgid "Steam is installed. A snapshot was taken before."
+msgstr "Steam est installé. Un instantané a été pris avant."
+
 #, rust-format
 msgid "Stick “{}” ejected"
 msgstr "Clé « {} » éjectée"
@@ -4330,6 +4385,11 @@ msgstr "Le fond d'écran n'a pas pu changer."
 msgid "The window look setting could not be applied."
 msgstr "Le réglage de l'apparence des fenêtres n'a pas pu être appliqué."
 
+msgid ""
+"This PC has several graphics cards: the one with the most memory is chosen "
+"first."
+msgstr "Ce PC a plusieurs cartes graphiques : celle qui a le plus de mémoire est choisie d'abord."
+
 msgid "This accessibility setting could not be applied."
 msgstr "Ce réglage d'accessibilité n'a pas pu être appliqué."
 
@@ -4443,7 +4503,9 @@ msgstr "Type"
 #, rust-format
 msgid ""
 "Type the new combination for “{}” (Esc: cancel, Backspace: no shortcut)."
-msgstr "Tapez la nouvelle combinaison pour « {} » (Échap : annuler, Retour arrière : aucun raccourci)."
+msgstr ""
+"Tapez la nouvelle combinaison pour « {} » (Échap : annuler, Retour arrière : "
+"aucun raccourci)."
 
 msgid ""
 "Type your question then Enter: this PC's AI answers here, nothing goes out "
@@ -4729,6 +4791,11 @@ msgstr "Fenêtre"
 
 msgid "Windows"
 msgstr "Fenêtres"
+
+msgctxt "PanelSettings"
+msgid ""
+"Windows games run too: Steam downloads what they need with the first one."
+msgstr "Les jeux Windows marchent aussi : Steam télécharge ce qu'il leur faut avec le premier."
 
 msgid "Windows overview"
 msgstr "Vue des fenêtres"
@@ -5058,7 +5125,8 @@ msgid "too long to be pinned ({} KiB at most)"
 msgstr "trop long pour être épinglé ({} Kio au plus)"
 
 msgid "type a digit of the top row: the ten digits move together"
-msgstr "tapez un chiffre de la rangée du haut : les dix chiffres changent ensemble"
+msgstr ""
+"tapez un chiffre de la rangée du haut : les dix chiffres changent ensemble"
 
 #, rust-format
 msgid "unknown section “{}”"

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Polkit action of `pkexec /usr/lib/coquille/jeux.sh` (Settings > Games). Administrator password every time; the
+     script takes NO argument and only installs official packages. -->
+<policyconfig>
+  <vendor>Coquille</vendor>
+  <action id="fr.coquille.jeux">
+    <description>Install what games need</description>
+    <description xml:lang="fr">Installer ce qu'il faut pour les jeux</description>
+    <message>Install Steam and the graphics drivers for games. The system is updated at the same time; a snapshot is taken before.</message>
+    <message xml:lang="fr">Installer Steam et les pilotes graphiques pour les jeux. Le système est mis à jour en même temps ; un instantané est pris avant.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/coquille/jeux.sh</annotate>
+  </action>
+</policyconfig>

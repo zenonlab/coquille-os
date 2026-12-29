@@ -258,6 +258,9 @@ msgstr ""
 msgid "An application asks to run as administrator: {}"
 msgstr ""
 
+msgid "Another installation is running: try again when it ends."
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid ""
 "Anyone who turns on the computer gets into your session without a password. "
@@ -1416,6 +1419,17 @@ msgctxt "Dashboard"
 msgid "Game mode"
 msgstr ""
 
+msgid "Games"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Games"
+msgstr ""
+
+msgctxt "SettingsFrame"
+msgid "Games"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "Gap at screen edges"
 msgstr ""
@@ -1443,6 +1457,10 @@ msgid "Go to the window on the left"
 msgstr ""
 
 msgid "Go to the window on the right"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Graphics card for games"
 msgstr ""
 
 msgid "Graphics cards"
@@ -1580,6 +1598,10 @@ msgid "Install"
 msgstr ""
 
 msgctxt "PanelSettings"
+msgid "Install Steam"
+msgstr ""
+
+msgctxt "PanelSettings"
 msgid ""
 "Install or uninstall software from Arch's official repositories, and choose "
 "the app that opens each type of file. A snapshot is taken before each change."
@@ -1593,6 +1615,9 @@ msgstr ""
 msgid "Install: {}"
 msgstr ""
 
+msgid "Installing Steam… This takes a few minutes."
+msgstr ""
+
 #, rust-format
 msgid "Installing the model ({} MB)…"
 msgstr ""
@@ -1603,6 +1628,12 @@ msgstr ""
 
 #, rust-format
 msgid "Installing: {} of {}…"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid ""
+"Installs Steam and the graphics drivers games need. The system is updated at "
+"the same time."
 msgstr ""
 
 msgid "Interface"
@@ -2239,6 +2270,9 @@ msgctxt "PanelSettings"
 msgid "No graphics card read."
 msgstr ""
 
+msgid "No graphics driver for games matches this PC: nothing was installed."
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "No images: drop images or videos (MP4, WEBM…) into {}."
 msgstr ""
@@ -2514,6 +2548,10 @@ msgid "Only display"
 msgstr ""
 
 msgid "Open"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid "Open Steam"
 msgstr ""
 
 msgid "Open a terminal"
@@ -3678,6 +3716,20 @@ msgstr ""
 msgid "Startup unchanged (password cancelled)."
 msgstr ""
 
+msgid "Steam cannot be started."
+msgstr ""
+
+msgid ""
+"Steam could not be installed. Check the Internet connection, then try again."
+msgstr ""
+
+msgid ""
+"Steam is installed, but this PC has no graphics driver: games will be slow."
+msgstr ""
+
+msgid "Steam is installed. A snapshot was taken before."
+msgstr ""
+
 #, rust-format
 msgid "Stick “{}” ejected"
 msgstr ""
@@ -4216,6 +4268,11 @@ msgstr ""
 msgid "The window look setting could not be applied."
 msgstr ""
 
+msgid ""
+"This PC has several graphics cards: the one with the most memory is chosen "
+"first."
+msgstr ""
+
 msgid "This accessibility setting could not be applied."
 msgstr ""
 
@@ -4602,6 +4659,11 @@ msgid "Window"
 msgstr ""
 
 msgid "Windows"
+msgstr ""
+
+msgctxt "PanelSettings"
+msgid ""
+"Windows games run too: Steam downloads what they need with the first one."
 msgstr ""
 
 msgid "Windows overview"

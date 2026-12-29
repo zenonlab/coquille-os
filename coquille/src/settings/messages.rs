@@ -195,6 +195,10 @@ pub(super) enum Action {
     LogDefault(i32, i32),
     /// « Startup apps »: the task manager opened on its Startup section (its single list of autostart apps).
     LogStartup,
+    /// Settings > Games: Steam and the drivers installed, Steam opened, card of the games (± 1).
+    GamesInstall,
+    GamesOpen,
+    GamesCard(i32),
     EspClean(i32),
     EspAuto,
     BackgroundSlide,

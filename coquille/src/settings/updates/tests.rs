@@ -185,7 +185,9 @@ fn parsed_programs_run_in_the_c_locale() {
     let launched = auto.matches(["std::process::Command", "::new("].concat().as_str()).count();
     assert!(launched > 0, "updates_auto.rs launches programs");
     assert_eq!(auto.matches(".env(\"LC_ALL\", \"C\")").count(), launched, "every program of updates_auto.rs in the C locale");
-    assert!(include_str!("../../../maj-hyprland.sh").lines().any(|l| l == "export LC_ALL=C"), "maj-hyprland.sh in the C locale");
+    for (name, script) in [("maj-hyprland.sh", include_str!("../../../maj-hyprland.sh")), ("jeux.sh", include_str!("../../../jeux.sh"))] {
+        assert!(script.lines().any(|l| l == "export LC_ALL=C"), "{name} in the C locale");
+    }
 }
 
 #[test]

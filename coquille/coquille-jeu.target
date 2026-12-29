@@ -1,0 +1,8 @@
+# A GAME IS OPEN (29/12/2026): started by the coquille's game mode with the first game window, stopped with the last one.
+# CONTRACT for any program that shares the graphics card or the processor (a local AI, a render, an indexer): a user unit
+# with `WantedBy=coquille-jeu.target` runs when a game starts; `PartOf=coquille-jeu.target` and an ExecStop= run when it ends.
+# 🛑 The coquille names NO program here: whoever wants to make room subscribes. Nobody subscribed = nothing happens.
+# 🛑 NO [Install]: never enabled, the game mode alone starts it.
+[Unit]
+Description=A game is open
+PartOf=graphical-session.target

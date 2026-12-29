@@ -111,6 +111,8 @@ pub struct Client {
     /// The window is FULL SCREEN (game, film, presentation): `fullscreen` of `j/clients`, an integer since
     /// Hyprland 0.42 (bit 1 = maximized, bit 2 = full screen; maximized alone is NOT full screen), a boolean before.
     pub fullscreen: bool,
+    /// `pid` of the program that owns the window (0 if absent).
+    pub pid: u32,
 }
 
 /// `fullscreen` field of `j/clients` ⇒ full screen or not (integer mode or older boolean). PURE.
@@ -141,6 +143,7 @@ fn client_of(c: &crate::json::Json) -> Client {
         position: pair("at"),
         size: pair("size"),
         fullscreen: fullscreen_of(c.field("fullscreen")),
+        pid: c.field("pid").and_then(Json::integer).and_then(|p| p.try_into().ok()).unwrap_or(0),
     }
 }
 

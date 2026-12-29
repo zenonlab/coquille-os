@@ -82,6 +82,9 @@ impl PieceSettings {
         callback!(on_log_package, |n, yes| Action::LogPackage(n.to_string(), yes));
         callback!(on_log_default, |c, s| Action::LogDefault(c, s));
         callback!(on_log_startup, | | Action::LogStartup);
+        callback!(on_games_install, | | Action::GamesInstall);
+        callback!(on_games_open, | | Action::GamesOpen);
+        callback!(on_games_card_choice, |d| Action::GamesCard(d));
         callback!(on_esp_clean, |i| Action::EspClean(i));
         callback!(on_esp_auto_toggle, | | Action::EspAuto);
         callback!(on_background_slide_toggle, | | Action::BackgroundSlide);

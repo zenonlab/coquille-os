@@ -7,7 +7,7 @@ use coquille_foundation::{tr, trf};
 use std::path::PathBuf;
 
 
-use super::{LineDefault, LineSoftware, PieceSettings, software};
+use super::{LineDefault, LineSoftware, PieceSettings, games, software};
 use crate::bus::WhichBus;
 use crate::bus::notifier;
 use crate::piece::Context;
@@ -21,6 +21,8 @@ enum Task {
     Search,
     Installer(String),
     Uninstall(String),
+    /// Settings > Games: Steam and the drivers (`jeux.sh`).
+    Games,
 }
 
 /// Installed application shown: readable name, its package (the one uninstalled).
@@ -41,6 +43,12 @@ pub struct Software {
     pub defaults: Vec<Option<String>>,
     pub message: String,
     in_progress: Option<Launch<Task>>,
+}
+
+impl Software {
+    pub(super) fn games_running(&self) -> bool {
+        self.in_progress.as_ref().is_some_and(|l| l.task == Task::Games)
+    }
 }
 
 /// `None` = neither XDG_CONFIG_HOME nor HOME: nothing is read or written (said to the user).
@@ -134,6 +142,15 @@ impl PieceSettings {
         self.software_launch(t, argv, ctx);
     }
 
+    /// Settings > Games: installation of Steam through the SAME slot (never two pacman). Answers what the page says.
+    pub(super) fn software_games(&mut self, ctx: &mut Context) -> String {
+        if self.software.in_progress.is_some() {
+            return tr!("Another installation is running: try again when it ends.").into();
+        }
+        self.software_launch(Task::Games, games::INSTALL.map(String::from).to_vec(), ctx);
+        if self.software.games_running() { tr!("Installing Steam… This takes a few minutes.").into() } else { std::mem::take(&mut self.software.message) }
+    }
+
     fn software_launch(&mut self, t: Task, argv: Vec<String>, ctx: &mut Context) {
         let a: Vec<&str> = argv.iter().map(String::as_str).collect();
         match Launch::launch(ctx, t, &a, TOKEN_SOFTWARE, CAP_OUTPUT) {
@@ -183,6 +200,7 @@ impl PieceSettings {
                     }
                 };
             }
+            Task::Games => self.games_concluded(code, &e.text, ctx),
             Task::Installer(ref n) | Task::Uninstall(ref n) => {
                 let set = matches!(e.task, Task::Installer(_));
                 self.software.message = match code {
@@ -284,6 +302,7 @@ impl PieceSettings {
             })
             .collect();
         super::replace(&self.models.log_defaults, defs);
+        self.games_display(l.in_progress.is_some());
     }
 }
 

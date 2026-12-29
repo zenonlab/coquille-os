@@ -10,6 +10,7 @@
 //!   the card goes first); none ⇒ `LIBGL_ALWAYS_SOFTWARE=true` (software OpenGL rendering; software Vulkan: known,
 //!   not done). Cost at rest: ZERO (file read when an application starts, nothing kept).
 //! - Cards driving a screen (`cards_with_screen`, connectors `cardN-*/status`): kept after the DESKTOP's card (Settings).
+//! - Games (29/12/2026): a shortcut laid by Steam follows Steam's card (`choice_for_launch`); `strongest` = card proposed first.
 //! PURE functions (tested): `read`, `write`, `choice_for`, `environnement`, `connector`; card names: brick `materiel` (only reader of pci.ids).
 
 use crate::trf;
@@ -197,9 +198,69 @@ pub fn cards_with_screen() -> Vec<String> {
     v
 }
 
+/// Choice of an application AT ITS START: its own line, otherwise the line of the program it starts (a game's shortcut
+/// runs `steam steam://rungameid/570` under its own id, « Dota 2.desktop »: it follows Steam's card), otherwise the global
+/// one. PURE.
+pub fn choice_for_launch(r: &Settings, id: &str, argv: &[&str]) -> Choice {
+    let own = |id: &str| r.apps.iter().any(|(i, _)| i == id);
+    let program = argv.first().map(|p| format!("{}.desktop", p.rsplit('/').next().unwrap_or(p)));
+    match program {
+        Some(p) if !own(id) && own(&p) => choice_for(r, &p),
+        _ => choice_for(r, id),
+    }
+}
+
 /// `.desktop` id of an application command? The kernel does not know it: the caller gives it (`launch_app`).
-pub fn env_for(id: &str) -> Vec<(String, String)> {
-    environment(&choice_for(&load(), id))
+pub fn env_for(id: &str, argv: &[&str]) -> Vec<(String, String)> {
+    environment(&choice_for_launch(&load(), id, argv))
+}
+
+/// What the kernel says of a card's strength, read for `strongest`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Measured {
+    pub address: String,
+    /// Its own memory (`mem_info_vram_total`), when its driver says it.
+    pub memory: Option<u64>,
+    /// Largest memory zone it shows on the bus (`resource`): every card has one.
+    pub window: u64,
+    /// The firmware started the screen on it (`boot_vga`): on a laptop, the card built into the processor.
+    pub boot: bool,
+}
+
+/// Largest zone of a PCI `resource` file (`start end flags` per line, hexadecimal; an unused line is all zeros). PURE.
+pub fn largest_zone(resource: &str) -> u64 {
+    let hex = |t: Option<&str>| u64::from_str_radix(t?.trim_start_matches("0x"), 16).ok();
+    let size = |l: &str| {
+        let mut m = l.split_whitespace();
+        let (start, end) = (hex(m.next())?, hex(m.next())?);
+        end.checked_sub(start).filter(|s| *s > 0).map(|s| s + 1)
+    };
+    resource.lines().filter_map(size).max().unwrap_or(0)
+}
+
+/// The strongest card: most memory, then the one the firmware did NOT start on, then the first listed. PURE.
+/// 🛑 ONE measure for all: a driver that says its memory is never compared with a bus zone (a processor's built-in card
+/// announcing 512 MB would beat a real card showing a 256 MB zone).
+pub fn strongest_of(cards: &[Measured]) -> Option<String> {
+    let all_say = cards.iter().all(|c| c.memory.is_some());
+    let size = |c: &Measured| c.memory.filter(|_| all_say).unwrap_or(c.window);
+    cards.iter().rev().max_by_key(|c| (size(c), !c.boot)).map(|c| c.address.clone())
+}
+
+/// The machine's strongest card NOW (Settings > Games, once Steam is installed). None = no PCI card.
+pub fn strongest() -> Option<String> {
+    let read = |d: &std::path::Path, f: &str| std::fs::read_to_string(d.join(f)).ok();
+    let cards: Vec<Measured> = devices()
+        .into_iter()
+        .filter(|(_, a)| address_valid(a))
+        .map(|(d, address)| Measured {
+            address,
+            memory: read(&d, "mem_info_vram_total").and_then(|t| t.trim().parse().ok()),
+            window: read(&d, "resource").map_or(0, |t| largest_zone(&t)),
+            boot: read(&d, "boot_vga").is_some_and(|t| t.trim() == "1"),
+        })
+        .collect();
+    strongest_of(&cards)
 }
 
 #[cfg(test)]
@@ -222,6 +283,32 @@ mod tests {
         assert!(environment(&Choice::Auto).is_empty());
         assert_eq!(read(&write(&r)), r, "aller-retour");
         assert!(!address_valid("0000:03:00.0; rm") && address_valid("0000:03:00.0"));
+    }
+
+    #[test]
+    fn a_game_shortcut_follows_the_card_of_steam() {
+        let r = read("steam.desktop = 0000:0c:00.0\nDota.desktop = auto\n");
+        let game = ["/usr/bin/steam", "steam://rungameid/570"];
+        assert_eq!(choice_for_launch(&r, "Counter Strike 2.desktop", &game), Choice::Card("0000:0c:00.0".into()));
+        assert_eq!(choice_for_launch(&r, "Dota.desktop", &game), Choice::Auto, "its own line wins");
+        assert_eq!(choice_for_launch(&r, "steam.desktop", &["steam"]), Choice::Card("0000:0c:00.0".into()));
+        assert_eq!(choice_for_launch(&r, "foot.desktop", &["foot"]), Choice::None, "another program keeps the global choice");
+        assert_eq!(choice_for_launch(&r, "foot.desktop", &[]), Choice::None);
+    }
+
+    #[test]
+    fn strongest_card_by_one_measure_for_all() {
+        let c = |a: &str, memory: Option<u64>, window: u64, boot: bool| Measured { address: a.into(), memory, window, boot };
+        let gb = 1u64 << 30;
+        assert_eq!(strongest_of(&[c("screens", Some(16 * gb), gb, true), c("big", Some(20 * gb), gb, false)]).as_deref(), Some("big"));
+        assert_eq!(strongest_of(&[c("big", Some(20 * gb), gb, true), c("small", Some(16 * gb), 2 * gb, false)]).as_deref(), Some("big"), "memory before the rest");
+        let quarter = gb / 4;
+        assert_eq!(strongest_of(&[c("built-in", Some(gb / 2), quarter, true), c("real", None, quarter, false)]).as_deref(), Some("real"), "never two measures compared");
+        assert_eq!(strongest_of(&[c("a", None, 8 * gb, true), c("b", None, quarter, false)]).as_deref(), Some("a"));
+        assert_eq!(strongest_of(&[c("a", None, 1, false), c("b", None, 1, false)]).as_deref(), Some("a"), "equal: the first");
+        assert_eq!(strongest_of(&[]), None);
+        assert_eq!(largest_zone("0x00000000e0000000 0x00000000efffffff 0x000000000014220c\n0x0 0x0 0x0\n0x00000000fe900000 0x00000000fe9fffff 0x40200\n"), quarter);
+        assert_eq!(largest_zone("unreadable\n0x5 0x1 0x0\n"), 0);
     }
 
     #[test]

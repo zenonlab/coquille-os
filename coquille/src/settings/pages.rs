@@ -132,6 +132,7 @@ impl PieceSettings {
             }
             Section::PutsADay => self.updates_enter(ctx),
             Section::Applications => self.software_enter(),
+            Section::Games => self.games_enter(),
             Section::Storage => self.space_enter(ctx),
             Section::Backup => self.save_enter(ctx),
             Section::Privacy => {
@@ -212,6 +213,7 @@ impl PieceSettings {
         self.models.phone.set_vec(Vec::new());
         self.release_hardware(ctx);
         self.software_empty();
+        self.games_empty();
         self.space_empty();
         self.save_empty();
         self.conf_empty();

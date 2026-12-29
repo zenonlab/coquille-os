@@ -116,7 +116,10 @@ fn reading_typed() {
     assert_eq!((f("0"), f("1"), f("2"), f("3"), f("true"), f("false")), (false, false, true, true, true, false));
     assert!(verify_ok("loading config\nconfig ok\n") && !verify_ok("config error: line 3\n") && !verify_ok(""));
     assert_eq!(argv_verify(PROGRAM, "/h/c.lua"), ["Hyprland", "--verify-config", "-c", "/h/c.lua"]);
+    let pid = |v: &str| client_read(&format!(r#"{{"address":"0x1","pid":{v}}}"#)).unwrap().pid;
+    assert_eq!((pid("4242"), pid("-1")), (4242, 0), "a window without a process: 0");
     let empty = client_read("{}").unwrap();
+    assert_eq!(empty.pid, 0);
     assert_eq!((empty.address.as_str(), empty.desktop_id, empty.size), ("", i64::MIN, (0, 0)), "no window: empty address");
     assert_eq!(client_read("not json"), None);
     let b = desktops_read(r#"[{"id":2,"monitor":"DP-1"},{"id":1,"monitor":"HDMI-A-1"},{"name":"no number"}]"#).unwrap();

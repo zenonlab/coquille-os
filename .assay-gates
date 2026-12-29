@@ -16,6 +16,7 @@ english outils/essayer-os/textes.fr.txt translation French texts of the try-out 
 english coquille/coquille-reglages.desktop translation Name[fr], GenericName[fr], Keywords[fr] of the desktop entry
 english coquille/fr.coquille.camera.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.comptes.policy translation xml:lang="fr" messages of polkit
+english coquille/fr.coquille.jeux.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.paquets.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.parefeu.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.demarrage.policy translation xml:lang="fr" messages of polkit

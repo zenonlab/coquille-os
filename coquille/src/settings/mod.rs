@@ -44,6 +44,8 @@ use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 pub mod bluetooth;
 pub mod cards;
+pub mod games;
+mod games_piece;
 pub mod peripherals;
 pub mod input;
 pub mod layouts;
@@ -147,10 +149,11 @@ pub enum Section {
     Accounts,
     Accessibility,
     Notifications,
+    Games,
 }
 
 impl Section {
-    pub const ALL: [Section; 21] = [
+    pub const ALL: [Section; 22] = [
         Section::Sound,
         Section::Bluetooth,
         Section::Wifi,
@@ -172,6 +175,7 @@ impl Section {
         Section::Accounts,
         Section::Accessibility,
         Section::Notifications,
+        Section::Games,
     ];
 
     pub fn text(self) -> &'static str {
@@ -197,6 +201,7 @@ impl Section {
             Section::Accounts => "comptes",
             Section::Accessibility => "accessibilite",
             Section::Notifications => "notifications",
+            Section::Games => "jeux",
         }
     }
 
@@ -328,6 +333,8 @@ pub struct PieceSettings {
     keys: shortcuts_piece::Shortcuts,
     /// Applications: repositories, install/uninstall, defaults (logiciels.rs, software_piece.rs).
     software: software_piece::Software,
+    /// Games: Steam, its card (games.rs, games_piece.rs).
+    games: games_piece::Games,
     /// Storage: disks, space to free (espace.rs, space_piece.rs).
     space: space_piece::Space,
     /// Backup: snbk to an external btrfs disk (sauvegarde.rs, backup_piece.rs).
@@ -412,6 +419,7 @@ impl Default for PieceSettings {
             updates: Default::default(),
             keys: Default::default(),
             software: Default::default(),
+            games: Default::default(),
             space: Default::default(),
             backups: Default::default(),
             confid: Default::default(),
