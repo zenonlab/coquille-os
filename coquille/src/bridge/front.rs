@@ -10,6 +10,7 @@ use super::*;
 pub(super) struct Behind {
     address: String,
     home: String,
+    home_id: i64,
 }
 
 fn gesture(l: Option<Lua>) {
@@ -40,7 +41,7 @@ impl Bridge {
             if self.surfaces.position(|s| gives(&c.class, s)).is_some() {
                 eprintln!("coquille: window « {} » goes behind the program that opens", c.class);
                 gesture(lua_move(&c.address, front::BEHIND));
-                self.behind.push(Behind { address: c.address.clone(), home: c.desktop.clone() });
+                self.behind.push(Behind { address: c.address.clone(), home: c.desktop.clone(), home_id: c.desktop_id });
             }
         }
     }
@@ -57,6 +58,11 @@ impl Bridge {
             let free = front::place_free(&clients, ours, &b.home, closing);
             if free {
                 gesture(lua_move(&b.address, &b.home));
+                // The keyboard with it when nobody else has it there; never by taking the user to another desktop.
+                let seen = || hypr::screens(hypr::Which::Lit).is_ok_and(|s| s.iter().any(|m| m.desktop == b.home_id));
+                if front::alone(&clients, ours, &b.home, closing) && seen() {
+                    gesture(lua_focus(&b.address));
+                }
             }
             !free
         });

@@ -38,6 +38,12 @@ pub fn place_free(clients: &[Client], ours: &Client, home: &str, closing: &str) 
     !clients.iter().any(|c| c.address != closing && c.desktop == home && can_be_hidden(c) && overlap(c, ours))
 }
 
+/// No other window is left on `home` to take the keyboard when `closing` leaves: ours, back, takes it. PURE.
+pub fn alone(clients: &[Client], ours: &Client, home: &str, closing: &str) -> bool {
+    let closing = address(closing);
+    !clients.iter().any(|c| c.address != closing && c.address != ours.address && c.desktop == home)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,5 +77,9 @@ mod tests {
         assert!(free(vec![window("3", "foot", false, 1400)]), "beside");
         assert!(free(vec![Client { desktop: "2".into(), ..window("3", "foot", false, 0) }]), "on another desktop");
         assert!(free(vec![window("3", "mpv", true, 0)]), "a floating program is never hidden");
+        let keyboard = |others: Vec<Client>| alone(&others, &ours, "1", "0x2");
+        assert!(keyboard(vec![ours.clone(), window("2", "steam", false, 0)]), "nobody else: ours takes the keyboard");
+        assert!(!keyboard(vec![ours.clone(), window("3", "foot", false, 1400)]), "the one beside keeps it");
+        assert!(keyboard(vec![Client { desktop: "2".into(), ..window("3", "foot", false, 0) }]), "elsewhere does not count");
     }
 }

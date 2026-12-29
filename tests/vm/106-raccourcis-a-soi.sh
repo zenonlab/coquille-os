@@ -34,7 +34,7 @@ attendre "grep -q '\"app:foot.desktop\"\\] = \"SUPER + F6\"' $table" \
 ydotool key 125:1 64:1 64:0 125:0 >/dev/null
 attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: foot"' && vert "own shortcut: the real Super+F6 key opens the application" \
   || ko "own shortcut: Super+F6 opens nothing ($(journal_extrait launcher 2))"
-fermer_fenetre foot
+fermer_fenetre foot; revenue "application closed"
 hyprctl reload >/dev/null
 attendre 'hyprctl binds | awk -v RS= "/modmask: 64\n/ && /\tkey: F6\n/" | grep -q .' && config_hypr_ok \
   && vert "own shortcut: kept on Hyprland reload, config ok" || ko "own shortcut: lost on reload (or config refused)"

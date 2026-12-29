@@ -27,6 +27,5 @@ reglages_devant "a new program"
 hyprctl dispatch 'hl.dsp.exec_cmd("foot -T fenetre-c")' >/dev/null
 derriere "new program"
 arreter foot
-attendre 'hyprctl clients | awk -v RS= "/class: coquille-reglages\n/" | grep -q "workspace: 2 "' \
-  && vert "programs gone: Settings back in its place" || ko "programs gone: Settings not back ($(fenetre coquille-reglages 2>&1 | extrait 'workspace:' 2))"
+revenue "programs gone"
 fermer_ouverte coquille-reglages; hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null

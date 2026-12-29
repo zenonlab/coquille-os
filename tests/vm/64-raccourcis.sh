@@ -36,7 +36,7 @@ hyprctl binds | awk -v RS= '/modmask: 64\n/ && /\tkey: E\n/' | grep -q . && ko "
 fermer_fenetre thunar
 ydotool key 125:1 63:1 63:0 125:0 >/dev/null
 attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: thunar"' && vert "shortcuts: the real Super+F5 key opens the files" || ko "shortcuts: Super+F5 opens nothing"
-fermer_fenetre thunar
+fermer_fenetre thunar; revenue "files closed"
 ouvrir lanceur aide
 attendre 'coquille ordi liste coquille-lanceur 2>/dev/null | grep -q "« Recherche »"' && coquille ordi taper coquille-lanceur Recherche "fichiers" >/dev/null
 attendre 'coquille ordi liste coquille-lanceur 2>/dev/null | grep -q "« Super + F5 »"' && vert "shortcuts: the help (Super+F1) shows Super + F5" \
