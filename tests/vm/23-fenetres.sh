@@ -28,4 +28,13 @@ hyprctl dispatch 'hl.dsp.exec_cmd("foot -T fenetre-c")' >/dev/null
 derriere "new program"
 arreter foot
 revenue "programs gone"
+# A program already there before Settings never keeps it away (29/12/2026: a terminal left open lost Settings for good).
+hyprctl dispatch 'hl.dsp.exec_cmd("foot -T fenetre-d")' >/dev/null
+derriere "terminal opened first"
+reglages_devant "the terminal already there"
+hyprctl dispatch 'hl.dsp.exec_cmd("foot -a fenetre-e")' >/dev/null
+derriere "second program"
+fermer_ouverte fenetre-e
+revenue "second program gone, the terminal still there"
+arreter foot
 fermer_ouverte coquille-reglages; hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null

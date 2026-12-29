@@ -5,7 +5,7 @@
 # couvre: tests/vm/commun.sh tests/vm/37-reglages-rendus.sh
 # sabotage: median replaced by the minimum ; openings 2-5 by their lower median ; then by the maximum ; route 37 that no longer goes through the judge ;
 # confirmation margin raised ; confirmation blind to the second half ;
-# live heap judge reading the lowest of openings 6-10 ; its margin raised to 2 KiB
+# live heap judge reading the lowest of openings 6-10 ; its margin raised to 2 KiB ; a block that comes and goes judged a leak
 . "$(dirname "$0")/commun.sh"
 C="$racine/tests/vm/commun.sh"
 BRUIT="3976 4028 4040 4048 4080 4084 4104 4092 4112 4096
@@ -71,7 +71,8 @@ rm -f "$t"
 # DIPS in openings 2-5 (memory given back elsewhere), 6-10 flat.
 TAS_BRUIT="2517024 2517152 2517168 2517264 2517136 2517168 2517152 2517200 2517184 2517296
 2043904 2051000 2051000 2051000 2051000 2051000 2051000 2051000 2051000 2051000
-2514896 2510448 2338208 2515328 2515152 2515184 2515264 2515232 2515312 2515136"
+2514896 2510448 2338208 2515328 2515152 2515184 2515264 2515232 2515312 2515136
+2576944 2577088 2572384 2572304 2572400 2572352 2577056 2577088 2576976 2577008"
 TAS_FUITES="2043904 2046104 2048304 2050504 2052704 2054904 2057104 2059304 2061504 2063704
 2051000 2051200 2051400 2051600 2051800 2052000 2052200 2052400 2052600 2052800
 2051000 2051250 2051200 2051550 2051500 2051850 2051800 2052150 2052100 2052450
@@ -91,6 +92,7 @@ t=$(mktemp); a=""
 sed '/^tas_sans_fuite()/,/; }$/ s/"${10}" | sort -n | sed -n 3p/"${10}" | sort -n | head -1/' "$C" > "$t"; [ -n "$(tas "$t")" ] || a="$a [lowest of 6-10]"
 sed '/^tas_sans_fuite()/,/; }$/ s/"$5" | sort -n | sed -n 3p/"$5" | sort -n | sed -n 2p/' "$C" > "$t"; [ -n "$(tas "$t")" ] || a="$a [lower median of 2-5]"
 sed 's/^TAS_MARGE=512$/TAS_MARGE=2048/' "$C" > "$t"; [ -n "$(tas "$t")" ] || a="$a [margin raised]"
+sed 's/ || \[ "$_tf_d" -le .*\]; }$/; }/' "$C" > "$t"; [ -n "$(tas "$t")" ] || a="$a [lowest against lowest removed]"
 rm -f "$t"
 [ -z "$a" ] && ok "live heap guard seen red on its sabotages" || ko "live heap guard BLIND:$a"
 exit $rouge

@@ -6,11 +6,12 @@ use coquille_bus::EventHypr;
 
 use super::*;
 
-/// A window of ours behind a program: its address, and the workspace it comes back to.
+/// A window of ours behind a program: its address, the workspace it comes back to, and what was there before.
 pub(super) struct Behind {
     address: String,
     home: String,
     home_id: i64,
+    already: Vec<String>,
 }
 
 fn gesture(l: Option<Lua>) {
@@ -41,12 +42,17 @@ impl Bridge {
             if self.surfaces.position(|s| gives(&c.class, s)).is_some() {
                 eprintln!("coquille: window « {} » goes behind the program that opens", c.class);
                 gesture(lua_move(&c.address, front::BEHIND));
-                self.behind.push(Behind { address: c.address.clone(), home: c.desktop.clone(), home_id: c.desktop_id });
+                self.behind.push(Behind {
+                    address: c.address.clone(),
+                    home: c.desktop.clone(),
+                    home_id: c.desktop_id,
+                    already: front::already_there(&clients, c, address),
+                });
             }
         }
     }
 
-    /// The window `closing` leaves: ours come back where they no longer hide anything.
+    /// The window `closing` leaves: ours come back where all that opened over them is gone.
     fn come_back(&mut self, closing: &str) {
         if self.behind.is_empty() {
             return;
@@ -55,7 +61,7 @@ impl Bridge {
         self.behind.retain(|b| {
             // Closed meanwhile, or brought elsewhere by the user: no longer ours to move.
             let Some(ours) = behind(&clients, &b.address) else { return false };
-            let free = front::place_free(&clients, ours, &b.home, closing);
+            let free = front::place_free(&clients, ours, &b.home, closing, &b.already);
             if free {
                 gesture(lua_move(&b.address, &b.home));
                 // The keyboard with it when nobody else has it there; never by taking the user to another desktop.

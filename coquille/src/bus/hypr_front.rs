@@ -2,7 +2,7 @@
 //! Hyprland always draws a floating window above a tiled one, whatever has the keyboard: Settings floats, so ANY program
 //! opened while it was there (dock, launcher, shortcut, its own buttons) stayed behind it (29/12/2026).
 //! As on every desktop, ours goes BEHIND: kept as it is on `BEHIND`, never closed (closing lost the page being filled,
-//! routes 64 and 106), and back in its place once nothing is hidden there any more.
+//! routes 64 and 106), and back in its place once all that opened over it is gone.
 //! 🛑 ONE rule for the whole desktop, never one per piece: decided here, applied by `bridge/front.rs` alone. A window
 //! says once, in its declaration, that it stays (`SpecWindow::gives_way`).
 
@@ -32,16 +32,23 @@ pub fn hiding<'a>(clients: &'a [Client], opened: &str) -> Vec<&'a Client> {
     clients.iter().filter(|c| c.class.starts_with(OURS) && c.floating && c.desktop_id == new.desktop_id && overlap(c, new)).collect()
 }
 
-/// `ours`, behind, would hide nothing on its desktop `home` once the window `closing` is gone: it comes back. PURE.
-pub fn place_free(clients: &[Client], ours: &Client, home: &str, closing: &str) -> bool {
-    let closing = address(closing);
-    !clients.iter().any(|c| c.address != closing && c.desktop == home && can_be_hidden(c) && overlap(c, ours))
+/// The windows already on the desktop of `ours` when `opened` comes over it: they never keep it away. PURE.
+pub fn already_there(clients: &[Client], ours: &Client, opened: &str) -> Vec<String> {
+    let opened = address(opened);
+    clients.iter().filter(|c| c.address != opened && c.address != ours.address && c.desktop == ours.desktop).map(|c| c.address.clone()).collect()
 }
 
-/// No other window is left on `home` to take the keyboard when `closing` leaves: ours, back, takes it. PURE.
+/// `ours`, behind, would hide nothing that opened over it on its desktop `home` once the window `closing` is gone: it
+/// comes back, over the windows `already` there before as it was. PURE.
+pub fn place_free(clients: &[Client], ours: &Client, home: &str, closing: &str, already: &[String]) -> bool {
+    let closing = address(closing);
+    !clients.iter().any(|c| c.address != closing && !already.contains(&c.address) && c.desktop == home && can_be_hidden(c) && overlap(c, ours))
+}
+
+/// Every other window left on `home` when `closing` leaves is under ours: ours, back, takes the keyboard. PURE.
 pub fn alone(clients: &[Client], ours: &Client, home: &str, closing: &str) -> bool {
     let closing = address(closing);
-    !clients.iter().any(|c| c.address != closing && c.address != ours.address && c.desktop == home)
+    !clients.iter().any(|c| c.address != closing && c.address != ours.address && c.desktop == home && !(can_be_hidden(c) && overlap(c, ours)))
 }
 
 #[cfg(test)]
@@ -71,15 +78,23 @@ mod tests {
     #[test]
     fn a_window_behind_comes_back_when_nothing_is_hidden_any_more() {
         let ours = Client { desktop: BEHIND.into(), ..window("1", "coquille-reglages", true, 500) };
-        let free = |others: Vec<Client>| place_free(&others, &ours, "1", "0x2");
+        let free = |others: Vec<Client>| place_free(&others, &ours, "1", "0x2", &[]);
         assert!(free(vec![ours.clone(), window("2", "steam", false, 0)]), "the program leaves, still in the list");
         assert!(!free(vec![window("2", "steam", false, 0), window("3", "foot", false, 0)]), "another one is still under it");
         assert!(free(vec![window("3", "foot", false, 1400)]), "beside");
         assert!(free(vec![Client { desktop: "2".into(), ..window("3", "foot", false, 0) }]), "on another desktop");
         assert!(free(vec![window("3", "mpv", true, 0)]), "a floating program is never hidden");
+        let shown = Client { desktop: "1".into(), ..ours.clone() };
+        let before = [window("2", "steam", false, 0), window("3", "foot", false, 0), shown.clone(), Client { desktop: "2".into(), ..window("4", "foot", false, 0) }];
+        let already = already_there(&before, &shown, "0x2");
+        assert_eq!(already, ["3"], "neither the one that opens, nor ours, nor another desktop's");
+        assert!(place_free(&before, &ours, "1", "2", &already), "the terminal was there before: Settings comes back over it");
+        assert!(!place_free(&before, &ours, "1", "5", &already), "the program that opened is still there");
         let keyboard = |others: Vec<Client>| alone(&others, &ours, "1", "0x2");
         assert!(keyboard(vec![ours.clone(), window("2", "steam", false, 0)]), "nobody else: ours takes the keyboard");
         assert!(!keyboard(vec![ours.clone(), window("3", "foot", false, 1400)]), "the one beside keeps it");
+        assert!(keyboard(vec![ours.clone(), window("3", "foot", false, 0)]), "under ours: ours is the one seen");
+        assert!(!keyboard(vec![ours.clone(), window("3", "mpv", true, 500)]), "a floating one is above ours");
         assert!(keyboard(vec![Client { desktop: "2".into(), ..window("3", "foot", false, 0) }]), "elsewhere does not count");
     }
 }

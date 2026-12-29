@@ -100,10 +100,13 @@ palier_confirme() { [ $# -eq 20 ] || return 2
 # 🛑 Smaller leaks are the exact detector's job (unreachable blocks, a-faire.txt), never a lower margin here.
 # Openings 2-5 judged by their UPPER median (3rd of 4): a leak only goes UP; a dip is memory another piece gave back
 # (16/12 pass 1797436130: openings 2 and 3 at -4.7 and -177 KiB, flat 6-10, judged a leak by the lower median).
+# A leak never comes back down: refused only if the LOWEST of 6-10 is above the lowest of 2-5 too, same margin (29/12
+# pass 1798572296: a 4.6 KiB block that comes and goes, present in 1, 2, 6, 8, 9, 10 and absent in 3, 4, 5, 7).
 TAS_MARGE=512
 tas_sans_fuite() { [ $# -eq 10 ] || return 2
   _tf_a=$(printf '%s\n' "$2" "$3" "$4" "$5" | sort -n | sed -n 3p); _tf_b=$(printf '%s\n' "$6" "$7" "$8" "$9" "${10}" | sort -n | sed -n 3p)
-  [ "$_tf_b" -le $(( _tf_a + TAS_MARGE )) ]; }
+  _tf_c=$(printf '%s\n' "$2" "$3" "$4" "$5" | sort -n | sed -n 1p); _tf_d=$(printf '%s\n' "$6" "$7" "$8" "$9" "${10}" | sort -n | sed -n 1p)
+  [ "$_tf_b" -le $(( _tf_a + TAS_MARGE )) ] || [ "$_tf_d" -le $(( _tf_c + TAS_MARGE )) ]; }
 # fermer_fenetre <class>: closes the window of this class (Hyprland). echap_si <class>: Escape ONLY if the
 # active window is of this class (otherwise the key goes elsewhere). Paid on 30/11: 34 and 11 copies in the routes.
 # 🛑 Shell functions of the route: never in an `attendre` string (sh -c does not know them). Guard 59.
