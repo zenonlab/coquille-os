@@ -3,17 +3,20 @@
 # Usage, in the person's own session (an admin job has no screen), window closed, OS already installed in it:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File outils\essai-vraie-fenetre.ps1 -Touches 'a,b,c'
 #   -Touches  the password of the system in the window, as QEMU key names (places on a US keyboard), never kept.
-# The window opens on the screen for about a minute. Judged on ITS OWN picture (never the rest of the screen):
+# The window opens on the screen for about a minute, and plays one short sound. Judged on ITS OWN picture (never the rest of the screen):
 #   1. login screen seen; 2. password typed: the desktop; 3. the Windows key opens the launcher; 4. Windows+2 then Windows+1 change
-#   desktop; 5. enlarged, the picture grows with it; 6. closed properly.
-# 3 and 4 are pressed as a person presses them, at Windows' own door, the mouse on the title bar, and Windows must have seen
+#   desktop; 5. an ordinary sitting (28/12/2026: each feature had its test, nobody had ever just USED the window): a terminal
+#      opened, a line typed, the sound it plays heard by Windows, the terminal left by typing; files opened, closed by Alt+F4, which
+#      closes them and never the window; the launcher opened by a click; 6. enlarged, the picture grows with it; 7. shut down from
+#      the power menu, by its digit, and gone by itself.
+# From 3 on, everything is pressed as a person presses them, at Windows' own door, the mouse on the title bar, and Windows must have seen
 # nothing of them (28/12/2026: sent straight to QEMU the Windows key was green, and Windows+1 opened a program of the real PC).
 # In front with the mouse on it, from its first picture: the only place where the image « sdl » froze (28/12/2026, a virtual
 # processor changing the title waits for the window, which waits for it). A window that stops answering is said frozen.
 # All of it from a folder whose name holds what QEMU does not read (accent, Chinese, comma, space): a person called so.
 # Nothing kept (-snapshot); the disk is the window's own, reached by a hard link, never copied.
 # Output: « REAL WINDOW green|RED: <what> »; green writes tests/banc/preuve-vraie-fenetre.txt, to commit (guard 221).
-param([Parameter(Mandatory)][string]$Touches, [int]$MaxS = 80)
+param([Parameter(Mandatory)][string]$Touches, [int]$MaxS = 110)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\natif.ps1"; . "$PSScriptRoot\essai-tube.ps1"
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
@@ -48,6 +51,31 @@ public static class Fenetre {
     for (int i = keys.Length - 3; i >= 0; i -= 3) { keybd_event(keys[i], keys[i + 1], (uint)keys[i + 2] | 2, UIntPtr.Zero); System.Threading.Thread.Sleep(40); }
     return bad;
   }
+  [DllImport("user32.dll")] static extern short VkKeyScanEx(char c, IntPtr layout);
+  [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint how, IntPtr layout);
+  [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+  // A line, then Enter, at the places the person's own keyboard has for these letters: the OS was installed with that keyboard. No neutral key first: a terminal
+  // writes it (« ;2~ », 28/12/2026), and letters open nothing in Windows.
+  public static string Type(IntPtr h, string line) {
+    IntPtr k = GetKeyboardLayout(0);
+    foreach (char c in line + "\r") {
+      if (GetForegroundWindow() != h) return "the window is not in front any more";
+      short v = VkKeyScanEx(c, k); if (v == -1 || (v >> 8) > 1) return "no simple key for " + c;
+      byte vk = (byte)v, scan = (byte)MapVirtualKeyEx(vk, 0, k); bool shift = (v >> 8) == 1;
+      if (shift) keybd_event(0xA0, 0x2A, 0, UIntPtr.Zero);
+      keybd_event(vk, scan, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(15); keybd_event(vk, scan, 2, UIntPtr.Zero);
+      if (shift) keybd_event(0xA0, 0x2A, 2, UIntPtr.Zero);
+      System.Threading.Thread.Sleep(15);
+    }
+    return null;
+  }
+  // A click in the window, counted from its corner.
+  public static string Click(IntPtr h, int x, int y) {
+    if (GetForegroundWindow() != h) return "the window is not in front";
+    R r; GetWindowRect(h, out r); SetCursorPos(r.L + x - 3, r.T + y); System.Threading.Thread.Sleep(150); SetCursorPos(r.L + x, r.T + y); System.Threading.Thread.Sleep(150);
+    mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); return null;
+  }
   static bool Seen(byte vk, byte scan, uint f) { keybd_event(vk, scan, f, UIntPtr.Zero); System.Threading.Thread.Sleep(40); bool s = (GetAsyncKeyState(vk) & 0x8000) != 0; keybd_event(vk, scan, f | 2, UIntPtr.Zero); return s; }
   struct R { public int L, T, Ri, B; }
   public static Bitmap Shot(IntPtr h) {
@@ -62,6 +90,7 @@ public static class Fenetre {
   public static int Differs(Bitmap p, Bitmap q) { if (p.Size != q.Size) return 1000; int n = 0, a = 0; for (int y = 40; y < p.Height; y += 4) for (int x = 0; x < p.Width; x += 4) { n++; if (p.GetPixel(x, y) != q.GetPixel(x, y)) a++; } return a * 1000 / Math.Max(1, n); }
 }
 '@
+Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\essai-son.cs"))
 $vrai = Join-Path $env:LOCALAPPDATA 'coquille-essai'
 $photos = Join-Path $env:TEMP 'real-window'; $null = New-Item -ItemType Directory -Force $photos; Remove-Item "$photos\*.png" -ErrorAction SilentlyContinue
 if (Get-Process 'qemu-system-x86_64w' -ErrorAction SilentlyContinue) { 'REFUSED: the window is open'; exit 2 }
@@ -92,6 +121,10 @@ function Send-Touche([string]$Nom) { Send-Qmp "{`"execute`":`"send-key`",`"argum
 function Send-Vraie([byte[]]$Cles) {
   $non = [Fenetre]::Press((Get-Process 'qemu-system-x86_64w').MainWindowHandle, $Cles)
   if ($non) { throw "pressed on the real keyboard: $non" }
+}
+function Send-Ligne([string]$Texte) {
+  $non = [Fenetre]::Type((Get-Process 'qemu-system-x86_64w').MainWindowHandle, $Texte)
+  if ($non) { throw "typed on the real keyboard: $non" }
 }
 function Get-Image([string]$Nom) {
   $w = Get-Process 'qemu-system-x86_64w' -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -136,11 +169,34 @@ try {
   Send-Vraie 0x5B, 0x5B, 1, 0x31, 0x02, 0
   $null = Wait-Image 'desktop-1' { param($b) [Fenetre]::Differs($b, $deux) -gt 100 -and [Fenetre]::Differs($b, $avant) -lt 60 }
   Write-Verdict $true "Windows+2 then Windows+1 change desktop after $([int]$t.Elapsed.TotalSeconds) s, Windows saw nothing of them"
+  # An ordinary sitting, on the empty second desktop.
+  Send-Vraie 0x5B, 0x5B, 1, 0x32, 0x03, 0
+  $vide = Wait-Image 'sitting' { param($b) [Fenetre]::Differs($b, $deux) -lt 60 }
+  Send-Vraie 0x5B, 0x5B, 1, 0x0D, 0x1C, 0
+  $null = Wait-Image 'terminal' { param($b) [Fenetre]::Differs($b, $vide) -gt 100 }
+  Send-Ligne 'pw-play /usr/share/sounds/freedesktop/stereo/service-login.oga'
+  $w = (Get-Process 'qemu-system-x86_64w').Id; $fort = 0; $s = [Diagnostics.Stopwatch]::StartNew()
+  while ($fort -lt 5 -and $s.Elapsed.TotalSeconds -lt 8) { $fort = [Math]::Max($fort, [Son]::Level($w)); $null = $p.WaitForExit(20) }
+  Write-Verdict ($fort -ge 5) "a line typed in a terminal plays a sound Windows hears (level $fort of 1000)"
+  Send-Ligne 'exit'
+  $null = Wait-Image 'terminal-left' { param($b) [Fenetre]::Differs($b, $vide) -lt 60 }
+  Send-Vraie 0x5B, 0x5B, 1, 0x45, 0x12, 0
+  $null = Wait-Image 'files' { param($b) [Fenetre]::Differs($b, $vide) -gt 100 }
+  Send-Vraie 0xA4, 0x38, 0, 0x73, 0x3E, 0
+  $null = Wait-Image 'files-closed' { param($b) [Fenetre]::Differs($b, $vide) -lt 60 }
+  Write-Verdict $true "terminal left by typing, files opened then closed by Alt+F4, the window still there after $([int]$t.Elapsed.TotalSeconds) s"
+  $non = [Fenetre]::Click((Get-Process 'qemu-system-x86_64w').MainWindowHandle, 34, 47); if ($non) { throw "clicked: $non" }
+  $null = Wait-Image 'clicked' { param($b) [Fenetre]::Middle($b) -gt [Fenetre]::Middle($vide) + 40 }
+  Send-Vraie 0x1B, 0x01, 0
+  $null = Wait-Image 'click-closed' { param($b) [Fenetre]::Differs($b, $vide) -lt 60 }
+  Write-Verdict $true "a click opens the launcher, Escape closes it after $([int]$t.Elapsed.TotalSeconds) s"
   $null = [Fenetre]::ShowWindowAsync((Get-Process 'qemu-system-x86_64w').MainWindowHandle, 3)   # enlarged, as a person does
-  $null = Wait-Image 'enlarged' { param($b) $b.Width -gt $bureau.Width + 100 -and [Fenetre]::Lit($b) -gt 800 }
+  $grand = Wait-Image 'enlarged' { param($b) $b.Width -gt $bureau.Width + 100 -and [Fenetre]::Lit($b) -gt 800 }
   Write-Verdict $true "enlarged, the picture grows with the window after $([int]$t.Elapsed.TotalSeconds) s"
-  Send-Qmp '{"execute":"quit"}'
-  Write-Verdict ($p.WaitForExit(15000) -and $p.ExitCode -eq 0) "closed properly (code $(if ($p.HasExited) { $p.ExitCode }))"
+  Send-Vraie 0x5B, 0x5B, 1, 0x58, 0x2D, 0
+  $null = Wait-Image 'power-menu' { param($b) [Fenetre]::Differs($b, $grand) -gt 30 }
+  Send-Vraie 0x34, 0x05, 0
+  Write-Verdict ($p.WaitForExit(30000) -and $p.ExitCode -eq 0) "shut down from the power menu, gone by itself after $([int]$t.Elapsed.TotalSeconds) s (code $(if ($p.HasExited) { $p.ExitCode }))"
 } catch { Write-Verdict $false "$_" }
 finally {
   $env:LOCALAPPDATA = $garde

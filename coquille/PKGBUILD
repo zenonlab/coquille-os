@@ -81,6 +81,9 @@ package() {
   # Its two units: this package is their ONLY source (guard 229); the installer enables them.
   install -Dm644 grub-signer.service "$pkgdir/usr/lib/systemd/system/grub-signer.service"
   install -Dm644 grub-signer.path "$pkgdir/usr/lib/systemd/system/grub-signer.path"
+  # The version of this Linux, written after each transaction where Windows can read it (outils/version-linux.ps1, guard 230).
+  install -Dm755 marque-version.sh "$pkgdir/usr/lib/coquille/marque-version.sh"
+  install -Dm644 marque-version.hook "$pkgdir/usr/share/libalpm/hooks/zz-coquille-version.hook"
   install -Dm644 fr.coquille.sauvegarde.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.sauvegarde.policy"
   install -Dm755 sauvegarde.sh "$pkgdir/usr/lib/coquille/sauvegarde.sh"
   install -Dm644 fr.coquille.parefeu.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.parefeu.policy"

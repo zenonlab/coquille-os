@@ -1,0 +1,12 @@
+# The version of this Linux, written where Windows can read it (marque-version.sh says why). Guard 230.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Telling Windows the version of this Linux...
+When = PostTransaction
+Exec = /usr/lib/coquille/marque-version.sh

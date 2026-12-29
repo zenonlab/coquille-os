@@ -22,7 +22,7 @@
 #    in the PC's language (essayer-os/textes.<language>.txt), never a click that does nothing.
 # 🛑 Through the memory door (admit), like every virtual PC: never beside a bench that needs the room. A PC without admit:
 #    the free memory is read before the start, refused if the window does not fit.
-param([switch]$Neuf, [switch]$Raccourci, [switch]$Installe, [string]$SansEcran, [switch]$Garder, [switch]$Vue, [int]$NumeroDisque = -1, [string]$Image)
+param([switch]$Neuf, [switch]$Raccourci, [switch]$Installe, [string]$SansEcran, [switch]$Garder, [switch]$Vue, [int]$NumeroDisque = -1, [string]$Image, [int]$MemoireMo = 4096)
 $ErrorActionPreference = 'Stop'
 $Version = '20261218'
 $Programmes = @(
@@ -39,7 +39,9 @@ $Reglages = Join-Path $Dossier 'reglages-uefi.fd'
 $Session = Join-Path $Dossier 'session.txt'
 $Cle = $null
 $Compte = $null
-$MemoireMo = 4096; $Coeurs = 4
+# The OS gets what the PC can lend, from $MemoireMinMo to $MemoireMo (29/12/2026: 4 GB or nothing, the window was refused after ten
+# minutes on a PC of 32 GB whose browser was open, 3.7 GB still to give).
+$MemoireMinMo = 2048; $Coeurs = 4
 $PlaceGo = 15   # the disk of an installed system: 5.4 GB just installed, 11.6 with a whole session (27/12/2026)
 # What draws the window. 🛑 Never `gl=`, never virtio-vga-gl: the image would then depend on the card and its driver. Measured
 # 27/12/2026 on an AMD card, nobody having opened the window before: `gl=es` dies at once (« compile vertex error »), `gl=on`
@@ -56,10 +58,8 @@ if (-not $SansEcran) { $Vue = $true }   # a person always gets the window
 # 🛑 What only one option uses is loaded under `if ($Option) {`: that line tells which trial proves it (essai-cle.sh).
 if ($Installe) { . "$PSScriptRoot\essayer-os\installed-disk.ps1" }
 
-$Textes = Join-Path $PSScriptRoot "essayer-os\textes.$((Get-UICulture).TwoLetterISOLanguageName).txt"
-if (-not (Test-Path $Textes)) { $Textes = Join-Path $PSScriptRoot 'essayer-os\textes.en.txt' }
-$Mots = @{}
-foreach ($l in Get-Content $Textes -Encoding UTF8) { if ($l -match '^([a-z_]+)=(.*)$') { $Mots[$Matches[1]] = $Matches[2].Replace('\n', "`n") } }
+. "$PSScriptRoot\mots.ps1"   # Read-Mots: the texts, in the PC's language
+$Mots = Read-Mots (Join-Path $PSScriptRoot 'essayer-os')
 
 function Show-Mot([string]$Texte, [int]$Secondes = 0) {
   # Silent in a trial: nobody is there to close it.
@@ -149,6 +149,11 @@ function Get-Son {
   # A PC with no loudspeaker plugged has no DirectSound to open: the OS then gets a silent card, never a dead window.
   Add-Type -Namespace Coquille -Name Son -MemberDefinition '[DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();'
   if ([Coquille.Son]::waveOutGetNumDevs() -gt 0) { 'dsound' } else { 'none' }
+}
+function Get-Memoire($PlaceMo) {
+  # 700: what QEMU takes beside the OS; 256: what the other programs may take between this reading and the start. Unreadable = the most.
+  if ($null -eq $PlaceMo) { return $MemoireMo }
+  [int][Math]::Max($MemoireMinMo, [Math]::Min($MemoireMo, [Math]::Floor(($PlaceMo - 700 - 256) / 256) * 256))
 }
 function Test-Place([long]$LibreKo, [long]$EngageableKo) { [Math]::Min($LibreKo, $EngageableKo) -ge ($MemoireMo + 700) * 1024 }
 
@@ -247,7 +252,7 @@ if ($linux) {
   if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     # Windows gives a disk to an administrator only: its own question, once per opening. The place goes to that second one.
     $Seul.ReleaseMutex()
-    Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Installe -NumeroDisque $NumeroDisque"
+    Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Installe -NumeroDisque $NumeroDisque -MemoireMo $MemoireMo"
     exit 0
   }
   # One per disk: a trial on another disk never touches the settings of this PC's own Linux.
@@ -275,13 +280,17 @@ if ($porte -and -not $SansEcran) {
   }
 }
 # Room taken by a Linux that does nothing is given back first; not when the image itself is read there (a network path).
-if ($porte -and "$Cle" -notlike '\\*') { . "$PSScriptRoot\linux-au-repos.ps1"; Clear-LinuxAuRepos ($MemoireMo + 700) }
+if ($porte) { . "$PSScriptRoot\linux-au-repos.ps1" }
+if ($porte -and "$Cle" -notlike '\\*') { Clear-LinuxAuRepos ($MemoireMo + 700) }
+if ($porte) { $MemoireMo = Get-Memoire $(try { Get-PlacePorte @(Invoke-Natif admit.exe status) } catch { $null }) }
 if ($Vue) { Start-Clavier "$PSScriptRoot\essayer-os\keyboard.cs"; Start-Taille }
 $ErrorActionPreference = 'Continue'   # what QEMU says goes to the log, it is no refusal of this script
 if ($porte) {
   & admit.exe run --name 'OS tried in a window' --max ($MemoireMo + 700) --cores $Coeurs --priority 2 -- "$Qemu\$programme" @(Get-Arguments) 2> $Journal
 } else {
   $m = Get-CimInstance Win32_OperatingSystem
+  # Without the door nobody keeps a floor for Windows: 1 GB is left to it.
+  $MemoireMo = Get-Memoire ([Math]::Min($m.FreePhysicalMemory, $m.FreeVirtualMemory) / 1024 - 1024)
   if (-not (Test-Place $m.FreePhysicalMemory $m.FreeVirtualMemory)) { Stop-Refus $Mots.gave_up }
   # A program with a window gives the hand back at once: the pipe waits for its end.
   & "$Qemu\$programme" @(Get-Arguments) 2> $Journal | Out-Null

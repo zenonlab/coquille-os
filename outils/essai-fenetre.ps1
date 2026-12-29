@@ -11,6 +11,7 @@ param([Parameter(Mandatory)][string]$Fichier, [int]$MaxS = 110, [int]$FigeS = 30
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\disque-wsl.ps1"; . "$PSScriptRoot\etat-windows.ps1"; . "$PSScriptRoot\linux-gpt.ps1"; . "$PSScriptRoot\essai-tube.ps1"
 $script:Rouges = 0
+$MemoireMo = 2048   # the least the window gives (essayer-os.ps1): the hardest case, and the room most often there
 function Write-Verdict([bool]$Bon, [string]$Quoi) {
   if ($Bon) { "WINDOW green: $Quoi" } else { $script:Rouges++; "WINDOW RED: $Quoi" }
 }
@@ -80,7 +81,7 @@ function Start-Cache([string]$Ligne, [string]$Nom) {
 }
 function Open-Fenetre([string]$Nom, [double]$CoupeS = 0) {
   $tube = "essai-$Nom-$PID"
-  $p = Start-Cache "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\essayer-os.ps1`" -Installe -NumeroDisque $n -SansEcran $tube -Garder" $Nom
+  $p = Start-Cache "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\essayer-os.ps1`" -Installe -NumeroDisque $n -MemoireMo $MemoireMo -SansEcran $tube -Garder" $Nom
   $r = Watch-Demarrage $p $tube $Nom $CoupeS
   if ($r.Fin -eq 'DEAD') { $r.Dit += " | $((Get-Content "$Photos\$Nom.out", "$Photos\$Nom.err" -ErrorAction SilentlyContinue | Select-Object -Last 4) -join ' ')" }
   $r
@@ -89,8 +90,8 @@ function Open-DisqueEntier([string]$Nom) {
   # The whole disk, as a real start sees it: no composition. The program is the one the window has just used.
   $qemu = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'coquille-essai') -Directory | Where-Object Name -match '^qemu-[\d-]+$' | Sort-Object Name | Select-Object -Last 1).FullName
   $tube = "essai-$Nom-$PID"; Copy-Item "$qemu\blank-settings.fd" "$Photos\$Nom.fd" -Force
-  $p = Start-Cache ("admit.exe run --name `"fake PC whole start`" --max 4796 --cores 4 --priority 2 -- `"$qemu\qemu-system-x86_64.exe`" " +
-    "-machine q35 -accel whpx -m 4096 -smp 4 -L `"$qemu\share`" -drive `"if=pflash,format=raw,readonly=on,file=$qemu\share\edk2-x86_64-code.fd`" -drive `"if=pflash,format=raw,file=$Photos\$Nom.fd`" " +
+  $p = Start-Cache ("admit.exe run --name `"fake PC whole start`" --max $($MemoireMo + 700) --cores 4 --priority 2 -- `"$qemu\qemu-system-x86_64.exe`" " +
+    "-machine q35 -accel whpx -m $MemoireMo -smp 4 -L `"$qemu\share`" -drive `"if=pflash,format=raw,readonly=on,file=$qemu\share\edk2-x86_64-code.fd`" -drive `"if=pflash,format=raw,file=$Photos\$Nom.fd`" " +
     "-drive if=none,id=c,driver=raw,file.driver=host_device,file.filename=\\.\PhysicalDrive$n -device virtio-blk-pci,drive=c -nic none -vga std -display none " +
     "-chardev pipe,id=qmp,path=$tube -object monitor-qmp,id=e,chardev=qmp") $Nom
   $r = Watch-Demarrage $p $tube $Nom

@@ -1,0 +1,6 @@
+# Textes du raccourci « Redémarrer sur Linux » (outils/redemarrer-sur-linux.ps1) : mêmes noms que textes.en.txt, {0} = le détail.
+title=Redémarrer sur Linux
+shortcut=Redémarrer sur Linux
+description=Démarre Linux une fois, puis Windows revient.
+unknown=Le Linux installé sur ce PC est ancien : il ne donne pas sa version et risque de rester bloqué avant l'écran de connexion.\n\nIl faut d'abord le remplacer (installation, « -Remplacer »).\n\nRedémarrer dessus quand même ?
+old=Le Linux installé sur ce PC n'a pas été mis à jour depuis {0} jours. Il se mettra à jour une fois démarré.\n\nRedémarrer dessus maintenant ?

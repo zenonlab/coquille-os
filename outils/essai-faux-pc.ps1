@@ -7,10 +7,13 @@
 #   essai-faux-pc.ps1 -Installer <installer-linux.ps1 arguments>   installation THROUGH admit (the PC's memory door)
 #   essai-faux-pc.ps1 -Bail    [-Fichier …]              the disk's lease at the memory door, declared again
 #   essai-faux-pc.ps1 -Preparer [-Fichier …] [-Coffre …]  disk kept (lease declared again) or made: -Creer then -Installer
+#   essai-faux-pc.ps1 -Remplacement [-Fichier …] [-Coffre …]  its installed Linux REPLACED (installer-linux.ps1 -Remplacer): a file
+#                                                         of its Windows, its other partitions, the startup partition's GUID
+#                                                         compared; lines « REPLACE ... ». Disk not ready = -Preparer first
 #   essai-faux-pc.ps1 -Chaine  [-Fichier …] [-Coffre <-Bureau folder of the install>]   the WHOLE trial in one command:
 #                                                         disk plugged bare into WSL by its GPT GUID, outils/essai-chaine.sh
 #                                                         (banc, retour, demarrer ms, mok, connecter, BANC-OS lines) under
-#                                                         `admit run --max 512 --needs "fake PC disk"`, ALWAYS unplugged after
+#                                                         `admit run --max 256 --needs "fake PC disk"`, ALWAYS unplugged after
 #   essai-faux-pc.ps1 -Fenetre [-Fichier …]              the window that opens the installed Linux, tried whole on this disk
 #                                                         (outils/essai-fenetre.ps1: both ways, brutal cut, Windows intact)
 #                                                         disk not there = made first (-Preparer), by itself
@@ -19,7 +22,8 @@
 #    declared as --beside: MEASURED on 07/12/2026 when the uncounted trial froze the PC at step 3/8 (vmmemWSL
 #    1 400 => 10 700 MB, VHDX 5 200 MB). MEASURED under the ceiling on 08/12/2026 (full install, code 0): WSL scope
 #    4 600 MB held (anonymous 308 MB, the rest page cache the kernel reclaims under MemoryMax; 0 OOM; no memory.peak
-#    on WSL's 5.15 kernel), R: +5 184 MB. Defaults = those measures (6 144 keeps one GB of margin on R:).
+#    on WSL's 5.15 kernel), R: +5 184 MB. Defaults = those measures (6 144 keeps one GB of margin on R:). 🛑 WSL's part is what
+#    the install NEEDS, never its page cache: 28/12/2026, 4 600 asked for 308 used, refused beside an open browser.
 #    Split in two (07/12/2026): --max = WSL's part ($BesoinWslMo), given to WSL as ADMIT_CEILING_MB, where
 #    installer-trouver.sh runs installer.sh in a systemd scope MemoryMax of that number (sous_plafond_porte: Windows'
 #    job never reaches vmmemWSL); --beside = the VHDX on R: ($BesoinDisqueMo), written by the RamDyn driver, which
@@ -29,9 +33,9 @@
 # Expandable: only the WRITTEN blocks take up R: (the installation writes ~5 GB; R: 12 GB of which 6 for the compilation
 # zone); free space checked before creating. Guard: tests/statique/71-lanceur.sh.
 # remade-when: by tests/banc/faux-pc-porte.sh
-param([switch]$Creer, [switch]$Detruire, [switch]$Installer, [switch]$Bail, [switch]$Chaine, [switch]$Preparer, [switch]$Fenetre, [string]$Coffre = '',
+param([switch]$Creer, [switch]$Detruire, [switch]$Installer, [switch]$Bail, [switch]$Chaine, [switch]$Preparer, [switch]$Remplacement, [switch]$Fenetre, [string]$Coffre = '',
       [string]$Fichier = 'R:\faux-pc.vhdx', [int]$LibreMinGo = 6,
-      [int]$BesoinWslMo = 4600, [int]$BesoinDisqueMo = 6144, [ValidateSet(0, 1, 2)] [int]$Rang = 0, [Parameter(ValueFromRemainingArguments)] [string[]]$Reste)
+      [int]$BesoinWslMo = 2048, [int]$BesoinDisqueMo = 6144, [ValidateSet(0, 1, 2)] [int]$Rang = 0, [Parameter(ValueFromRemainingArguments)] [string[]]$Reste)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\natif.ps1"   # Invoke-Natif
 function Refus($m) { "REFUSED: $m"; exit 2 }
@@ -74,7 +78,7 @@ function Set-BailFauxPc {
     if (-not $vu) { Stop-BailFauxPc; Refus "lease NOT held: $(Get-Content "$Fichier.bail.log" -Raw -ErrorAction SilentlyContinue)" }
     "LEASE fake PC disk: $mo MB held at the memory door (released by -Detruire when a request needs the room)"
 }
-if (@($Creer, $Detruire, $Installer, $Bail, $Chaine, $Preparer, $Fenetre | Where-Object { $_ }).Count -ne 1) { Refus 'say -Creer, -Detruire, -Installer, -Bail, -Chaine, -Preparer or -Fenetre' }
+if (@($Creer, $Detruire, $Installer, $Bail, $Chaine, $Preparer, $Remplacement, $Fenetre | Where-Object { $_ }).Count -ne 1) { Refus 'say -Creer, -Detruire, -Installer, -Bail, -Chaine, -Preparer, -Remplacement or -Fenetre' }
 if ($Preparer) {
     # A fake PC READY for -Chaine, made by itself (19/12/2026, operator: « fais passer par la porte, fais tout »): the
     # lease's release IS -Detruire, so after the door gave its room back the next trial finds no disk (measured
@@ -107,17 +111,15 @@ if ($Preparer) {
     Invoke-Natif powershell.exe @moi -Installer -Disque $n -Bureau $Coffre -Oui $modele -TailleGo $tailleGo
     $c = $LASTEXITCODE; "FAKE PC PREPARED: disk $n ($modele), install code $c"; exit $c
 }
-# -Bail: (re)declares the lease of a disk already there (made before leases, or its lease process ended), idempotent.
-if ($Bail) { if (-not (Test-Path $Fichier)) { Refus "$Fichier missing: no disk to lease" }; Set-BailFauxPc; exit 0 }
-if ($Fenetre) {
-    # 🛑 --max covers the 4 GB virtual PC started inside (a ceiling is inherited, 26/12/2026: 512 left it no room): its 4,796
-    #    MB door job + this trial's own scripts. Room asked for nothing is waited for: 28/12/2026, 5,400 + 512 (56 used by the
-    #    declaration) refused after 10 min for 800 MB nobody was going to touch.
+# THE ONE WAY A TRIAL TAKES THE FAKE PC'S DISK (-Fenetre, -Chaine, -Remplacement): declared in use, then ready. 28/12/2026: written in
+# -Fenetre alone; -Chaine, short of room for a minute after an install, made the door free its own disk before its first line.
+# Guard 221: whoever asks the door with « --needs fake PC disk », or replaces its Linux, calls this first.
+function Use-FauxPc {
     # 🛑 The disk is DECLARED in use by ANOTHER live job, before that room is asked. A request's own --needs is only its last
     #    resort: 26/12/2026, the room was short for a minute (WSL's cache after the install) and the trial made the door
     #    destroy the very disk it was going to try. Needed by a live job = never released, the trial waits. Guard 221.
     $admit = (Get-Command admit -ErrorAction SilentlyContinue).Source
-    if (-not $admit) { Refus 'admit missing: the window trial never runs outside the memory door' }
+    if (-not $admit) { Refus 'admit missing: no trial of the fake PC runs outside the memory door' }
     # 🛑 Declared FIRST, the disk looked at AFTER, made here when it is not there: 28/12/2026, right after an install (WSL's
     #    cache still held, 2,746 MB left), the declaration itself waited for room and the door freed the disk for it.
     $usage = "`"`"$admit`" run --name `"fake PC user`" --max 128 --needs `"fake PC disk`" -- powershell.exe -NoProfile -Command `"Wait-Process -Id $PID`" >nul 2>`"$Fichier.usage.log`"`""
@@ -126,19 +128,61 @@ if ($Fenetre) {
     for ($i = 0; $i -lt 100 -and -not $u.HasExited -and -not $vu; $i++) { $vu = (& $admit status 2>&1 | Out-String) -match 'fake PC user'; Start-Sleep -Milliseconds 100 }
     if (-not $vu) { Refus "the disk is not declared in use at the door: $(Get-Content "$Fichier.usage.log" -Raw -ErrorAction SilentlyContinue)" }
     . "$PSScriptRoot\linux-au-repos.ps1"; $eteint = Test-WslEteint
+    $dossier = @(if ($Coffre) { '-Coffre', $Coffre })
     $img = if (Test-Path $Fichier) { Get-DiskImage -ImagePath $Fichier -ErrorAction SilentlyContinue }
     # 🛑 ...and made again when its installation never FINISHED: 28/12/2026, an install refused by the door left an EMPTY
     #    disk plugged, the next trial tried its window on it (« no Linux on /dev/sdc »). -Preparer judges it, in one place.
     if (-not ($img -and $img.Attached -and (Test-Path "$Fichier.installe"))) {
-        Invoke-Natif powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Preparer -Fichier $Fichier
-        if ($LASTEXITCODE) { Refus "no fake PC to try the window on (-Preparer code $LASTEXITCODE)" }
+        Invoke-Natif powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Preparer -Fichier $Fichier @dossier
+        if ($LASTEXITCODE) { Refus "no fake PC to try (-Preparer code $LASTEXITCODE)" }
         Stop-WslRallume $eteint
     }
+}
+if ($Remplacement) {
+    # AN INSTALLED LINUX REPLACED, as its owner does it (28/12/2026: the launcher skipped such a disk without a word, so nobody
+    # had ever tried). Planted before: a file in the fake Windows (must stay), one on the old Linux's startup partition (must go).
+    if (-not $Coffre) { $Coffre = Join-Path (Split-Path -Parent $Fichier) 'faux-pc-bureau' }
+    $moi = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Fichier', $Fichier)
+    Use-FauxPc
+    . "$PSScriptRoot\esp-linux.ps1"; . "$PSScriptRoot\version-linux.ps1"
+    $n = (Get-DiskImage -ImagePath $Fichier | Get-Disk).Number
+    function Read-Etat {   # what the replacement must leave, and what it must change
+        $esp = Get-EspLinux $n; $parts = @(Get-Partition -DiskNumber $n | Sort-Object Offset)
+        [pscustomobject]@{ Esp = $esp
+            Gardees = ($parts | Where-Object Offset -lt $esp.Partition.Offset | ForEach-Object { "$($_.PartitionNumber) $($_.Offset) $($_.Size) $($_.Guid)" }) -join ';'
+            Depart = "$($esp.Partition.Offset) $($esp.Partition.Size) $($esp.Partition.Guid)"; Linux = @($parts | Where-Object { Test-PartitionLinux $_ }).Count }
+    }
+    $win = (Get-Partition -DiskNumber $n | Get-Volume | Where-Object FileSystemLabel -eq 'FAUXWIN').Path
+    $ecrit = [guid]::NewGuid().ToString(); [IO.File]::WriteAllText("${win}witness.txt", $ecrit)
+    $a = Read-Etat; [IO.File]::WriteAllText("$($a.Esp.Volume)old-linux.txt", $ecrit)
+    Invoke-Natif powershell.exe @moi -Installer -Disque $n -Remplacer -Bureau $Coffre -Oui (Get-Disk -Number $n).FriendlyName
+    $c = $LASTEXITCODE; $b = Read-Etat; $rouges = 0
+    $e = Get-EtatLinux (Read-MarqueLinux $b.Esp.Volume) (Get-Date)
+    $vus = [ordered]@{
+        "install code $c" = $c -eq 0
+        "the partitions of Windows are the same" = $a.Gardees -and $a.Gardees -eq $b.Gardees
+        "the file of Windows is the same" = $(try { [IO.File]::ReadAllText("${win}witness.txt") } catch { '' }) -eq $ecrit
+        "the old Linux is gone" = -not [IO.File]::Exists("$($b.Esp.Volume)old-linux.txt")
+        "one Linux, its startup partition at the same place with the same GUID" = $b.Linux -eq 1 -and $a.Depart -eq $b.Depart
+        "its version is said to Windows ($($e.Version), $($e.Etat))" = $e.Etat -eq 'ok'
+    }
+    foreach ($v in $vus.Keys) { if (-not $vus[$v]) { $rouges++ }; "REPLACE $(if ($vus[$v]) { 'VERT ' } else { 'ROUGE' }) $v" }
+    "REPLACE FIN $rouges"; exit [int]($rouges -gt 0)
+}
+# -Bail: (re)declares the lease of a disk already there (made before leases, or its lease process ended), idempotent.
+if ($Bail) { if (-not (Test-Path $Fichier)) { Refus "$Fichier missing: no disk to lease" }; Set-BailFauxPc; exit 0 }
+if ($Fenetre) {
+    Use-FauxPc
+    # 🛑 --max covers the virtual PC started inside (a ceiling is inherited, 26/12/2026: 512 left it no room): its 2,748 MB
+    #    door job (2 GB, the least the window gives) + this trial's own scripts. Room asked for nothing is waited for: 28/12/2026, 5,400 + 512 (56 used by the
+    #    declaration) refused after 10 min for 800 MB nobody was going to touch.
+    $admit = (Get-Command admit -ErrorAction SilentlyContinue).Source
+    if (-not $admit) { Refus 'admit missing: the window trial never runs outside the memory door' }
     # 🛑 LAST before the door: the install above leaves Linux awake. 28/12/2026: asked before it, the window was 900 MB short
     #    and the door, out of any other room, took back the very disk of the trial. Guard 228.
-    Clear-LinuxAuRepos 5100
+    . "$PSScriptRoot\linux-au-repos.ps1"; Clear-LinuxAuRepos 3052 -PatienceS 600
     $rendre = @(if (Test-WslEteint) { '-RendreWsl' })
-    Invoke-Natif $admit run --name fake-pc-window --max 5100 --priority $Rang --needs 'fake PC disk' '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier @rendre
+    Invoke-Natif $admit run --name fake-pc-window --max 3052 --priority $Rang --needs 'fake PC disk' '--' powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\essai-fenetre.ps1" -Fichier $Fichier @rendre
     exit $LASTEXITCODE
 }
 if ($Chaine) {
@@ -148,9 +192,10 @@ if ($Chaine) {
     # 🛑 The disk goes through Use-DisqueWsl (disque-wsl.ps1, guard 71): offline, `wsl --mount --bare`, the chain,
     #    then ALWAYS unmount and online in its `finally`. A disk left plugged in WSL keeps R: held, -Detruire stuck (03/12).
     # 🛑 The chain runs under `admit run --needs "fake PC disk"`: a waiting build then never releases the disk's lease
-    #    in the middle of the chain (17/12). --max 512, never --learn: admit refuses --learn with --wsl-unit (the memory
-    #    lives in the scope). 512 MEASURED green on 17/12 (scripts only: the trial VM is its own door job); 64 made WSL
+    #    in the middle of the chain (17/12). --max 256, never --learn: admit refuses --learn with --wsl-unit (the memory
+    #    lives in the scope). 256: scripts only, 4 MB held on 28/12, the trial VM is its own door job; 64 made WSL
     #    answer « cmd.exe: Invalid argument ».
+    Use-FauxPc
     $admit = (Get-Command admit -ErrorAction SilentlyContinue).Source
     if (-not $admit) { Refus 'admit missing: the fake PC chain never runs outside the memory door' }
     $img = if (Test-Path $Fichier) { Get-DiskImage -ImagePath $Fichier -ErrorAction SilentlyContinue }
@@ -171,7 +216,7 @@ if ($Chaine) {
             # 🛑 Its WSL work lives in a scope NAMED to the door (--wsl-unit): otherwise admit counts the same pages twice
             #    and refuses (17/12/2026; a first version hid wsl.exe behind powershell.exe and got through unseen).
             $unite = "faux-pc-chaine-$PID"
-            Invoke-Natif $admit run --max 512 --name fake-pc-chain --needs 'fake PC disk' --wsl-unit "$distro/$unite.scope" '--' wsl.exe -d $distro -u root -e systemd-run --quiet --scope --collect "--unit=$unite" sh "$w/outils/essai-chaine.sh"
+            Invoke-Natif $admit run --max 256 --name fake-pc-chain --needs 'fake PC disk' --wsl-unit "$distro/$unite.scope" '--' wsl.exe -d $distro -u root -e systemd-run --quiet --scope --collect "--unit=$unite" sh "$w/outils/essai-chaine.sh"
             $script:code = $LASTEXITCODE
         }
     } catch { "REFUSED: $($_.Exception.Message)"; exit 2 }
@@ -198,7 +243,7 @@ if ($Installer) {
         $w = (Invoke-Natif wsl.exe -d $distro wslpath -a ((Split-Path -Parent $PSScriptRoot) -replace '\\', '/')).Trim()
         Invoke-Natif wsl.exe -d $distro -u root '--' sh "$w/coquille/outils/rendre-cache.sh" | Out-Null
     }
-    Clear-LinuxAuRepos ($BesoinWslMo + $BesoinDisqueMo)
+    Clear-LinuxAuRepos ($BesoinWslMo + $BesoinDisqueMo) -PatienceS 600
     # The install's WSL work (installer.sh under sous_plafond_porte) runs in a scope WE name, passed to the door:
     # admit reads that scope's memory instead of counting the whole ceiling while vmmemWSL holds the same pages
     # (counted twice, 09/12/2026). FORGE_WSL_SCOPE = the scope name sous_plafond_porte takes (lieux.sh), handed to

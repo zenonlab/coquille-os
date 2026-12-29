@@ -9,6 +9,8 @@
 #              recovery partition closes its only disk), a brand-new disk is accepted, Linux becomes the default start.
 #              CHIFFRER=<phrase>: the whole system in an ENCRYPTED disk, /boot too (outils/disque-chiffre.sh); the key only: Windows
 #              hands the disk over with WSL (outils/passage-linux.sh), which cannot open it. Empty = not encrypted.
+#   REMPLACER=<GPT GUID>[,<GUID>...]: the partitions of a Linux already there, erased and written again in the same place
+#              (linux-a-remplacer.sh judges them on the disk: Linux's alone, the last ones, all named). Without it = refusal.
 #   --essai: packages reduced to the system and the nets (proof of the nets in the VM, without writing 10 GB); no Windows.
 # What the installation places (and nothing else):
 #   - 2 NEW partitions in the final free space: Linux ESP (1 GiB, FAT32) + btrfs root (the rest);
@@ -20,7 +22,8 @@
 #   - greetd: Hyprland opened alone at login; if it stops, choice of sessions (Hyprland / Plasma);
 #   - first startup: poser-bureau.sh then outils/repliquer.sh --avec-secrets, as the user (outils/premier-demarrage.sh).
 # 🛑 GUARDS (fail-closed, BEFORE any write): root; GPT block disk; CONFIRMER = EXACT model of the disk (the operator's
-#    yes, typed); final free space ≥ 100 GiB; no Linux partition already there (never two installations);
+#    yes, typed); final free space ≥ 100 GiB; no Linux partition already there (never two installations),
+#    except the ones REMPLACER names, erased after the LAST refusal and nothing else with them (guard 231);
 #    existing partitions listed and NEVER modified (checked before/after: same starts, same ends).
 set -eu
 ici=$(cd "$(dirname "$0")" && pwd); depot=$(cd "$ici/.." && pwd)
@@ -72,10 +75,18 @@ case $table in
   *) refus "$disque has a « $table » partition table, not GPT: nothing touched" ;;
 esac
 sgdisk -p "$disque" >/dev/null 2>&1 || refus "$disque has no readable GPT table"
-sh "$ici/disque-gpt.sh" partitions "$disque" | cut -f2 | grep -qxE 'Arch|Linux ESP' && refus "a Linux installation already exists on $disque"
-avant=$(sgdisk -p "$disque" | awk '/^ +[0-9]+ /{print $1, $2, $3}')
-# Last line only: in front of a brand-new disk sgdisk first says that it creates a table (in memory).
-debut=$(sgdisk -F "$disque" | tail -n 1); fin=$(sgdisk -E "$disque" | tail -n 1)
+efface=""; guid_esp=""
+if [ -n "${REMPLACER:-}" ]; then
+  efface=$(sh "$ici/linux-a-remplacer.sh" "$disque" "$REMPLACER") || { echo "$efface"; exit 2; }
+  guid_esp=${efface##* }; efface=${efface% *}
+elif sh "$ici/disque-gpt.sh" partitions "$disque" | cut -f2 | grep -qxE 'Arch|Linux ESP'; then
+  refus "a Linux installation already exists on $disque"
+fi
+# The disk as it will be once the old Linux is gone: -P = in memory, nothing written (sgdisk(8), « pretend »).
+vu() { sgdisk ${efface:+-P $efface} "$1" "$disque"; }
+avant=$(vu -p | awk '/^ +[0-9]+ /{print $1, $2, $3}')
+# The number alone: in front of a brand-new disk sgdisk first says that it creates a table (in memory).
+debut=$(vu -F | awk '/^[0-9]+$/ { n = $1 } END { print n }'); fin=$(vu -E | awk '/^[0-9]+$/ { n = $1 } END { print n }')
 taille_s=$(blockdev --getss "$disque")
 libre_gio=$(( (fin - debut + 1) * taille_s / 1073741824 ))
 [ "$libre_gio" -ge 100 ] || refus "espace libre final $libre_gio Gio < 100 Gio"
@@ -88,7 +99,11 @@ echo "Installation in the free space: $libre_gio GiB (sectors $debut to $fin)."
 echo "1/8 partitions neuves (ESP Linux 1 Gio + racine btrfs)"
 # Both ends WRITTEN: a start left to sgdisk (0) is that of the largest block LEFT, another one than ours between partitions.
 gio_s=$((1073741824 / taille_s))
-sgdisk -n "0:$debut:$((debut + gio_s - 1))" -t 0:ef00 -c "0:Linux ESP" "$disque" >/dev/null
+# The old Linux goes HERE, every refusal behind us. Its startup partition comes back at the same place with the same GPT GUID:
+# the PC's startup entry, which names it by that GUID, stays good.
+# shellcheck disable=SC2086 # « -d 3 -d 4 », made by linux-a-remplacer.sh alone
+[ -z "$efface" ] || { echo "The old Linux is erased ($efface)"; sgdisk $efface "$disque" >/dev/null; }
+sgdisk -n "0:$debut:$((debut + gio_s - 1))" -t 0:ef00 -c "0:Linux ESP" ${guid_esp:+-u "0:$guid_esp"} "$disque" >/dev/null
 sgdisk -n "0:$((debut + gio_s)):$fin" -t 0:8304 -c 0:Arch "$disque" >/dev/null
 partprobe "$disque" 2>/dev/null || true; udevadm settle 2>/dev/null || true
 apres=$(sgdisk -p "$disque" | awk '/^ +[0-9]+ /{print $1, $2, $3}')

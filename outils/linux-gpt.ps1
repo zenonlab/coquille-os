@@ -21,3 +21,21 @@ function Find-EspLinux($Parts) {
   $Parts | Where-Object { "$($_.GptType)".ToLower() -eq $TypeEsp -and -not $_.IsSystem } | Where-Object { $e = $_
     $Parts | Where-Object { (Test-PartitionLinux $_) -and $_.Offset -ge ($e.Offset + $e.Size) -and $_.Offset -le ($e.Offset + $e.Size + 1MB) } }
 }
+# WHAT A REPLACEMENT MAY ERASE among the partitions of ONE disk (28/12/2026): Linux's startup partition and all that follows it,
+# only when every one of them is Linux's and none lies elsewhere. Anything else = .Refus, named, and nothing in .Bloc.
+# outils/linux-a-remplacer.sh judges the same thing again on the disk itself, just before the erasure. Guard 231.
+function Get-BlocLinux($Parts) {
+  $esp = @(Find-EspLinux $Parts); $refus = ''; $bloc = @()
+  if ($esp.Count -ne 1) { $refus = "$($esp.Count) startup partitions of Linux, exactly one is needed" }
+  else {
+    $bloc = @($Parts | Where-Object { $_.Offset -ge $esp[0].Offset } | Sort-Object Offset)
+    foreach ($q in $Parts) {
+      $dedans = $q.Offset -gt $esp[0].Offset; $linux = Test-PartitionLinux $q
+      if ($dedans -and -not $linux) { $refus = "partition no.$($q.PartitionNumber), after Linux, is not Linux's" }
+      if ($linux -and -not $dedans) { $refus = "another Linux partition, no.$($q.PartitionNumber), lies before" }
+      if ($q.Offset -ge $esp[0].Offset -and ($q.DriveLetter -or $q.IsBoot -or $q.IsSystem)) { $refus = "Windows uses partition no.$($q.PartitionNumber)" }
+    }
+  }
+  if ($refus) { $bloc = @() }
+  [pscustomobject]@{ Bloc = $bloc; Refus = $refus }
+}

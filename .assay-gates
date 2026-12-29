@@ -19,7 +19,7 @@ english coquille/fr.coquille.comptes.policy translation xml:lang="fr" messages o
 english coquille/fr.coquille.paquets.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.parefeu.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.demarrage.policy translation xml:lang="fr" messages of polkit
-english outils/redemarrer-sur-linux.ps1 translation French name and description of the Desktop shortcut shown on a French Windows
+english outils/redemarrer-sur-linux/textes.fr.txt translation French texts of the shortcut « Restart into Linux »
 english coquille/fr.coquille.revenir.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.maj-auto.policy translation xml:lang="fr" messages of polkit
 english coquille/fr.coquille.sauvegarde.policy translation xml:lang="fr" messages of polkit

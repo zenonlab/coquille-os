@@ -1,0 +1,6 @@
+# Texts of the shortcut « Restart into Linux » (outils/redemarrer-sur-linux.ps1): same names in every textes.<language>.txt, {0} = the detail.
+title=Restart into Linux
+shortcut=Restart into Linux
+description=Starts Linux once, then Windows comes back.
+unknown=The Linux installed on this PC is an old one: it does not say its version, and it may stop before its login screen.\n\nReplace it first (installation, « -Remplacer »).\n\nRestart into it anyway?
+old=The Linux installed on this PC has not been updated for {0} days. It updates itself once started.\n\nRestart into it now?

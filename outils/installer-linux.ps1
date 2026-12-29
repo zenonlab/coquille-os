@@ -4,6 +4,8 @@
 # Usage (PowerShell ADMINISTRATEUR) :
 #   powershell -ExecutionPolicy Bypass -File outils\installer-linux.ps1                 # READ ONLY: plan shown
 #   powershell -ExecutionPolicy Bypass -File outils\installer-linux.ps1 -Oui "<model>"  # installs (model = the yes)
+#   -Remplacer: a Linux already installed is ERASED and installed again in its own place, Windows and its files untouched
+#            (28/12/2026: such a disk was skipped without a word). Same two steps: the plan, then -Oui.
 #   Options: -Disque <no.> (otherwise chosen alone) -TailleGo 200 ; read on the PC when not given (pc-depuis-windows.ps1):
 #            -Utilisateur <name> -Fuseau Europe/Paris -Clavier "fra FR 0000040c French" -Langue fr_FR.UTF-8
 # Steps: 1. guards (UEFI, admin, BitLocker, page file, fast startup); 2. space: free space at the END of the
@@ -11,12 +13,14 @@
 # line + `wsl --mount --bare`; 4. outils/installer.sh in WSL's Arch (installed if missing); 5. disk given back,
 # original partitions COMPARED (same starts; only the shrunk partition changed size); 6. MokManager guide and
 # password on the Desktop.
-# 🛑 NEVER: erase a table, touch a partition other than the last NTFS one, write the PC's boot order,
+# 🛑 NEVER: erase a table, touch a partition other than the last NTFS one (and, with -Remplacer alone, those of the old Linux:
+#    Get-BlocLinux, judged again on the disk by linux-a-remplacer.sh; Windows itself erases none), write the PC's boot order,
 #    act without -Oui equal to the exact model of the chosen disk. Any uncertainty = named REFUSAL, before any write.
 param([int]$Disque = -1, [int]$TailleGo = 200, [string]$Utilisateur = "", [string]$Oui = "",
       [string]$Fuseau = "", [string]$Clavier = "",
       [string]$Bureau = [Environment]::GetFolderPath("Desktop"),   # trial: a throwaway folder, never the real Desktop
       [string]$Distro = "archlinux", [string]$LieuDistro = "",     # trial of the « new PC » branch: another name, placed on R:
+      [switch]$Remplacer,
       [string]$Langue = "")   # system language (en_US.UTF-8 form); empty = Windows' display language, read below
 $ErrorActionPreference = "Stop"
 function Refus($m) { Write-Host "REFUSED: $m"; exit 2 }
@@ -25,6 +29,8 @@ $depot = Split-Path -Parent $PSScriptRoot
 . "$PSScriptRoot\natif.ps1"       # Invoke-Natif: external programs without a fatal error on stderr
 . "$PSScriptRoot\pc-depuis-windows.ps1"   # the owner's name, time zone and keyboard, read on this Windows
 . "$PSScriptRoot\disque-wsl.ps1"   # Use-DisqueWsl: the disk handed to WSL and always given back
+. "$PSScriptRoot\esp-linux.ps1"       # Get-EspLinux: the startup partition of a Linux already there
+. "$PSScriptRoot\version-linux.ps1"   # the version that Linux says it has
 $env:WSL_UTF8 = "1"
 
 # 1. GARDES
@@ -56,13 +62,26 @@ if (-not (Test-Path -LiteralPath $Bureau -PathType Container)) { Refus "-Bureau 
 # ⚠️ Same floor as installer.sh (« -ge 100 »): refused HERE, before any write (guard 71: both equal).
 if ($TailleGo -lt 100) { Refus "-TailleGo ${TailleGo}: 100 GB at least (installer.sh's floor)" }
 $besoin = [int64]$TailleGo * 1GB
+# Replaced in its own place: the room is the old one's, the floor is enough unless a size is asked for.
+if ($Remplacer -and -not $PSBoundParameters.ContainsKey('TailleGo')) { $besoin = 100GB }
 $plans = foreach ($d in Get-Disk | Where-Object { $_.PartitionStyle -eq "GPT" -and $_.BusType -notin "USB","SD","File Backed Virtual" -or ($Disque -ge 0 -and $_.Number -eq $Disque) }) {
   if ($Disque -ge 0 -and $d.Number -ne $Disque) { continue }
   $parts = @(Get-Partition -DiskNumber $d.Number | Sort-Object Offset)
   $derniere = $parts[-1]
   $finUtilisee = if ($derniere) { $derniere.Offset + $derniere.Size } else { 0 }
   $libreFin = $d.Size - $finUtilisee - 1MB
-  if ($parts | Where-Object { Test-PartitionLinux $_ }) { continue }  # Linux already there (any Linux GPT type)
+  if ($parts | Where-Object { Test-PartitionLinux $_ }) {   # Linux already there (any Linux GPT type): SAID, never skipped in silence
+    $ancien = Get-BlocLinux $parts; $nom = "Disk no.$($d.Number) « $($d.FriendlyName) » already holds a Linux"
+    $e = try { Get-EtatLinux (Read-MarqueLinux (Get-EspLinux $d.Number).Volume) (Get-Date) } catch { $null }
+    $nom += $(if ($e -and $e.Version) { " ($($e.Version), last update $($e.Jours) days ago)" } else { ' (version unknown)' })
+    if (-not $Remplacer) { Write-Host "${nom}: left alone. To erase it and install this one in its place: -Disque $($d.Number) -Remplacer"; continue }
+    if ($ancien.Refus) { Write-Host "${nom}: it cannot be replaced: $($ancien.Refus)"; continue }
+    $garde = @($parts | Where-Object { $_.Offset -lt $ancien.Bloc[0].Offset })
+    $place = $d.Size - $(if ($garde) { $garde[-1].Offset + $garde[-1].Size } else { 1MB }) - 1MB
+    if ($place -lt $besoin) { Write-Host "${nom}: only $([math]::Round($place/1GB)) GB in its place"; continue }
+    [pscustomobject]@{ Disque = $d; Reduire = $null; Libre = $place; Efface = $ancien.Bloc }; continue
+  }
+  if ($Remplacer) { continue }   # nothing to replace there
   if ($libreFin -ge $besoin) { [pscustomobject]@{ Disque = $d; Reduire = $null; Libre = $libreFin }; continue }
   if ($derniere -and $derniere.DriveLetter -and (Get-Volume -Partition $derniere).FileSystem -eq "NTFS") {
     $min = (Get-PartitionSupportedSize -DiskNumber $d.Number -PartitionNumber $derniere.PartitionNumber).SizeMin
@@ -71,15 +90,18 @@ $plans = foreach ($d in Get-Disk | Where-Object { $_.PartitionStyle -eq "GPT" -a
   }
 }
 $plans = @($plans | Sort-Object { $_.Disque.IsBoot }, { $_.Reduire -ne $null })   # disk without Windows first, without shrinking first
+if ($Remplacer -and -not $plans) { Refus "no Linux to replace" }
+if ($Remplacer -and $plans.Count -gt 1) { Refus "several disks hold a Linux: say which one, -Disque <no.>" }
 if (-not $plans) { Refus "no disk has $TailleGo GB free at the end nor a last NTFS partition shrinkable by as much" }
 $p = $plans[0]; $d = $p.Disque
+$efface = @($p.Efface | Where-Object { $_ })
 # Identity = GUID of the GPT table (Windows Get-Disk .Guid = Linux lsblk PTUUID): EVERY GPT disk has one, while the
 # serial number is missing on some disks (measured on 02/12: empty on a virtual disk).
 $guid = "$($d.Guid)".Trim("{}").ToLower()
 if (-not $guid) { Refus "disk no.$($d.Number) without a readable GPT identifier" }
 Write-Host "Chosen disk: no.$($d.Number) « $($d.FriendlyName) », GPT $guid, $([math]::Round($d.Size/1GB)) GB"
 Get-Partition -DiskNumber $d.Number | Sort-Object Offset | ForEach-Object {
-  Write-Host ("  keeps no.{0} {1} {2} GB" -f $_.PartitionNumber, $(if ($_.DriveLetter) { "$($_.DriveLetter):" } else { $_.Type }), [math]::Round($_.Size/1GB,1)) }
+  Write-Host ("  {3} no.{0} {1} {2} GB" -f $_.PartitionNumber, $(if ($_.DriveLetter) { "$($_.DriveLetter):" } else { $_.Type }), [math]::Round($_.Size/1GB,1), $(if ($efface.PartitionNumber -contains $_.PartitionNumber) { 'ERASES the old Linux, its files included:' } else { 'keeps' })) }
 if ($p.Reduire) { Write-Host "  shrinking: $($p.Reduire.DriveLetter): from $([math]::Round($p.Reduire.Size/1GB,1)) to $([math]::Round($p.Cible/1GB,1)) GB (data kept)" }
 # Size SHOWN = the one installer.sh will take: ALL the free space at the end (sgdisk up to the end), never
 # $TailleGo, which is only the required minimum (03/12: plan « 100 GB », 110 GB taken on the fake PC).
@@ -114,7 +136,7 @@ function Pret {   # packages outside Arch's repositories present? (outils/instal
   Write-Host "  repository read by the installed system: $w (partition $script:partDepot, read only)" }
 $distros = (Invoke-Natif wsl.exe --list --quiet) -replace "`0", ""
 if ($distros -contains $Distro) { Pret } else { Write-Host "  WSL's Arch missing: installed then checked before any write to the disk" }
-if ($Oui -ne $modele) { Write-Host "READ ONLY: nothing was written. To install: -Oui `"$modele`""; exit 0 }
+if ($Oui -ne $modele) { Write-Host "READ ONLY: nothing was written. To install: $(if ($efface) { "-Disque $($d.Number) -Remplacer " })-Oui `"$modele`""; exit 0 }
 # 🛑 FAKE PC = MEMORY DOOR (07/12/2026, PC frozen: Windows event 2004 at 12:12, vmmemWSL 10.7 GB + RamDyn 6.6 GB): a
 #    virtual disk lives on R:, so every package written takes RAM that nobody counted. Its installation DOES go
 #    through admit (`essai-faux-pc.ps1 -Installer`, which sets ADMIT_CEILING_MB); without it = REFUSED here, before
@@ -123,7 +145,7 @@ if ($d.BusType -eq "File Backed Virtual" -and -not $env:ADMIT_CEILING_MB) { Refu
 
 # 3. WRITING (the yes = exact model). Fast startup turned off (it locks NTFS disks): Windows setting, reversible.
 Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power" HiberbootEnabled 0
-$avant = Get-Partition -DiskNumber $d.Number | Sort-Object Offset | Select-Object PartitionNumber, Offset, Size
+$avant = Get-Partition -DiskNumber $d.Number | Where-Object { $efface.PartitionNumber -notcontains $_.PartitionNumber } | Sort-Object Offset | Select-Object PartitionNumber, Offset, Size
 if ($distros -notcontains $Distro) {   # new PC: WSL's Arch installed, first launch done WITHOUT an interactive shell, then check
   $opt = @("--install", "archlinux", "--name", $Distro, "--no-launch"); if ($LieuDistro) { $opt += "--location", $LieuDistro }
   Invoke-Natif wsl.exe @opt; if ($LASTEXITCODE) { Refus "installing the WSL Arch impossible (code $LASTEXITCODE)" }
@@ -149,6 +171,7 @@ $cartes = Get-CartesModalias
 # 🛑 « - » = nothing: PowerShell 5.1 DROPS an empty argument, and the next one takes its place (measured 23/12/2026: a PC
 #    without Wi-Fi handed its graphics cards over as the Wi-Fi folder). installer-trouver.sh turns « - » back to empty.
 if (-not $cartes) { $cartes = '-' }
+$remplace = if ($efface) { ($efface | ForEach-Object { "$($_.Guid)".Trim('{}') }) -join ',' } else { '-' }   # GPT GUIDs, judged again on the disk
 $wifi = Join-Path $env:TEMP "linux-wifi-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $wifi | Out-Null
 try {
@@ -157,7 +180,7 @@ try {
   try { Use-DisqueWsl -Numero $d.Number -Travail {   # outils/disque-wsl.ps1: offline, handed to WSL, ALWAYS given back
     # 🛑 Password through STANDARD INPUT, never as an argument: an argument can be read in Windows' process list
     #    and in WSL's `ps` during the whole installation (seen on 02/12 on the fake PC). Guard 71.
-    $mdp | Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/installer-trouver.sh" "$guid" "$Utilisateur" "$script:partDepot" "$Langue" "$wwifi" "$cartes" "$Fuseau" "$xkb"
+    $mdp | Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/installer-trouver.sh" "$guid" "$Utilisateur" "$script:partDepot" "$Langue" "$wwifi" "$cartes" "$Fuseau" "$xkb" "$remplace"
     $script:code = $LASTEXITCODE
   } } catch { Refus "$_" }
 } finally { Remove-Item -LiteralPath $wifi -Recurse -Force -ErrorAction SilentlyContinue }

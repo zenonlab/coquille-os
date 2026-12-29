@@ -31,7 +31,7 @@ function Stop-LinuxLibre {
   if (Get-Process -Name 'wsl' -ErrorAction SilentlyContinue) { return 'kept, a window or a command uses it' }
   $ici = "$(Invoke-Natif wsl.exe -d archlinux -u root -e wslpath -a ($PSScriptRoot -replace '\\', '/'))".Trim()
   $dit = @(Invoke-Natif wsl.exe -d archlinux -u root -e sh "$ici/linux-au-repos.sh")
-  if ($LASTEXITCODE -or $dit[-1] -ne 'IDLE') { return "kept, $($dit[-1])" }
+  if ($LASTEXITCODE -or $dit[-1] -ne 'IDLE') { return "kept, $(if ($dit) { $dit[-1] } else { "no answer from Linux (code $LASTEXITCODE)" })" }
   if (Get-Process -Name 'wsl' -ErrorAction SilentlyContinue) { return 'kept, a window or a command uses it' }
   $null = Invoke-Natif wsl.exe --shutdown
   'stopped, its memory given back'

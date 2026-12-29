@@ -1,7 +1,7 @@
 # INSTALLER (goal of 01/12/2026): outils/installer.sh writes on Théo's REAL disk, beside his Windows data.
 # This check refuses any version that would lose a protection of Windows or a rollback safety net:
 # - Windows: confirmation by the disk's model, existing partitions checked intact, NEVER a command that
-#   erases/recreates the table (sgdisk -o/-Z/-z/-d, wipefs, parted mklabel), NEVER the boot order (--no-nvram --removable);
+#   erases/recreates the table (sgdisk -o/-Z/-z/-d, wipefs, parted mklabel; an old Linux replaced = guard 231), NEVER the boot order (--no-nvram --removable);
 # - safety nets: btrfs + separate @home, snapper + snap-pac + grub-btrfs, linux AND linux-lts, IgnorePkg hyprland, paccache.timer;
 # - btrfs: features DERIVED from the running kernel (`-O list-all`), never a list written by hand, never beyond WSL's kernel.
 # couvre: outils/installer.sh poser-bureau.sh outils/essai-disque.sh outils/essai-preuve.sh outils/premier-demarrage.sh outils/revenir.sh outils/grub-signer.sh

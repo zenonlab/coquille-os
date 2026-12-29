@@ -3,6 +3,9 @@
 #   . "$PSScriptRoot\linux-au-repos.ps1"; Clear-LinuxAuRepos <MB the job will ask>
 # Nothing is done when the job fits, when the door cannot be read, or when anything at all runs in Linux (Stop-LinuxLibre says how
 # it knows). It starts again by itself at the next command.
+# -PatienceS <seconds>: a Linux busy with a JOB is asked again until the job ends (28/12/2026: asked once, two minutes before the
+# bench's queue ended, the install then waited at the door for 3 GB nobody was using any more). For a background trial only: it
+# would have waited at the door all the same. 0 (default) = asked once: the window somebody opens never waits for a job.
 # SETTING: COQUILLE_LINUX_AU_REPOS=keep (environment): never stopped, the job waits as before.
 . "$PSScriptRoot\disque-wsl.ps1"
 function Get-PlacePorte([string[]]$Etat) {
@@ -15,11 +18,19 @@ function Get-PlacePorte([string[]]$Etat) {
   }
   $place
 }
-function Clear-LinuxAuRepos([int]$BesoinMo) {
+# What an answer of Stop-LinuxLibre leaves to wait for: a job ends by itself, a window or a program of somebody may never.
+function Test-LinuxFinira([string]$Dit) { $Dit -like 'kept, BUSY: unit *' -or $Dit -like 'kept, BUSY: a build *' }
+function Clear-LinuxAuRepos([int]$BesoinMo, [int]$PatienceS = 0) {
   if ($env:COQUILLE_LINUX_AU_REPOS -eq 'keep') { return }
   try {
-    $place = Get-PlacePorte @(Invoke-Natif admit.exe status)
-    if ($null -eq $place -or $place -ge $BesoinMo) { return }
-    "idle Linux: $BesoinMo MB asked, $place MB at the door: $(Stop-LinuxLibre)"
+    $t = [Diagnostics.Stopwatch]::StartNew(); $avant = ''
+    while ($true) {
+      $place = Get-PlacePorte @(Invoke-Natif admit.exe status)
+      if ($null -eq $place -or $place -ge $BesoinMo) { return }
+      $dit = Stop-LinuxLibre
+      if ($dit -ne $avant) { "idle Linux: $BesoinMo MB asked, $place MB at the door: $dit"; $avant = $dit }
+      if (-not (Test-LinuxFinira $dit) -or $t.Elapsed.TotalSeconds -ge $PatienceS) { return }
+      Start-Sleep -Seconds 5   # DECLARED time: the end of a job inside WSL is no event Windows can wait on without waking it
+    }
   } catch { "idle Linux left alone: $_" }   # never what stops the job: it waits as before
 }

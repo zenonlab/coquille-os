@@ -16,7 +16,7 @@
 #    idle, asked of Windows (Get-ScheduledTask); busy = code 3, NAMED, nothing written (17/12/2026: a job.ps1 written
 #    while another job ran was played after it).
 # 3. Job 1 = `essai-faux-pc.ps1 -Preparer` (the disk's lease released = the disk destroyed, by design: made and
-#    installed again), job 2 = `-Chaine`. Two jobs: the door's task kills a job at 30 min, an install plus a chain do
+#    installed again), then `-Remplacement`, `-Chaine`, `-Fenetre`. One each: the door's task kills a job at 30 min, an install plus a chain do
 #    not fit in one. Each awaited on its END (`lancer-job.ps1 -Attendre <id>`, FileSystemWatcher), never a delay.
 # remade-when: bench
 set -u
@@ -114,6 +114,7 @@ bail_verif() {
 #    After this script nothing needs the disk: the door may take it back (bail_verif relies on that order).
 declarer_besoin banc-faux-pc-usage "fake PC user" "fake PC disk"
 job -Preparer || finir $?
+job -Remplacement || finir $?   # its Linux erased and installed again: the chain and the window below judge the NEW one (guard 231)
 job -Chaine bail_verif; c_chaine=$?
 # The window that opens the installed Linux, on the same disk, AFTER the chain (a cut start never spoils the chain's disk):
 # its own verdict lines (« WINDOW ... »), said even when the chain is red. Guard 221.
