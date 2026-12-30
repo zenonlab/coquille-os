@@ -37,11 +37,11 @@ pub struct Output {
 
 impl Output {
     /// Policy `KeepEnd` (progress of a task: Settings).
-    pub fn launch(ctx: &mut Context, argv: &[&str], token: u64, cap: usize) -> Result<Output, String> {
+    pub fn launch(ctx: &mut Context, argv: &[impl AsRef<str>], token: u64, cap: usize) -> Result<Output, String> {
         Self::launch_with(ctx, argv, token, cap, Cap::KeepEnd)
     }
 
-    pub fn launch_with(ctx: &mut Context, argv: &[&str], token: u64, cap: usize, policy: Cap) -> Result<Output, String> {
+    pub fn launch_with(ctx: &mut Context, argv: &[impl AsRef<str>], token: u64, cap: usize, policy: Cap) -> Result<Output, String> {
         let (pid, fd) = ctx.launch_reading(argv)?;
         let copy = fd.try_clone().map_err(|e| format!("dup: {e}"))?;
         ctx.watch_fd(copy, token)?;
@@ -151,7 +151,7 @@ pub struct Launch<T> {
 
 impl<T> Launch<T> {
     /// Starts `argv` (policy `KeepEnd`), output watched under `jeton`.
-    pub fn launch(ctx: &mut Context, task: T, argv: &[&str], token: u64, cap: usize) -> Result<Self, String> {
+    pub fn launch(ctx: &mut Context, task: T, argv: &[impl AsRef<str>], token: u64, cap: usize) -> Result<Self, String> {
         let s = Output::launch(ctx, argv, token, cap)?;
         Ok(Launch { task, pid: s.pid, output: Some(s), text: String::new(), code: None })
     }

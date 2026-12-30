@@ -261,9 +261,7 @@ pub struct Tray {
 }
 
 fn call(dest: &str, path: &str, iface: &str, method: &str, args: &[Value]) -> Result<Message, String> {
-    let mut m = Message::call(dest, path, iface, method)?;
-    m.add(args)?;
-    Ok(m)
+    Message::call_with(dest, path, iface, method, args)
 }
 
 impl Tray {
@@ -279,10 +277,7 @@ impl Tray {
     }
 
     fn signal(&self, c: &BusConnection, name: &str, args: &[Value]) {
-        let r = Message::signal(OBS_PATH, OBSERVER, name).and_then(|mut m| {
-            m.add(args)?;
-            c.send(&m)
-        });
+        let r = Message::signal_with(OBS_PATH, OBSERVER, name, args).and_then(|m| c.send(&m));
         if let Err(e) = r {
             eprintln!("coquille: bar: signal {name}: {e}");
         }

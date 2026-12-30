@@ -16,4 +16,5 @@ essais = []
 
 [dependencies]
 chrono.workspace = true
+coquille-xdg.workspace = true
 

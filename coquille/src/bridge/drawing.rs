@@ -1,17 +1,26 @@
 //! What the loop asks of a surface: click, write, scroll, set up, draw, keys.
 use super::*;
 
+/// An event given to a window: true = an element TOOK it.
+fn taken(w: &slint::Window, e: WindowEvent) -> bool {
+    matches!(w.dispatch_event_with_result(e), Ok(slint::platform::WindowEventDispatchResult::Accepted))
+}
+
 impl Bridge {
+    /// The Slint window of a surface ON SCREEN; hidden, closed or gone ⇒ `None`.
+    fn shown(&self, id: IdSurface) -> Option<&slint::Window> {
+        self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()).map(|s| s.window.window())
+    }
+
     /// ACTIVATES the point (x, y) of a VISIBLE surface by events injected into ITS Slint window (AT-SPI
     /// `DoAction`): the user's mouse does not move. 🛑 Never ydotool nor the Wayland pointer here.
     /// True ONLY if an element TOOK the press and released it (`WindowEventDispatchResult::Accepted`, Slint):
     /// never « done » on a click that fell into the void (the client retries). The hover is given back afterwards
     /// (`PointerExited`): the real pointer takes it back at its next move.
     pub fn activate(&self, id: IdSurface, x: f32, y: f32) -> bool {
-        let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };
-        let w = s.window.window();
+        let Some(w) = self.shown(id) else { return false };
         let position = LogicalPosition::new(x, y);
-        let taken = |e| matches!(w.dispatch_event_with_result(e), Ok(slint::platform::WindowEventDispatchResult::Accepted));
+        let taken = |e| taken(w, e);
         let _ = taken(WindowEvent::PointerMoved { position });
         let press = taken(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
         let released = taken(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
@@ -25,9 +34,8 @@ impl Bridge {
     /// True = the text was taken (or the field emptied if `texte` is empty).
     pub fn write(&self, id: IdSurface, text: &str) -> bool {
         use slint::platform::Key;
-        let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };
-        let w = s.window.window();
-        let taken = |e| matches!(w.dispatch_event_with_result(e), Ok(slint::platform::WindowEventDispatchResult::Accepted));
+        let Some(w) = self.shown(id) else { return false };
+        let taken = |e| taken(w, e);
         let key = |t: slint::SharedString| {
             let p = taken(WindowEvent::KeyPressed { text: t.clone() });
             let _ = taken(WindowEvent::KeyReleased { text: t });
@@ -55,24 +63,21 @@ impl Bridge {
 
     /// LOGICAL height of a visible surface (element outside the visible area ⇒ scroll before the click).
     pub fn height(&self, id: IdSurface) -> Option<f32> {
-        let s = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some())?;
-        let w = s.window.window();
+        let w = self.shown(id)?;
         Some(w.size().to_logical(w.scale_factor()).height)
     }
 
     /// Area of a visible surface ([left, top, right, bottom]) where the element whose box is `own` can be SEEN: what the
     /// list or page that clips it shows of the window. Outside it, a click at the element's centre lands on another one.
     pub fn view_of(&self, id: IdSurface, own: [f32; 4]) -> Option<[f32; 4]> {
-        let s = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some())?;
-        let w = s.window.window();
+        let w = self.shown(id)?;
         let size = w.size().to_logical(w.scale_factor());
         Some(clip::view(clip::clip_of(&clip::visible_items(w), own), size.width, size.height))
     }
 
     /// Wheel at the point (x, y) of the surface, `dy` logical pixels (like the user). True = an element took it.
     pub fn scroll(&self, id: IdSurface, x: f32, y: f32, dy: f32) -> bool {
-        let Some(s) = self.surfaces.get(id.slot(), id.generation()).filter(|s| s.layer.is_some()) else { return false };
-        let w = s.window.window();
+        let Some(w) = self.shown(id) else { return false };
         let position = LogicalPosition::new(x, y);
         let _ = w.dispatch_event_with_result(WindowEvent::PointerMoved { position });
         // 🛑 INSTANT scrolling, for the time of this event only. Slint 1.19 animates the wheel without phase (physical
@@ -87,10 +92,7 @@ impl Bridge {
             a
         })
         .ok();
-        let taken = matches!(
-            w.dispatch_event_with_result(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: dy }),
-            Ok(slint::platform::WindowEventDispatchResult::Accepted)
-        );
+        let taken = taken(w, WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: dy });
         if let Some(a) = before {
             let _ = i_slint_core::with_existing_context(|c| c.set_motion_preference(a));
         }
@@ -100,7 +102,7 @@ impl Bridge {
 
     #[allow(dead_code)] // contract published through Contexte::visible
     pub fn visible(&self, id: IdSurface) -> bool {
-        self.surfaces.get(id.slot(), id.generation()).is_some_and(|s| s.layer.is_some())
+        self.shown(id).is_some()
     }
 
     #[allow(dead_code)] // contract published through Contexte::ecrans

@@ -30,7 +30,7 @@ pub const READ_ADDRESS: [&str; 7] = ["ip", "-j", "-4", "addr", "show", "dev", IN
 
 /// Folder of the config and the key (`None` = neither XDG_CONFIG_HOME nor HOME).
 pub fn folder() -> Option<PathBuf> {
-    Some(crate::xdg::config()?.join("coquille").join("bureau-distance"))
+    crate::xdg::own("bureau-distance")
 }
 
 /// Output of `ip -j -4 addr show dev tailscale0` ⇒ first IPv4 address. Interface absent (empty output) = `None`. PURE.

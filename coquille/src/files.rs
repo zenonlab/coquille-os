@@ -108,6 +108,17 @@ pub fn remove_temporary(d: &Path, p: &Cap) -> usize {
         .count()
 }
 
+/// Text of one of the shell's own settings files (`xdg::own`); absent or unreadable ⇒ `None` (the caller's defaults).
+pub fn own(name: &str) -> Option<String> {
+    std::fs::read_to_string(coquille_xdg::own(name)?).ok()
+}
+
+/// Writes one of the shell's own settings files (atomic). Error = technical detail, said by the caller.
+pub fn save_own(name: &str, text: &str) -> Result<(), String> {
+    let p = coquille_xdg::own(name).ok_or_else(|| format!("neither XDG_CONFIG_HOME nor HOME: {name} not saved"))?;
+    write_atomic(&p, text.as_bytes())
+}
+
 /// Writes `octets` in one VISIBLE go: parent folder created, temporary then `rename` (atomic). SINGLE SOURCE of
 /// the atomic write (guard 90: dock, launcher and dashboard copied it before 03/12/2026).
 pub fn write_atomic(c: &Path, bytes: &[u8]) -> Result<(), String> {

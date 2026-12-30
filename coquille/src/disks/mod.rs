@@ -15,6 +15,7 @@
 // Global import: a `use crate::files;` of the piece masks it without conflict.
 #[allow(unused_imports)]
 use crate::bus::names::{DBUS, NOTIFICATIONS, NOTIFICATIONS_PATH, OBJECT_MANAGER, PROPERTIES, owner_rule};
+use crate::bus::notifier::{self, Notify};
 use coquille_foundation::{tr, trf};
 use coquille_foundation::*;
 
@@ -71,30 +72,22 @@ impl PieceDisks {
     }
 
     fn udisks(&mut self, ctx: &mut Context, path: &str, iface: &str, method: &str, args: Vec<Value>, a: Wait) {
-        let m = Message::call(UDISKS, path, iface, method).and_then(|mut m| {
-            m.add(&args)?;
-            Ok(m)
-        });
+        let m = Message::call_with(UDISKS, path, iface, method, &args);
         self.call(ctx, WhichBus::System, m, a);
     }
 
     fn notifier(&mut self, ctx: &mut Context, title: &str, body: &str, volume: Option<&str>, buttons: &[(&str, &str)]) {
         let replaces = volume.and_then(|v| self.notif_of.get(v)).copied().unwrap_or(0);
-        let actions = buttons.iter().flat_map(|(c, l)| [Value::Str((*c).into()), Value::Str((*l).into())]).collect();
-        let args = [
-            Value::Str(tr!("USB sticks").into()),
-            Value::U32(replaces),
-            Value::Str("drive-removable-media".into()),
-            Value::Str(title.into()),
-            Value::Str(body.into()),
-            Value::Array("s".into(), actions),
-            dict_sv(vec![]),
-            Value::I32(-1),
-        ];
-        let m = Message::call(NOTIFICATIONS, NOTIFICATIONS_PATH, NOTIFICATIONS, "Notify").and_then(|mut m| {
-            m.add(&args)?;
-            Ok(m)
-        });
+        let m = Notify {
+            app: tr!("USB sticks"),
+            replaces,
+            icon: "drive-removable-media",
+            title,
+            body,
+            actions: notifier::buttons(buttons),
+            ..Default::default()
+        }
+        .message();
         let link = if buttons.is_empty() { None } else { volume.map(str::to_string) };
         self.call(ctx, WhichBus::Session, m, Wait::Notifier(link));
     }

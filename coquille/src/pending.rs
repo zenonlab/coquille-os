@@ -27,10 +27,7 @@ impl<A> Default for Pending<A> {
 impl<A> Pending<A> {
     /// Sends `method` on the system bus and notes `a` under the call's number. `Err` = not sent (the piece says it).
     pub fn call(&mut self, ctx: &mut Context, dest: &str, path: &str, iface: &str, method: &str, args: Vec<Value>, a: A) -> Result<(), String> {
-        let n = Message::call(dest, path, iface, method).and_then(|mut m| {
-            m.add(&args)?;
-            ctx.dbus(WhichBus::System)?.send(&m)
-        })?;
+        let n = Message::call_with(dest, path, iface, method, &args).and_then(|m| ctx.dbus(WhichBus::System)?.send(&m))?;
         self.note(n, a);
         Ok(())
     }

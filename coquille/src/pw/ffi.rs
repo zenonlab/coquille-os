@@ -247,7 +247,12 @@ pub fn dict_value(d: *const SpaDict, key: &str) -> Option<String> {
     })
 }
 
-/// C text (may be null).
+/// C text ⇒ owned; null ⇒ `None`. SINGLE SOURCE (PipeWire here, libdbus in `bus/dbus.rs`).
+pub fn owned(p: *const c_char) -> Option<String> {
+    if p.is_null() { None } else { Some(unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()) }
+}
+
+/// C text; null ⇒ empty.
 pub fn text(p: *const c_char) -> String {
-    if p.is_null() { String::new() } else { unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned() }
+    owned(p).unwrap_or_default()
 }

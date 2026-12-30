@@ -77,9 +77,7 @@ pub(super) fn pause_now() -> Option<updates::Pause> {
 impl PieceSettings {
     /// 🛑 Paused (gap 16/21) ⇒ NO search started (checkupdates synchronises a database copy: network traffic).
     pub(super) fn updates_enter(&mut self, ctx: &mut Context) {
-        if !self.updates.state.busy() && pause_now().is_none() {
-            self.updates_launch(Task::Search, ctx);
-        }
+        self.updates_run_search(ctx);
         if self.updates.list.is_none() {
             self.updates_launch(Task::Snapshots, ctx);
         }

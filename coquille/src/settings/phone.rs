@@ -300,10 +300,7 @@ impl Phone {
     }
 
     fn call(&mut self, ctx: &mut Context, dest: &str, path: &str, iface: &str, method: &str, args: &[Value], a: Wait) {
-        let r = Message::call(dest, path, iface, method).and_then(|mut m| {
-            m.add(args)?;
-            ctx.dbus(WhichBus::Session)?.send(&m)
-        });
+        let r = Message::call_with(dest, path, iface, method, args).and_then(|m| ctx.dbus(WhichBus::Session)?.send(&m));
         match r {
             Ok(n) => {
                 self.waits.insert(n, a);

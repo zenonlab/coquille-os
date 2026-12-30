@@ -10,8 +10,6 @@
 //!   turn it off at 23:00), NEVER compare `minute == start` (a minute missed by a sleep would skip the boundary).
 //! - ⚠️ NEVER read or write `ne-pas-deranger-heures.conf` outside of here.
 
-use std::path::PathBuf;
-
 /// Step of the « ‹ 22:00 › » choosers of Settings, in minutes.
 pub const STEP_MINUTES: u32 = 30;
 const DAY: u32 = 24 * 60;
@@ -82,19 +80,16 @@ pub fn minute_now() -> u32 {
     t.hour() * 60 + t.minute()
 }
 
-fn path() -> Option<PathBuf> {
-    Some(crate::xdg::config()?.join("coquille").join("ne-pas-deranger-heures.conf"))
-}
+const FILE: &str = "ne-pas-deranger-heures.conf";
 
 /// The hours, read on the disk at each call.
 pub fn load() -> Hours {
-    path().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| read(&t)).unwrap_or_default()
+    crate::files::own(FILE).map(|t| read(&t)).unwrap_or_default()
 }
 
 /// Writes the hours (atomic). Error = technical detail, said by the caller through `failure`.
 pub fn save(h: &Hours) -> Result<(), String> {
-    let p = path().ok_or_else(|| "neither XDG_CONFIG_HOME nor HOME: hours not saved".to_string())?;
-    crate::files::write_atomic(&p, text(h).as_bytes())
+    crate::files::save_own(FILE, &text(h))
 }
 
 #[cfg(test)]

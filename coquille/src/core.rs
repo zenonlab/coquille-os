@@ -55,9 +55,7 @@ fn answer_peer(m: &Message) -> Result<Message, String> {
     let machine = || std::fs::read_to_string("/etc/machine-id").map_err(|e| format!("machine-id: {e}"));
     match values_peer(m.member().as_deref(), machine) {
         Ok(Ok(v)) => {
-            let mut r = m.reply()?;
-            r.add(&v)?;
-            Ok(r)
+            m.reply_with(&v)
         }
         Ok(Err(e)) => m.error("org.freedesktop.DBus.Error.Failed", &e),
         Err(()) => m.error(ERROR_UNKNOWN_METHOD, "Peer: Ping, GetMachineId"),

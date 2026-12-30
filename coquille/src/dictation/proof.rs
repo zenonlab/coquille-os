@@ -191,25 +191,10 @@ fn real_micro() {
 #[test]
 #[ignore]
 fn render_badge() {
-    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-    use slint::platform::{Platform, WindowAdapter};
-    use std::cell::RefCell;
-    use std::rc::Rc;
-    thread_local! {
-        static F: RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { RefCell::new(None) };
-    }
-    struct P;
-    impl Platform for P {
-        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-            let f = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-            F.with(|d| *d.borrow_mut() = Some(f.clone()));
-            Ok(f)
-        }
-    }
-    slint::platform::set_platform(Box::new(P)).expect("only render test of the process (run it by name)");
-    let dir = crate::preview_memory::folder();
+    use crate::preview_memory::{colors, installer, render_rgb, window, write_ppm};
+    installer();
     let p = super::Badge::new().unwrap();
-    let f = F.with(|d| d.borrow_mut().take()).unwrap();
+    let f = window();
     p.set_micro(super::GLYPH_MICRO.into());
     let h = super::HEIGHT;
     for (name, listening, level, state) in [
@@ -225,22 +210,9 @@ fn render_badge() {
         // Same computation as `PieceDictation::show`: the pill widens for a long message.
         let l = super::width_badge(p.get_width_wanted());
         p.set_box_width(l as f32);
-        f.window().set_size(slint::PhysicalSize::new(l, h));
-        f.request_redraw();
-        let mut t = vec![slint::Rgb8Pixel::new(0, 0, 0); (l * h) as usize];
-        f.draw_if_needed(|r| {
-            r.render(&mut t, l as usize);
-        });
-        let mut v: Vec<(u8, u8, u8)> = t.iter().map(|p| (p.r, p.g, p.b)).collect();
-        v.sort_unstable();
-        v.dedup();
-        assert!(v.len() > 10, "{name}: image not plain ({} colours)", v.len());
-        if let Some(d) = &dir {
-            let mut o = format!("P6\n{l} {h}\n255\n").into_bytes();
-            for px in &t {
-                o.extend_from_slice(&[px.r, px.g, px.b]);
-            }
-            std::fs::write(std::path::Path::new(d).join(format!("piece-dictee-{name}.ppm")), o).unwrap();
-        }
+        f.set_size(slint::PhysicalSize::new(l, h));
+        let t = render_rgb(&f, l, h);
+        assert!(colors(&t) > 10, "{name}: image not plain ({} colours)", colors(&t));
+        write_ppm(&t, l, h, &format!("piece-dictee-{name}.ppm"));
     }
 }

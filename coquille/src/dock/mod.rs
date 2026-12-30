@@ -211,6 +211,11 @@ impl PieceDock {
             let ok = self.cases.get(s).is_some_and(|c| c.target != Target::Trait);
             self.selection = if ok { Some(s) } else { state::navigate(&self.cases, s, Key::Start) };
         }
+        self.show_selection(ctx);
+    }
+
+    /// The cell the keyboard is on, shown; then the surface as it must be.
+    fn show_selection(&mut self, ctx: &mut Context) {
         if let Some(ui) = &self.ui {
             ui.set_selection(self.selection.map_or(-1, |s| s as i32));
         }
@@ -270,8 +275,7 @@ impl PieceDock {
             Some(a) => coquille_foundation::apps::command(a),
             None => vec![key.to_string()],
         };
-        let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
-        if let Err(e) = ctx.launch_app(&refs, key) {
+        if let Err(e) = ctx.launch_app(&argv, key) {
             eprintln!("coquille: dock: {e}");
         }
     }
@@ -538,10 +542,7 @@ impl Piece for PieceDock {
             Event::Open { .. } => {
                 self.mask.keyboard = true;
                 self.selection = state::navigate(&self.cases, 0, Key::Start);
-                if let Some(ui) = &self.ui {
-                    ui.set_selection(self.selection.map_or(-1, |s| s as i32));
-                }
-                self.set(ctx);
+                self.show_selection(ctx);
             }
             Event::Internal(m) => {
                 let Some(m) = m.downcast_ref::<Msg>() else { return };

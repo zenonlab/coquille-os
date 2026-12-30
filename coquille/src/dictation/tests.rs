@@ -37,12 +37,17 @@ fn escape_unbound_while_typing_and_never_two_evals_in_flight() {
     }
 }
 
+fn rounded_without_keyboard(s: &SpecSurface) {
+    assert_eq!(s.validate(), Ok(()));
+    assert!(matches!(s.corners, crate::bridge::spec::Corners::Rounded(_)));
+    assert_eq!(s.keyboard, crate::bridge::spec::Keyboard::None, "it NEVER takes the keyboard from the user's window");
+}
+
 #[test]
 fn rounded_spec_valid_bottom_center() {
     let s = spec();
-    assert_eq!(s.validate(), Ok(()));
-    assert!(matches!(s.corners, crate::bridge::spec::Corners::Rounded(_)));
-    assert_eq!(s.keyboard, crate::bridge::spec::Keyboard::None, "the pill NEVER takes the keyboard: wtype types into the active window");
+    // wtype types into the ACTIVE window.
+    rounded_without_keyboard(&s);
     assert_eq!((s.width, s.height), (WIDTH, HEIGHT));
 }
 
@@ -122,9 +127,7 @@ fn captions_switch_and_sessions() {
 #[test]
 fn captions_spec_rounded_valid_without_keyboard() {
     let s = captions_spec();
-    assert_eq!(s.validate(), Ok(()));
-    assert!(matches!(s.corners, crate::bridge::spec::Corners::Rounded(_)));
-    assert_eq!(s.keyboard, crate::bridge::spec::Keyboard::None, "the user keeps typing in their window");
+    rounded_without_keyboard(&s);
     assert_eq!((s.width, s.height), (CAPTION_WIDTH, CAPTION_HEIGHT));
     assert_eq!(s.name, CAPTIONS_NAME);
 }

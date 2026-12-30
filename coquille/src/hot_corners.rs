@@ -13,8 +13,6 @@
 //!   Settings sends `Open { argument: REREAD }` after a change. Nothing polls.
 //! - ⚠️ NEVER read or write `hot-corners.conf` outside of here (Settings and the corners piece call `load`/`save`).
 
-use std::path::PathBuf;
-
 use crate::n_;
 
 /// `Ouvrir` argument addressed to the corners piece: read the choice again (sent by Settings after a change).
@@ -163,19 +161,16 @@ pub fn text(c: &Choices) -> String {
     t
 }
 
-fn path() -> Option<PathBuf> {
-    Some(crate::xdg::config()?.join("coquille").join("hot-corners.conf"))
-}
+const FILE: &str = "hot-corners.conf";
 
 /// The choice, read on the disk at each call (absent ⇒ defaults).
 pub fn load() -> Choices {
-    path().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| read(&t)).unwrap_or_default()
+    crate::files::own(FILE).map(|t| read(&t)).unwrap_or_default()
 }
 
 /// Writes the choice (atomic). Error = technical detail, said by the caller through `failure`.
 pub fn save(c: &Choices) -> Result<(), String> {
-    let p = path().ok_or_else(|| "neither XDG_CONFIG_HOME nor HOME: hot corners not saved".to_string())?;
-    crate::files::write_atomic(&p, text(c).as_bytes())
+    crate::files::save_own(FILE, &text(c))
 }
 
 #[cfg(test)]

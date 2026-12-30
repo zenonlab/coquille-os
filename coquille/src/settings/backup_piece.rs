@@ -133,8 +133,7 @@ impl PieceSettings {
                 Task::State => backup::STATE.iter().map(|s| s.to_string()).collect(),
                 Task::Script(a) => a.clone(),
             };
-            let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-            match Launch::launch(ctx, t, &a, TOKEN_BACKUP, CAP_OUTPUT) {
+            match Launch::launch(ctx, t, &argv, TOKEN_BACKUP, CAP_OUTPUT) {
                 Ok(l) => self.backups.in_progress = Some(l),
                 Err(e) => eprintln!("coquille: settings: backup: {e}"),
             }

@@ -337,8 +337,7 @@ impl PieceSettings {
             Task::Tor(b) => tor::service(*b).map(String::from).to_vec(),
             Task::ImportOvpn(f) => pn::import_ovpn(f),
         };
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match Launch::launch(ctx, t, &a, TOKEN_NETWORK_PRIVATE, CAP_OUTPUT) {
+        match Launch::launch(ctx, t, &argv, TOKEN_NETWORK_PRIVATE, CAP_OUTPUT) {
             Ok(l) => self.pn.in_progress = Some(l),
             Err(e) => {
                 eprintln!("coquille: settings: private network: {e}");

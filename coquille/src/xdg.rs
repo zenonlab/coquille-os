@@ -33,6 +33,10 @@ fn read(name: &str, default: &str) -> Option<PathBuf> {
 pub fn config() -> Option<PathBuf> {
     read("XDG_CONFIG_HOME", ".config")
 }
+/// `name` among the shell's own settings files (`~/.config/coquille/<name>`); read and written by `files::{own, save_own}`.
+pub fn own(name: &str) -> Option<PathBuf> {
+    Some(config()?.join("coquille").join(name))
+}
 /// $XDG_DATA_HOME (~/.local/share).
 pub fn data() -> Option<PathBuf> {
     read("XDG_DATA_HOME", ".local/share")

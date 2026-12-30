@@ -21,7 +21,7 @@ use std::os::fd::OwnedFd;
 
 use crate::json::{Json, escape};
 use super::BusConnection;
-use super::ffi::{self, MetadataEvents, MetadataMethods, NodeEvents, PwNodeInfo, RegistryEvents, SpaDict, SpaHook, SpaInterface, SpaPod};
+use super::ffi::{self, MetadataEvents, MetadataMethods, NodeEvents, PwNodeInfo, RegistryEvents, SpaDict, SpaHook, SpaInterface, SpaPod, owned, text};
 use super::spa;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -274,13 +274,9 @@ unsafe fn dict(d: *const SpaDict) -> BTreeMap<String, String> {
     m
 }
 
-unsafe fn text(p: *const c_char) -> Option<String> {
-    if p.is_null() { None } else { Some(unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()) }
-}
-
 unsafe extern "C" fn callback_global(data: P, id: u32, _perm: u32, interface: *const c_char, _v: u32, props: *const SpaDict) {
     let r = unsafe { &*(data as *const Collection) };
-    let interface = unsafe { text(interface) }.unwrap_or_default();
+    let interface = text(interface);
     if interface != INTERFACE_NODE && interface != INTERFACE_METADATA {
         return;
     }
@@ -317,9 +313,9 @@ unsafe extern "C" fn callback_param(data: P, _seq: c_int, id_param: u32, _i: u32
 unsafe extern "C" fn callback_meta(data: P, subject: u32, key: *const c_char, _t: *const c_char, value: *const c_char) -> c_int {
     let r = unsafe { &*(data as *const Collection) };
     if subject == 0
-        && let Some(key) = unsafe { text(key) }
+        && let Some(key) = owned(key)
     {
-        r.notes.borrow_mut().push(Note::Meta { key, value: unsafe { text(value) } });
+        r.notes.borrow_mut().push(Note::Meta { key, value: owned(value) });
     }
     0
 }

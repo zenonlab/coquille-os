@@ -102,23 +102,16 @@ pub fn environment(c: &Choice) -> Vec<(String, String)> {
     }
 }
 
-pub fn path() -> Option<PathBuf> {
-    Some(crate::xdg::config()?.join("coquille").join("gpu.conf"))
-}
+const FILE: &str = "gpu.conf";
 
 /// Saved settings (file absent ⇒ everything on auto).
 pub fn load() -> Settings {
-    path().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| read(&t)).unwrap_or_default()
+    coquille_files::own(FILE).map(|t| read(&t)).unwrap_or_default()
 }
 
 /// ATOMIC write (temporary file then rename): a start never reads a half-written file.
 pub fn save(r: &Settings) -> Result<(), String> {
-    let p = path().ok_or("HOME missing")?;
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
-    }
-    let t = p.with_extension("conf.part");
-    std::fs::write(&t, write(r)).and_then(|_| std::fs::rename(&t, &p)).map_err(|e| format!("{} : {e}", p.display()))
+    coquille_files::save_own(FILE, &write(r))
 }
 
 /// The kernel's list of graphics cards and their connectors. ONE reader of its form: this file (dashboard, startup

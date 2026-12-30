@@ -8,36 +8,70 @@ use crate::names::{NOTIFICATIONS, NOTIFICATIONS_PATH};
 use std::path::Path;
 
 use crate::dbus::{BusConnection, Genre};
+use crate::values::dict_sv;
 use crate::{Message, Value};
 
 /// Rule to add ONCE per piece (libdbus counts the rules: never one per notification).
 pub const RULE_ACTION: &str =
     "type='signal',interface='org.freedesktop.Notifications',member='ActionInvoked',path='/org/freedesktop/Notifications'";
 
-/// Arguments de `Notify` (susa{sv}i... signature `susssasa{sv}i`). PURE.
-pub fn arguments(app: &str, title: &str, body: &str, image: Option<&Path>, actions: &[(&str, &str)]) -> Vec<Value> {
-    let icon = image.map(|p| p.display().to_string()).unwrap_or_default();
-    let mut indices = vec![];
-    if let Some(p) = image {
-        indices.push((Value::Str("image-path".into()), Value::Variant(Box::new(Value::Str(format!("file://{}", p.display()))))));
+/// A `Notify` to send: ONE maker of its arguments (`susssasa{sv}i`) for every piece and every test.
+pub struct Notify<'a> {
+    pub app: &'a str,
+    /// Notification this one takes the place of (0 = a new one).
+    pub replaces: u32,
+    /// Icon name of the theme, or absolute path.
+    pub icon: &'a str,
+    pub title: &'a str,
+    pub body: &'a str,
+    /// Key, text, key, text…
+    pub actions: Vec<&'a str>,
+    pub hints: Vec<(&'a str, Value)>,
+    /// Milliseconds; -1 = the server decides, 0 = never.
+    pub expire: i32,
+}
+
+impl Default for Notify<'_> {
+    fn default() -> Self {
+        Notify { app: "Coquille", replaces: 0, icon: "", title: "", body: "", actions: Vec::new(), hints: Vec::new(), expire: -1 }
     }
-    vec![
-        Value::Str(app.into()),
-        Value::U32(0),
-        Value::Str(icon),
-        Value::Str(title.into()),
-        Value::Str(body.into()),
-        Value::Array("s".into(), actions.iter().flat_map(|(key, text)| [Value::Str((*key).into()), Value::Str((*text).into())]).collect()),
-        Value::Dict("s".into(), "v".into(), indices),
-        Value::I32(-1),
-    ]
+}
+
+impl Notify<'_> {
+    /// PURE.
+    pub fn arguments(self) -> Vec<Value> {
+        vec![
+            Value::Str(self.app.into()),
+            Value::U32(self.replaces),
+            Value::Str(self.icon.into()),
+            Value::Str(self.title.into()),
+            Value::Str(self.body.into()),
+            Value::Array("s".into(), self.actions.into_iter().map(|t| Value::Str(t.into())).collect()),
+            dict_sv(self.hints),
+            Value::I32(self.expire),
+        ]
+    }
+
+    pub fn message(self) -> Result<Message, String> {
+        Message::call_with(NOTIFICATIONS, NOTIFICATIONS_PATH, NOTIFICATIONS, "Notify", &self.arguments())
+    }
+}
+
+/// Buttons (key, text) as `Notify::actions` wants them.
+pub fn buttons<'a>(b: &[(&'a str, &'a str)]) -> Vec<&'a str> {
+    b.iter().flat_map(|(key, text)| [*key, *text]).collect()
+}
+
+/// The notification of `notifier`: the image shown is also its icon. PURE.
+fn with_image<'a>(title: &'a str, body: &'a str, image: Option<&'a str>, actions: &[(&'a str, &'a str)]) -> Notify<'a> {
+    let hints = image.map(|p| ("image-path", Value::Str(format!("file://{p}")))).into_iter().collect();
+    Notify { icon: image.unwrap_or(""), title, body, actions: buttons(actions), hints, ..Default::default() }
 }
 
 /// Sends `Notify`; returns the CALL NUMBER (the answer will carry it in `number_answered`).
 pub fn notifier(c: &BusConnection, title: &str, body: &str, image: Option<&Path>, actions: &[(&str, &str)]) -> Result<u32, String> {
-    let mut m = Message::call(NOTIFICATIONS, NOTIFICATIONS_PATH, NOTIFICATIONS, "Notify")?;
-    m.add(&arguments("Coquille", title, body, image, actions))?;
-    c.send(&m)
+    let image = image.map(|p| p.display().to_string());
+    c.send(&with_image(title, body, image.as_deref(), actions).message()?)
 }
 
 /// Answer to a `Notify`: (call number, notification id).
@@ -68,7 +102,7 @@ mod tests {
 
     #[test]
     fn signature_of_notify() {
-        let a = arguments("Coquille", "Screenshot copied", "body", Some(Path::new("/home/t/Images/Captures/C.png")), &[("default", "Edit")]);
+        let a = with_image("Screenshot copied", "body", Some("/home/t/Images/Captures/C.png"), &[("default", "Edit")]).arguments();
         let sig: String = a.iter().map(Value::signature).collect();
         assert_eq!(sig, "susssasa{sv}i", "signature required by the specification");
         assert_eq!(a[2], Value::Str("/home/t/Images/Captures/C.png".into()));
@@ -76,7 +110,7 @@ mod tests {
             Value::Dict(_, _, v) => assert_eq!(v[0].1, Value::Variant(Box::new(Value::Str("file:///home/t/Images/Captures/C.png".into())))),
             other => panic!("{other:?}"),
         }
-        let without = arguments("Coquille", "t", "c", None, &[]);
+        let without = with_image("t", "c", None, &[]).arguments();
         assert_eq!(without.iter().map(Value::signature).collect::<String>(), "susssasa{sv}i", "empty array typed");
     }
 }

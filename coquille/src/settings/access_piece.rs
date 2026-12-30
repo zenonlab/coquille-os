@@ -72,15 +72,20 @@ impl PieceSettings {
         }
     }
 
+    /// One reading is over: its values kept, the next one started, the page up to date.
+    fn acc_received(&mut self, s: Output, ctx: &mut Context) {
+        self.acc.text = s.close(ctx);
+        a::read_gsettings(&mut self.acc.state, &self.acc.text);
+        self.acc_next(ctx);
+        self.display();
+    }
+
     pub(super) fn acc_fd(&mut self, ctx: &mut Context) {
         if let Some(s) = self.acc.reading.as_mut()
             && s.read()
             && let Some(s) = self.acc.reading.take()
         {
-            self.acc.text = s.close(ctx);
-            a::read_gsettings(&mut self.acc.state, &self.acc.text);
-            self.acc_next(ctx);
-            self.display();
+            self.acc_received(s, ctx);
         }
     }
 
@@ -99,16 +104,12 @@ impl PieceSettings {
         }
         let mut s = self.acc.reading.take().expect("checked");
         s.read();
-        self.acc.text = s.close(ctx);
-        a::read_gsettings(&mut self.acc.state, &self.acc.text);
-        self.acc_next(ctx);
-        self.display();
+        self.acc_received(s, ctx);
         true
     }
 
     fn acc_launch(&mut self, argv: &[String], ctx: &mut Context) {
-        let v: Vec<&str> = argv.iter().map(String::as_str).collect();
-        if let Err(e) = ctx.launch(&v) {
+        if let Err(e) = ctx.launch(argv) {
             self.say(failure("settings", n_!("This accessibility setting could not be applied."), &e));
         }
     }
@@ -220,8 +221,7 @@ impl PieceSettings {
             self.acc_keyboard_layout(&layout, &variant, ctx);
         }
         let argv = a::command_keyboard(on);
-        let v: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match ctx.launch(&v) {
+        match ctx.launch(&argv) {
             Ok(pid) => {
                 if on {
                     self.acc.keyboard_pid = Some(pid);
@@ -253,7 +253,7 @@ impl PieceSettings {
         let path = match a::shader(i) {
             None => String::new(),
             Some(text) => {
-                let Some(f) = crate::xdg::config().map(|c| c.join("coquille").join(a::shader_file(a::FILTERS[i].0))) else {
+                let Some(f) = crate::xdg::own(&a::shader_file(a::FILTERS[i].0)) else {
                     return self.say(failure("settings", n_!("The colour filter could not be saved."), &"neither XDG_CONFIG_HOME nor HOME"));
                 };
                 if let Err(e) = crate::files::write_atomic(&f, text.as_bytes()) {

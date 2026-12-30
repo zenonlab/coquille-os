@@ -296,8 +296,7 @@ impl State {
                     }
                 }
             };
-            let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
-            match crate::output::Launch::launch(ctx, t, &refs, token, CAP) {
+            match crate::output::Launch::launch(ctx, t, &argv, token, CAP) {
                 Ok(l) => self.running = Some(l),
                 Err(e) => eprintln!("coquille: brightness: {e}"),
             }

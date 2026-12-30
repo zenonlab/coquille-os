@@ -385,11 +385,10 @@ impl PieceLauncher {
         let conf = sources::folder_hypr().and_then(|d| d.parent().map(|p| p.join("coquille").join("ia.conf")));
         let r = ai::setting(&conf.and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default());
         let argv = ai::argv(&r, &question);
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
         self.d.ai = ai::Exchange { question, reply: String::new(), state: ai::StateAi::InProgress };
         self.token += 1;
         // As it comes: each read is taken by the stream (`tampon`), the cap is on the TOTAL (`read_count`).
-        let launches = crate::output::Output::launch_with(ctx, &a, self.token, ai::CAP_REPLY, crate::output::Cap::KeepStart);
+        let launches = crate::output::Output::launch_with(ctx, &argv, self.token, ai::CAP_REPLY, crate::output::Cap::KeepStart);
         match launches.map(|output| ReadingAi { output, stream: ai::Stream::default(), address: r.address.clone() }) {
             Ok(l) => self.reading_ai = Some(l),
             Err(e) => {
@@ -453,7 +452,7 @@ impl PieceLauncher {
 
     /// Starts `argv` and reads its output through the loop (never a wait). Replaces the current reading (never that of
     /// the AI, which has its own: a keystroke does not cut an answer).
-    fn read(&mut self, ctx: &mut Context, argv: &[&str], goal: Goal) -> Result<(), String> {
+    fn read(&mut self, ctx: &mut Context, argv: &[impl AsRef<str>], goal: Goal) -> Result<(), String> {
         if let Some(l) = self.reading.take() {
             l.output.close(ctx);
         }
@@ -669,16 +668,12 @@ impl PieceLauncher {
         self.close(ctx);
         self.typing = typing;
         if let Some((c, id)) = app {
-            let argv: Vec<&str> = c.iter().map(String::as_str).collect();
-            if let Err(e) = ctx.launch_app(&argv, &id) {
+            if let Err(e) = ctx.launch_app(&c, &id) {
                 eprintln!("coquille: launcher: {e}");
             }
         }
         for c in commands {
-            let argv: Vec<&str> = c.iter().map(String::as_str).collect();
-            if let Err(e) = ctx.launch(&argv) {
-                eprintln!("coquille: launcher: {e}");
-            }
+            start(ctx, &c);
         }
     }
 }
@@ -697,6 +692,13 @@ impl Piece for PieceLauncher {
 
     fn event(&mut self, ev: &Event, ctx: &mut Context) {
         self.event_launcher(ev, ctx);
+    }
+}
+
+/// Starts a command of the launcher; its refusal goes to the journal (the window is already closed).
+fn start(ctx: &mut Context, argv: &[String]) {
+    if let Err(e) = ctx.launch(argv) {
+        eprintln!("coquille: launcher: {e}");
     }
 }
 
@@ -737,7 +739,7 @@ impl PieceLauncher {
             Event::Open { argument } => match Mode::from_argument(argument) {
                 None => eprintln!("coquille: launcher: unknown mode « {argument} » (modes: {})", Mode::ALL.map(Mode::text).join(", ")),
                 Some(m) => {
-                    let open = self.ui.as_ref().is_some_and(|(id, _)| ctx.visible(*id));
+                    let open = ctx.shown(&self.ui);
                     if open && self.state.as_ref().is_some_and(|e| e.mode == m) {
                         self.close(ctx);
                     } else {
@@ -746,19 +748,14 @@ impl PieceLauncher {
                 }
             },
             Event::CollectTargets => {
-                if let Some((id, ui)) = &self.ui {
-                    coquille_foundation::collect_targets!(ctx, *id, ui);
-                }
+                coquille_foundation::collect_targets!(ctx, self.ui);
             }
             Event::Fd { token } if self.reading_ai.as_ref().is_some_and(|l| l.output.token == *token) => self.ai_readable(ctx),
             Event::Fd { token } if self.index_build.as_ref().is_some_and(|o| o.token == *token) => self.index_readable(ctx),
             Event::Fd { token } => self.readable(*token, ctx),
             Event::Hypr(EventHypr::WindowActive { class, .. }) if self.typing.is_some() && typing_ready(class) => {
                 let c = self.typing.take().unwrap_or_default();
-                let argv: Vec<&str> = c.iter().map(String::as_str).collect();
-                if let Err(e) = ctx.launch(&argv) {
-                    eprintln!("coquille: launcher: {e}");
-                }
+                start(ctx, &c);
             }
             // Super+Q (already hidden by the core) or keyboard gone elsewhere: closed, data freed.
             Event::WindowClosed(id) | Event::WindowLeft(id) if self.ui.as_ref().is_some_and(|(i, _)| i == id) => self.close(ctx),

@@ -8,7 +8,7 @@
 //!   helper (socket). Success ⇒ empty answer to polkitd, window DESTROYED; wrong password ⇒ said, new session
 //!   with the same cookie; Cancel / Esc / Super+Q ⇒ `Error.Cancelled`.
 //! - 🛑 NOTHING at rest: no window, no descriptor, no timer between two requests (window destroyed,
-//!   `release_memory`). The password is NEVER logged; the buffer written to the helper is zeroed.
+//!   `release_memory`). The password is NEVER logged; it lives in a `credentials::Secret`.
 
 pub mod polkit;
 mod ui;
@@ -20,12 +20,10 @@ pub use coquille_password_ui::{Targets, Password};
 #[allow(unused_imports)]
 use slint::{ComponentHandle as _, Global as _};
 
-use std::io::Write;
-use std::os::unix::net::UnixStream;
-
 use crate::bus::dbus::Genre as GenreMessage;
 use crate::bus::values::{self, field, integer, text};
 use crate::bus::{Event, Message, WhichBus, Value};
+use crate::credentials::{Secret, Service};
 use crate::piece::prelude::*;
 use crate::bridge::spec::SpecWindow;
 use polkit::Line;
@@ -50,6 +48,8 @@ fn subject_session(id: &str) -> Value {
     Value::Struct(vec![Value::Str("unix-session".into()), values::dict_sv(vec![("session-id", Value::Str(id.into()))])])
 }
 
+coquille_foundation::password_form!(Password);
+
 #[derive(Clone)]
 enum Msg {
     Validate,
@@ -68,8 +68,7 @@ pub struct PiecePassword {
     ui: Option<(IdSurface, Win<Password>)>,
     waits: crate::pending::Pending<Wait>,
     request: Option<Request>,
-    helper: Option<UnixStream>,
-    buffer: Vec<u8>,
+    helper: Service,
     /// The helper waits for an answer (question received, not answered yet).
     question: bool,
     /// Graphical session the agent is registered for (`None`: not yet, or polkitd restarted).
@@ -174,9 +173,7 @@ impl PiecePassword {
     fn open(&mut self, message: &str, count: &str, uid: u32, ctx: &mut Context) -> Result<(), String> {
         let ui = ctx.create_window(spec(), Password::new)?;
         let id = ui.id();
-        ui.global::<Targets>().on_note(coquille_foundation::targets::callback("coquille-motdepasse", id));
-        ui.on_validate(ctx.sender().callback(Msg::Validate));
-        ui.on_cancel(ctx.sender().callback(Msg::Cancel));
+        connect_form(ctx, &ui, "coquille-motdepasse");
         ui.set_message(message.into());
         ui.set_count(if uid == 0 { trf!("Administrator account: {}", count) } else { trf!("Account: {}", count) }.into());
         ui.set_busy(true);
@@ -189,31 +186,16 @@ impl PiecePassword {
     fn session(&mut self, ctx: &mut Context) {
         self.close_helper(ctx);
         let Some(d) = &self.request else { return };
-        let r = UnixStream::connect(polkit::SOCKET_HELPER).and_then(|mut s| {
-            s.write_all(format!("{}\n{}\n", d.count, d.cookie).as_bytes())?;
-            s.set_nonblocking(true)?;
-            Ok(s)
-        });
-        let r = r.map_err(|e| format!("polkit helper ({}): {e}", polkit::SOCKET_HELPER)).and_then(|s| {
-            let copy = s.try_clone().map_err(|e| format!("socket copy: {e}"))?;
-            ctx.watch_fd(copy.into(), TOKEN_HELPER)?;
-            Ok(s)
-        });
-        match r {
-            Ok(s) => self.helper = Some(s),
-            Err(e) => {
-                eprintln!("coquille: password: {e}");
-                self.say(tr!("The system's password service is not responding."));
-                self.finish(Err(polkit::ERROR_FAILURE), ctx);
-            }
+        let hello = format!("{}\n{}\n", d.count, d.cookie);
+        if let Err(e) = self.helper.open(ctx, polkit::SOCKET_HELPER.as_ref(), hello.as_bytes(), TOKEN_HELPER) {
+            eprintln!("coquille: password: polkit helper {e}");
+            self.say(tr!("The system's password service is not responding."));
+            self.finish(Err(polkit::ERROR_FAILURE), ctx);
         }
     }
 
     fn close_helper(&mut self, ctx: &mut Context) {
-        if self.helper.take().is_some() {
-            ctx.forget_fd(TOKEN_HELPER);
-        }
-        self.buffer.clear();
+        self.helper.close(ctx);
         self.question = false;
         if self.request.is_none() {
             self.send_en_wait = false;
@@ -221,8 +203,8 @@ impl PiecePassword {
     }
 
     fn read_helper(&mut self, ctx: &mut Context) {
-        let end = self.helper.as_mut().is_some_and(|s| crate::output::read_ready(s, &mut self.buffer));
-        for l in polkit::lines_complete(&mut self.buffer) {
+        let end = self.helper.read();
+        for l in polkit::lines_complete(&mut self.helper.received) {
             match polkit::read_line(&l) {
                 Some(Line::Question { text, visible }) => {
                     self.question = true;
@@ -263,27 +245,19 @@ impl PiecePassword {
             ui.set_busy(true);
             return;
         }
-        let mut bytes = ui.get_pwd().as_bytes().to_vec();
-        bytes.push(b'\n');
+        let typed = Secret::typed(&ui.get_pwd(), b"\n");
         ui.set_pwd("".into());
         ui.set_busy(true);
         ui.set_error("".into());
-        let written = self.helper.as_mut().map(|s| s.write_all(&bytes));
-        // 🛑 Buffer zeroed before being released: the password does not linger in freed memory.
-        bytes.iter_mut().for_each(|o| *o = 0);
-        std::hint::black_box(&bytes);
         self.question = false;
-        if !matches!(written, Some(Ok(()))) {
+        if !self.helper.send(&typed) {
             eprintln!("coquille: password: sending to the helper impossible");
             self.session(ctx);
         }
     }
 
     fn say(&self, t: &str) {
-        if let Some((_, ui)) = &self.ui {
-            ui.set_error(t.into());
-            ui.set_busy(false);
-        }
+        say_in(&self.ui, t);
     }
 
     /// End of the request: answer to polkitd (empty = authenticated, otherwise the named error), helper closed, window
@@ -349,9 +323,7 @@ impl Piece for PiecePassword {
             // Super+Q: the window is already hidden by the core ⇒ request cancelled (polkitd must never wait).
             Event::WindowClosed(id) if self.ui.as_ref().is_some_and(|(i, _)| i == id) => self.finish(Err(polkit::ERROR_CANCELLED), ctx),
             Event::CollectTargets => {
-                if let Some((id, ui)) = &self.ui {
-                    coquille_foundation::collect_targets!(ctx, *id, ui);
-                }
+                coquille_foundation::collect_targets!(ctx, self.ui);
             }
             _ => {}
         }
@@ -394,13 +366,11 @@ mod tests {
     /// software rendering as the bridge; `APERCU=<folder>` writes the two images.
     #[test]
     fn the_window_is_square_eye_included() {
-        use slint::platform::software_renderer::MinimalSoftwareWindow;
+        use crate::Targets;
         use slint::ComponentHandle as _;
-        use std::rc::Rc;
-        let last = Rc::new(std::cell::RefCell::new(None::<Rc<MinimalSoftwareWindow>>));
-        slint::platform::set_platform(Box::new(crate::bridge::ShellPlatform { last: last.clone() })).expect("platform");
+        let created = crate::preview_memory::bridge_platform();
         let ui = crate::Password::new().expect("component");
-        let window = last.borrow_mut().take().expect("window");
+        let window = created();
         let (l, h) = (super::WIDTH, super::HEIGHT);
         window.set_size(slint::PhysicalSize::new(l, h));
         ui.show().expect("show");
@@ -408,15 +378,9 @@ mod tests {
         ui.set_count("Account: alice".into());
         ui.set_error("Wrong password.".into());
         ui.set_pwd("secret".into());
-        let reading = Rc::new(std::cell::RefCell::new(Vec::<crate::preview_memory::Seen>::new()));
-        let r = reading.clone();
-        ui.global::<crate::Targets>().on_note(move |name, _genre, _active, x, y, w, ht| r.borrow_mut().push((name.to_string(), x, y, w, ht)));
-        let g = ui.global::<crate::Targets>();
+        let read = coquille_foundation::survey!(ui);
         let collect = || {
-            reading.borrow_mut().clear();
-            g.set_request(g.get_request() + 1);
-            slint::platform::update_timers_and_animations();
-            let seen = reading.borrow().clone();
+            let seen = read();
             assert!(seen.len() >= 3, "password window: targets missing: {:?}", seen.iter().map(|v| &v.0).collect::<Vec<_>>());
             seen
         };

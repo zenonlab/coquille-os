@@ -102,14 +102,14 @@ mod tests {
         assert!(coquille_osd::spec().margins[2] >= top_of_dock + 8, "gauge at {} px, dock up to {top_of_dock} px", coquille_osd::spec().margins[2]);
     }
 
-    /// `.rs` files of `src/`: (path relative to `src/`, text).
-    fn sources() -> Vec<(String, String)> {
-        fn walk(d: &std::path::Path, root: &std::path::Path, v: &mut Vec<(String, String)>) {
+    /// Files of `src/` ending in `.<kind>`: (path relative to `src/`, text).
+    fn files_of(kind: &str) -> Vec<(String, String)> {
+        fn walk(d: &std::path::Path, root: &std::path::Path, kind: &str, v: &mut Vec<(String, String)>) {
             for e in std::fs::read_dir(d).unwrap().flatten() {
                 let p = e.path();
                 if p.is_dir() {
-                    walk(&p, root, v);
-                } else if p.extension().is_some_and(|x| x == "rs") {
+                    walk(&p, root, kind, v);
+                } else if p.extension().is_some_and(|x| x == kind) {
                     let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
                     v.push((rel, std::fs::read_to_string(&p).unwrap()));
                 }
@@ -117,11 +117,30 @@ mod tests {
         }
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut v = Vec::new();
-        walk(&root, &root, &mut v);
+        walk(&root, &root, kind, &mut v);
         v
     }
 
-    /// Files their parent declares for tests only (`#[cfg(test)]` then `mod NAME;`): the compiler never puts them in the
+    fn sources() -> Vec<(String, String)> {
+        files_of("rs")
+    }
+
+    /// Words of shipped code (comments aside) allowed in named files ONLY: found elsewhere = red, `said`; an exception
+    /// `(file, word, type)` that no longer holds = red (dead).
+    fn only_where_allowed(words: &[&str], allowed: &[(&str, &str, &str)], said: &str) {
+        let mut found: Vec<(String, &str)> = Vec::new();
+        for (file, text) in &shipped() {
+            let code: String = production(text).lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+            found.extend(words.iter().filter(|w| code.contains(**w)).map(|w| (file.clone(), *w)));
+        }
+        let outside: Vec<&(String, &str)> = found.iter().filter(|(f, w)| !allowed.iter().any(|(af, aw, _)| af == f && aw == w)).collect();
+        assert!(outside.is_empty(), "{said}: {outside:?}");
+        for (f, w, kind) in allowed {
+            assert!(found.iter().any(|(ff, ww)| ff == f && ww == w), "dead exception `{kind}`: {f} no longer uses {w}");
+        }
+    }
+
+    /// Files their parent declares for tests only (`#[cfg(test)]`, or the trial feature `essais`, then `mod NAME;`): the compiler never puts them in the
     /// program. `NAME` of `a/mod.rs` is `a/NAME.rs`; of `a.rs`, `a/NAME.rs`, or `NAME.rs` beside a crate root. PURE.
     fn tests_only(v: &[(String, String)]) -> std::collections::BTreeSet<String> {
         let exists = |f: &String| v.iter().any(|(g, _)| g == f);
@@ -132,8 +151,8 @@ mod tests {
                 let lines: Vec<&str> = t.lines().map(str::trim).collect();
                 lines
                     .windows(2)
-                    .filter(|w| w[0] == "#[cfg(test)]")
-                    .filter_map(|w| w[1].trim_start_matches("pub(crate) ").strip_prefix("mod ")?.strip_suffix(';').map(str::to_string))
+                    .filter(|w| ["#[cfg(test)]", "#[cfg(any(test, feature = \"essais\"))]"].contains(&w[0]))
+                    .filter_map(|w| w[1].trim_start_matches("pub(crate) ").trim_start_matches("pub ").strip_prefix("mod ")?.strip_suffix(';').map(str::to_string))
                     .filter_map(|m| [format!("{under}{m}.rs"), format!("{under}{m}/mod.rs"), format!("{beside}{m}.rs")].into_iter().find(&exists))
                     .collect::<Vec<_>>()
             })
@@ -157,11 +176,13 @@ mod tests {
             f("a/real.rs", "#[cfg(test)]\nmod deep;\n"),
             f("a/real/deep.rs", ""),
             f("a/deep.rs", ""),
-            f("root.rs", "#[cfg(test)]\npub(crate) mod root_tests;\n#[cfg(test)]\nmod inline {\n}\n"),
+            f("root.rs", "#[cfg(test)]\npub(crate) mod root_tests;\n#[cfg(test)]\nmod inline {\n}\n#[cfg(any(test, feature = \"essais\"))]\npub mod bench;\n#[cfg(feature = \"other\")]\npub mod option;\n"),
+            f("bench.rs", ""),
+            f("option.rs", ""),
             f("root_tests.rs", ""),
             f("inline.rs", ""),
         ];
-        assert_eq!(tests_only(&v).into_iter().collect::<Vec<_>>(), ["a/real/deep.rs", "a/tests.rs", "root_tests.rs"]);
+        assert_eq!(tests_only(&v).into_iter().collect::<Vec<_>>(), ["a/real/deep.rs", "a/tests.rs", "bench.rs", "root_tests.rs"]);
     }
 
     /// Does the text write a string that is EXACTLY an XDG variable name (quote, `XDG_`, capitals, quote)?
@@ -236,32 +257,20 @@ mod tests {
     fn memory_given_back_by_the_core_alone() {
         // split: this file must not find itself
         let doors = [concat!("release_", "memory("), concat!("release_", "now("), concat!("release_", "if_due("), concat!("malloc_", "trim")];
-        // (file, door, type): `core` = the loop and the end of the start; `close` = the bridge's destroy ASKS;
+        // (file, door, type): `home` = the doors themselves; `core` = the loop and the end of the start; `close` = the bridge's destroy ASKS;
         // `onnx-thread` = the dictation's model is released on ITS thread, whose arena only a trim there gives back
         // (measured 28/11: 870 MiB kept without it).
-        let allowed: [(&str, &str, &str); 4] = [
+        let allowed = [
+            ("memory.rs", doors[0], "home"),
+            ("memory.rs", doors[1], "home"),
+            ("memory.rs", doors[2], "home"),
+            ("memory.rs", doors[3], "home"),
             ("core.rs", doors[0], "core"),
             ("core.rs", doors[2], "core"),
             ("bridge/mod.rs", doors[0], "close"),
             ("dictation/thread.rs", doors[3], "onnx-thread"),
         ];
-        let v = shipped();
-        let mut found: Vec<(String, &str)> = Vec::new();
-        for (file, text) in &v {
-            if file == "memory.rs" {
-                continue;
-            }
-            for d in doors {
-                if production(text).contains(d) {
-                    found.push((file.clone(), d));
-                }
-            }
-        }
-        let outside: Vec<&(String, &str)> = found.iter().filter(|(f, d)| !allowed.iter().any(|(af, ad, _)| af == f && ad == d)).collect();
-        assert!(outside.is_empty(), "memory given back outside the core (a piece only frees; the core loop gives back): {outside:?}");
-        for (f, d, kind) in allowed {
-            assert!(found.iter().any(|(ff, dd)| ff == f && *dd == d), "dead exception `{kind}`: {f} no longer calls {d}");
-        }
+        only_where_allowed(&doors, &allowed, "memory given back outside the core (a piece only frees; the core loop gives back)");
         // The splitter itself: a single-item `#[cfg(test)]` never ends the production part.
         assert_eq!(production("a\n#[cfg(test)]\nfn b() {}\nc\n#[cfg(test)]\nmod tests {\n}\n"), "a\n#[cfg(test)]\nfn b() {}\nc\n");
     }
@@ -270,15 +279,14 @@ mod tests {
     /// `add_view(…, X::new)`, and the generated Settings facade (`X::create(ctx`). Pure, tested on its sabotages.
     fn windows_created(text: &str) -> Vec<String> {
         let mut v = Vec::new();
+        let name_before = |l: &str, end: usize| l[l[..end].rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |k| k + 1)..end].to_string();
         for l in production(text).lines().filter(|l| !l.trim_start().starts_with("//")) {
             let opens = [concat!("create_", "window("), concat!("create_", "surface("), concat!("add_", "view(")];
             if opens.iter().any(|o| l.contains(o)) && let Some(i) = l.find("::new)") {
-                let start = l[..i].rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |k| k + 1);
-                v.push(l[start..i].to_string());
+                v.push(name_before(l, i));
             }
             if let Some(i) = l.find(concat!("::create", "(ctx")) {
-                let start = l[..i].rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |k| k + 1);
-                v.push(l[start..i].to_string());
+                v.push(name_before(l, i));
             }
         }
         v
@@ -363,14 +371,7 @@ mod tests {
     /// pixel) may be judged as it is.
     #[test]
     fn no_window_with_inputs_judged_empty() {
-        fn walk(d: &std::path::Path, v: &mut String) {
-            for e in std::fs::read_dir(d).unwrap().flatten() {
-                let p = e.path();
-                if p.is_dir() { walk(&p, v) } else if p.extension().is_some_and(|x| x == "slint") { v.push_str(&std::fs::read_to_string(&p).unwrap()); v.push('\n') }
-            }
-        }
-        let mut slint = String::new();
-        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut slint);
+        let slint: String = files_of("slint").into_iter().map(|(_, t)| t + "\n").collect();
         let empty: Vec<String> = sources().iter().flat_map(|(_, t)| windows_judged_empty(t)).collect();
         let unknown: Vec<&String> = empty.iter().filter(|c| component_has_inputs(&slint, c).is_none()).collect();
         assert!(unknown.is_empty(), "component judged empty but not found in any .slint (blind guard): {unknown:?}");
@@ -432,22 +433,8 @@ mod tests {
         ];
         // i18n.rs: one Session per language ever chosen (`kept`), bounded by the shipped languages + English, so that a
         // `&'static str` handed out stays valid after a live switch.
-        let allowed: [(&str, &str, &str); 1] = [("i18n.rs", primitives[0], "bounded-static")];
-        let v = shipped();
-        let mut found: Vec<(String, &str)> = Vec::new();
-        for (file, text) in &v {
-            let code: String = production(text).lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
-            for p in primitives {
-                if code.contains(p) {
-                    found.push((file.clone(), p));
-                }
-            }
-        }
-        let outside: Vec<&(String, &str)> = found.iter().filter(|(f, p)| !allowed.iter().any(|(af, ap, _)| af == f && ap == p)).collect();
-        assert!(outside.is_empty(), "memory lost on purpose in production code (free it, or a typed exception): {outside:?}");
-        for (f, p, kind) in allowed {
-            assert!(found.iter().any(|(ff, pp)| ff == f && *pp == p), "dead exception `{kind}`: {f} no longer uses {p}");
-        }
+        let allowed = [("i18n.rs", primitives[0], "bounded-static")];
+        only_where_allowed(&primitives, &allowed, "memory lost on purpose in production code (free it, or a typed exception)");
     }
 
     #[test]

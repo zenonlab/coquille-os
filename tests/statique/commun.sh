@@ -73,8 +73,8 @@ avant() { awk -v a="$2" -v b="$3" '/^[[:space:]]*#/ { next } !x && $0 ~ a { x = 
 # by a file name. `mod x;` of `a/mod.rs` = `a/x.rs`; of `a.rs` = `a/x.rs`, or `x.rs` beside it when `a.rs` is a crate root.
 # sans_tests <src>: filter, the file names on stdin without those. Seen red: guard 100 (declared file skipped, others kept).
 tests_seuls() {
-  grep -rn -A1 '^[[:space:]]*#\[cfg(test)\][[:space:]]*$' "$1" --include='*.rs' \
-    | sed -n 's/^\(.*\.rs\)-[0-9]*-[[:space:]]*\(pub([a-z]*) \)\{0,1\}mod \([a-z_0-9]*\);.*/\1 \3/p' \
+  grep -rn -A1 '^[[:space:]]*#\[cfg(\(test\|any(test, feature = "essais")\))\][[:space:]]*$' "$1" --include='*.rs' \
+    | sed -n 's/^\(.*\.rs\)-[0-9]*-[[:space:]]*\(pub \|pub([a-z]*) \)\{0,1\}mod \([a-z_0-9]*\);.*/\1 \3/p' \
     | while read -r f m; do
         case $f in */mod.rs) d=${f%/*} ;; *) d=${f%.rs} ;; esac
         if [ -f "$d/$m.rs" ]; then echo "$d/$m.rs"; elif [ -f "$d/$m/mod.rs" ]; then echo "$d/$m/mod.rs"

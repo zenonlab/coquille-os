@@ -18,5 +18,4 @@ coquille-i18n.workspace = true
 coquille-ids.workspace = true
 coquille-pw.workspace = true
 coquille-settings-hypr.workspace = true
-coquille-xdg.workspace = true
 slint.workspace = true

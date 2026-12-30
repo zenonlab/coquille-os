@@ -408,14 +408,23 @@ mod tests {
         r.id
     }
 
+    /// One more than the screen shows.
+    fn four_apps(e: &mut State, t: Instant) {
+        for a in ["A", "B", "C", "D"] {
+            received(e, d(a, "x"), t);
+        }
+    }
+
+    fn apps_visible(e: &State) -> Vec<String> {
+        e.groups_visible().iter().map(|g| g.app.clone()).collect()
+    }
+
     #[test]
     fn queue_beyond_three_groups_and_timer_at_first_show() {
         let t0 = Instant::now();
         let mut e = State::new(vec![]);
-        for a in ["A", "B", "C", "D"] {
-            received(&mut e, d(a, "x"), t0);
-        }
-        let vis: Vec<String> = e.groups_visible().iter().map(|g| g.app.clone()).collect();
+        four_apps(&mut e, t0);
+        let vis = apps_visible(&e);
         assert_eq!(vis, vec!["C", "B", "A"], "D waits, the most recent on top");
         assert_eq!(e.en_wait(), 1);
         let id_d = e.actives.iter().find(|n| n.d.app == "D").unwrap().id;
@@ -457,9 +466,7 @@ mod tests {
     fn critical_jumps_the_queue_and_never_expires() {
         let t = Instant::now();
         let mut e = State::new(vec![]);
-        for a in ["A", "B", "C", "D"] {
-            received(&mut e, d(a, "x"), t);
-        }
+        four_apps(&mut e, t);
         let mut c = d("Batterie", "5 %");
         c.urgency = Urgency::Critical;
         c.delay = Delay::Never;
@@ -467,7 +474,7 @@ mod tests {
         let id_a = e.actives.iter().find(|n| n.d.app == "A").unwrap().id;
         e.close(id_a, Reason::Rejected);
         e.display(t);
-        let vis: Vec<String> = e.groups_visible().iter().map(|g| g.app.clone()).collect();
+        let vis = apps_visible(&e);
         assert!(vis.contains(&"Batterie".to_string()) && !vis.contains(&"D".to_string()), "{vis:?}");
         assert!(e.expire(t + Duration::from_secs(3600)).iter().all(|&i| i != id_c));
         assert!(e.active(id_c).is_some());

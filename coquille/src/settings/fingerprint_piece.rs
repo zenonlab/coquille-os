@@ -67,8 +67,7 @@ impl PieceSettings {
         let fp::State::Reader(f) = &self.fp.state else { return };
         let Some(finger) = fp::next_finger(f) else { return };
         let argv = fp::argv_enroll(finger);
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match ctx.launch(&a) {
+        match ctx.launch(&argv) {
             Ok(pid) => {
                 eprintln!("coquille: settings: fingerprint: enrolling {finger}");
                 self.fp.enrolling = Some(pid);

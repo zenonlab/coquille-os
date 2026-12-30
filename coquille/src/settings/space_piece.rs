@@ -78,8 +78,7 @@ impl PieceSettings {
                 return;
             }
         };
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match Launch::launch(ctx, t, &a, TOKEN_SPACE, CAP_OUTPUT) {
+        match Launch::launch(ctx, t, &argv, TOKEN_SPACE, CAP_OUTPUT) {
             Ok(l) => self.space.in_progress = Some(l),
             Err(e) => {
                 eprintln!("coquille: settings: storage: {e}");

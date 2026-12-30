@@ -69,8 +69,7 @@ impl PieceSettings {
             Reading::All => f::argv_families(false),
             Reading::Mono => f::argv_families(true),
         };
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match Output::launch(ctx, &a, TOKEN_FONTS, CAP_OUTPUT) {
+        match Output::launch(ctx, &argv, TOKEN_FONTS, CAP_OUTPUT) {
             Ok(o) => self.fonts.reading = Some((r, o)),
             Err(e) => {
                 self.fonts.rest.clear();
@@ -131,8 +130,7 @@ impl PieceSettings {
         let done = match w {
             f::Which::Interface => {
                 let a = f::argv_interface_set(&family);
-                let v: Vec<&str> = a.iter().map(String::as_str).collect();
-                ctx.launch(&v).map(|_| ())
+                ctx.launch(&a).map(|_| ())
             }
             f::Which::Terminal => match foot_ini() {
                 None => Err("neither XDG_CONFIG_HOME nor HOME: foot.ini not found".to_string()),

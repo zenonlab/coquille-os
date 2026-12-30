@@ -18,7 +18,6 @@ use coquille_files as files;
 use coquille_i18n as i18n;
 use coquille_pw as pw;
 use coquille_settings_hypr as settings_hypr;
-use coquille_xdg as xdg;
 
 use crate::bus::{Address, Announcement, File, Sender, Event, Message, WhichBus, dbus::BusConnection};
 use crate::bus::hypr::{Reading, Lua, argv_eval};
@@ -175,6 +174,15 @@ pub struct Context<'a> {
     piece: NamePiece,
 }
 
+/// Changed shortcuts, read again by hyprland.lua at its start.
+const SHORTCUTS: &str = "raccourcis.lua";
+
+/// The words of a command, literal or computed (`&[&str]`, `&[String]`): ONE conversion, at the doors below. A piece hands
+/// its command as it holds it.
+fn words(argv: &[impl AsRef<str>]) -> Vec<&str> {
+    argv.iter().map(AsRef::as_ref).collect()
+}
+
 impl<'a> Context<'a> {
     /// Made by the core for the time of one call.
     pub fn new(bridge: &'a mut Bridge, core: &'a mut dyn Engine, piece: NamePiece) -> Self {
@@ -245,6 +253,11 @@ impl<'a> Context<'a> {
         self.bridge.adjust(id, f)
     }
 
+    /// The piece's window, if it exists, is on the screen.
+    pub fn shown<C>(&self, window: &Option<(IdSurface, C)>) -> bool {
+        window.as_ref().is_some_and(|(id, _)| self.visible(*id))
+    }
+
     pub fn visible(&self, id: IdSurface) -> bool {
         self.bridge.visible(id)
     }
@@ -284,8 +297,8 @@ impl<'a> Context<'a> {
     /// `Event::ProcessFinished` (pidfd: the kernel says it, no zombie, no polling). Returns the pid.
     /// 🛑 FIXED program only: `argv[0]` MUST be in `programs::PROGRAMS` (named refusal otherwise; verifier.sh
     /// requires its package). User's application: `launch_app`.
-    pub fn launch(&mut self, argv: &[&str]) -> Result<u32, String> {
-        self.core.launch(argv, self.piece)
+    pub fn launch(&mut self, argv: &[impl AsRef<str>]) -> Result<u32, String> {
+        self.core.launch(&words(argv), self.piece)
     }
 
     /// 🛑 SINGLE DOOR of a Hyprland SETTING (operator, 01/12/2026: « all settings survive the restart,
@@ -310,8 +323,7 @@ impl<'a> Context<'a> {
     /// `~/.config/coquille/raccourcis.lua` (read again by hyprland.lua at start if the switch is on) THEN applies
     /// `lua` (maker `remapper`). Same order as `set_hypr`: a PC turned off between the two restarts on the choice.
     pub fn shortcuts_hypr(&mut self, t: &crate::bus::hypr::shortcuts::Table, lua: Option<&Lua>) -> Result<(), String> {
-        let f = crate::xdg::config().ok_or("neither XDG_CONFIG_HOME nor HOME: shortcuts not kept")?.join("coquille").join("raccourcis.lua");
-        crate::files::write_atomic(&f, crate::bus::hypr::shortcuts::write(t).as_bytes()).map_err(|e| format!("shortcuts not kept: {e}"))?;
+        crate::files::save_own(SHORTCUTS, &crate::bus::hypr::shortcuts::write(t)).map_err(|e| format!("shortcuts not kept: {e}"))?;
         if let Some(l) = lua {
             self.launch(&argv_eval(l)).map_err(|e| format!("shortcut kept, not applied: {e}"))?;
         }
@@ -320,8 +332,7 @@ impl<'a> Context<'a> {
 
     /// Kept shortcut table (empty if absent or unreadable: original shortcuts).
     pub fn shortcuts_guards(&self) -> crate::bus::hypr::shortcuts::Table {
-        crate::xdg::config()
-            .and_then(|d| std::fs::read_to_string(d.join("coquille").join("raccourcis.lua")).ok())
+        crate::files::own(SHORTCUTS)
             .map(|t| crate::bus::hypr::shortcuts::read(&t))
             .unwrap_or_default()
     }
@@ -337,19 +348,19 @@ impl<'a> Context<'a> {
 
     /// Like `launch`, for a USER application (`Exec` of a `.desktop`: dock, launcher). ⚠️ NEVER for a
     /// fixed program of the shell (it would escape the check of its package).
-    pub fn launch_app(&mut self, argv: &[&str], id: &str) -> Result<u32, String> {
-        self.core.launch_app(argv, id, self.piece)
+    pub fn launch_app(&mut self, argv: &[impl AsRef<str>], id: &str) -> Result<u32, String> {
+        self.core.launch_app(&words(argv), id, self.piece)
     }
 
     /// Like `launch`, but the program's standard INPUT is the file `entree` (e.g. `wl-copy --type image/png`
     /// receives the saved capture). Unreadable file ⇒ named refusal, nothing is started.
-    pub fn launch_input(&mut self, argv: &[&str], input: &std::path::Path) -> Result<u32, String> {
-        self.core.launch_input(argv, input, self.piece)
+    pub fn launch_input(&mut self, argv: &[impl AsRef<str>], input: &std::path::Path) -> Result<u32, String> {
+        self.core.launch_input(&words(argv), input, self.piece)
     }
 
     /// Like `launch`, but the standard INPUT is `texte`, passed through a file in MEMORY (never disk nor argument).
-    pub fn launch_text(&mut self, argv: &[&str], text: &str) -> Result<u32, String> {
-        self.core.launch_text(argv, text, self.piece)
+    pub fn launch_text(&mut self, argv: &[impl AsRef<str>], text: &str) -> Result<u32, String> {
+        self.core.launch_text(&words(argv), text, self.piece)
     }
 
     /// Environment variables given to EVERY program started afterwards by the shell, all pieces together
@@ -362,8 +373,8 @@ impl<'a> Context<'a> {
     /// hands it to `watch_fd` (a `try_clone`: it keeps the original to read), reads at each `Event::Fd`
     /// until `WouldBlock`, and stops at 0 bytes (end) through `forget_fd`. End of the program: `ProcessFinished`.
     /// ⚠️ The piece MUST bound what it keeps (a program can write endlessly): see lanceur/sources.rs.
-    pub fn launch_reading(&mut self, argv: &[&str]) -> Result<(u32, OwnedFd), String> {
-        self.core.launch_reading(argv, self.piece)
+    pub fn launch_reading(&mut self, argv: &[impl AsRef<str>]) -> Result<(u32, OwnedFd), String> {
+        self.core.launch_reading(&words(argv), self.piece)
     }
 
     // ONE-OFF readings of Hyprland, TYPED (02/12/2026): the piece never sees the JSON (guard 77). NEVER in a

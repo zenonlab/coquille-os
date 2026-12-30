@@ -47,12 +47,17 @@ pub fn current(r: &Settings, id: &str) -> Option<Choice> {
     }
 }
 
+/// The choice `direction` places away from `current`, wrapping; `current` missing from the list ⇒ the first.
+fn turn<T: PartialEq + Clone>(choices: &[T], current: &T, direction: i32) -> T {
+    let i = choices.iter().position(|x| x == current).map_or(0, |i| (i as i32 + direction).rem_euclid(choices.len() as i32) as usize);
+    choices[i].clone()
+}
+
 /// ‹ › button: next choice (sens +1) or previous (-1), wrapping. A choice missing from the list (card removed)
 /// starts again from the beginning.
 pub fn next(r: &Settings, id: &str, cards: &[Card], direction: i32) -> Option<Choice> {
     let o = options(cards, id == GLOBAL);
-    let i = o.iter().position(|x| *x == current(r, id)).map_or(0, |i| (i as i32 + direction).rem_euclid(o.len() as i32) as usize);
-    o[i].clone()
+    turn(&o, &current(r, id), direction)
 }
 
 /// Writes a choice: `None` on an application = remove its row (it follows the global one).
@@ -91,8 +96,7 @@ pub fn desktop_value(o: &Option<String>) -> String {
 /// ‹ › of the desktop's line, wrapping; a kept card missing from the machine starts again from the beginning.
 pub fn desktop_next(current: &Option<String>, cards: &[Card], direction: i32) -> Option<String> {
     let o = desktop_options(cards);
-    let i = o.iter().position(|x| x == current).map_or(0, |i| (i as i32 + direction).rem_euclid(o.len() as i32) as usize);
-    o[i].clone()
+    turn(&o, current, direction)
 }
 
 /// `AQ_DRM_DEVICES` order: the chosen card FIRST (Hyprland's primary GPU), then every OTHER card that drives a screen
@@ -113,12 +117,16 @@ pub fn desktop_devices(chosen: &Option<String>, with_screen: &[String]) -> Vec<S
 mod tests {
     use super::*;
 
-    #[test]
-    fn global_then_per_app() {
-        let cards = vec![
+    fn two_cards() -> Vec<Card> {
+        vec![
             Card { address: "0000:03:00.0".into(), name: "Navi 44 [Radeon RX 9060 XT]".into() },
             Card { address: "0000:0c:00.0".into(), name: "Navi 31 [Radeon RX 7900 XT/7900 XTX]".into() },
-        ];
+        ]
+    }
+
+    #[test]
+    fn global_then_per_app() {
+        let cards = two_cards();
         let mut r = Settings::default();
         assert_eq!(label(&current(&r, GLOBAL), &cards), "None (processor)", "default = software");
         assert_eq!(label(&current(&r, "firefox.desktop"), &cards), "Default");
@@ -147,10 +155,7 @@ mod tests {
 
     #[test]
     fn desktop_card_never_processor() {
-        let cards = vec![
-            Card { address: "0000:03:00.0".into(), name: "Navi 44 [Radeon RX 9060 XT]".into() },
-            Card { address: "0000:0c:00.0".into(), name: "Navi 31 [Radeon RX 7900 XT/7900 XTX]".into() },
-        ];
+        let cards = two_cards();
         assert_eq!(desktop_options(&cards), vec![None, Some("0000:03:00.0".into()), Some("0000:0c:00.0".into())], "automatic then the machine's cards, never « None (processor) »");
         assert_eq!(desktop_label(&None, &cards), "Automatic");
         let mut c = None;

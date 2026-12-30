@@ -148,21 +148,26 @@ impl CompositorHandler for Bridge {
     fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
 }
 
+impl Bridge {
+    fn screens_changed(&mut self, what: &str, o: &wl_output::WlOutput) {
+        eprintln!("coquille: Wayland output {what}: {:?}", self.exited.info(o).and_then(|i| i.name));
+        self.file.push(Address::All, Event::ScreensChanges);
+    }
+}
+
 impl OutputHandler for Bridge {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.exited
     }
     // Screen plugged, removed or renamed ⇒ the pieces read `screens()` again (bar on each screen).
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, o: wl_output::WlOutput) {
-        eprintln!("coquille: Wayland output added: {:?}", self.exited.info(&o).and_then(|i| i.name));
-        self.file.push(Address::All, Event::ScreensChanges);
+        self.screens_changed("added", &o);
     }
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
         self.file.push(Address::All, Event::ScreensChanges);
     }
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, o: wl_output::WlOutput) {
-        eprintln!("coquille: Wayland output removed: {:?}", self.exited.info(&o).and_then(|i| i.name));
-        self.file.push(Address::All, Event::ScreensChanges);
+        self.screens_changed("removed", &o);
     }
 }
 

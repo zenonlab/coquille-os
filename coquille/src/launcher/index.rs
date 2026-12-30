@@ -30,9 +30,8 @@ impl PieceLauncher {
             return eprintln!("coquille: launcher: {}: {e}", d.display());
         }
         let a = search::build(&custom.to_string_lossy(), &index.to_string_lossy());
-        let v: Vec<&str> = a.iter().map(String::as_str).collect();
         self.token += 1;
-        match crate::output::Output::launch(ctx, &v, self.token, sources::CAP_READING) {
+        match crate::output::Output::launch(ctx, &a, self.token, sources::CAP_READING) {
             Ok(o) => {
                 eprintln!("coquille: launcher: file index being built (age {age:?})");
                 self.index_build = Some(o);
@@ -63,8 +62,7 @@ impl PieceLauncher {
         }
         match search::find(&index.to_string_lossy(), &e.request) {
             Some(a) => {
-                let v: Vec<&str> = a.iter().map(String::as_str).collect();
-                if let Err(err) = self.read(ctx, &v, Goal::Files) {
+                if let Err(err) = self.read(ctx, &a, Goal::Files) {
                     eprintln!("coquille: launcher: file search: {err}");
                 }
             }

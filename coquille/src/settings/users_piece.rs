@@ -61,11 +61,10 @@ impl PieceSettings {
         if self.acct.in_progress.is_some() {
             return;
         }
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
         let r = match secret {
             // Secret + newline (the script reads ONE line), through the core's in-memory file.
-            Some(s) => ctx.launch_text(&a, &format!("{s}\n")),
-            None => ctx.launch(&a),
+            Some(s) => ctx.launch_text(&argv, &format!("{s}\n")),
+            None => ctx.launch(&argv),
         };
         match r {
             Ok(pid) => {

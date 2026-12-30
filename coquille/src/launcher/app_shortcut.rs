@@ -11,8 +11,7 @@ pub(super) fn start_app(id: &str, ctx: &mut Context) {
         return eprintln!("coquille: launcher: application « {id} » not found (shortcut)");
     };
     let command = apps::command(&a);
-    let argv: Vec<&str> = command.iter().map(String::as_str).collect();
-    match ctx.launch_app(&argv, &a.id) {
+    match ctx.launch_app(&command, &a.id) {
         Ok(_) => eprintln!("coquille: launcher: {id} opened by its shortcut"),
         Err(e) => eprintln!("coquille: launcher: {e}"),
     }

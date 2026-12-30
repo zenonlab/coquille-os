@@ -212,8 +212,7 @@ impl PieceOsd {
             c => {
                 self.connect(ctx);
                 if let Some(argv) = argv_wpctl(&c) {
-                    let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
-                    match ctx.launch(&refs) {
+                    match ctx.launch(&argv) {
                         Ok(pid) => {
                             self.launched.push_back(pid);
                         }

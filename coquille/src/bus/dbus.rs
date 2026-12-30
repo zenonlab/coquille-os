@@ -10,7 +10,8 @@
 //! ahead: the loop therefore empties the queue after each pass (`read()`), never only on fd wake-up.
 //! ⚠️ Single-threaded: `BusConnection` and `Message` are neither Send nor Sync (raw pointers), on purpose.
 
-use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
+use crate::pw::ffi::owned;
+use std::ffi::{CString, c_char, c_int, c_uint, c_void};
 use std::ptr::NonNull;
 
 #[repr(C)]
@@ -170,10 +171,6 @@ impl Value {
     }
 }
 
-fn cstr(p: *const c_char) -> Option<String> {
-    if p.is_null() { None } else { Some(unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()) }
-}
-
 fn cstring(s: &str) -> Result<CString, String> {
     CString::new(s).map_err(|_| format!("D-Bus: NUL byte in '{s}'"))
 }
@@ -223,6 +220,24 @@ impl Message {
         Self::from(unsafe { dbus_message_new_method_return(self.ptr.as_ptr()) })
     }
 
+    /// The three makers above with their values: ONE writing, for every piece.
+    pub fn call_with(destination: &str, path: &str, interface: &str, method: &str, values: &[Value]) -> Result<Self, String> {
+        Self::call(destination, path, interface, method)?.with(values)
+    }
+
+    pub fn signal_with(path: &str, interface: &str, name: &str, values: &[Value]) -> Result<Self, String> {
+        Self::signal(path, interface, name)?.with(values)
+    }
+
+    pub fn reply_with(&self, values: &[Value]) -> Result<Self, String> {
+        self.reply()?.with(values)
+    }
+
+    fn with(mut self, values: &[Value]) -> Result<Self, String> {
+        self.add(values)?;
+        Ok(self)
+    }
+
     pub fn error(&self, name: &str, text: &str) -> Result<Self, String> {
         let (n, t) = (cstring(name)?, cstring(text)?);
         Self::from(unsafe { dbus_message_new_error(self.ptr.as_ptr(), n.as_ptr(), t.as_ptr()) })
@@ -239,22 +254,22 @@ impl Message {
     }
 
     pub fn path(&self) -> Option<String> {
-        cstr(unsafe { dbus_message_get_path(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_message_get_path(self.ptr.as_ptr()) })
     }
     pub fn interface(&self) -> Option<String> {
-        cstr(unsafe { dbus_message_get_interface(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_message_get_interface(self.ptr.as_ptr()) })
     }
     pub fn member(&self) -> Option<String> {
-        cstr(unsafe { dbus_message_get_member(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_message_get_member(self.ptr.as_ptr()) })
     }
     pub fn sender(&self) -> Option<String> {
-        cstr(unsafe { dbus_message_get_sender(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_message_get_sender(self.ptr.as_ptr()) })
     }
     pub fn destination(&self) -> Option<String> {
-        cstr(unsafe { dbus_message_get_destination(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_message_get_destination(self.ptr.as_ptr()) })
     }
     pub fn name_error(&self) -> Option<String> {
-        cstr(unsafe { dbus_message_get_error_name(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_message_get_error_name(self.ptr.as_ptr()) })
     }
     pub fn number(&self) -> u32 {
         unsafe { dbus_message_get_serial(self.ptr.as_ptr()) }
@@ -327,7 +342,7 @@ fn read_value(it: &mut Iter) -> Value {
         b's' | b'o' | b'g' => {
             let mut p: *const c_char = std::ptr::null();
             unsafe { dbus_message_iter_get_basic(it, (&mut p as *mut *const c_char).cast()) };
-            let s = cstr(p).unwrap_or_default();
+            let s = owned(p).unwrap_or_default();
             match t {
                 b's' => Value::Str(s),
                 b'o' => Value::Path(s),
@@ -358,7 +373,7 @@ fn read_value(it: &mut Iter) -> Value {
             // Full signature of the array (« a{sv} », « as »...): the element = everything but the initial « a ».
             let sig = unsafe {
                 let p = dbus_message_iter_get_signature(it);
-                let s = cstr(p).unwrap_or_default();
+                let s = owned(p).unwrap_or_default();
                 dbus_free(p.cast());
                 s
             };
@@ -484,7 +499,7 @@ pub struct BusConnection {
 
 fn check(e: &mut DBusError) -> Result<(), String> {
     if unsafe { dbus_error_is_set(e) } != 0 {
-        let msg = format!("{} : {}", cstr(e.name).unwrap_or_default(), cstr(e.message).unwrap_or_default());
+        let msg = format!("{} : {}", owned(e.name).unwrap_or_default(), owned(e.message).unwrap_or_default());
         unsafe { dbus_error_free(e) };
         return Err(msg);
     }
@@ -550,7 +565,7 @@ impl BusConnection {
     }
 
     pub fn name_unique(&self) -> Option<String> {
-        cstr(unsafe { dbus_bus_get_unique_name(self.ptr.as_ptr()) })
+        owned(unsafe { dbus_bus_get_unique_name(self.ptr.as_ptr()) })
     }
 
     /// Sends then empties the send buffer (local socket: the kernel takes everything at once).

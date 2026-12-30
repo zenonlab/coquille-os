@@ -228,10 +228,6 @@ fn empty_models(ui: &Dashboard) {
 }
 
 impl PieceDashboard {
-    fn visible(&self, ctx: &Context) -> bool {
-        self.ui.as_ref().is_some_and(|(id, _)| ctx.visible(*id))
-    }
-
     fn create(&mut self, ctx: &mut Context) -> Result<(), String> {
         if self.ui.is_some() {
             return Ok(());
@@ -508,14 +504,14 @@ impl PieceDashboard {
                 self.confirm = false;
             }
             Msg::Second => {
-                if !self.visible(ctx) {
+                if !ctx.shown(&self.ui) {
                     self.second = None;
                     return;
                 }
                 self.reading(ctx);
             }
         }
-        if self.visible(ctx) {
+        if ctx.shown(&self.ui) {
             self.display();
         }
     }
@@ -535,7 +531,7 @@ impl PieceDashboard {
         if finished {
             Self::stop_reader(self.music.take(), TOKEN_MUSIC, ctx);
         }
-        if self.visible(ctx) {
+        if ctx.shown(&self.ui) {
             self.display();
         }
     }
@@ -548,7 +544,7 @@ impl PieceDashboard {
         // End of the stream OR cap reached: what we have is read, cliphist is ended (the rest is never kept).
         self.recent = sources::read_recent(&l.text());
         Self::stop_reader(self.press.take(), TOKEN_PRESS, ctx);
-        if self.visible(ctx) {
+        if ctx.shown(&self.ui) {
             self.display();
         }
     }
@@ -573,43 +569,43 @@ impl Piece for PieceDashboard {
             }
             Event::Open { argument } => match argument.as_str() {
                 "" => {
-                    if self.visible(ctx) {
+                    if ctx.shown(&self.ui) {
                         self.close(ctx);
                     } else {
                         self.open(0, ctx);
                     }
                 }
                 "services" => {
-                    if self.visible(ctx) && self.section == 4 {
+                    if ctx.shown(&self.ui) && self.section == 4 {
                         self.close(ctx);
-                    } else if self.visible(ctx) {
+                    } else if ctx.shown(&self.ui) {
                         self.message(&Msg::Section(4), ctx);
                     } else {
                         self.open(4, ctx);
                     }
                 }
                 "demarrage" => {
-                    if self.visible(ctx) && self.section == 3 {
+                    if ctx.shown(&self.ui) && self.section == 3 {
                         self.close(ctx);
-                    } else if self.visible(ctx) {
+                    } else if ctx.shown(&self.ui) {
                         self.message(&Msg::Section(3), ctx);
                     } else {
                         self.open(3, ctx);
                     }
                 }
                 "performances" => {
-                    if self.visible(ctx) && self.section == 2 {
+                    if ctx.shown(&self.ui) && self.section == 2 {
                         self.close(ctx);
-                    } else if self.visible(ctx) {
+                    } else if ctx.shown(&self.ui) {
                         self.message(&Msg::Section(2), ctx);
                     } else {
                         self.open(2, ctx);
                     }
                 }
                 "processus" => {
-                    if self.visible(ctx) && self.section == 1 {
+                    if ctx.shown(&self.ui) && self.section == 1 {
                         self.close(ctx);
-                    } else if self.visible(ctx) {
+                    } else if ctx.shown(&self.ui) {
                         self.message(&Msg::Section(1), ctx);
                     } else {
                         self.open(1, ctx);
@@ -630,7 +626,7 @@ impl Piece for PieceDashboard {
                     self.sound_message = tr!("The sound (PipeWire) is not responding.").into();
                     self.display();
                 }
-                if self.visible(ctx) {
+                if ctx.shown(&self.ui) {
                     self.display();
                 }
             }
@@ -670,18 +666,16 @@ impl Piece for PieceDashboard {
             }
             // Super+Q (window already hidden by the core) or keyboard gone elsewhere: transient panel, closed.
             Event::WindowClosed(id) | Event::WindowLeft(id) if self.ui.as_ref().is_some_and(|(i, _)| i == id) => {
-                if self.visible(ctx) || matches!(ev, Event::WindowClosed(_)) {
+                if ctx.shown(&self.ui) || matches!(ev, Event::WindowClosed(_)) {
                     self.close(ctx);
                 }
             }
             Event::CollectTargets => {
-                if let Some((id, ui)) = &self.ui {
-                    coquille_foundation::collect_targets!(ctx, *id, ui);
-                }
+                coquille_foundation::collect_targets!(ctx, self.ui);
             }
             Event::Announcement(Announcement::DoNotDisturb(b)) => {
                 self.ndd = *b;
-                if self.visible(ctx) {
+                if ctx.shown(&self.ui) {
                     self.display();
                 }
             }

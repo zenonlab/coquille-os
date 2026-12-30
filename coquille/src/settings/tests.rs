@@ -107,10 +107,8 @@ fn wifi_agent_without_interaction_answers_at_once() {
 /// The panel on the test platform, every window at the panel's size, shown: ONE door for the render of the
 /// sections and the target test (guard 90 found the copy on 07/12/2026).
 fn shown_bare() -> (PanelSettings, Vec<Rc<slint::platform::software_renderer::MinimalSoftwareWindow>>) {
-    use slint::platform::software_renderer::MinimalSoftwareWindow;
-    let last = Rc::new(std::cell::RefCell::new(None::<Rc<MinimalSoftwareWindow>>));
-    slint::platform::set_platform(Box::new(crate::bridge::ShellPlatform { last: last.clone() })).expect("plateforme");
-    let (ui, windows) = PanelSettings::new_bare(|| last.borrow_mut().take().expect("window")).expect("composant");
+    let created = crate::preview_memory::bridge_platform();
+    let (ui, windows) = PanelSettings::new_bare(created).expect("composant");
     let (l, h) = (spec().width, spec().height);
     for w in &windows {
         w.set_size(slint::PhysicalSize::new(l, h));
@@ -160,7 +158,6 @@ fn render_of_sections() {
         ],
         "canary-fr",
     ));
-    let folder = crate::preview_memory::folder().unwrap_or_else(std::env::temp_dir);
     // Whole Sound section (the dictation card is below the fold at 640 px): tall window, image `son-complet`.
     let sections: Vec<(Section, u32, &str)> =
         Section::ALL.iter().map(|s| (*s, h, s.text())).chain([(Section::Sound, 1240, "son-complet"), (Section::Screens, 1100, "ecrans-complet")]).collect();
@@ -169,20 +166,7 @@ fn render_of_sections() {
         window.set_size(slint::PhysicalSize::new(l, h));
         ui.set_view_for_test(s.index());
         slint::platform::update_timers_and_animations();
-        let mut buffer = vec![slint::Rgb8Pixel { r: 0, g: 0, b: 0 }; (l * h) as usize];
-        window.request_redraw();
-        window.draw_if_needed(|r| {
-            // New buffer at each image: FULL rendering (the bridge's platform renders partially).
-            r.set_repaint_buffer_type(slint::platform::software_renderer::RepaintBufferType::NewBuffer);
-            r.render(&mut buffer, l as usize);
-        });
-        let mut ppm = format!("P6\n{l} {h}\n255\n").into_bytes();
-        for px in &buffer {
-            ppm.extend_from_slice(&[px.r, px.g, px.b]);
-        }
-        let f = folder.join(format!("piece-reglages-{name}.ppm"));
-        std::fs::write(&f, ppm).expect("write the rendering");
-        eprintln!("rendered: {}", f.display());
+        crate::preview_memory::write_ppm(&crate::preview_memory::render_rgb(window, l, h), l, h, &format!("piece-reglages-{name}.ppm"));
     }
 }
 

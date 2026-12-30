@@ -150,7 +150,7 @@ pub fn folder() -> Result<PathBuf, String> {
 
 /// Choice file (`$XDG_CONFIG_HOME` or `~/.config`, then `coquille/dictee`).
 pub fn file_choice() -> Result<PathBuf, String> {
-    Ok(crate::xdg::config().ok_or("dictation: HOME unknown")?.join("coquille").join("dictee"))
+    crate::xdg::own("dictee").ok_or_else(|| "dictation: HOME unknown".into())
 }
 
 /// Saved choice; absent or unreadable ⇒ `default` (never an error: dictation always works).

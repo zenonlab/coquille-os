@@ -113,8 +113,7 @@ impl PieceSettings {
             return;
         }
         let argv = c::camera(!self.confid.camera_off);
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match ctx.launch(&a) {
+        match ctx.launch(&argv) {
             Ok(pid) => self.confid.camera_pid = Some(pid),
             Err(e) => {
                 eprintln!("coquille: settings: camera: {e}");
@@ -163,10 +162,7 @@ impl PieceSettings {
     }
 
     fn conf_call(&mut self, ctx: &mut Context, method: &str, args: Vec<Value>, a: Wait) {
-        let r = Message::call(c::STORE, c::PATH, c::STORE, method).and_then(|mut m| {
-            m.add(&args)?;
-            ctx.dbus(WhichBus::Session)?.send(&m)
-        });
+        let r = Message::call_with(c::STORE, c::PATH, c::STORE, method, &args).and_then(|m| ctx.dbus(WhichBus::Session)?.send(&m));
         match r {
             Ok(n) => {
                 self.confid.waits.insert(n, a);

@@ -33,6 +33,7 @@ pub mod lock_screen;
 pub mod short;
 pub use coquille_share as share;
 pub use coquille_piece as piece;
+pub mod credentials;
 pub mod pending;
 pub mod capped;
 pub use coquille_png_written as png_written;

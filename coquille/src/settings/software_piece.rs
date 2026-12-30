@@ -152,8 +152,7 @@ impl PieceSettings {
     }
 
     fn software_launch(&mut self, t: Task, argv: Vec<String>, ctx: &mut Context) {
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match Launch::launch(ctx, t, &a, TOKEN_SOFTWARE, CAP_OUTPUT) {
+        match Launch::launch(ctx, t, &argv, TOKEN_SOFTWARE, CAP_OUTPUT) {
             Ok(l) => self.software.in_progress = Some(l),
             Err(e) => {
                 eprintln!("coquille: settings: software: {e}");

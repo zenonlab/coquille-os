@@ -112,15 +112,7 @@ fn preview_and_memory() {
         let v: Vec<perf::Device> = apps.iter().enumerate().map(|(j, a)| perf::Device { part: Some(((k * (j + 3)) % 37) as f32 / 37.0), ..a.clone() }).collect();
         h.add(&v);
     }
-    let chosen = apps.iter().position(|a| a.key == "carte:0000:0b:00.0").unwrap_or(0);
-    let list: Vec<DeviceUi> = apps.iter().enumerate().map(|(i, a)| DeviceUi { title: a.title.as_str().into(), summary: a.summary.as_str().into(), curve: ModelRc::new(VecModel::from(h.curve(&a.key))), chosen: i == chosen }).collect();
-    ui.set_devices(ModelRc::new(VecModel::from(list.clone())));
-    let a = &apps[chosen];
-    ui.set_detail_title(a.title.as_str().into());
-    ui.set_detail_summary(a.summary.as_str().into());
-    ui.set_detail_measure(a.part.is_some());
-    ui.set_detail_curve(ModelRc::new(VecModel::from(h.curve(&a.key))));
-    ui.set_stats(ModelRc::new(VecModel::from(a.details.iter().map(|(n, v)| Stat { name: n.as_str().into(), value: v.as_str().into() }).collect::<Vec<_>>())));
+    super::display::devices(&ui, &apps, &h, "carte:0000:0b:00.0");
     ui.set_section(2);
     render(&f, WIDTH, HEIGHT, &mut t);
     write(&t, WIDTH, HEIGHT, "piece-tableau-performances.png");
@@ -167,10 +159,7 @@ fn preview_and_memory() {
     // Closing IN THE ORDER of the piece: models emptied, then `ctx.hide` = buffer given back + `bridge::release`.
     empty_models(&ui);
     drop(t);
-    crate::bridge::release(&f);
-    crate::memory::release_now();
-    std::thread::sleep(Duration::from_secs(2));
-    let after = pss_kib();
+    let after = pss_once_closed(&f, Duration::from_secs(2));
     // What stays after the 1st closing (~2.8 MB, measured on 28/11) may be a cache of the engine (glyphs already
     // drawn) or a leak: only a 2nd opening decides. A leak grows at each opening, a cache does not.
     // Following openings = the SAME views as the 1st (Processes, Performance, Startup), replayed 3 times: a
@@ -179,7 +168,7 @@ fn preview_and_memory() {
     for _ in 0..4 {
         let mut t = Vec::new();
         ui.set_process(ModelRc::new(VecModel::from(lines.clone())));
-        ui.set_devices(ModelRc::new(VecModel::from(list.clone())));
+        super::display::devices(&ui, &apps, &h, "carte:0000:0b:00.0");
         ui.set_startup(ModelRc::new(VecModel::from(lines_startup.clone())));
         for section in [1, 2, 3] {
             ui.set_section(section);
@@ -189,10 +178,7 @@ fn preview_and_memory() {
         ui.set_devices(ModelRc::default());
         ui.set_startup(ModelRc::default());
         drop(t);
-        crate::bridge::release(&f);
-        crate::memory::release_now();
-        std::thread::sleep(Duration::from_millis(700));
-        readings.push(pss_kib());
+        readings.push(pss_once_closed(&f, Duration::from_millis(700)));
     }
     let after_2 = readings[0];
     eprintln!("MEMORY task manager next openings (PSS KiB): {readings:?}");

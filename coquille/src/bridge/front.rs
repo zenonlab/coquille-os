@@ -65,21 +65,25 @@ impl Bridge {
         }
     }
 
-    /// The window `closing` leaves: ours come back where all that opened over them is gone.
-    fn come_back(&mut self, closing: &str) {
+    /// Asks `stays` about each of ours put behind (every window, ours, its record); nothing behind ⇒ Hyprland not asked.
+    fn judge_behind(&mut self, stays: impl Fn(&[Client], &Client, &Behind) -> bool) {
         if self.behind.is_empty() {
             return;
         }
         let Some(clients) = hypr::windows() else { return };
-        self.behind.retain(|b| {
-            // Closed meanwhile, or brought elsewhere by the user: no longer ours to move.
-            let Some(ours) = behind(&clients, &b.address) else { return false };
-            let free = front::place_free(&clients, ours, &b.home, closing, &b.already);
+        // Closed meanwhile, or brought elsewhere by the user: no longer ours to move.
+        self.behind.retain(|b| behind(&clients, &b.address).is_some_and(|ours| stays(&clients, ours, b)));
+    }
+
+    /// The window `closing` leaves: ours come back where all that opened over them is gone.
+    fn come_back(&mut self, closing: &str) {
+        self.judge_behind(|clients, ours, b| {
+            let free = front::place_free(clients, ours, &b.home, closing, &b.already);
             if free {
                 gesture(lua_move(&b.address, &b.home));
                 // The keyboard with it when nobody else has it there; never by taking the user to another desktop.
                 let seen = || hypr::screens(hypr::Which::Lit).is_ok_and(|s| s.iter().any(|m| m.desktop == b.home_id));
-                if front::alone(&clients, ours, &b.home, closing) && seen() {
+                if front::alone(clients, ours, &b.home, closing) && seen() {
                     gesture(lua_focus(&b.address));
                 }
             }
@@ -103,12 +107,7 @@ impl Bridge {
 
     /// The user asks for one of our windows (dock, list, its shortcut): if it is behind, it comes back in front.
     pub fn bring_back(&mut self, asked: impl Fn(&Client) -> bool) {
-        if self.behind.is_empty() {
-            return;
-        }
-        let Some(clients) = hypr::windows() else { return };
-        self.behind.retain(|b| {
-            let Some(ours) = behind(&clients, &b.address) else { return false };
+        self.judge_behind(|_, ours, b| {
             if !asked(ours) {
                 return true;
             }

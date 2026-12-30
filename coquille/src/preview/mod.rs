@@ -26,7 +26,6 @@ use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 use crate::bus::dbus::{Genre, Message as MessageDBus, Value};
 use crate::bus::{Event, WhichBus};
@@ -179,20 +178,12 @@ pub struct PiecePreview {
 }
 
 impl PiecePreview {
-    fn create(&mut self, ctx: &mut Context) -> Result<(), String> {
-        if self.ui.is_some() {
-            return Ok(());
-        }
+    /// The window of the first preview; the next ones reuse it until it closes.
+    fn window(ctx: &mut Context) -> Result<(IdSurface, Win<Preview>), String> {
         let ui = ctx.create_window(spec(), Preview::new)?;
-        let id = ui.id();
-        let e = Rc::new(ctx.sender());
-        ui.on_key(move |t| e.send(Message::Key(t)));
-        self.ui = Some((id, ui));
-        Ok(())
-    }
-
-    fn visible(&self, ctx: &Context) -> bool {
-        self.ui.as_ref().is_some_and(|(id, _)| ctx.visible(*id))
+        let keys = ctx.sender();
+        ui.on_key(move |t| keys.send(Message::Key(t)));
+        Ok((ui.id(), ui))
     }
 
     fn open(&mut self, argument: &str, ctx: &mut Context) {
@@ -201,13 +192,15 @@ impl PiecePreview {
             eprintln!("coquille: preview: absolute path expected, got « {argument} »");
             return;
         }
-        if self.visible(ctx) && self.path.as_deref() == Some(path.as_path()) {
+        if ctx.shown(&self.ui) && self.path.as_deref() == Some(path.as_path()) {
             return self.close(ctx);
         }
         self.stop_reading(ctx);
-        if let Err(e) = self.create(ctx) {
-            eprintln!("coquille: preview: {e}");
-            return;
+        if self.ui.is_none() {
+            match Self::window(ctx) {
+                Ok(w) => self.ui = Some(w),
+                Err(e) => return eprintln!("coquille: preview: {e}"),
+            }
         }
         let Some((id, ui)) = &self.ui else { return };
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());

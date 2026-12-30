@@ -137,15 +137,33 @@ pub fn tree(targets: Vec<Target>) -> Vec<Window> {
     a
 }
 
+/// The element a request acts on: its centre on its surface, its name and its window's for the journal.
+#[derive(Debug, PartialEq)]
+pub struct Aimed {
+    pub surface: IdSurface,
+    pub x: f32,
+    pub y: f32,
+    pub name: String,
+    pub window: String,
+}
+
+impl Aimed {
+    /// `None` = nothing of it can be seen.
+    fn at(t: &Target) -> Option<Aimed> {
+        let (x, y) = t.center()?;
+        Some(Aimed { surface: t.surface, x, y, name: t.name.clone(), window: t.window.clone() })
+    }
+}
+
 /// What the kernel must do with the question.
 #[derive(Debug, PartialEq)]
 pub enum Suite {
     Values(Vec<Value>),
     Error(&'static str, String),
     /// `DoAction`: activate at point (x, y) of the surface, then answer true if an element took it.
-    Activate { surface: IdSurface, x: f32, y: f32, name: String, window: String },
+    Activate(Aimed),
     /// `SetTextContents`: activate the field at point (x, y) then REPLACE its text with `texte`.
-    Write { surface: IdSurface, x: f32, y: f32, name: String, window: String, text: String, secret: bool },
+    Write { at: Aimed, text: String, secret: bool },
     /// Le registre pose notre `Application.Id`.
     SetId(i32),
 }
@@ -375,28 +393,16 @@ pub fn answer(a: &[Window], me: &str, id: i32, o: Object, iface: &str, member: &
         (ACTION, "GetActions") => v(vec![Array("(sss)".into(), vec![Struct(vec![Str("cliquer".into()), Str(String::new()), Str(String::new())])])]),
         (ACTION, "DoAction") => match o {
             Object::Element(f, e) if arg_i(0) == 0 => {
-                let c = &a[f].elements[e];
-                let Some((x, y)) = c.center() else { return v(vec![Boolean(false)]) };
-                Suite::Activate {
-                    surface: c.surface,
-                    x,
-                    y,
-                    name: c.name.clone(),
-                    window: c.window.clone(),
-                }
+                Aimed::at(&a[f].elements[e]).map_or_else(|| v(vec![Boolean(false)]), Suite::Activate)
             }
             _ => v(vec![Boolean(false)]),
         },
         (TEXT_EDITABLE, "SetTextContents") => match o {
             Object::Element(f, e) => {
                 let c = &a[f].elements[e];
-                let Some((x, y)) = c.center() else { return v(vec![Boolean(false)]) };
+                let Some(at) = Aimed::at(c) else { return v(vec![Boolean(false)]) };
                 Suite::Write {
-                    surface: c.surface,
-                    x,
-                    y,
-                    name: c.name.clone(),
-                    window: c.window.clone(),
+                    at,
                     text: arg_s(0).to_string(),
                     secret: c.genre == Genre::Secret,
                 }
@@ -432,7 +438,7 @@ mod tests {
         assert_eq!(r(0, ACCESSIBLE, "GetState", &[]), Suite::Values(vec![states(&[STATE_ENABLED, STATE_SENSITIVE, STATE_SHOWING, STATE_VISIBLE, STATE_FOCUSABLE, STATE_EDITABLE])]));
         assert_eq!(
             r(0, TEXT_EDITABLE, "SetTextContents", &[Value::Str("bonjour".into())]),
-            Suite::Write { surface: IdSurface::for_test(1), x: 40.0, y: 25.0, name: "Recherche".into(), window: "coquille-lanceur".into(), text: "bonjour".into(), secret: false }
+            Suite::Write { at: Aimed { surface: IdSurface::for_test(1), x: 40.0, y: 25.0, name: "Recherche".into(), window: "coquille-lanceur".into() }, text: "bonjour".into(), secret: false }
         );
         assert!(matches!(r(1, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Write { secret: true, .. }));
         assert!(matches!(r(2, TEXT_EDITABLE, "SetTextContents", &[Value::Str("x".into())]), Suite::Error(ERROR_UNKNOWN_METHOD, _)));
@@ -487,7 +493,7 @@ mod tests {
         let a = reading();
         assert_eq!(
             answer(&a, ":1.5", 0, Object::Element(0, 1), ACTION, "DoAction", &[Value::I32(0)]),
-            Suite::Activate { surface: IdSurface::for_test(1), x: 340.0, y: 26.0, name: "Associer".into(), window: "coquille-reglages".into() }
+            Suite::Activate(Aimed { surface: IdSurface::for_test(1), x: 340.0, y: 26.0, name: "Associer".into(), window: "coquille-reglages".into() })
         );
         assert_eq!(answer(&a, ":1.5", 0, Object::Element(0, 1), ACTION, "DoAction", &[Value::I32(1)]), Suite::Values(vec![Value::Boolean(false)]));
     }
@@ -522,7 +528,7 @@ mod tests {
         assert_eq!(answer(&a, ":1.5", 0, e, ACTION, "DoAction", &[Value::I32(0)]), Suite::Values(vec![Value::Boolean(false)]), "never injected");
         assert_eq!(answer(&a, ":1.5", 0, e, ACCESSIBLE, "GetState", &[]), Suite::Values(vec![states(&[STATE_SHOWING, STATE_VISIBLE])]), "dimmed");
         let a = tree(vec![Target { active: true, ..c }]);
-        assert!(matches!(answer(&a, ":1.5", 0, e, ACTION, "DoAction", &[Value::I32(0)]), Suite::Activate { .. }), "active again ⇒ activated");
+        assert!(matches!(answer(&a, ":1.5", 0, e, ACTION, "DoAction", &[Value::I32(0)]), Suite::Activate(_)), "active again ⇒ activated");
     }
 
     #[test]

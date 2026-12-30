@@ -237,6 +237,11 @@ fn inside(scope: Option<&str>, path: &[String]) -> bool {
     scope.is_none_or(|p| path.iter().any(|n| n.eq_ignore_ascii_case(p)))
 }
 
+/// The element at `path` bears the name `target`, under `scope`.
+fn named(target: &str, scope: &str, path: &[String]) -> bool {
+    path.split_last().is_some_and(|(name, above)| name == target && inside(Some(scope), above))
+}
+
 /// One line per element: role « name », indented by depth.
 fn list(c: &BusConnection, scope: Option<&str>) -> String {
     let mut o = String::new();
@@ -260,7 +265,7 @@ fn activate(c: &BusConnection, scope: &str, target: &str) -> Result<String, Stri
 fn place(c: &BusConnection, scope: &str, target: &str) -> Option<(i32, i32, i32, i32)> {
     let mut found = None;
     walk(c, |n, path, _| {
-        if path.last().is_some_and(|x| x == target) && inside(Some(scope), &path[..path.len() - 1]) {
+        if named(target, scope, path) {
             found = call(c, n, coquille_foundation::atspi::COMPONENT, "GetExtents", &[Value::U32(1)]).ok().and_then(|v| extents(&v));
         }
         found.is_some()
@@ -287,7 +292,7 @@ fn type_text(c: &BusConnection, scope: &str, target: &str, text: &str) -> Result
 fn act(c: &BusConnection, scope: &str, target: &str, iface: &str, member: &str, args: &[Value]) -> Result<(), String> {
     let mut done = false;
     walk(c, |n, path, _| {
-        if path.last().is_some_and(|x| x == target) && inside(Some(scope), &path[..path.len() - 1]) {
+        if named(target, scope, path) {
             match call(c, n, iface, member, args) {
                 Ok(v) if v.first() == Some(&Value::Boolean(true)) => {
                     done = true;

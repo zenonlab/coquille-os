@@ -48,56 +48,18 @@ fn keys_and_thousands() {
 #[test]
 #[ignore]
 fn preview() {
-    use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType, TargetPixel};
-    #[derive(Clone, Copy)]
-    struct Rgb8Pixel {
-        r: u8,
-        g: u8,
-        b: u8,
-    }
-    impl Rgb8Pixel {
-        fn new(r: u8, g: u8, b: u8) -> Self {
-            Rgb8Pixel { r, g, b }
-        }
-    }
-    impl TargetPixel for Rgb8Pixel {
-        fn blend(&mut self, c: PremultipliedRgbaColor) {
-            use crate::bridge::over;
-            self.r = over(self.r, c.red, c.alpha);
-            self.g = over(self.g, c.green, c.alpha);
-            self.b = over(self.b, c.blue, c.alpha);
-        }
-        fn from_rgb(r: u8, g: u8, b: u8) -> Self {
-            Rgb8Pixel { r, g, b }
-        }
-    }
-    struct P(Rc<MinimalSoftwareWindow>);
-    impl slint::platform::Platform for P {
-        fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
-            Ok(self.0.clone())
-        }
-    }
-    let folder = crate::preview_memory::folder().expect("APERCU = folder of the images");
-    let f = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(P(f.clone()))).unwrap();
+    use crate::preview_memory::{installer, render_rgb, window, write_ppm};
+    installer();
     let ui = Launcher::new().unwrap();
     ui.set_modes(names_modes());
+    let f = window();
     f.set_size(slint::PhysicalSize::new(WIDTH, HEIGHT));
     let root = crate::preview_memory::repo();
     let mut icons = HashMap::new();
     let mut render = |name: &str, e: &State, d: &Data| {
         ui.set_request(e.request.clone().into());
         push_view(&ui, e, d, &mut icons);
-        f.request_redraw();
-        let mut px = vec![Rgb8Pixel::new(0, 0, 0); (WIDTH * HEIGHT) as usize];
-        f.draw_if_needed(|r| {
-            r.render(&mut px, WIDTH as usize);
-        });
-        let mut o = format!("P6\n{WIDTH} {HEIGHT}\n255\n").into_bytes();
-        for p in &px {
-            o.extend_from_slice(&[p.r, p.g, p.b]);
-        }
-        std::fs::write(folder.join(format!("piece-lanceur-{name}.ppm")), o).unwrap();
+        write_ppm(&render_rgb(&f, WIDTH, HEIGHT), WIDTH, HEIGHT, &format!("piece-lanceur-{name}.ppm"));
     };
     // Applications: FIXED set (the desktop's packages), Papirus icons if present on the rendering machine.
     let mut d = Data::default();

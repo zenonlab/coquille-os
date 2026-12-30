@@ -32,7 +32,6 @@ use coquille_i18n::{tr, trf};
 use coquille_json as json;
 use coquille_pw as pw;
 use coquille_settings_hypr as settings_hypr;
-use coquille_xdg as xdg;
 
 /// What a piece can receive.
 #[derive(Debug)]

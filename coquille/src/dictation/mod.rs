@@ -365,8 +365,7 @@ impl PieceDictation {
     fn step(&mut self, ctx: &mut Context, e: model::Step, choice: Choice) {
         let Some(d) = self.folder.clone() else { return };
         let argv = e.argv(&d, choice.model());
-        let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match ctx.launch(&refs) {
+        match ctx.launch(&argv) {
             Ok(pid) => {
                 self.state = State::Installation(e, pid, choice);
                 self.show(ctx, false, &e.phrase(choice.model()));
@@ -626,8 +625,7 @@ impl PieceDictation {
                 Typing::Remove => self.escape_set = false,
                 _ => {}
             }
-            let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
-            match ctx.launch(&refs) {
+            match ctx.launch(&argv) {
                 Ok(pid) => {
                     self.typing_pid = Some((pid, what));
                     return;
@@ -687,9 +685,7 @@ impl Piece for PieceDictation {
                 self.captions_apply(ctx);
             }
             Event::CollectTargets => {
-                if let Some((id, c)) = &self.captions {
-                    coquille_foundation::collect_targets!(ctx, *id, c);
-                }
+                coquille_foundation::collect_targets!(ctx, self.captions);
             }
             Event::Open { argument } if choice_request(argument).is_some() => match choice_request(argument).flatten() {
                 Some(c) => self.choose(ctx, c),

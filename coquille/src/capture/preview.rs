@@ -55,10 +55,7 @@ pub fn capture() {
         ui.set_a_salt(false);
         drop(light);
         drop(buffer);
-        crate::bridge::release(&f);
-        crate::memory::release_now();
-        std::thread::sleep(Duration::from_secs(2));
-        let after = pss_kib();
+        let after = pss_once_closed(&f, Duration::from_secs(2));
         eprintln!("MEMORY capture (PSS KiB): before {before}, during {during}, 2 s after closing {after} (component kept)");
         assert!(after < before + (during - before) / 10, "memory not given back: before {before}, during {during}, after {after}");
         ui.hide().unwrap();

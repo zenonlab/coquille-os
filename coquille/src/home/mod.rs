@@ -7,7 +7,7 @@
 //!   (`/usr/share/wayland-sessions`, `greetd::session`); `success` ⇒ the program QUITS (`ctx.quit`) and
 //!   accueil.lua closes the compositor: greetd starts the real session. Nothing stays in memory after login.
 //! - Refusal ⇒ « Incorrect password. », `cancel_session`, start again.
-//! - 🛑 Password NEVER logged; buffer zeroed after sending (like the motdepasse piece).
+//! - 🛑 Password NEVER logged; `credentials.rs` (shared with the motdepasse piece).
 
 pub mod greetd;
 mod ui;
@@ -18,10 +18,8 @@ pub use coquille_home_ui::{Home, Targets};
 #[allow(unused_imports)]
 use slint::{ComponentHandle as _, Global as _};
 
-use std::io::Write;
-use std::os::unix::net::UnixStream;
-
 use crate::accounts::Count;
+use crate::credentials::{Secret, Service};
 use crate::piece::prelude::*;
 use crate::bridge::spec::SpecWindow;
 use greetd::{Question, Reply, Request};
@@ -36,6 +34,8 @@ const SESSIONS: &str = "/usr/share/wayland-sessions";
 pub fn spec() -> SpecWindow {
     SpecWindow { gives_way: false, ..SpecWindow::fixed("coquille-accueil", tr!("Sign in"), WIDTH, HEIGHT) }
 }
+
+coquille_foundation::password_form!(Home);
 
 #[derive(Clone)]
 enum Msg {
@@ -59,11 +59,10 @@ pub struct PieceHome {
     ui: Option<(IdSurface, Win<Home>)>,
     accounts: Vec<Count>,
     chosen: usize,
-    greetd: Option<UnixStream>,
-    buffer: Vec<u8>,
+    greetd: Service,
     step: Option<Step>,
-    /// Password taken from the field at « Sign in », sent to the secret question then zeroed.
-    secret: Vec<u8>,
+    /// Password taken from the field at « Sign in », sent to the secret question then forgotten.
+    secret: Secret,
 }
 
 /// Did the last desktop of this boot die before its shell (`greetd::previous_died`, marks of share::session_marks)?
@@ -84,12 +83,6 @@ fn command_session(backup: bool) -> Option<Vec<String>> {
 }
 
 impl PieceHome {
-    fn erase_secret(&mut self) {
-        self.secret.iter_mut().for_each(|o| *o = 0);
-        std::hint::black_box(&self.secret);
-        self.secret.clear();
-    }
-
     fn display(&self) {
         let Some((_, ui)) = &self.ui else { return };
         let c = self.accounts.get(self.chosen);
@@ -100,40 +93,23 @@ impl PieceHome {
     }
 
     fn say(&self, t: &str) {
-        if let Some((_, ui)) = &self.ui {
-            ui.set_error(t.into());
-            ui.set_busy(false);
-        }
+        say_in(&self.ui, t);
     }
 
     fn send(&mut self, r: &Request, ctx: &mut Context) -> bool {
-        if self.greetd.is_none() {
+        if !self.greetd.is_open() {
             let Some(path) = std::env::var_os("GREETD_SOCK") else {
                 eprintln!("coquille: greeter: GREETD_SOCK missing (started outside greetd)");
                 self.say(tr!("The login service is not responding."));
                 return false;
             };
-            let r = UnixStream::connect(&path).and_then(|s| {
-                s.set_nonblocking(true)?;
-                Ok(s)
-            });
-            let r = r.map_err(|e| format!("greetd ({}): {e}", path.to_string_lossy())).and_then(|s| {
-                ctx.watch_fd(s.try_clone().map_err(|e| format!("socket copy: {e}"))?.into(), TOKEN_GREETD)?;
-                Ok(s)
-            });
-            match r {
-                Ok(s) => self.greetd = Some(s),
-                Err(e) => {
-                    eprintln!("coquille: greeter: {e}");
-                    self.say(tr!("The login service is not responding."));
-                    return false;
-                }
+            if let Err(e) = self.greetd.open(ctx, path.as_ref(), b"", TOKEN_GREETD) {
+                eprintln!("coquille: greeter: greetd {e}");
+                self.say(tr!("The login service is not responding."));
+                return false;
             }
         }
-        let mut frame = greetd::frame(r);
-        let ok = self.greetd.as_mut().is_some_and(|s| s.write_all(&frame).is_ok());
-        frame.iter_mut().for_each(|o| *o = 0);
-        std::hint::black_box(&frame);
+        let ok = self.greetd.send(&greetd::frame(r).into());
         if !ok {
             eprintln!("coquille: greeter: sending to greetd impossible");
             self.close(ctx);
@@ -143,12 +119,9 @@ impl PieceHome {
     }
 
     fn close(&mut self, ctx: &mut Context) {
-        if self.greetd.take().is_some() {
-            ctx.forget_fd(TOKEN_GREETD);
-        }
-        self.buffer.clear();
+        self.greetd.close(ctx);
         self.step = None;
-        self.erase_secret();
+        self.secret = Secret::default();
     }
 
     fn validate(&mut self, ctx: &mut Context) {
@@ -156,9 +129,9 @@ impl PieceHome {
         if self.step.is_some() || self.ui.is_none() {
             return;
         }
-        self.erase_secret();
+        self.secret = Secret::default();
         let Some((_, ui)) = &self.ui else { return };
-        self.secret = ui.get_pwd().as_bytes().to_vec();
+        self.secret = Secret::typed(&ui.get_pwd(), b"");
         ui.set_pwd("".into());
         ui.set_error("".into());
         ui.set_busy(true);
@@ -166,7 +139,7 @@ impl PieceHome {
         if self.send(&Request::Create(login), ctx) {
             self.step = Some(Step::Authentication);
         } else {
-            self.erase_secret();
+            self.secret = Secret::default();
         }
     }
 
@@ -174,15 +147,15 @@ impl PieceHome {
         if let Some((_, ui)) = &self.ui {
             ui.set_pwd("".into());
         }
-        self.erase_secret();
+        self.secret = Secret::default();
         if matches!(self.step, Some(Step::Authentication)) && self.send(&Request::Cancel, ctx) {
             self.step = Some(Step::Cancellation);
         }
     }
 
     fn read(&mut self, ctx: &mut Context) {
-        let end = self.greetd.as_mut().is_some_and(|s| crate::output::read_ready(s, &mut self.buffer));
-        while let Some(r) = greetd::extract(&mut self.buffer) {
+        let end = self.greetd.read();
+        while let Some(r) = greetd::extract(&mut self.greetd.received) {
             match r {
                 Ok(rep) => self.reply(rep, ctx),
                 Err(e) => eprintln!("coquille: greeter: {e}"),
@@ -200,7 +173,7 @@ impl PieceHome {
         match (step, rep) {
             (Some(Step::Authentication), Reply::Question(q, text)) => {
                 let send = match q {
-                    Question::Secret => Some(String::from_utf8_lossy(&self.secret).into_owned()),
+                    Question::Secret => Some(String::from_utf8_lossy(self.secret.bytes()).into_owned()),
                     Question::Visible => self.accounts.get(self.chosen).map(|c| c.login.clone()),
                     Question::Info | Question::Error => {
                         eprintln!("coquille: greeter: message from the system: {text}");
@@ -210,7 +183,7 @@ impl PieceHome {
                 let secret = matches!(q, Question::Secret);
                 self.send(&Request::Answer(send), ctx);
                 if secret {
-                    self.erase_secret();
+                    self.secret = Secret::default();
                 }
             }
             (Some(Step::Authentication), Reply::Success) => {
@@ -245,7 +218,7 @@ impl PieceHome {
             }
             (_, Reply::Error { refusal, description }) => {
                 eprintln!("coquille: greeter: greetd refusal ({}): {description}", if refusal { "authentication" } else { "error" });
-                self.erase_secret();
+                self.secret = Secret::default();
                 self.say(if refusal { tr!("Incorrect password.") } else { tr!("Login failed.") });
                 if self.send(&Request::Cancel, ctx) {
                     self.step = Some(Step::Cancellation);
@@ -273,9 +246,7 @@ impl Piece for PieceHome {
         eprintln!("coquille: greeter: {} account(s): {}", self.accounts.len(), self.accounts.iter().map(|c| c.login.as_str()).collect::<Vec<_>>().join(" "));
         let ui = ctx.create_window(spec(), Home::new)?;
         let id = ui.id();
-        ui.global::<Targets>().on_note(coquille_foundation::targets::callback("coquille-accueil", id));
-        ui.on_validate(ctx.sender().callback(Msg::Validate));
-        ui.on_cancel(ctx.sender().callback(Msg::Cancel));
+        connect_form(ctx, &ui, "coquille-accueil");
         let e = ctx.sender();
         ui.on_count(move |d| {
             eprintln!("coquille: greeter: account click {d:+}");
@@ -321,9 +292,7 @@ impl Piece for PieceHome {
                 _ => {}
             },
             Event::CollectTargets => {
-                if let Some((id, ui)) = &self.ui {
-                    coquille_foundation::collect_targets!(ctx, *id, ui);
-                }
+                coquille_foundation::collect_targets!(ctx, self.ui);
             }
             _ => {}
         }
@@ -333,7 +302,6 @@ impl Piece for PieceHome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::rc::Rc;
 
     /// 🛑 greetd's wrapper and the greeter share ONE mark: renamed on one side only, every login would fall back to
     /// the text screen (or a dead card would loop black again). The wrapper is greetd's command.
@@ -350,9 +318,7 @@ mod tests {
     /// the screen, invisible and not activatable (route 51 red, 01/12). Real rendering (same software rendering as the bridge).
     #[test]
     fn everything_fits_in_the_window() {
-        use slint::platform::software_renderer::MinimalSoftwareWindow;
-        let last = Rc::new(std::cell::RefCell::new(None::<Rc<MinimalSoftwareWindow>>));
-        slint::platform::set_platform(Box::new(crate::bridge::ShellPlatform { last: last.clone() })).expect("plateforme");
+        let created = crate::preview_memory::bridge_platform();
         // 🛑 Slint's `@tr` texts go through OUR catalogue (pont::Traducteur, src/slint_tr.rs): 05/12/2026, without a
         // translator every screen stayed English under a French session (4 VM routes red). A test session (never the
         // process one, shared by the other tests) translates one text; the screen MUST say it.
@@ -364,7 +330,7 @@ mod tests {
         let (session, _) = crate::i18n::Session::choose(|k| (k == "LANG").then(|| "fr_FR.UTF-8".to_string()), &FR);
         crate::bridge::translate_l_interface(Box::leak(Box::new(session)));
         let ui = Home::new().expect("composant");
-        let window = last.borrow_mut().take().expect("window");
+        let window = created();
         let (l, h) = (WIDTH, HEIGHT);
         window.set_size(slint::PhysicalSize::new(l, h));
         ui.show().expect("montrer");
@@ -373,16 +339,7 @@ mod tests {
         ui.set_several(true);
         ui.set_hour("23:59".into());
         ui.set_error("Mot de passe incorrect.".into());
-        let reading = Rc::new(std::cell::RefCell::new(Vec::<(String, f32, f32, f32, f32)>::new()));
-        let r = reading.clone();
-        ui.global::<Targets>().on_note(move |name, _genre, _active, x, y, lg, ht| r.borrow_mut().push((name.to_string(), x, y, lg, ht)));
-        let g = ui.global::<Targets>();
-        let collect = || {
-            reading.borrow_mut().clear();
-            g.set_request(g.get_request() + 1);
-            slint::platform::update_timers_and_animations();
-            reading.borrow().clone()
-        };
+        let collect = coquille_foundation::survey!(ui);
         slint::platform::update_timers_and_animations();
         crate::preview_memory::render_rgb(&window, l, h);
         let seen = collect();

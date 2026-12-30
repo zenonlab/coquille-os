@@ -109,7 +109,7 @@ impl Switch {
 
     /// `None` = neither XDG_CONFIG_HOME nor HOME: nothing is read (off) or written (named refusal).
     pub fn path(self) -> Option<PathBuf> {
-        Some(crate::xdg::config()?.join("coquille").join(format!("{}.conf", self.name())))
+        crate::xdg::own(&format!("{}.conf", self.name()))
     }
 
     /// Enabled? Read again on the disk at each call (see the header).

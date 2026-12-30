@@ -131,10 +131,7 @@ impl Mpris {
     }
 
     fn ask(&mut self, c: &BusConnection, name: &str) {
-        let r = Message::call(name, PATH, PROPERTIES, "GetAll").and_then(|mut m| {
-            m.add(&[Value::Str(IFACE_READER.into())])?;
-            c.send(&m)
-        });
+        let r = Message::call_with(name, PATH, PROPERTIES, "GetAll", &[Value::Str(IFACE_READER.into())]).and_then(|m| c.send(&m));
         match r {
             Ok(n) => {
                 self.en_wait.insert(n, name.to_string());

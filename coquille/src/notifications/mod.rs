@@ -294,10 +294,7 @@ impl PieceNotifications {
     }
 
     fn signal(&self, ctx: &mut Context, path: &str, iface: &str, name: &str, values: &[Value]) {
-        let r = Message::signal(path, iface, name).and_then(|mut m| {
-            m.add(values)?;
-            ctx.dbus(WhichBus::Session)?.send(&m)
-        });
+        let r = Message::signal_with(path, iface, name, values).and_then(|m| ctx.dbus(WhichBus::Session)?.send(&m));
         if let Err(e) = r {
             eprintln!("coquille: signal {name}: {e}");
         }
@@ -356,7 +353,7 @@ impl PieceNotifications {
 
     /// Per-application settings file: `$XDG_CONFIG_HOME/coquille/notifications-applis.txt` (bounded: `rules`).
     fn file_apps() -> Option<PathBuf> {
-        xdg::config().map(|c| c.join("coquille").join(rules::FILE))
+        xdg::own(rules::FILE)
     }
 
     /// Writes the list (atomic write) and announces it to Settings.
@@ -546,7 +543,7 @@ impl PieceNotifications {
     }
 
     fn toggle_history(&mut self, ctx: &mut Context, open: Option<bool>) {
-        let visible = self.history.as_ref().is_some_and(|(id, _)| ctx.visible(*id));
+        let visible = ctx.shown(&self.history);
         if open.unwrap_or(!visible) {
             if let Err(e) = self.create_history(ctx) {
                 return eprintln!("coquille: history: {e}");
@@ -638,9 +635,7 @@ impl PieceNotifications {
                 Ok(d) => {
                     let id = self.receive(ctx, d);
                     self.refresh(ctx);
-                    let mut r = m.reply()?;
-                    r.add(&[Value::U32(id)])?;
-                    Ok(r)
+                    m.reply_with(&[Value::U32(id)])
                 }
                 Err(e) => m.error(ERROR_INVALID_ARGS, &e),
             },
@@ -653,19 +648,15 @@ impl PieceNotifications {
             }
             Some("GetCapabilities") => {
                 let caps = ["actions", "body", "icon-static", "persistence"].iter().map(|c| Value::Str((*c).into())).collect();
-                let mut r = m.reply()?;
-                r.add(&[Value::Array("s".into(), caps)])?;
-                Ok(r)
+                m.reply_with(&[Value::Array("s".into(), caps)])
             }
             Some("GetServerInformation") => {
-                let mut r = m.reply()?;
-                r.add(&[
+                m.reply_with(&[
                     Value::Str("coquille".into()),
                     Value::Str("coquille".into()),
                     Value::Str(env!("CARGO_PKG_VERSION").into()),
                     Value::Str("1.2".into()),
-                ])?;
-                Ok(r)
+                ])
             }
             _ => m.error(ERROR_UNKNOWN_METHOD, "methods: Notify, CloseNotification, GetCapabilities, GetServerInformation"),
         }
@@ -674,9 +665,7 @@ impl PieceNotifications {
     fn call_coquille(&mut self, m: &Message, ctx: &mut Context) -> Result<Message, String> {
         match m.member().as_deref() {
             Some("EtatNePasDeranger") => {
-                let mut r = m.reply()?;
-                r.add(&[Value::Boolean(self.state.do_not_disturb()), Value::Boolean(self.state.manual), Value::Boolean(self.state.full_screen)])?;
-                Ok(r)
+                m.reply_with(&[Value::Boolean(self.state.do_not_disturb()), Value::Boolean(self.state.manual), Value::Boolean(self.state.full_screen)])
             }
             Some("DefinirNePasDeranger") => match m.arguments().first() {
                 Some(Value::Boolean(b)) => {
@@ -690,9 +679,7 @@ impl PieceNotifications {
                 let v = !self.state.manual;
                 self.change_dnd(ctx, Some(v), None);
                 self.refresh(ctx);
-                let mut r = m.reply()?;
-                r.add(&[Value::Boolean(self.state.do_not_disturb())])?;
-                Ok(r)
+                m.reply_with(&[Value::Boolean(self.state.do_not_disturb())])
             }
             Some("OuvrirHistorique") => {
                 self.toggle_history(ctx, Some(true));
@@ -740,9 +727,7 @@ impl Piece for PieceNotifications {
             }
             Event::Open { argument } => self.open(argument, ctx),
             Event::CollectTargets => {
-                if let Some((id, ui)) = &self.history {
-                    coquille_foundation::collect_targets!(ctx, *id, ui);
-                }
+                coquille_foundation::collect_targets!(ctx, self.history);
                 for (id, ui) in self.slots.iter().flatten() {
                     coquille_foundation::collect_targets!(ctx, *id, ui);
                 }

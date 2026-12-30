@@ -20,7 +20,6 @@ impl PieceDashboard {
             let aq = std::env::var("AQ_DRM_DEVICES").ok();
             let render = sources::node_render(aq.as_deref(), sources::card_of, sources::node_of_card);
             let argv = sources::argv_recording(&screen, &path.display().to_string(), render.as_deref());
-            let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
             Ok((ctx.launch(&argv)?, path))
         })();
         match r {
@@ -65,7 +64,7 @@ impl PieceDashboard {
         } else {
             self.notifier(ctx, tr!("Recording interrupted"), &trf!("wf-recorder stopped (code {}).", format!("{code:?}")));
         }
-        if self.visible(ctx) {
+        if ctx.shown(&self.ui) {
             self.display();
         }
     }

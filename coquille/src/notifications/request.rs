@@ -244,16 +244,7 @@ mod tests {
     use super::*;
 
     fn notify(app: &str, replaces: u32, icon: &str, title: &str, body: &str, actions: &[&str], hints: Vec<(&str, Value)>, expire: i32) -> Vec<Value> {
-        vec![
-            Value::Str(app.into()),
-            Value::U32(replaces),
-            Value::Str(icon.into()),
-            Value::Str(title.into()),
-            Value::Str(body.into()),
-            Value::Array("s".into(), actions.iter().map(|a| Value::Str((*a).into())).collect()),
-            Value::Dict("s".into(), "v".into(), hints.into_iter().map(|(k, v)| (Value::Str(k.into()), Value::Variant(Box::new(v)))).collect()),
-            Value::I32(expire),
-        ]
+        crate::bus::notifier::Notify { app, replaces, icon, title, body, actions: actions.to_vec(), hints, expire }.arguments()
     }
 
     #[test]

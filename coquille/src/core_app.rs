@@ -157,14 +157,10 @@ impl App {
             }
             Some("Pieces") => {
                 let names = self.pieces.iter().map(|(p, _)| Value::Str(p.name().text().into())).collect();
-                let mut r = m.reply()?;
-                r.add(&[Value::Array("s".into(), names)])?;
-                Ok(r)
+                m.reply_with(&[Value::Array("s".into(), names)])
             }
             Some("Memoire") => {
-                let mut r = m.reply()?;
-                r.add(&[Value::U64(crate::memory::live_heap())])?;
-                Ok(r)
+                m.reply_with(&[Value::U64(crate::memory::live_heap())])
             }
             Some("Couverture") if self.core.coverage.is_some() => {
                 let what = m.arguments().first().and_then(Value::string).unwrap_or("").to_string();
@@ -231,12 +227,10 @@ impl App {
         let (iface, member) = (m.interface().unwrap_or_default(), m.member().unwrap_or_default());
         match crate::atspi::answer(&tree, &me, self.core.atspi_id, o, &iface, &member, &m.arguments()) {
             crate::atspi::Suite::Values(v) => {
-                let mut r = m.reply()?;
-                r.add(&v)?;
-                Ok(r)
+                m.reply_with(&v)
             }
             crate::atspi::Suite::Error(name, text) => m.error(name, &text),
-            crate::atspi::Suite::Activate { surface, x, y, name, window } => {
+            crate::atspi::Suite::Activate(crate::atspi::Aimed { surface, x, y, name, window }) => {
                 let y = self.bring_en_view(surface, x, y, &name, &window);
                 let done = self.bridge.activate(surface, x, y);
                 // Trace of what an AI (or a test) does on the machine: always in the journal.
@@ -247,19 +241,15 @@ impl App {
                 } else {
                     eprintln!("coquille: AT-SPI: « {name} » of {window} not taken (nothing under the point {x:.0}, {y:.0}; window {h:.0} high)");
                 }
-                let mut r = m.reply()?;
-                r.add(&[Value::Boolean(done)])?;
-                Ok(r)
+                m.reply_with(&[Value::Boolean(done)])
             }
-            crate::atspi::Suite::Write { surface, x, y, name, window, text, secret } => {
+            crate::atspi::Suite::Write { at: crate::atspi::Aimed { surface, x, y, name, window }, text, secret } => {
                 let y = self.bring_en_view(surface, x, y, &name, &window);
                 let done = self.bridge.activate(surface, x, y) && self.bridge.write(surface, &text);
                 // 🛑 A masked field NEVER gives its text to the journal (password): only its length.
                 let said = if secret { format!("{} hidden character(s)", text.chars().count()) } else { format!("« {text} »") };
                 eprintln!("coquille: AT-SPI: « {name} » of {window} {}", if done { format!("written: {said}") } else { "not taken".into() });
-                let mut r = m.reply()?;
-                r.add(&[Value::Boolean(done)])?;
-                Ok(r)
+                m.reply_with(&[Value::Boolean(done)])
             }
             crate::atspi::Suite::SetId(id) => {
                 self.core.atspi_id = id;

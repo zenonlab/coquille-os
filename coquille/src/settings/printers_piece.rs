@@ -197,8 +197,7 @@ impl PieceSettings {
             Task::Jobs => im::JOBS.map(String::from).to_vec(),
             Task::Gesture(_, a, _) => a.clone(),
         };
-        let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        match Launch::launch(ctx, t, &a, TOKEN_PRINTERS, CAP_OUTPUT) {
+        match Launch::launch(ctx, t, &argv, TOKEN_PRINTERS, CAP_OUTPUT) {
             Ok(l) => self.imp.in_progress = Some(l),
             Err(e) => {
                 eprintln!("coquille: settings: printers: {e}");

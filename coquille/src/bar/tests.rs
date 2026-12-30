@@ -49,55 +49,8 @@ fn wired_glyphs_are_the_constants() {
 
 // ------------------------------------------------------------ software rendering (visual proof)
 
-use slint::Rgb8Pixel;
-use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Platform, WindowAdapter, WindowEvent};
-use std::cell::RefCell;
-use std::rc::Rc;
-
-thread_local! {
-    /// Last software window created (same principle as `bridge::ShellPlatform::last`).
-    static LAST: RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { RefCell::new(None) };
-}
-
-struct PlatformTrial;
-impl Platform for PlatformTrial {
-    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-        let f = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        LAST.with(|d| *d.borrow_mut() = Some(f.clone()));
-        Ok(f)
-    }
-}
-
-fn take() -> Rc<MinimalSoftwareWindow> {
-    LAST.with(|d| d.borrow_mut().take()).expect("window created by the test platform")
-}
-
-/// Renders the window into an RGB buffer (Slint's SOFTWARE rendering, the shell's).
-fn render(f: &MinimalSoftwareWindow, l: u32, h: u32) -> Vec<Rgb8Pixel> {
-    f.window().set_size(slint::PhysicalSize::new(l, h));
-    f.request_redraw();
-    let mut t = vec![Rgb8Pixel::new(0, 0, 0); (l * h) as usize];
-    f.draw_if_needed(|r| {
-        r.render(&mut t, l as usize);
-    });
-    t
-}
-
-fn ppm(path: &std::path::Path, buffer: &[Rgb8Pixel], l: u32, h: u32) {
-    let mut o = format!("P6\n{l} {h}\n255\n").into_bytes();
-    for p in buffer {
-        o.extend_from_slice(&[p.r, p.g, p.b]);
-    }
-    std::fs::write(path, o).expect("PPM write");
-}
-
-fn colors_distinct(t: &[Rgb8Pixel]) -> usize {
-    let mut v: Vec<(u8, u8, u8)> = t.iter().map(|p| (p.r, p.g, p.b)).collect();
-    v.sort_unstable();
-    v.dedup();
-    v.len()
-}
+use crate::preview_memory::{colors, installer, render_rgb, window, write_ppm};
+use slint::platform::WindowEvent;
 
 /// Renders the bar (realistic state) and the tray menu in SOFTWARE rendering; writes PPMs if
 /// `APERCU` is set (converted to PNG by `magick`: visual proof). Always: the image is not
@@ -147,24 +100,23 @@ fn fill_realistic(b: &Bar) {
 
 #[test]
 fn bar_software_rendering() {
-    let _ = slint::platform::set_platform(Box::new(PlatformTrial));
+    installer();
     let b = Bar::new().unwrap();
-    let fb = take();
+    let fb = window();
     fill_realistic(&b);
     b.show().unwrap();
     let (l, h) = (1920u32, HEIGHT);
-    let t = render(&fb, l, h);
-    assert!(colors_distinct(&t) > 20, "plain bar: nothing is drawn");
+    fb.set_size(slint::PhysicalSize::new(l, h));
+    let t = render_rgb(&fb, l, h);
+    assert!(colors(&t) > 20, "plain bar: nothing is drawn");
 
     // Hover on the time: the date in the session's language replaces the time.
     b.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(l as f32 / 2.0, 15.0) });
-    let t2 = render(&fb, l, h);
+    let t2 = render_rgb(&fb, l, h);
     assert_ne!(t.iter().map(|p| (p.r, p.g, p.b)).collect::<Vec<_>>(), t2.iter().map(|p| (p.r, p.g, p.b)).collect::<Vec<_>>(), "hovering the time changes nothing");
 
-    if let Some(d) = crate::preview_memory::folder() {
-        ppm(&d.join("piece-barre.ppm"), &t, l, h);
-        ppm(&d.join("piece-barre-date.ppm"), &t2, l, h);
-    }
+    write_ppm(&t, l, h, "piece-barre.ppm");
+    write_ppm(&t2, l, h, "piece-barre-date.ppm");
 }
 
 /// EXACT leak judge of every window this piece creates (16/12/2026, src/preview_memory.rs): opened and closed

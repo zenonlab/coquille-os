@@ -5,10 +5,7 @@ impl PieceDashboard {
     /// ASYNCHRONOUS call to the systemd manager of a bus; the reply arrives as `MessageDBus`.
     pub(super) fn call_systemd(&mut self, ctx: &mut Context, place: services::Place, method: &str, args: Vec<crate::bus::Value>, a: WaitService) {
         let bus = bus_of(place);
-        let r = crate::bus::Message::call(SYSTEMD, SYSTEMD_PATH, SYSTEMD_MANAGER, method).and_then(|mut m| {
-            m.add(&args)?;
-            ctx.dbus(bus)?.send(&m)
-        });
+        let r = crate::bus::Message::call_with(SYSTEMD, SYSTEMD_PATH, SYSTEMD_MANAGER, method, &args).and_then(|m| ctx.dbus(bus)?.send(&m));
         match r {
             Ok(n) => {
                 if self.services_waits.len() >= CAP_WAITS_SERVICES {

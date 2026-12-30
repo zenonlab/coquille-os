@@ -151,15 +151,11 @@ pub struct Network {
 }
 
 fn props_get_all(dest: &str, path: &str, iface: &str) -> Result<Message, String> {
-    let mut m = Message::call(dest, path, PROPERTIES, "GetAll")?;
-    m.add(&[Value::Str(iface.into())])?;
-    Ok(m)
+    Message::call_with(dest, path, PROPERTIES, "GetAll", &[Value::Str(iface.into())])
 }
 
 fn props_set(dest: &str, path: &str, iface: &str, name: &str, v: Value) -> Result<Message, String> {
-    let mut m = Message::call(dest, path, PROPERTIES, "Set")?;
-    m.add(&[Value::Str(iface.into()), Value::Str(name.into()), Value::Variant(Box::new(v))])?;
-    Ok(m)
+    Message::call_with(dest, path, PROPERTIES, "Set", &[Value::Str(iface.into()), Value::Str(name.into()), Value::Variant(Box::new(v))])
 }
 
 impl Network {

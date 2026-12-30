@@ -26,16 +26,17 @@ defauts() {   # defauts <src folder>: one defect per line
     [ "$p" = barre ] && continue
     grep -qE '\b(Button|ButtonRound|Switch)[ \t]*\{' "$f" || continue
     grep -q 'export { Targets }' "$f" || echo "$p: interface with commands without \`export { Targets }\`"
-    grep -q 'targets::callback(' "$d"/*.rs || echo "$p: piece never plugged into the AT-SPI reading (\`targets::callback(\`)"
+    # A password form is plugged by its one door (`password_form!`), as long as that door itself is.
+    grep -q 'targets::callback(' "$d"/*.rs || { grep -q 'password_form!(' "$d"/*.rs && grep -q 'targets::callback(' "$1/credentials.rs"; } || echo "$p: piece never plugged into the AT-SPI reading (\`targets::callback(\`)"
   done
 }
 d=$(defauts "$src")
 [ -z "$d" ] && ok "every command is named and plugged into the AT-SPI reading" || ko "mute commands: $d"
-t=$(mktemp -d); cp -r "$src/settings" "$src/dashboard" "$t/"
+t=$(mktemp -d); cp -r "$src/settings" "$src/dashboard" "$src/home" "$src/credentials.rs" "$t/"
 sed -i '0,/name: [^;]*"Wi-Fi"[^;]*;/s///' "$t/settings/wifi/ui.slint"   # literal or @tr form
-sed -i 's/targets::callback(/targets::forget(/' "$t/dashboard/mod.rs"
+sed -i 's/targets::callback(/targets::forget(/' "$t/dashboard/mod.rs" "$t/credentials.rs"
 d=$(defauts "$t")
-case "$d" in *"settings/wifi/ui.slint"*) case "$d" in *"dashboard: piece never plugged"*) z=ok ;; *) z=ko ;; esac ;; *) z=ko ;; esac
-[ $z = ok ] && ok "guard seen red on a switch without a name and an unplugged dashboard" || ko "guard BLIND: « $d »"
+case "$d" in *"settings/wifi/ui.slint"*) case "$d" in *"dashboard: piece never plugged"*"home: piece never plugged"*) z=ok ;; *) z=ko ;; esac ;; *) z=ko ;; esac
+[ $z = ok ] && ok "guard seen red on a switch without a name an unplugged dashboard and an unplugged password door" || ko "guard BLIND: « $d »"
 rm -rf "$t"
 exit $rouge

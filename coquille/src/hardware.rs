@@ -262,6 +262,13 @@ pub fn category_input(ev: &str, key: &str, abs: &str) -> Category {
     }
 }
 
+/// A device judged by its physical `parent`: without one (purely software), no driver is missing.
+fn of_parent(category: Category, name: String, parent: &Path, address: String) -> Peripheral {
+    let driver = driver(parent);
+    let state = if driver.is_some() || !parent.exists() { State::Works } else { State::WithoutDriver };
+    Peripheral { category, name, driver, state, address }
+}
+
 fn input_keyboard_mouse(root: &Path, v: &mut Vec<Peripheral>) {
     for (n, dev) in inputs(&root.join("sys/class/input")) {
         if !n.starts_with("input") {
@@ -272,9 +279,7 @@ fn input_keyboard_mouse(root: &Path, v: &mut Vec<Peripheral>) {
         let name = read(&dev.join("name")).unwrap_or_else(|| n.clone());
         // Purely software device (ydotool's virtual mouse, uinput): no physical parent, so no driver.
         let parent = dev.join("device");
-        let p = driver(&parent);
-        let state = if p.is_some() || !parent.exists() { State::Works } else { State::WithoutDriver };
-        v.push(Peripheral { category, name, driver: p, state, address: n });
+        v.push(of_parent(category, name, &parent, n));
     }
 }
 
@@ -286,9 +291,7 @@ fn bluetooth(root: &Path, v: &mut Vec<Peripheral>) {
         let parent = dev.join("device");
         // USB product name (the interface points to its device, one level up).
         let name = read(&parent.join("../product")).map(|p| format!("{p} ({n})")).unwrap_or_else(|| trf!("Bluetooth adapter {}", n));
-        let p = driver(&parent);
-        let state = if p.is_some() || !parent.exists() { State::Works } else { State::WithoutDriver };
-        v.push(Peripheral { category: Category::Bluetooth, name, driver: p, state, address: n });
+        v.push(of_parent(Category::Bluetooth, name, &parent, n));
     }
 }
 

@@ -128,26 +128,30 @@ impl PieceDashboard {
             ui.set_startup_summary(summary.into());
         }
         if self.section == 2 {
-            let curve = |key: &str| ModelRc::new(VecModel::from(self.history.curve(key)));
-            let list: Vec<DeviceUi> = self
-                .devices
-                .iter()
-                .map(|a| DeviceUi { title: a.title.as_str().into(), summary: a.summary.as_str().into(), curve: curve(&a.key), chosen: a.key == self.device_chosen })
-                .collect();
-            ui.set_devices(ModelRc::new(VecModel::from(list)));
-            if let Some(a) = self.devices.iter().find(|a| a.key == self.device_chosen) {
-                ui.set_detail_title(a.title.as_str().into());
-                ui.set_detail_summary(a.summary.as_str().into());
-                ui.set_detail_measure(a.part.is_some());
-                ui.set_detail_curve(curve(&a.key));
-                let stats: Vec<Stat> = a.details.iter().map(|(n, v)| Stat { name: n.as_str().into(), value: v.as_str().into() }).collect();
-                ui.set_stats(ModelRc::new(VecModel::from(stats)));
-            }
+            devices(ui, &self.devices, &self.history, &self.device_chosen);
         }
         ui.set_a_chosen(self.chosen.is_some());
         ui.set_confirmation(match (&self.chosen, self.confirm) {
             (Some((pid, name)), true) => trf!("End “{}” (no. {})? What is not saved will be lost.", name, pid).into(),
             _ => "".into(),
         });
+    }
+}
+
+/// « Performance »: the list of devices, and the detail of the one `chosen` (its key).
+pub fn devices(ui: &Dashboard, devices: &[perf::Device], history: &perf::History, chosen: &str) {
+    let curve = |key: &str| ModelRc::new(VecModel::from(history.curve(key)));
+    let list: Vec<DeviceUi> = devices
+        .iter()
+        .map(|a| DeviceUi { title: a.title.as_str().into(), summary: a.summary.as_str().into(), curve: curve(&a.key), chosen: a.key == chosen })
+        .collect();
+    ui.set_devices(ModelRc::new(VecModel::from(list)));
+    if let Some(a) = devices.iter().find(|a| a.key == chosen) {
+        ui.set_detail_title(a.title.as_str().into());
+        ui.set_detail_summary(a.summary.as_str().into());
+        ui.set_detail_measure(a.part.is_some());
+        ui.set_detail_curve(curve(&a.key));
+        let stats: Vec<Stat> = a.details.iter().map(|(n, v)| Stat { name: n.as_str().into(), value: v.as_str().into() }).collect();
+        ui.set_stats(ModelRc::new(VecModel::from(stats)));
     }
 }

@@ -663,7 +663,6 @@ dependencies = [
  "coquille-json",
  "coquille-pw",
  "coquille-settings-hypr",
- "coquille-xdg",
 ]
 
 [[package]]
@@ -774,6 +773,7 @@ name = "coquille-files"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "coquille-xdg",
 ]
 
 [[package]]
@@ -959,7 +959,6 @@ dependencies = [
  "coquille-ids",
  "coquille-pw",
  "coquille-settings-hypr",
- "coquille-xdg",
  "slint",
 ]
 

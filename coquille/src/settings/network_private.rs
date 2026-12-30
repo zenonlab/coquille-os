@@ -167,6 +167,18 @@ fn string_map(pairs: &[(&str, &str)]) -> Value {
     Value::Dict("s".into(), "s".into(), pairs.iter().map(|(k, v)| (Value::Str((*k).into()), Value::Str((*v).into()))).collect())
 }
 
+/// `connection` section of a private network: never started alone, visible to its owner only; `more` = what its kind adds.
+fn connection(id: &str, kind: &str, login: &str, more: Vec<(&str, Value)>) -> Value {
+    let mut v = vec![
+        ("id", Value::Str(id.into())),
+        ("type", Value::Str(kind.into())),
+        ("autoconnect", Value::Boolean(false)),
+        ("permissions", strings_v(&[super::wifi::permission_user(login)])),
+    ];
+    v.extend(more);
+    dict_sv(v)
+}
+
 /// `AddConnection` settings (`a{sa{sv}}`): the user's IKEv2 VPN, never activated on its own, password kept by
 /// NetworkManager (`password-flags` 0: root-only file), server certificate checked against the system authorities
 /// (no `certificate` key: strongSwan reads `/etc/ssl/certs`). 🛑 The password travels over D-Bus only, never in a
@@ -194,12 +206,7 @@ pub fn ikev2_settings(v: &Ikev2, login: &str) -> Result<Value, String> {
     if v.post_quantum {
         data.extend([("proposal", "yes"), ("ike", IKE_POST_QUANTUM), ("esp", ESP_POST_QUANTUM)]);
     }
-    let connection = dict_sv(vec![
-        ("id", Value::Str(server.into())),
-        ("type", Value::Str("vpn".into())),
-        ("autoconnect", Value::Boolean(false)),
-        ("permissions", strings_v(&[super::wifi::permission_user(login)])),
-    ]);
+    let connection = connection(server, "vpn", login, vec![]);
     let vpn = dict_sv(vec![
         ("service-type", Value::Str(SERVICE_STRONGSWAN.into())),
         ("data", string_map(&data)),
@@ -394,13 +401,7 @@ pub fn settings_wireguard(name: &str, iface: &str, c: &ConfWg, login: &str) -> R
     if let Some(m) = c.mtu {
         wg.push(("mtu", Value::U32(m)));
     }
-    let connection = dict_sv(vec![
-        ("id", Value::Str(name.into())),
-        ("type", Value::Str("wireguard".into())),
-        ("interface-name", Value::Str(iface.into())),
-        ("autoconnect", Value::Boolean(false)),
-        ("permissions", strings_v(&[super::wifi::permission_user(login)])),
-    ]);
+    let connection = connection(name, "wireguard", login, vec![("interface-name", Value::Str(iface.into()))]);
     Ok(dict_sasv(vec![("connection", connection), ("wireguard", dict_sv(wg)), ("ipv4", ip_section(c, false)), ("ipv6", ip_section(c, true))]))
 }
 

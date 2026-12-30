@@ -15,13 +15,13 @@ path = "../../src/bus/mod.rs"
 essais = ["coquille-ids/essais"]
 
 [dependencies]
+coquille-files.workspace = true
 coquille-ids.workspace = true
 coquille-json.workspace = true
 coquille-hardware.workspace = true
 coquille-i18n.workspace = true
 coquille-pw.workspace = true
 coquille-settings-hypr.workspace = true
-coquille-xdg.workspace = true
 
 [dev-dependencies]
 coquille-files = { workspace = true, features = ["essais"] }
