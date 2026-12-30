@@ -10,6 +10,10 @@
 # curl's header from a file descriptor (never an argument: `ps` would show it).
 # Called off (assay `remote-superseded`: a newer tree waits, 28/12/2026) or given up: the run of THIS call, and no other, is
 # cancelled there, so the next one starts at once instead of 17 minutes later.
+# 🛑 NO MACHINE THERE = PLAYED HERE (31/12/2026: GitHub's runners in an outage, a run queued 94 minutes, 105 routes waiting
+# for nothing). A dispatch refused, a run that never appears or still has no machine after $FILE_GITHUB_MAX_S: it is
+# cancelled and the SAME line runs on this machine, its code returned as is. « remote: GitHub run N » is said only once the
+# run is over: tests/banc/carte.sh reads it as « played elsewhere ».
 # Waiting: GitHub tells this machine nothing when a run ends; the run is ASKED every 20 s, bounded (3 h).
 set -u
 cd "$(dirname "$0")/../.."
@@ -30,6 +34,13 @@ annuler() {   # what this call started and nobody will read any more
   [ -n "$run" ] || { echo "remote: run $id not found, not cancelled"; return 0; }
   appel --max-time 5 -X POST "$api/actions/runs/$run/cancel" > /dev/null && echo "remote: GitHub run $run cancelled" || echo "remote: GitHub run $run not cancelled"
 }
+FILE_GITHUB_MAX_S=${FILE_GITHUB_MAX_S:-300}
+ici() {   # $* why GitHub plays nothing: gives its run back, then plays the line here
+  annuler; parti=
+  rm -f "$(etat_git "$PWD")/assay/background-away"   # a load HERE again: the memory door may stop it (guard 206)
+  echo "remote: $*: played on this machine"
+  sh -c "$ligne"; exit $?
+}
 trap 's=$?; set +e; annuler; rm -f "$m"; exit $s' EXIT
 trap 'exit 143' TERM INT
 printf 'Bench remote run\n' > "$m"
@@ -44,21 +55,24 @@ Authorization: Bearer $COQUILLE_OS_ZENONLAB_PAT
 EOF
 }
 trouver() { appel --max-time 10 "$api/actions/runs?event=workflow_dispatch&per_page=20" | jq -r --arg i "$id" 'first(.workflow_runs[] | select(.display_title | endswith($i)) | .id)'; }
+etat_run() { appel --max-time 10 "$api/actions/runs/$run" | jq -r .status; }
+sans_machine() { case $1 in queued | waiting | pending | requested) [ "$2" -ge "$FILE_GITHUB_MAX_S" ] ;; *) false ;; esac; }   # $1 status, $2 seconds
 id=$(cat /proc/sys/kernel/random/uuid)
 corps=$(jq -nc --arg l "$ligne" --arg i "$id" --arg s "$sha" '{ref:"main",inputs:{run:$l,id:$i,sha:$s}}')
-appel -X POST "$api/actions/workflows/file-de-fond.yml/dispatches" -d "$corps" > /dev/null || inconnu "dispatch refused"
+appel -X POST "$api/actions/workflows/file-de-fond.yml/dispatches" -d "$corps" > /dev/null || ici "dispatch refused"
 parti=1; t0=$(date +%s)
 until [ -n "$run" ]; do
-  [ $(( $(date +%s) - t0 )) -lt 300 ] || inconnu "run $id never appeared"
+  [ $(( $(date +%s) - t0 )) -lt 300 ] || ici "run $id never appeared"
   sleep 5   # DECLARED time: distant (GitHub sends this machine no event when a dispatched run is created)
   run=$(trouver)
 done
-echo "remote: GitHub run $run"
-until [ "$(appel "$api/actions/runs/$run" | jq -r .status)" = completed ]; do
+until [ "$(etat_run)" = completed ]; do
+  sans_machine "$(etat_run)" $(( $(date +%s) - t0 )) && ici "no machine for run $run after $FILE_GITHUB_MAX_S s"
   [ $(( $(date +%s) - t0 )) -lt 10800 ] || inconnu "run $run still running after 3 h"
   sleep 20   # DECLARED time: distant (GitHub sends this machine no event when a run ends)
 done
 parti=   # over: nothing left to cancel
+echo "remote: GitHub run $run"
 job=$(appel "$api/actions/runs/$run/jobs" | jq -r '.jobs[0].id')
 appel "$api/actions/jobs/$job/logs" | sed 's/^[0-9TZ:.-]* //' | tr -d '\r' > "$m" || inconnu "log of run $run unreadable"
 grep -q '^assay-remote-begin$' "$m" || inconnu "run $run ended before the line ran: $(grep -m1 '##\[error\]' "$m")"
