@@ -5,7 +5,10 @@
 -- Scale 1: the main screen (Samsung 32" 2560×1440) needs no enlargement; « auto » doubled everything in the VM.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
-local terminal = "foot"            -- terminal drawn by the processor: almost nothing in graphics memory
+-- An application started by Hyprland gets ITS OWN scope in app.slice, like those of the launcher: memory full, systemd-oomd
+-- closes it alone (coquille/memoire/app-slice.conf). Bare, it would live with Hyprland, where nothing is ever closed.
+local function app(c) return "systemd-run --user --scope -q --collect --slice=app.slice " .. c end
+local terminal = app("foot")            -- terminal drawn by the processor: almost nothing in graphics memory
 -- 🛑 The COQUILLE (bar, dock, launcher, notifications, gauge, settings: skill /arch-coquille) opens through ITS
 -- D-Bus service, never through a script: `Ouvrir(piece, argument)`. Pieces and arguments = each piece's contract.
 local function coquille(piece, argument)
@@ -69,17 +72,24 @@ end)
 
 -- Keyboard and language of THIS PC (coquille/pc.lua, placed by the package): `io.open` first, a missing file would fail
 -- the whole configuration; without it, Hyprland's own default. NEVER a layout written here (guard 201).
-local pc = { layout = "", variant = "", options = "", lang = "C.UTF-8" }
+local pc = { layout = "", variant = "", options = "", lang = "C.UTF-8", ecrans = {} }
 do
   local f = "/usr/lib/coquille/pc.lua"
   local o = io.open(f)
   if o then o:close(); pc = dofile(f) end
 end
+for _, e in ipairs(pc.ecrans) do hl.monitor(e) end   -- each screen where Windows had it (pc.lua)
+-- 🛑 The keyboard goes to a window on a CLICK (30/12/2026): it followed the mouse, so the launcher, the power menu and every
+-- panel closed as soon as the mouse crossed another window; nobody could switch the PC off. 2 = the wheel still serves
+-- the window under the mouse, like Windows. float_switch_override_focus = 0 GOES WITH IT: its default gives the
+-- keyboard to a tiled window the mouse crosses when it leaves a floating one, which is exactly a panel. Guard 234, route 108.
 hl.config({
   general = {
     gaps_in = 6,
     gaps_out = 14,
     border_size = 1,
+    -- A window is resized by its edge, with the mouse alone (as everywhere).
+    resize_on_border = true,
     col = { active_border = neon, inactive_border = inactif },
     layout = "dwindle",
   },
@@ -100,7 +110,7 @@ hl.config({
   -- Updates are announced by the coquille, in the user's language: never by Hyprland's own English window (24/12/2026).
   ecosystem = { no_update_news = true, no_donation_nag = true },
   dwindle = { preserve_split = true },
-  input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options, follow_mouse = 1 },
+  input = { kb_layout = pc.layout, kb_variant = pc.variant, kb_options = pc.options, follow_mouse = 2, float_switch_override_focus = 0 },
 })
 
 -- Short, sober animations (~150 ms): the pleasure without slowing down.
@@ -122,6 +132,29 @@ hl.window_rule({ name = "tableau-coquille", match = { class = "^coquille-tableau
 -- System password (the coquille's polkit agent, replaces hyprpolkitagent on 29/11/2026): centred, floating.
 hl.window_rule({ name = "motdepasse-coquille", match = { class = "^coquille-motdepasse$" }, float = true, center = true })
 hl.window_rule({ name = "notifications-coquille", match = { class = "^coquille-historique$" }, float = true, size = { 400, "monitor_h - 52" }, move = { "monitor_w - 410", 42 } })
+-- A PANEL KEEPS THE KEYBOARD WHILE IT IS OPEN, whatever the user chose for the mouse (30/12/2026: these panels close when
+-- they lose the keyboard, so « the keyboard follows the mouse » made them unreachable, and a password being typed could go
+-- to the window under the pointer). The compositor says when a panel opens and closes: the hover is suspended in between,
+-- then the user's choice comes back. A click elsewhere still closes the panel. 🛑 A piece that closes on `WindowLeft` MUST
+-- have its class here (guard 234).
+local panneaux = { ["coquille-lanceur"] = true, ["coquille-apercu"] = true, ["coquille-tableau"] = true, ["coquille-historique"] = true, ["coquille-motdepasse"] = true }
+local panneaux_ouverts, survol_choisi = {}, nil
+hl.on("window.open_early", function (w)
+  if not panneaux[w.class] then return end
+  panneaux_ouverts[w.address] = true
+  if hl.get_config("input.follow_mouse") == 1 then
+    survol_choisi = 1
+    hl.config({ input = { follow_mouse = 2 } })
+  end
+end)
+hl.on("window.close", function (w)
+  if not panneaux_ouverts[w.address] then return end
+  panneaux_ouverts[w.address] = nil
+  if survol_choisi and next(panneaux_ouverts) == nil then
+    hl.config({ input = { follow_mouse = survol_choisi } })
+    survol_choisi = nil
+  end
+end)
 hl.window_rule({ name = "portail-flottant", match = { class = "^xdg-desktop-portal-gtk$" }, float = true, center = true, size = "900 600" })
 hl.window_rule({ name = "dialogues-flottants", match = { title = "^(Ouvrir|Enregistrer|Open|Save|Choisir).*" }, float = true, center = true })
 hl.window_rule({ name = "video-incrustee", match = { title = "^(Picture-in-Picture|Incrustation vidéo)$" }, float = true, pin = true, size = "640 360", move = "100%-660 100%-380" })
@@ -129,7 +162,7 @@ hl.window_rule({ name = "video-incrustee", match = { title = "^(Picture-in-Pictu
 -- Drop-down terminal (Super+T): a special workspace that opens with a terminal already ready.
 -- ⚠️ NEVER `on_created_empty` (deprecated in 0.57, warning banner seen on 28/11): the Lua event replaces it.
 hl.on("workspace.created", function (ws)
-  if ws.name == "special:terminal" and ws.is_empty then hl.exec_cmd("foot") end
+  if ws.name == "special:terminal" and ws.is_empty then hl.exec_cmd(terminal) end
 end)
 
 -- 🛑 SHORTCUTS: each hl.bind line ENDS with « -- aide: <sentence> » (ENGLISH: translated through the coquille's catalogue,
@@ -235,6 +268,31 @@ local function fermer_bureau()
   end
   hl.dispatch(hl.dsp.focus({ workspace = "e-1" }))
 end
+coquille_gestes.fermer_bureau = fermer_bureau
+
+-- While a menu of the coquille is open, every click is SAID to it (a click elsewhere closes the menu); the click still does
+-- its work. Asked by the menu when it opens, taken back when it closes: nothing at rest.
+local clics_suivis = false
+local function suivre_clics(oui)
+  if oui == clics_suivis then return end
+  clics_suivis = oui
+  for _, bouton in ipairs({ "mouse:272", "mouse:273" }) do
+    if oui then
+      coquille_raccourcis.bind(bouton, hl.dsp.event("coquille-clic"), { non_consuming = true, ignore_mods = true })
+    else
+      hl.unbind(bouton)
+    end
+  end
+end
+coquille_gestes.suivre_clics = suivre_clics
+
+-- A program that minimises itself (its own button) goes where the coquille's « Minimise » sends a window: the dock keeps
+-- its icon and brings it back.
+hl.on("window.minimize", function (w, oui)
+  if not w then return end
+  local bureau = oui and "special:coquille-reduites" or hl.get_active_workspace().name
+  hl.dispatch(hl.dsp.window.move({ window = w, workspace = bureau, follow = false }))
+end)
 
 -- Super+↓: maximised window ⇒ restored; otherwise floated, like « restore » under Windows.
 local function restaurer()
@@ -275,7 +333,7 @@ hl.bind(mod .. " + CTRL + Return", hl.dsp.exec_cmd(coquille("reglages", "acces:l
 -- Win+Ctrl+O = on-screen keyboard (squeekboard, started only while open); Win+Ctrl+L = live captions (dictation piece).
 hl.bind(mod .. " + CTRL + O", hl.dsp.exec_cmd(coquille("reglages", "acces:clavier"))) -- aide: On-screen keyboard (open or close)
 hl.bind(mod .. " + CTRL + L", hl.dsp.exec_cmd(coquille("dictee", "sous-titres")))    -- aide: Live captions (turn on or off)
-hl.bind(mod .. " + E",      hl.dsp.exec_cmd("thunar"))                           -- aide: Open files
+hl.bind(mod .. " + E",      hl.dsp.exec_cmd(app("thunar")))                           -- aide: Open files
 hl.bind(mod .. " + F1",     hl.dsp.exec_cmd(coquille("lanceur", "aide")))      -- aide: Show this help
 hl.bind(mod .. " + Q",      hl.dsp.window.close())                              -- aide: Close the window
 hl.bind("ALT + F4",         hl.dsp.window.close())                              -- aide: Close the window

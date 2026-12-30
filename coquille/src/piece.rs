@@ -405,8 +405,14 @@ impl<'a> Context<'a> {
     /// A window already open is asked by the user (dock, windows list): ours comes back if it was behind, a program's is
     /// hidden by nothing of ours. A window that OPENS needs no call: the core does it for every one of them.
     pub fn brought_forward(&mut self, address: &str) {
+        self.bridge.back_in_sight(address);
         self.bridge.bring_back(|c| c.address == address);
         self.bridge.give_way_to(address);
+    }
+
+    /// The surface of ours under the mouse (`None` = a window, the bare desktop).
+    pub fn pointer_on(&self) -> Option<IdSurface> {
+        self.bridge.pointer_on()
     }
 
     /// TRANSIENT SETTING wanted unkept (`eval`: game mode, dictation, corner). 🛑 Only for the pieces of the closed

@@ -60,3 +60,4 @@ concurrency-model vm_run.sh serialized every player of the bench VM holds its lo
 concurrency-model vm_coquille.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
 concurrency-model vm_emballage.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
 concurrency-model vm_capture.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
+copied-code . ceiling 67 copies already there when the gate was laid (2026-12-30): each one extracted lowers it

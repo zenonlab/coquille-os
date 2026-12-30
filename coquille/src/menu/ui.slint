@@ -1,0 +1,94 @@
+// The ONE floating menu (30/12/2026): rounded frame above the windows, lines, separators, ticked boxes, sub-menus.
+// Height computed by Rust (`menu::height`): SAME constants here (line 28 px, separator 10 px, margin 6 px).
+// 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
+import { Theme } from "../../theme/theme.slint";
+import { Floating, Target, Targets, Fit, Label, TextStyle } from "../../theme/components.slint";
+export { Targets }
+
+export struct LineMenu {
+    text: string,
+    separator: bool,
+    active: bool,
+    // -1 = nothing, 0 = empty box, 1 = ticked box
+    checked: int,
+    sub-menu: bool,
+}
+
+export component MenuWindow inherits Window {
+    in property <[LineMenu]> lines;
+    in property <bool> back;
+    in property <bool> column-checked;
+    callback chosen(int);
+    callback dismiss();
+    public function take-keyboard() { keyboard.focus(); }
+    background: transparent;
+    Floating { background: Theme.card; border-radius: Theme.radius-medium; }
+
+    keyboard := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.dismiss(); return accept; }
+            reject
+        }
+    }
+
+    VerticalLayout {
+        padding: Theme.space-small;
+        spacing: Theme.space-none;
+        if root.back: line-back := Rectangle {
+            height: Theme.dim-28;
+            border-radius: Theme.radius-small;
+            background: zr.has-hover ? Theme.highlight : Theme.card;
+            zr := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(-1); } }
+            Target { name: @tr("Back"); }
+            Label {
+                fit: Fit.line;
+                look: TextStyle.detail;
+                x: Theme.dim-12;
+                text: @tr("\u{2039}  Back");
+                vertical-alignment: center;
+                height: parent.height;
+            }
+        }
+        for l[i] in root.lines: Rectangle {
+            height: l.separator ? Theme.dim-10 : Theme.dim-28;
+            border-radius: Theme.radius-small;
+            background: !l.separator && l.active && z.has-hover ? Theme.highlight : Theme.card;
+            if l.separator: Rectangle { x: Theme.dim-8; y: Theme.dim-4; width: parent.width - Theme.dim-16; height: Theme.dim-1; background: Theme.border; }
+            if !l.separator && l.active && z.has-hover: Rectangle { x: 0px; y: Theme.dim-8; width: Theme.dim-2; height: Theme.dim-14; border-radius: Theme.radius-hair; background: Theme.neon; }
+            z := TouchArea {
+                enabled: !l.separator && l.active;
+                mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+                clicked => { root.chosen(i); }
+            }
+            Target { name: l.separator ? "" : l.text; active: !l.separator && l.active; }
+            // Tick column reserved on ALL rows as soon as one row has one (labels aligned).
+            if l.checked == 1: Label {
+                fit: Fit.line;
+                look: TextStyle.detail;
+                x: Theme.dim-12;
+                height: parent.height;
+                text: "\u{2713}";
+                color: Theme.neon;
+                vertical-alignment: center;
+            }
+            if !l.separator: Label {
+                fit: Fit.elide;
+                look: TextStyle.detail;
+                x: root.column-checked ? Theme.dim-32 : Theme.dim-12;
+                width: parent.width - self.x - Theme.dim-32;
+                height: parent.height;
+                text: l.text;
+                color: l.active ? Theme.text : Theme.gray;
+                vertical-alignment: center;
+            }
+            if l.sub-menu: Label {
+                fit: Fit.line;
+                x: parent.width - Theme.dim-24;
+                height: parent.height;
+                text: "\u{203A}";
+                color: Theme.gray;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

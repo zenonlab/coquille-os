@@ -58,7 +58,7 @@ impl PieceSettings {
         if s == self.input {
             return;
         }
-        let lua = input::lua(&s);
+        let Some(lua) = input::lua_chosen(&self.input, &s, crate::settings_hypr::get(input::KEY).as_deref()) else { return };
         if let Err(e) = ctx.set_hypr(input::KEY, &lua) {
             self.say(failure("settings", n_!("The mouse and keyboard setting could not be applied."), &e));
             return;
@@ -107,7 +107,7 @@ impl PieceSettings {
         if l == self.look {
             return;
         }
-        let lua = window_look::lua(&l);
+        let Some(lua) = window_look::lua_chosen(&self.look, &l, crate::settings_hypr::get(window_look::KEY).as_deref()) else { return };
         if let Err(e) = ctx.set_hypr(window_look::KEY, &lua) {
             self.say(failure("settings", n_!("The window look setting could not be applied."), &e));
             return;

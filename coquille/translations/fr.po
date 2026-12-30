@@ -423,7 +423,7 @@ msgctxt "PanelSettings"
 msgid "BY APP"
 msgstr "PAR APPLI"
 
-msgctxt "MenuTray"
+msgctxt "MenuWindow"
 msgid "Back"
 msgstr "Retour"
 
@@ -697,8 +697,14 @@ msgstr "Capturer une zone, une fenêtre ou l'écran"
 msgid "Capture the active window"
 msgstr "Capturer la fenêtre active"
 
+msgid "Capture the screen"
+msgstr "Capturer l’écran"
+
 msgid "Capture the whole screen"
 msgstr "Capturer tout l'écran"
+
+msgid "Capture this window"
+msgstr "Capturer cette fenêtre"
 
 msgctxt "PanelSettings"
 msgid ""
@@ -801,9 +807,19 @@ msgstr "Historique du presse-papiers"
 msgid "Clipboard history cleared."
 msgstr "Historique du presse-papiers effacé."
 
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "Bar"
+msgid "Close"
+msgstr "Fermer"
+
 msgctxt "History"
 msgid "Close"
 msgstr "Fermer"
+
+msgid "Close all windows"
+msgstr "Fermer toutes les fenêtres"
 
 msgctxt "GroupNotifs"
 msgid "Close group: {}"
@@ -814,6 +830,9 @@ msgstr "Fermer le bureau (fenêtres au précédent)"
 
 msgid "Close the window"
 msgstr "Fermer la fenêtre"
+
+msgid "Close this desktop"
+msgstr "Fermer ce bureau"
 
 msgctxt "CardView"
 msgid "Close: {}"
@@ -893,6 +912,9 @@ msgstr ""
 
 msgid "Copy text"
 msgstr "Copier le texte"
+
+msgid "Copy text from the screen"
+msgstr "Copier un texte de l’écran"
 
 msgid "Copy the answer"
 msgstr "Copier la réponse"
@@ -1034,6 +1056,10 @@ msgctxt "PanelSettings"
 msgid "Desktop"
 msgstr "Bureau"
 
+#, rust-format
+msgid "Desktop {}"
+msgstr "Bureau {}"
+
 msgctxt "Bar"
 msgid "Desktop {}"
 msgstr "Bureau {}"
@@ -1063,6 +1089,9 @@ msgstr "Périphériques"
 msgctxt "PanelSettings"
 msgid "Devices will connect with this name and password."
 msgstr "Les appareils s'y connecteront avec ce nom et ce mot de passe."
+
+msgid "Dictate text"
+msgstr "Dicter un texte"
 
 msgid "Dictate text (Esc stops)"
 msgstr "Dicter du texte (Échap arrête)"
@@ -1131,10 +1160,6 @@ msgctxt "SettingsFrame"
 msgid "Displays"
 msgstr "Écrans"
 
-msgid "Do not disturb"
-msgstr "Ne pas déranger"
-
-msgctxt "Bar"
 msgid "Do not disturb"
 msgstr "Ne pas déranger"
 
@@ -1367,6 +1392,9 @@ msgstr "Branchez d'abord un disque externe formaté en btrfs."
 
 msgid "Float or tile the window"
 msgstr "Détacher ou rattacher la fenêtre"
+
+msgid "Floating window"
+msgstr "Fenêtre flottante"
 
 msgctxt "PanelSettings"
 msgid "Focus follows the mouse"
@@ -1725,6 +1753,9 @@ msgctxt "PanelSettings"
 msgid "Keep"
 msgstr "Conserver"
 
+msgid "Keep in the dock"
+msgstr "Garder dans le dock"
+
 msgctxt "PanelSettings"
 msgid "Keep these settings? Reverting in {} s"
 msgstr "Conserver ces paramètres ? Retour automatique dans {} s"
@@ -1732,6 +1763,9 @@ msgstr "Conserver ces paramètres ? Retour automatique dans {} s"
 #, rust-format
 msgid "Key {}"
 msgstr "Touche {}"
+
+msgid "Keyboard shortcuts"
+msgstr "Raccourcis clavier"
 
 msgid "Keyboards"
 msgstr "Claviers"
@@ -1940,6 +1974,13 @@ msgstr "Rendre administrateur : {}"
 msgid "March"
 msgstr "mars"
 
+msgid "Maximise"
+msgstr "Agrandir"
+
+msgctxt "Bar"
+msgid "Maximise"
+msgstr "Agrandir"
+
 msgid "Maximise the window (the bar stays)"
 msgstr "Agrandir la fenêtre (la barre reste)"
 
@@ -1992,6 +2033,13 @@ msgstr "Micro injoignable"
 msgid "Microphone unreachable (PipeWire)"
 msgstr "Micro injoignable (PipeWire)"
 
+msgid "Minimise"
+msgstr "Réduire"
+
+msgctxt "Bar"
+msgid "Minimise"
+msgstr "Réduire"
+
 #, rust-format
 msgid "Mirror {}"
 msgstr "Copier {}"
@@ -2037,6 +2085,12 @@ msgstr "Souris et clavier"
 msgctxt "SettingsFrame"
 msgid "Mouse and keyboard"
 msgstr "Souris et clavier"
+
+msgid "Move to the left"
+msgstr "Mettre à gauche"
+
+msgid "Move to the right"
+msgstr "Mettre à droite"
 
 msgid "Move with the mouse"
 msgstr "Déplacer à la souris"
@@ -2120,6 +2174,9 @@ msgctxt "PanelSettings"
 msgid "New IKEv2 VPN"
 msgstr "Nouveau VPN IKEv2"
 
+msgid "New desktop"
+msgstr "Nouveau bureau"
+
 msgid "New empty desktop"
 msgstr "Nouveau bureau vide"
 
@@ -2130,6 +2187,9 @@ msgstr "Nouveau mot de passe"
 msgctxt "PanelSettings"
 msgid "New password (at least 8 characters)"
 msgstr "Nouveau mot de passe (8 caractères au moins)"
+
+msgid "New window"
+msgstr "Nouvelle fenêtre"
 
 msgctxt "PanelSettings"
 msgid "Next FreeSync of {}"
@@ -2464,6 +2524,10 @@ msgctxt "History"
 msgid "Notification: {}"
 msgstr "Notification : {}"
 
+msgid "Notifications"
+msgstr "Notifications"
+
+msgctxt "Bar"
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -3177,6 +3241,9 @@ msgctxt "Dashboard"
 msgid "Record"
 msgstr "Enregistrer"
 
+msgid "Record the screen"
+msgstr "Filmer l’écran"
+
 msgctxt "folder"
 msgid "Recording"
 msgstr "Enregistrement"
@@ -3239,6 +3306,9 @@ msgctxt "PanelSettings"
 msgid "Remove"
 msgstr "Retirer"
 
+msgid "Remove from the dock"
+msgstr "Retirer du dock"
+
 msgctxt "PanelSettings"
 msgid "Remove the administrator role"
 msgstr "Retirer le rôle d'administrateur"
@@ -3300,6 +3370,13 @@ msgstr "Redémarrer maintenant"
 
 msgid "Restart when convenient"
 msgstr "Redémarrez quand cela vous convient"
+
+msgid "Restore"
+msgstr "Restaurer"
+
+msgctxt "Bar"
+msgid "Restore"
+msgstr "Restaurer"
 
 msgid "Restore or float the window"
 msgstr "Restaurer ou détacher la fenêtre"
@@ -3562,6 +3639,12 @@ msgstr "Envoyer la fenêtre sur l'écran de gauche"
 msgid "Send the window to the right screen"
 msgstr "Envoyer la fenêtre sur l'écran de droite"
 
+msgid "Send to a desktop"
+msgstr "Envoyer sur un bureau"
+
+msgid "Send to the other screen"
+msgstr "Envoyer sur l’autre écran"
+
 #, rust-format
 msgid "Send to {}"
 msgstr "Envoyer à {}"
@@ -3631,6 +3714,9 @@ msgstr "Voir"
 
 msgid "Show desktop"
 msgstr "Afficher le bureau"
+
+msgid "Show the desktop"
+msgstr "Montrer le bureau"
 
 msgid "Show the desktop (and come back)"
 msgstr "Montrer le bureau (et revenir)"
@@ -4461,6 +4547,10 @@ msgstr ""
 "Le fuseau horaire et la langue changent tout de suite. Les applications "
 "ouvertes suivent la langue à la prochaine connexion."
 
+msgctxt "Bar"
+msgid "Tools"
+msgstr "Outils"
+
 msgctxt "PanelSettings"
 msgid "Top-left corner"
 msgstr "Coin supérieur gauche"
@@ -4814,6 +4904,10 @@ msgstr "Wi-Fi : utilisateur inconnu, connexion non créée"
 msgctxt "Capture"
 msgid "Window"
 msgstr "Fenêtre"
+
+msgctxt "WindowName"
+msgid "Window menu: {}"
+msgstr "Menu de la fenêtre : {}"
 
 msgid "Windows"
 msgstr "Fenêtres"
@@ -5738,7 +5832,7 @@ msgstr "« {} » démarrera avec la machine"
 msgid "“{}”: {}."
 msgstr "« {} » : {}."
 
-msgctxt "MenuTray"
+msgctxt "MenuWindow"
 msgid "‹  Back"
 msgstr "‹  Retour"
 
@@ -5748,6 +5842,18 @@ msgstr "↑ ↓ : parcourir   ·   Échap : fermer"
 #, rust-format
 msgid "↓ {}  ↑ {}"
 msgstr "↓ {}  ↑ {}"
+
+#~ msgctxt "MenuTray"
+#~ msgid "Back"
+#~ msgstr "Retour"
+
+#~ msgctxt "Bar"
+#~ msgid "Do not disturb"
+#~ msgstr "Ne pas déranger"
+
+#~ msgctxt "MenuTray"
+#~ msgid "‹  Back"
+#~ msgstr "‹  Retour"
 
 #, rust-format
 #~ msgid "Type the new combination for “{}” (Esc: cancel)."

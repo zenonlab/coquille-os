@@ -1,0 +1,5 @@
+# A graphics card without a screen is not put to deep sleep on a DESKTOP PC (30/12/2026): amdgpu powered the second card off when
+# idle; the PC, switched off by force in that state, came back with a black screen and the mainboard's VGA light, until
+# its power supply was cut. NOT PROVEN to be the cause (seen once): remove this if it happens again with it.
+# "bind" = after the driver has set its own choice. Chassis types: SMBIOS 7.4.1, desktops only; a laptop keeps its sleep.
+ACTION=="bind", SUBSYSTEM=="pci", ATTR{class}=="0x03*", PROGRAM="/usr/bin/cat /sys/class/dmi/id/chassis_type", RESULT=="3|4|5|6|7|13|15|16|24|35|36", ATTR{power/control}="on"

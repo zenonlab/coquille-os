@@ -13,6 +13,9 @@ pub mod common;
 pub mod help;
 #[path = "hypr_shortcuts.rs"]
 pub mod shortcuts;
+/// Gestures on one window (buttons of the bar, menus, title dragged).
+#[path = "hypr_window.rs"]
+pub mod window;
 #[path = "hypr_front.rs"]
 pub mod front;
 
@@ -115,6 +118,8 @@ pub struct Client {
     /// The window is FULL SCREEN (game, film, presentation): `fullscreen` of `j/clients`, an integer since
     /// Hyprland 0.42 (bit 1 = maximized, bit 2 = full screen; maximized alone is NOT full screen), a boolean before.
     pub fullscreen: bool,
+    /// Maximised (bit 1 of the same field): the bar stays.
+    pub maximised: bool,
     /// `pid` of the program that owns the window (0 if absent).
     pub pid: u32,
 }
@@ -148,6 +153,7 @@ fn client_of(c: &crate::json::Json) -> Client {
         position: pair("at"),
         size: pair("size"),
         fullscreen: fullscreen_of(c.field("fullscreen")),
+        maximised: c.field("fullscreen").and_then(Json::integer) == Some(1),
         pid: c.field("pid").and_then(Json::integer).and_then(|p| p.try_into().ok()).unwrap_or(0),
     }
 }
@@ -493,6 +499,15 @@ pub fn config(options: &[(&str, Value)]) -> Option<Lua> {
     Some(Lua(format!("hl.config({})", write(&root))))
 }
 
+/// What a Settings page KEEPS (30/12/2026): of the page's options, only those the user changed, now (`after` differs from
+/// `before`) or earlier (already in the `kept` line). 🛑 A page of several options MUST go through here, never `config`:
+/// writing the whole page froze every shipped default of the day, so a default corrected later never reached the user
+/// (`follow_mouse = 1` kept with a mouse speed: every panel went on closing). Nothing chosen ⇒ `None`. Guard 62.
+pub fn config_chosen(before: &[(&str, Value)], after: &[(&str, Value)], kept: Option<&str>) -> Option<Lua> {
+    let chosen: Vec<_> = after.iter().filter(|o| !before.contains(o) || kept.is_some_and(|k| kept_value(k, o.0).is_some())).cloned().collect();
+    if chosen.is_empty() { None } else { config(&chosen) }
+}
+
 /// Environment variable of the session: CLOSED list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Env {
@@ -735,20 +750,24 @@ pub fn without_shortcut(key: &str) -> Option<Lua> {
     name_on(key).is_ok().then(|| Lua(format!("hl.unbind(\"{key}\")")))
 }
 
-/// Lua that gives the focus to a window (Hyprland changes workspace if needed), for `hyprctl dispatch`.
-/// 🛑 Address in hexadecimal ONLY: nothing else enters the sent Lua (`None` otherwise, named refusal by
-/// the caller). ONLY maker of this Lua: the dock and the launcher go through it.
-pub fn lua_focus(a: &str) -> Option<Lua> {
+/// How the Lua names a window. 🛑 ONE copy, for every gesture on a window: address in hexadecimal ONLY, nothing else enters
+/// the sent Lua (`None` otherwise, named refusal by the caller).
+fn target(a: &str) -> Option<String> {
     let a = address(a);
-    (!a.is_empty() && a.len() <= 16 && a.bytes().all(|b| b.is_ascii_hexdigit())).then(|| Lua(format!("hl.dsp.focus({{ window = \"address:0x{a}\" }})")))
+    (!a.is_empty() && a.len() <= 16 && a.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("window = \"address:0x{a}\""))
+}
+
+/// Lua that gives the focus to a window (Hyprland changes workspace if needed), for `hyprctl dispatch`.
+/// ONLY maker of this Lua: the dock and the launcher go through it.
+pub fn lua_focus(a: &str) -> Option<Lua> {
+    target(a).map(|w| Lua(format!("hl.dsp.focus({{ {w} }})")))
 }
 
 /// Lua that moves a window to a workspace without following it. Same refusal as `lua_focus`: only a hexadecimal address
 /// and a plain workspace name enter the Lua.
 pub fn lua_move(window: &str, desktop: &str) -> Option<Lua> {
-    let a = address(window);
-    let safe = !a.is_empty() && a.bytes().all(|b| b.is_ascii_hexdigit()) && !desktop.is_empty() && desktop.chars().all(|c| c.is_alphanumeric() || ":-_ ".contains(c));
-    safe.then(|| Lua(format!("hl.dsp.window.move({{ window = \"address:0x{a}\", workspace = \"{desktop}\", follow = false }})")))
+    let safe = !desktop.is_empty() && desktop.chars().all(|c| c.is_alphanumeric() || ":-_ ".contains(c));
+    target(window).filter(|_| safe).map(|w| Lua(format!("hl.dsp.window.move({{ {w}, workspace = \"{desktop}\", follow = false }})")))
 }
 
 #[cfg(test)]

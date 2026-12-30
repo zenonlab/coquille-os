@@ -15,7 +15,7 @@ fautes() {   # fautes <folder>: create_window or create_surface in the body of `
 # TYPED exceptions (closed list, a dead exception is RED):
 #   programme-fenetre: separate programme that exists ONLY for its window and quits with it (no rest possible).
 #   always-shown: layer surface visible the whole session (one bar, one dock per screen): hiding it is not its rest.
-EXCEPTIONS="programme-fenetre:home/mod.rs always-shown:bar/mod.rs always-shown:dock/mod.rs"
+EXCEPTIONS="programme-fenetre:home/mod.rs always-shown:dock/mod.rs"
 tout=$(fautes "$racine/coquille/src")
 f=$(echo "$tout" | while read -r l; do [ -z "$l" ] && continue; garde=0
   for e in $EXCEPTIONS; do [ "${l%%:*}" = "${e#*:}" ] && garde=1; done; [ $garde = 1 ] || echo "$l"; done)

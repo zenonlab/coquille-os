@@ -19,6 +19,8 @@ After=graphical-session.target
 Wants=coquille-sante.service
 
 [Service]
+# The desktop itself is never closed when memory is full: outside app.slice, the only one systemd-oomd watches (guard 235).
+Slice=session.slice
 # 🛑 KillMode=mixed (systemd.kill): SIGTERM to the COQUILLE alone, which finishes the recording in progress (SIGINT to
 # wf-recorder, file closed) then exits; SIGKILL to the rest AFTER its exit. Without it, wf-recorder got SIGTERM, only
 # read it at the next frame and blocked the stop for 90 s (measured on 02/12). Guard 79.

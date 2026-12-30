@@ -37,6 +37,18 @@ services_inutiles() {
     || echo "coquille: systemd-nsresourced still on (2.6 s at each start: systemctl disable systemd-nsresourced.socket)"
 }
 
+# 🛑 MEMORY FULL (30/12/2026, guard 235): systemd-oomd closes the application that weighs, never the desktop. In a chroot,
+#    enabled only. On a running PC, the spare memory is there at once: the generator runs at the reload.
+filet_memoire() {
+  systemctl -q --no-reload enable systemd-oomd.service || echo "coquille: systemd-oomd NOT enabled (systemctl enable systemd-oomd)"
+  systemd-detect-virt -q --chroot && return 0
+  systemctl daemon-reload
+  sysctl -q -p /usr/lib/sysctl.d/99-coquille-memoire.conf
+  systemd-tmpfiles --create coquille-memoire.conf
+  systemctl start systemd-zram-setup@zram0.service systemd-oomd.service \
+    || echo "coquille: no protection against a full memory until the next start"
+}
+
 # 🛑 GRUB's signer handed over to the package (28/12/2026, guard 229): the installer used to write its two units in /etc, where
 #    no update could fix them and where they would hide the package's. Removed once, by the update that brings the package's,
 #    and the signer watches again BEFORE the rest of that update: the hooks after this script write the kernel's files and the
@@ -63,6 +75,7 @@ post_install() {
   sh /usr/lib/coquille/parefeu.sh activer
   services_systeme
   services_inutiles
+  filet_memoire
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
   systemctl -q --no-reload enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
@@ -79,6 +92,7 @@ post_upgrade() {
   if [ "$(vercmp "${2:-0}" 0.1.0.r909)" -lt 0 ]; then services_systeme; fi
   if [ "$(vercmp "${2:-0}" 0.1.0.r929)" -lt 0 ]; then services_inutiles; fi
   if [ "$(vercmp "${2:-0}" 0.1.0.r1069)" -lt 0 ]; then signataire_au_paquet; fi
+  if [ "$(vercmp "${2:-0}" 0.1.0.r1086)" -lt 0 ]; then filet_memoire; fi
   if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.

@@ -7,7 +7,7 @@
 # Invocation forms read: an `Exec…=` line of a unit, `/usr/bin/coquille <w>` anywhere, `coquille <w>` at the head of a
 # shell command (line start, after ; & | or `$(`), and Rust `[COQUILLE_BINARY, "<w>"`. Prose (« (coquille window) »,
 # `ko "coquille not …"`) is no invocation. Comment lines are skipped.
-# couvre: coquille/src/main.rs coquille/src/short.rs *.service *.timer *.lua *.sh *.desktop *.install *.rs coquille/PKGBUILD outils/zenonlab-outils/PKGBUILD coquille/marque-version.hook
+# couvre: coquille/src/main.rs coquille/src/short.rs *.service *.timer *.lua *.sh *.desktop *.install *.rs coquille/PKGBUILD outils/zenonlab-outils/PKGBUILD coquille/*.hook
 # sabotage: a unit asking `coquille santee` ; a script `x=$(coquille inconnu)` ; an `if … == Some("x")` in main.rs
 . "$(dirname "$0")/commun.sh"
 mots() {   # mots <main.rs>: the words of the table, one per line

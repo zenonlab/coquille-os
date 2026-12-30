@@ -5,13 +5,14 @@
 -- 🛑 No blur, no shadow, no animation: the login screen costs nothing to the graphics card.
 -- Keyboard and language of THIS PC (coquille/pc.lua, placed by the package): `io.open` first, a missing file would fail
 -- the whole configuration; without it, Hyprland's own default. NEVER a layout written here (guard 201).
-local pc = { layout = "", variant = "", options = "", lang = "C.UTF-8" }
+local pc = { layout = "", variant = "", options = "", lang = "C.UTF-8", ecrans = {} }
 do
   local f = "/usr/lib/coquille/pc.lua"
   local o = io.open(f)
   if o then o:close(); pc = dofile(f) end
 end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+for _, e in ipairs(pc.ecrans) do hl.monitor(e) end   -- each screen where Windows had it (pc.lua)
 hl.env("LANG", pc.lang)
 hl.env("XCURSOR_THEME", "capitaine-cursors")
 

@@ -1,6 +1,6 @@
 # Packaging of the coquille package (tests/banc/emballage.sh): each file installed by package() and the script
 # `install=` are followed by the bench (changed ⇒ package rebuilt), and exist in the repository.
-# couvre: coquille/PKGBUILD tests/banc/emballage.sh tests/banc/assay/emballage.sh tests/banc/assay/commun.sh assay.conf vm_emballage.sh coquille/*.conf coquille/*.desktop coquille/*.install coquille/*.js coquille/*.lock coquille/*.lua coquille/*.md coquille/*.policy coquille/*.rules coquille/*.service coquille/*.sh coquille/*.target coquille/*.timer coquille/*.toml coquille/initcpio-* coquille/torrc coquille/grub-signer.path coquille/marque-version.hook
+# couvre: coquille/PKGBUILD tests/banc/emballage.sh tests/banc/assay/emballage.sh tests/banc/assay/commun.sh assay.conf vm_emballage.sh coquille/*.conf coquille/*.desktop coquille/*.install coquille/*.js coquille/*.lock coquille/*.lua coquille/*.md coquille/*.policy coquille/*.rules coquille/*.service coquille/*.sh coquille/*.target coquille/*.timer coquille/*.toml coquille/initcpio-* coquille/torrc coquille/grub-signer.path coquille/*.hook
 # sabotage: an `install` line added to a copy of the PKGBUILD must enter the list
 . "$(dirname "$0")/commun.sh"
 k=$(memo_cle "$racine/coquille/PKGBUILD" "$racine/tests/banc/emballage.sh" "$racine/tests/banc/assay/emballage.sh" "$racine/assay.conf" "$racine/vm_emballage.sh" $(find "$racine/coquille" -maxdepth 1 -type f | sort))

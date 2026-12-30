@@ -46,12 +46,13 @@ pub fn screen(monitors: &[Monitor], name: Option<&str>) -> Option<Screen> {
         if m.special != 0 {
             desktops.push(m.special);
         }
-        Screen { name: m.name.clone(), rect: Rect { x: m.x as i64, y: m.y as i64, l: m.width as i64, h: m.height as i64 }, desktops }
+        let (l, h) = m.logical();
+        Screen { name: m.name.clone(), rect: Rect { x: m.x as i64, y: m.y as i64, l: l as i64, h: h as i64 }, desktops }
     };
     name.and_then(|n| monitors.iter().find(|m| m.name == n)).or_else(|| monitors.iter().find(|m| m.focused)).map(read)
 }
 
-/// Rectangle of the UNFOLDED dock on this screen (anchored at the bottom, centred, bottom margin). Scale 1 (see skill).
+/// Rectangle of the UNFOLDED dock on this screen (anchored at the bottom, centred, bottom margin), in the desktop's own pixels.
 pub fn rect_dock(e: &Screen, width: u32, height: u32, margin_bottom: u32) -> Rect {
     let (l, h) = (width as i64, height as i64);
     Rect { x: e.rect.x + (e.rect.l - l) / 2, y: e.rect.y + e.rect.h - margin_bottom as i64 - h, l, h }
@@ -83,13 +84,15 @@ pub struct Hiding {
     pub reveals: bool,
     /// Keyboard navigation in progress.
     pub keyboard: bool,
+    /// The menu of an icon is open: the dock stays under it.
+    pub menu: bool,
     /// The user's choice « Dock always shown » (`Switch::DockAlwaysShown`, Settings > Wallpaper): hiding OFF.
     pub always: bool,
 }
 
 impl Hiding {
     pub fn expanded(&self) -> bool {
-        self.always || !self.busy || self.reveals || self.keyboard
+        self.always || !self.busy || self.reveals || self.keyboard || self.menu
     }
 
     /// New occupation. If a window arrives under a pointer resting on the unfolded dock (click that starts an
@@ -185,6 +188,26 @@ mod tests {
         m.keyboard = true;
         m.occupy(true);
         assert!(m.expanded(), "keyboard navigation ⇒ unfolded");
+    }
+
+    /// The menu holds the dock while the pointer goes up to it; closed, the dock folds as if the pointer had just left.
+    #[test]
+    fn an_open_menu_holds_the_dock() {
+        let mut m = Hiding { busy: true, reveals: true, hovered: true, menu: true, ..Hiding::default() };
+        assert_eq!(m.hover(false), Timer::Collapse);
+        m.expire(Timer::Collapse);
+        assert!(m.expanded());
+        m.menu = false;
+        assert!(!m.expanded());
+    }
+
+    /// Paid on 30/12/2026: the size of the mode was taken for the size of the desktop, the scale ignored.
+    #[test]
+    fn an_enlarged_screen_is_smaller_for_the_windows() {
+        let m = Monitor { name: "eDP-1".into(), width: 2880, height: 1800, scale_120: 240, ..Default::default() };
+        let r = |m: Monitor| screen(&[m], Some("eDP-1")).unwrap().rect;
+        assert_eq!((r(m.clone()).l, r(m.clone()).h), (1440, 900));
+        assert_eq!((r(Monitor { rotation: 1, ..m }).l), 900, "turned: height and width exchanged");
     }
 
     #[test]

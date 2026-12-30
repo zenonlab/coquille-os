@@ -118,6 +118,8 @@ fn reading_typed() {
     // `fullscreen`: integer mode since 0.42 (2 = full screen, 3 = both, 1 = maximized only), boolean before.
     let f = |v: &str| client_read(&format!(r#"{{"address":"0x1","fullscreen":{v}}}"#)).unwrap().fullscreen;
     assert_eq!((f("0"), f("1"), f("2"), f("3"), f("true"), f("false")), (false, false, true, true, true, false));
+    let m = |v: &str| client_read(&format!(r#"{{"address":"0x1","fullscreen":{v}}}"#)).unwrap().maximised;
+    assert_eq!((m("0"), m("1"), m("2"), m("3"), m("true")), (false, true, false, false, false), "maximised: the bar stays");
     assert!(verify_ok("loading config\nconfig ok\n") && !verify_ok("config error: line 3\n") && !verify_ok(""));
     assert_eq!(argv_verify(PROGRAM, "/h/c.lua"), ["Hyprland", "--verify-config", "-c", "/h/c.lua"]);
     let pid = |v: &str| client_read(&format!(r#"{{"address":"0x1","pid":{v}}}"#)).unwrap().pid;

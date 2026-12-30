@@ -4,7 +4,7 @@
 # /dev/vhci; built by tests/vm_materiel.sh, not in Arch's packages): hci0 = the computer, hci1 = the DEVICE
 # (« Casque d'essai », visible); its « user » is a default bluetoothctl agent that answers yes (it answers for
 # hci1; the coquille, which starts the pairing, answers for hci0: bluez asks the agent of WHOEVER calls Pair).
-# With the mouse: bar (left half = turn hci0 off/on), Settings > Rechercher: the device appears, « Associer »,
+# With the mouse: bar (right click = hci0 off, left click = on), Settings > Rechercher: the device appears, « Associer »,
 # question « is the code also shown? » ⇒ « Faire confiance »: paired AND trusted. Offsets measured on
 # the captures of 29/11 (materiel-bt-*.png).
 D0=/org/bluez/hci0/dev_00_AA_01_01_00_01
@@ -13,11 +13,10 @@ if bt_virtuel; then
   prop="busctl get-property org.bluez"
   busctl call org.bluez /org/bluez/hci1 org.freedesktop.DBus.Properties Set ssv org.bluez.Adapter1 Alias s "Casque d'essai"
   busctl call org.bluez /org/bluez/hci1 org.freedesktop.DBus.Properties Set ssv org.bluez.Adapter1 Discoverable b true
-  # Bar: LEFT half of the Bluetooth button (140 px from the right edge: network button without text on its right,
-  # NetworkManager stopped by route 15) = turn hci0 off then on again.
-  cliquer $((larg - 140)) 15; attendre "$prop /org/bluez/hci0 org.bluez.Adapter1 Powered | grep -q false" && c1=1 || c1=0
-  cliquer $((larg - 140)) 15; attendre "$prop /org/bluez/hci0 org.bluez.Adapter1 Powered | grep -q true" && c2=1 || c2=0
-  [ $c1$c2 = 11 ] && vert "Bluetooth: the bar turns the controller off then on again (left half)" || ko "Bluetooth: bar off/on $c1$c2"
+  # Bar: RIGHT click on the Bluetooth button = turn hci0 off, LEFT click = on again.
+  souris coquille-barre "Bluetooth" droit; attendre "$prop /org/bluez/hci0 org.bluez.Adapter1 Powered | grep -q false" && c1=1 || c1=0
+  souris coquille-barre "Bluetooth"; attendre "$prop /org/bluez/hci0 org.bluez.Adapter1 Powered | grep -q true" && c2=1 || c2=0
+  [ $c1$c2 = 11 ] && vert "Bluetooth: the bar turns the controller off then on again (right click, left click)" || ko "Bluetooth: bar off/on $c1$c2"
   ouvrir reglages bluetooth; attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: coquille-reglages"'
   attendre "coquille ordi liste coquille-reglages 2>/dev/null | grep -q '« Rechercher »'" \
     || ko "Bluetooth: the Bluetooth settings never showed « Rechercher » ($(coquille ordi liste coquille-reglages 2>&1 | extrait '' 3))"

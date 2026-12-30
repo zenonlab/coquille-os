@@ -8,12 +8,8 @@ use coquille_foundation::trf;
 /// Special workspace ignored (drop-down terminal, Super+T): its windows do not count in the dock.
 pub const DESKTOP_IGNORE: &str = "special:terminal";
 
-/// TRANSIENT window of the shell (launcher, notification centre: class `coquille-*` WITHOUT `.desktop`): never
-/// in the dock, neither open nor recent (the Start menu has no button in Windows' taskbar).
-/// A shell window that has its `.desktop` (Settings: `coquille-reglages.desktop`, Papirus icon) stays there.
-pub fn transient(class: &str, a_one_desktop: bool) -> bool {
-    class.starts_with("coquille-") && !a_one_desktop
-}
+/// The rule of the whole desktop (the bar has the same).
+pub use coquille_foundation::apps::transient;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Window {
@@ -56,8 +52,8 @@ pub enum Action {
     Launch(String),
     /// Give focus to this window (address without `0x`).
     Show(String),
-    /// The application has a single window and it is already active.
-    Nothing,
+    /// The application has a single window and it is already active: put away, as on Windows.
+    Minimize(String),
 }
 
 /// Normalises a Hyprland address: the CORE's (a single rule for the dock and the launcher).
@@ -170,14 +166,14 @@ impl State {
     }
 
     /// ADAPTIVE CLICK: no window ⇒ start; windows but none active ⇒ show the most recently used;
-    /// active window of the application ⇒ go to the next one (opening order, looping); a single active one ⇒ nothing.
+    /// active window of the application ⇒ go to the next one (opening order, looping); a single active one ⇒ minimised.
     pub fn click(&self, app: &str) -> Action {
         let fs = self.windows_of(app);
         if fs.is_empty() {
             return Action::Launch(app.to_string());
         }
         if let Some(i) = fs.iter().position(|f| Some(&f.address) == self.active.as_ref()) {
-            return if fs.len() == 1 { Action::Nothing } else { Action::Show(fs[(i + 1) % fs.len()].address.clone()) };
+            return if fs.len() == 1 { Action::Minimize(fs[0].address.clone()) } else { Action::Show(fs[(i + 1) % fs.len()].address.clone()) };
         }
         let recent = self.recency.iter().find_map(|a| fs.iter().find(|f| f.address == *a));
         Action::Show(recent.unwrap_or(&fs[0]).address.clone())
@@ -244,9 +240,11 @@ mod tests {
         e.open(f("a1", "foot"));
         assert_eq!(e.click("foot"), Action::Show("a1".into()), "one inactive window: show it");
         e.activate(Some("a1"));
-        assert_eq!(e.click("foot"), Action::Nothing, "a single one, already active");
+        assert_eq!(e.click("foot"), Action::Minimize("a1".into()), "a single one, already active: put away");
         e.open(f("a2", "foot"));
         e.open(f("a3", "foot"));
+        assert_eq!(e.windows_of("foot").iter().map(|w| w.address.as_str()).collect::<Vec<_>>(), ["a1", "a2", "a3"]);
+        assert!(e.windows_of("thunar").is_empty());
         assert_eq!(e.click("foot"), Action::Show("a2".into()), "go to the next one");
         e.activate(Some("a3"));
         assert_eq!(e.click("foot"), Action::Show("a1".into()), "en boucle");

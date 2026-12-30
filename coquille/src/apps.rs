@@ -418,6 +418,13 @@ pub fn hide_variants(apps: &mut [App]) {
     }
 }
 
+/// TRANSIENT window of the shell (launcher, notification centre: class `coquille-*` WITHOUT `.desktop`): never
+/// in the dock, neither open nor recent (the Start menu has no button in Windows' taskbar).
+/// A shell window that has its `.desktop` (Settings: `coquille-reglages.desktop`, Papirus icon) stays there.
+pub fn transient(class: &str, a_one_desktop: bool) -> bool {
+    class.starts_with("coquille-") && !a_one_desktop
+}
+
 /// Index window class or pinned item => application, over ALL the applications (`visible` or not: an application `NoDisplay=true`
 /// keeps its icon on its window). Readers: dock, launcher (windows mode). 🔑 Key = `App::key()` (key of the
 /// dock's pinned items, DO NOT change); a class is brought back to it by `StartupWMClass`, then the exact identifier, then

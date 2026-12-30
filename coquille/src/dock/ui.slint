@@ -41,7 +41,8 @@ export component Dock inherits Window {
     // Cell selected with the keyboard (-1 = none).
     in property <int> selection: -1;
     callback click(int);
-    callback click-right(int);
+    // The cell and its left edge: its menu opens above it.
+    callback click-right(int, float);
     callback click-middle(int);
     // Pointer on the surface (unfolded or edge): smart hiding.
     callback hover(bool);
@@ -88,7 +89,7 @@ export component Dock inherits Window {
                     padding-top: Theme.space-small;
                     padding-bottom: Theme.space-small;
                     spacing: Theme.space-tiny;
-                    for c[i] in root.cases : Rectangle {
+                    for c[i] in root.cases : cell := Rectangle {
                         width: c.separator ? Theme.dim-10 : Theme.dim-48;
                         height: Theme.dim-48;
                         Rectangle {
@@ -150,7 +151,7 @@ export component Dock inherits Window {
                             }
                             pointer-event(e) => {
                                 if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
-                                    root.click-right(i);
+                                    root.click-right(i, cell.absolute-position.x / 1px);
                                 }
                                 if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
                                     root.click-middle(i);

@@ -4,6 +4,6 @@
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Bar, MenuTray, IconTray, LineMenu, Targets } from "ui.slint";
-    export { Bar, MenuTray, IconTray, LineMenu, Targets }
+    import { Bar, IconTray, Targets } from "ui.slint";
+    export { Bar, IconTray, Targets }
 }

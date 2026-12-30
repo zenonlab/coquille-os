@@ -604,6 +604,7 @@ dependencies = [
  "coquille-gamemode",
  "coquille-home",
  "coquille-launcher",
+ "coquille-menu",
  "coquille-notifications",
  "coquille-osd",
  "coquille-password",
@@ -625,6 +626,7 @@ dependencies = [
  "chrono",
  "coquille-bar-ui",
  "coquille-foundation",
+ "coquille-menu",
  "slint",
 ]
 
@@ -756,6 +758,7 @@ version = "0.1.0"
 dependencies = [
  "coquille-dock-ui",
  "coquille-foundation",
+ "coquille-menu",
  "slint",
 ]
 
@@ -878,6 +881,22 @@ name = "coquille-memory"
 version = "0.1.0"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "coquille-menu"
+version = "0.1.0"
+dependencies = [
+ "coquille-foundation",
+ "coquille-menu-ui",
+ "slint",
+]
+
+[[package]]
+name = "coquille-menu-ui"
+version = "0.1.0"
+dependencies = [
+ "slint",
 ]
 
 [[package]]

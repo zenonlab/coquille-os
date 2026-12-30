@@ -14,7 +14,7 @@ arch=('x86_64')
 url='https://github.com/zenonlab/coquille-os'
 license=('LicenseRef-prive')
 # System libraries called directly (ldd of the binary, 28/11) + the files read at run time.
-depends=('glibc' 'gcc-libs' 'dbus' 'libxkbcommon' 'libpipewire' 'fontconfig' 'freetype2' 'papirus-icon-theme' 'inter-font' 'hyprland'
+depends=('glibc' 'gcc-libs' 'dbus' 'libxkbcommon' 'libpipewire' 'fontconfig' 'freetype2' 'papirus-icon-theme' 'inter-font' 'hyprland' 'zram-generator'
          'polkit' 'pacman-contrib' 'fakeroot' 'snapper' 'snap-pac' 'nftables' 'efibootmgr'
          'greetd-tuigreet')   # text login when the card cannot open the graphical welcome (accueil.sh)
 # System snapshots (snapper) configured at install and at every update of the package: instantanes.sh.
@@ -71,6 +71,15 @@ package() {
   # Sticky keys (Settings > Accessibility): XKB rule and action, in the folder xkeyboard-config leaves to extensions.
   install -Dm644 xkb/evdev.post "$pkgdir/usr/share/xkeyboard-config-2.d/coquille/rules/evdev.post"
   install -Dm644 xkb/compat "$pkgdir/usr/share/xkeyboard-config-2.d/coquille/compat/coquille"
+  install -Dm644 xkb/symbols "$pkgdir/usr/share/xkeyboard-config-2.d/coquille/symbols/coquille"
+  # What the real PC taught on 30/12/2026 (reasons in the files): the Wi-Fi stick that resets itself, the sleeping card.
+  install -Dm644 modprobe-coquille.conf "$pkgdir/usr/lib/modprobe.d/coquille.conf"
+  # Memory full: the application that weighs is closed, the desktop stays (reasons in the files).
+  install -Dm644 memoire/zram-generator.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/coquille.conf"
+  install -Dm644 memoire/sysctl.conf "$pkgdir/usr/lib/sysctl.d/99-coquille-memoire.conf"
+  install -Dm644 memoire/tmpfiles.conf "$pkgdir/usr/lib/tmpfiles.d/coquille-memoire.conf"
+  install -Dm644 memoire/app-slice.conf "$pkgdir/usr/lib/systemd/user/app.slice.d/coquille-memoire.conf"
+  install -Dm644 80-coquille-cartes.rules "$pkgdir/usr/lib/udev/rules.d/80-coquille-cartes.rules"
   install -Dm644 coquille-reglages.desktop "$pkgdir/usr/share/applications/coquille-reglages.desktop"
   install -Dm644 50-coquille-heure.rules "$pkgdir/usr/share/polkit-1/rules.d/50-coquille-heure.rules"
   install -Dm644 fr.coquille.paquets.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.paquets.policy"
@@ -87,6 +96,8 @@ package() {
   install -Dm644 grub-signer.path "$pkgdir/usr/lib/systemd/system/grub-signer.path"
   # The version of this Linux, written after each transaction where Windows can read it (outils/version-linux.ps1, guard 230).
   install -Dm755 marque-version.sh "$pkgdir/usr/lib/coquille/marque-version.sh"
+  # Signatures of GRUB at the end of every transaction: the NAME sets its rank among pacman's hooks (guard 236).
+  install -Dm644 grub-signer.hook "$pkgdir/usr/share/libalpm/hooks/zz-sign-grub.hook"
   install -Dm644 marque-version.hook "$pkgdir/usr/share/libalpm/hooks/zz-coquille-version.hook"
   install -Dm644 fr.coquille.sauvegarde.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.sauvegarde.policy"
   install -Dm755 sauvegarde.sh "$pkgdir/usr/lib/coquille/sauvegarde.sh"

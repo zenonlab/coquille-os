@@ -53,7 +53,8 @@ if (-not $Fuseau) { $Fuseau = Get-FuseauPc }
 if ("$Fuseau" -cnotmatch '^[A-Za-z][A-Za-z0-9_+/-]*$') { Refus "time zone of this PC unreadable (« $Fuseau »): give it, e.g. -Fuseau Europe/Paris" }
 if (-not $Clavier) { $Clavier = Get-ClavierPc }
 if ("$Clavier" -cnotmatch '^[a-z]{3} [A-Z]{2} [0-9a-f]{8}( [A-Za-z0-9 ]+)?$') { Refus "keyboard of this PC unreadable (« $Clavier »): give it, e.g. -Clavier `"fra FR 0000040c French`"" }
-Write-Host "User: $Utilisateur ; time zone: $Fuseau ; keyboard: $Clavier"
+$ecrans = Get-EcransPc; if (-not $ecrans) { $ecrans = '-' }   # « - » = Linux places them itself
+Write-Host "User: $Utilisateur ; time zone: $Fuseau ; keyboard: $Clavier ; screens: $ecrans"
 # Step 6 writes the password and the guide in -Bureau: a missing folder found THERE (08/12/2026, fake PC) meant Linux
 # fully written and its password lost. Refused here, before any write. Guard 71 (bureau).
 if (-not (Test-Path -LiteralPath $Bureau -PathType Container)) { Refus "-Bureau « $Bureau »: folder missing (the password is written there)" }
@@ -161,7 +162,7 @@ Write-Host "Linux keyboard: $xkb"
 if ($p.Reduire) { Resize-Partition -DiskNumber $d.Number -PartitionNumber $p.Reduire.PartitionNumber -Size $p.Cible }
 # Set BEFORE the -Travail block: a variable born inside it (child scope) is empty after it, and step 6 writes it to the
 # Desktop (08/12/2026: « password » with nothing after it). Guard 71 (portee).
-$mdp = -join ((48..57) + (97..122) | Get-Random -Count 12 | ForEach-Object { [char]$_ })
+$mdp = -join (1..12 | ForEach-Object { "bcdefghknprstuvx"[(Get-Random -Maximum 16)] })   # letters at the same place on every keyboard: the blue screen reads a QWERTY
 # Windows' saved Wi-Fi networks carried into Linux (outils/wifi-vers-nm.sh): exported WITH their keys (admin), so the
 # folder holds secrets: 🛑 erased in `finally`, whatever happens, and never printed (netsh's output dropped). No Wi-Fi
 # service (desktop without Wi-Fi) = nothing exported, nothing carried. Guard 71.
@@ -180,7 +181,7 @@ try {
   try { Use-DisqueWsl -Numero $d.Number -Travail {   # outils/disque-wsl.ps1: offline, handed to WSL, ALWAYS given back
     # 🛑 Password through STANDARD INPUT, never as an argument: an argument can be read in Windows' process list
     #    and in WSL's `ps` during the whole installation (seen on 02/12 on the fake PC). Guard 71.
-    $mdp | Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/installer-trouver.sh" "$guid" "$Utilisateur" "$script:partDepot" "$Langue" "$wwifi" "$cartes" "$Fuseau" "$xkb" "$remplace"
+    $mdp | Invoke-Natif wsl.exe -d $Distro -u root '--' sh "$wdepot/outils/installer-trouver.sh" "$guid" "$Utilisateur" "$script:partDepot" "$Langue" "$wwifi" "$cartes" "$Fuseau" "$xkb" "$remplace" "$ecrans"
     $script:code = $LASTEXITCODE
   } } catch { Refus "$_" }
 } finally { Remove-Item -LiteralPath $wifi -Recurse -Force -ErrorAction SilentlyContinue }

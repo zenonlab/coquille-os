@@ -1,0 +1,34 @@
+#!/bin/sh
+# THE REHEARSAL OF THE REAL START NEVER HARMS, AND NEVER LIES (30/12/2026: « ready » was said of a Linux nobody had started on its own
+# disk; it had six defects, then an update left it unable to start at all). outils/repetition.ps1 starts the INSTALLED Linux:
+#   1. nothing reaches the disk (-snapshot, throwaway writes in RAM) and the disk is compared before and after;
+#   2. no network: two PCs renewing one login would disconnect the owner;
+#   3. « rehearsed » is written after a run without a red, removed after any other, and falls when the disk changes;
+#   4. a start lost at GRUB or in the kernel is named at once;
+#   5. Claude's own first prompt is judged before a check speaks to the knowledge service: calling it first wakes it and hides
+#      a first prompt left without an answer.
+# Its pictures: guard 30. Its verdicts are the run's own; here, the promises are read in the text.
+# couvre: outils/repetition.ps1 outils/repetition-dedans.sh
+# sabotage: writes on the disk ; a network ; the disk not compared ; proof written over a red ; proof given without asking the disk ; the inside forgets to say its end ; a lost start waited for ; the service woken by the check itself
+. "$(dirname "$0")/commun.sh"
+P="$racine/outils/repetition.ps1"; D="$racine/outils/repetition-dedans.sh"
+juge() {   # juge <repetition.ps1> <repetition-dedans.sh>
+  appelle "$1" 'virtio-blk-pci,drive=c -snapshot ' && appelle "$1" '[$]env:TMP = [$]Lieu; [$]env:TEMP = [$]Lieu' || echo "the start may write on the real disk"
+  appelle "$1" '-nic none' && ! appelle "$1" '-netdev|-nic [^n]|virtio-net' || echo "the rehearsed Linux has a network"
+  avant "$1" '^[$]avant = Get-EmpreinteDisque' 'Start-Process cmd' && appelle "$1" 'Get-EmpreinteDisque .*-eq [$]avant.*[$]rouges[+][+]' || echo "the disk is not compared before and after"
+  appelle "$1" 'if [(][$]rouges[)] [{] Remove-Item [$]passee .*else [{] Set-Content .*[$]passee' && [ "$(grep -c 'Set-Content .*[$]passee' "$1")" = 1 ] || echo "a red rehearsal can count as passed"
+  appelle "$1" 'Get-Content [$]passee.*-eq "[$]avant"' || echo "the proof does not ask the disk"
+  appelle "$1" 'if [(][$]perdu[)].*[$]rouges[+][+].*break' || echo "a lost start is waited for"
+  avant "$2" "^ *judge .Claude's first prompt reached" 'http://[$]heard' || echo "a check wakes the service before Claude is judged"
+  [ "$(tail -n 2 "$2" | sed -n 1p)" = 'echo "REHEARSAL FIN $reds"' ] || echo "the inside does not end by its count of reds"; }
+f=$(juge "$P" "$D"); sh -n "$D" || f="$f the inside does not read as a script"
+[ -z "$f" ] && ok "rehearsal: nothing written, no network, a proof that falls with the disk" || ko "$(echo "$f" | tr '\n' ';')"
+a=""; t=$(mktemp); s() { sed "$2" "$P" > "$t"; [ -n "$(juge "$t" "$D")" ] || a="$a [$1]"; }
+s "writes on the disk" 's/ -snapshot / /'; s "a network" 's/-nic none/-nic user/'
+s "the disk not compared" 's/ -eq $avant) { .REHEARSAL green/ -ne "x") { "REHEARSAL green/'
+s "proof written over a red" 's/if ($rouges) { Remove-Item $passee/if ($false) { Remove-Item $passee/'
+s "proof given without asking the disk" 's/ -and (Get-Content $passee.*"$avant")/)/'; s "a lost start waited for" '/^    if ($perdu)/d'
+grep -v '^echo "REHEARSAL FIN' "$D" > "$t"; [ -n "$(juge "$P" "$t")" ] || a="$a [the inside forgets to say its end]"
+sed "/^ *judge .Claude's first prompt reached/d" "$D" > "$t"; [ -n "$(juge "$P" "$t")" ] || a="$a [the service woken by the check itself]"
+rm -f "$t"; [ -z "$a" ] && ok "sabotages seen red" || ko "sabotage not seen:$a"
+exit $rouge

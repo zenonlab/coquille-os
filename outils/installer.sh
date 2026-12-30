@@ -56,7 +56,8 @@ langue=${LANGUE:-en_US.UTF-8}
 printf '%s' "$langue" | grep -qE '^[a-z]{2,3}_[A-Z]{2}\.UTF-8$' || refus "LANGUE « $langue »: expected a UTF-8 locale (e.g. en_US.UTF-8, fr_FR.UTF-8)"
 # Time zone, keyboard and account of the PC's owner (installer-linux.ps1 reads them on Windows): refused here too, before
 # any write. A name Arch gives to one of its own accounts (daemon, http...) would make useradd fail once the disk is written.
-fuseau=${FUSEAU:-Etc/UTC}; clavier=${CLAVIER:-us///us}
+fuseau=${FUSEAU:-Etc/UTC}; clavier=${CLAVIER:-us///us}; ecrans=${ECRANS:-}
+[ -z "$ecrans" ] || printf '%s\n' "$ecrans" | grep -qE '^[0-9a-f]{16}_[0-9]+x[0-9]+@[0-9]+_-?[0-9]+x-?[0-9]+(,[0-9a-f]{16}_[0-9]+x[0-9]+@[0-9]+_-?[0-9]+x-?[0-9]+)*$' || refus "ECRANS « $ecrans »: expected EDID_mode_place,... (Get-EcransPc)"
 printf '%s' "$fuseau" | grep -qE '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' || refus "FUSEAU « $fuseau »: expected a zone such as Europe/Paris"
 printf '%s' "$clavier" | grep -qE '^[a-z,]+/[A-Za-z0-9_,-]*/[a-z_:,]*/[A-Za-z0-9_.-]+$' || refus "CLAVIER « $clavier »: expected layout/variant/options/console (outils/clavier-xkb.sh)"
 printf '%s' "$utilisateur" | grep -qE '^[a-z_][a-z0-9_-]{0,31}$' || refus "user « $utilisateur »: small letters, digits, _ and - only, a letter first"
@@ -195,6 +196,8 @@ grep -qx "$langue UTF-8 *" "$m/etc/locale.gen" || refus "LANGUE « $langue » mi
 echo "LANG=$langue" > "$m/etc/locale.conf"
 # Console AND desktop keyboard in ONE file (vconsole.conf(5)), read by the session and the login screen (coquille/pc.lua).
 sh "$ici/clavier-xkb.sh" vconsole "$clavier" > "$m/etc/vconsole.conf"
+# Where Windows had each screen, one per line (coquille/pc.lua reads it for the desktop and the login screen).
+[ -z "$ecrans" ] || { mkdir -p "$m/etc/coquille"; printf '%s\n' "$ecrans" | tr ',_' '\n ' > "$m/etc/coquille/ecrans"; }
 echo arch > "$m/etc/hostname"
 # Hyprland AND its family held (glob allowed by pacman.conf(5)): hypr* libraries and tools, aquamarine, its portal. A
 # lone held hyprland with a moved hyprutils breaks it; a held hyprutils with a moved hyprlock makes `pacman -Syu

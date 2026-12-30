@@ -74,6 +74,20 @@ impl Bridge {
         });
     }
 
+    /// The user asks for a window that waits out of sight (minimised, or put away by « show the desktop »): it comes back.
+    pub fn back_in_sight(&mut self, address: &str) {
+        let (Some(clients), Some(here)) = (hypr::windows(), hypr::common::desktop_active()) else { return };
+        let back = hypr::window::back(&clients, address, here);
+        if back.is_some() {
+            gesture(back);
+        }
+    }
+
+    /// The surface of ours under the mouse.
+    pub fn pointer_on(&self) -> Option<IdSurface> {
+        self.pointer_on
+    }
+
     /// The user asks for one of our windows (dock, list, its shortcut): if it is behind, it comes back in front.
     pub fn bring_back(&mut self, asked: impl Fn(&Client) -> bool) {
         if self.behind.is_empty() {

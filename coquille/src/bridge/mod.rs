@@ -389,6 +389,8 @@ pub struct Bridge {
     keyboard: Option<wl_keyboard::WlKeyboard>,
     plan: Option<PlanKeyboard>,
     focus_keyboard: Option<usize>,
+    /// The surface of ours under the mouse, if any.
+    pointer_on: Option<IdSurface>,
     /// (evdev key, timer) of the repetition in progress.
     repetition: Option<(u32, RegistrationToken)>,
     /// (keys per second, delay before repetition in ms) sent by the compositor (`repeat_info`).
@@ -477,6 +479,7 @@ impl Bridge {
             keyboard: None,
             plan: None,
             focus_keyboard: None,
+            pointer_on: None,
             repetition: None,
             cadence: (25, 600),
             surfaces: Slots::default(),

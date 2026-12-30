@@ -405,7 +405,7 @@ msgctxt "PanelSettings"
 msgid "BY APP"
 msgstr ""
 
-msgctxt "MenuTray"
+msgctxt "MenuWindow"
 msgid "Back"
 msgstr ""
 
@@ -676,7 +676,13 @@ msgstr ""
 msgid "Capture the active window"
 msgstr ""
 
+msgid "Capture the screen"
+msgstr ""
+
 msgid "Capture the whole screen"
+msgstr ""
+
+msgid "Capture this window"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -777,8 +783,18 @@ msgstr ""
 msgid "Clipboard history cleared."
 msgstr ""
 
+msgid "Close"
+msgstr ""
+
+msgctxt "Bar"
+msgid "Close"
+msgstr ""
+
 msgctxt "History"
 msgid "Close"
+msgstr ""
+
+msgid "Close all windows"
 msgstr ""
 
 msgctxt "GroupNotifs"
@@ -789,6 +805,9 @@ msgid "Close the desktop (windows to the previous one)"
 msgstr ""
 
 msgid "Close the window"
+msgstr ""
+
+msgid "Close this desktop"
 msgstr ""
 
 msgctxt "CardView"
@@ -866,6 +885,9 @@ msgid ""
 msgstr ""
 
 msgid "Copy text"
+msgstr ""
+
+msgid "Copy text from the screen"
 msgstr ""
 
 msgid "Copy the answer"
@@ -1005,6 +1027,10 @@ msgctxt "PanelSettings"
 msgid "Desktop"
 msgstr ""
 
+#, rust-format
+msgid "Desktop {}"
+msgstr ""
+
 msgctxt "Bar"
 msgid "Desktop {}"
 msgstr ""
@@ -1031,6 +1057,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "Devices will connect with this name and password."
+msgstr ""
+
+msgid "Dictate text"
 msgstr ""
 
 msgid "Dictate text (Esc stops)"
@@ -1100,10 +1129,6 @@ msgctxt "SettingsFrame"
 msgid "Displays"
 msgstr ""
 
-msgid "Do not disturb"
-msgstr ""
-
-msgctxt "Bar"
 msgid "Do not disturb"
 msgstr ""
 
@@ -1332,6 +1357,9 @@ msgid "First plug in an external disk formatted in btrfs."
 msgstr ""
 
 msgid "Float or tile the window"
+msgstr ""
+
+msgid "Floating window"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -1683,12 +1711,18 @@ msgctxt "PanelSettings"
 msgid "Keep"
 msgstr ""
 
+msgid "Keep in the dock"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "Keep these settings? Reverting in {} s"
 msgstr ""
 
 #, rust-format
 msgid "Key {}"
+msgstr ""
+
+msgid "Keyboard shortcuts"
 msgstr ""
 
 msgid "Keyboards"
@@ -1891,6 +1925,13 @@ msgstr ""
 msgid "March"
 msgstr ""
 
+msgid "Maximise"
+msgstr ""
+
+msgctxt "Bar"
+msgid "Maximise"
+msgstr ""
+
 msgid "Maximise the window (the bar stays)"
 msgstr ""
 
@@ -1943,6 +1984,13 @@ msgstr ""
 msgid "Microphone unreachable (PipeWire)"
 msgstr ""
 
+msgid "Minimise"
+msgstr ""
+
+msgctxt "Bar"
+msgid "Minimise"
+msgstr ""
+
 #, rust-format
 msgid "Mirror {}"
 msgstr ""
@@ -1987,6 +2035,12 @@ msgstr ""
 
 msgctxt "SettingsFrame"
 msgid "Mouse and keyboard"
+msgstr ""
+
+msgid "Move to the left"
+msgstr ""
+
+msgid "Move to the right"
 msgstr ""
 
 msgid "Move with the mouse"
@@ -2069,6 +2123,9 @@ msgctxt "PanelSettings"
 msgid "New IKEv2 VPN"
 msgstr ""
 
+msgid "New desktop"
+msgstr ""
+
 msgid "New empty desktop"
 msgstr ""
 
@@ -2078,6 +2135,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "New password (at least 8 characters)"
+msgstr ""
+
+msgid "New window"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -2403,6 +2463,10 @@ msgctxt "History"
 msgid "Notification: {}"
 msgstr ""
 
+msgid "Notifications"
+msgstr ""
+
+msgctxt "Bar"
 msgid "Notifications"
 msgstr ""
 
@@ -3091,6 +3155,9 @@ msgctxt "Dashboard"
 msgid "Record"
 msgstr ""
 
+msgid "Record the screen"
+msgstr ""
+
 msgctxt "folder"
 msgid "Recording"
 msgstr ""
@@ -3153,6 +3220,9 @@ msgctxt "PanelSettings"
 msgid "Remove"
 msgstr ""
 
+msgid "Remove from the dock"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "Remove the administrator role"
 msgstr ""
@@ -3211,6 +3281,13 @@ msgid "Restart now"
 msgstr ""
 
 msgid "Restart when convenient"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgctxt "Bar"
+msgid "Restore"
 msgstr ""
 
 msgid "Restore or float the window"
@@ -3472,6 +3549,12 @@ msgstr ""
 msgid "Send the window to the right screen"
 msgstr ""
 
+msgid "Send to a desktop"
+msgstr ""
+
+msgid "Send to the other screen"
+msgstr ""
+
 #, rust-format
 msgid "Send to {}"
 msgstr ""
@@ -3540,6 +3623,9 @@ msgid "Show"
 msgstr ""
 
 msgid "Show desktop"
+msgstr ""
+
+msgid "Show the desktop"
 msgstr ""
 
 msgid "Show the desktop (and come back)"
@@ -4327,6 +4413,10 @@ msgid ""
 "at the next sign-in."
 msgstr ""
 
+msgctxt "Bar"
+msgid "Tools"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "Top-left corner"
 msgstr ""
@@ -4669,6 +4759,10 @@ msgstr ""
 
 msgctxt "Capture"
 msgid "Window"
+msgstr ""
+
+msgctxt "WindowName"
+msgid "Window menu: {}"
 msgstr ""
 
 msgid "Windows"
@@ -5575,7 +5669,7 @@ msgstr ""
 msgid "“{}”: {}."
 msgstr ""
 
-msgctxt "MenuTray"
+msgctxt "MenuWindow"
 msgid "‹  Back"
 msgstr ""
 

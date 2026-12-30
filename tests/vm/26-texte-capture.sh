@@ -11,8 +11,7 @@ attendre '[ -e /tmp/texte-affiche ]' || ko "text of an area: the terminal never 
 ouvrir capture texte
 if attendre 'hyprctl layers | grep -q "namespace: coquille-capture,"'; then
   attendre "coquille ordi liste coquille-capture 2>/dev/null | grep -q '« Zone »'" || ko "text of an area: frozen screen never shown (no « Zone » under coquille-capture)"
-  pointer 20 40; sleep 0.1; ydotool click 0x40 >/dev/null; sleep 0.1; pointer 500 160; sleep 0.1   # DECLARED time: ydotool's moves and press reach Hyprland through uinput (ydotoold), the warps through hyprctl IPC: no event says the uinput queue is drained
-  pointer 1000 260; sleep 0.1; ydotool click 0x80 >/dev/null   # DECLARED time: same uinput/IPC ordering, no drained-queue event
+  tirer 20 40 1000 260
   attendre 'wl-paste | grep -qi "bonjour tesseract"' 100 && vert "text of an area: « $(wl-paste | head -1) » copied" \
     || ko "text of an area: clipboard « $(wl-paste 2>&1 | extrait '' 2) »"
   attendre 'journalctl --user -u coquille -n 20 --no-pager -o cat | grep -q "capture: text read"' && vert "text of an area: reading finished and said" || ko "text of an area: no end of reading in the journal"

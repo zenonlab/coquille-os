@@ -18,7 +18,7 @@ chmod +x "$t/bin/"*
 # joue <coquille.install> <0 = in a chroot> <units laid in /etc> <old version>: what systemctl was asked, and what is left in /etc.
 joue() { : > "$t/trace"; rm -rf "$t/etc"; mkdir "$t/etc"; for _u in $3; do : > "$t/etc/$_u"; done
   sed 's#sh /usr/lib/coquille/#: #' "$1" > "$t/i.sh"
-  TRACE="$t/trace" CHROOT="$2" UNITES="$t/etc" PATH="$t/bin:$PATH" sh -c '. "$0"; post_upgrade 0.1.0.r9999-1 "$1"' "$t/i.sh" "$4" > /dev/null 2>&1
+  TRACE="$t/trace" CHROOT="$2" UNITES="$t/etc" PATH="$t/bin:$PATH" sh -c '. "$0"; filet_memoire() { :; }; post_upgrade 0.1.0.r9999-1 "$1"' "$t/i.sh" "$4" > /dev/null 2>&1
   grep -e grub-signer -e daemon-reload "$t/trace" | tr '\n' ';'; for _f in "$t/etc/"*; do [ -e "$_f" ] && echo "left:${_f##*/}"; done; true; }
 # ecrites <scripts...>: a unit written by a script (redirection or tee), the trials' own units left out.
 ecrites() { grep -HnE '(>|tee) *"?[^ ]*/systemd/system/[A-Za-z@._-]+[.](service|path|timer|socket|mount)"?( |$)' "$@" \

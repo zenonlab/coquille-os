@@ -1,14 +1,8 @@
 use super::*;
 
 #[test]
-fn bar_opaque_menu_rounded() {
-    use crate::bridge::spec::Corners;
+fn bar_opaque() {
     assert_eq!(spec().validate(), Ok(()));
-    let m = spec_menu(200, 40);
-    assert_eq!(m.validate(), Ok(()));
-    assert!(matches!(m.corners, Corners::Rounded(_)), "a menu floats: rounded");
-    assert_eq!(spec_menu(0, 0).height, 1, "never a height 0 (stretched) without top+bottom anchoring");
-    assert_eq!(spec_menu(100, 0).adjustment_valid(&spec_menu(300, 80), false), Ok(()), "the menu follows its icon");
 }
 
 #[test]
@@ -26,12 +20,13 @@ fn one_bar_per_screen_and_hidden_bars_reused() {
     assert_eq!(output(""), Output::Compositor);
 }
 
+/// Paid on 30/12: a screen turned off then on again gave its bar's place to the other one, and the place of « Network » read
+/// in one bar was clicked in the other.
 #[test]
-fn height_of_menu() {
-    // Read from the constants, never written again: they follow the grid of the theme (21/12/2026, 9 ⇒ 10).
-    assert_eq!(height_menu(&[false, true, false], false), 2 * MENU_MARGIN + MENU_LINE + MENU_SEPARATOR + MENU_LINE);
-    assert_eq!(height_menu(&[], true), 2 * MENU_MARGIN + MENU_LINE);
-    assert_eq!((MENU_MARGIN, MENU_LINE, MENU_SEPARATOR), (6, 28, 10), "the menu's sizes of ui.slint (Theme.dim-*)");
+fn the_first_of_a_name_is_always_on_the_same_screen() {
+    assert_eq!(named_in_order(&[Some("Virtual-2"), None, Some("Virtual-1")]), [2, 0]);
+    assert_eq!(named_in_order(&[Some("Virtual-1"), Some("Virtual-2")]), [0, 1]);
+    assert!(named_in_order(&[None]).is_empty());
 }
 
 #[test]
@@ -141,6 +136,13 @@ fn fill_realistic(b: &Bar) {
     b.set_network_text("62\u{202F}%".into());
     b.set_network_on(true);
     b.set_power_icon(icons::POWER.into());
+    b.set_tools_icon(icons::TOOLS.into());
+    b.set_window_visible(true);
+    b.set_window_name("A long name of application".into());
+    b.set_minimize_icon(icons::MINIMIZE.into());
+    b.set_maximize_icon(icons::MAXIMIZE.into());
+    b.set_restore_icon(icons::RESTORE.into());
+    b.set_close_icon(icons::CLOSE.into());
 }
 
 #[test]
@@ -159,31 +161,9 @@ fn bar_software_rendering() {
     let t2 = render(&fb, l, h);
     assert_ne!(t.iter().map(|p| (p.r, p.g, p.b)).collect::<Vec<_>>(), t2.iter().map(|p| (p.r, p.g, p.b)).collect::<Vec<_>>(), "hovering the time changes nothing");
 
-    let m = MenuTray::new().unwrap();
-    let fm = take();
-    let lines = vec![
-        LineMenu { text: "Ouvrir Discord".into(), separator: false, active: true, checked: -1, sub_menu: false },
-        LineMenu { text: "".into(), separator: true, active: true, checked: -1, sub_menu: false },
-        LineMenu { text: "Mute the microphone".into(), separator: false, active: true, checked: 1, sub_menu: false },
-        LineMenu { text: "Mettre en sourdine".into(), separator: false, active: false, checked: 0, sub_menu: false },
-        LineMenu { text: "Amis".into(), separator: false, active: true, checked: -1, sub_menu: true },
-        LineMenu { text: "".into(), separator: true, active: true, checked: -1, sub_menu: false },
-        LineMenu { text: "Quitter Discord".into(), separator: false, active: true, checked: -1, sub_menu: false },
-    ];
-    let seps: Vec<bool> = lines.iter().map(|l| l.separator).collect();
-    m.set_lines(ModelRc::new(VecModel::from(lines)));
-    m.show().unwrap();
-    m.set_column_checked(true);
-    let mh = height_menu(&seps, false);
-    let _ = render(&fm, MENU_WIDTH, mh); // size set BEFORE the hover (otherwise no element touched)
-    m.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(100.0, 6.0 + 28.0 + 9.0 + 14.0) });
-    let tm = render(&fm, MENU_WIDTH, mh);
-    assert!(colors_distinct(&tm) > 10, "plain menu: nothing is drawn");
-
     if let Some(d) = crate::preview_memory::folder() {
         ppm(&d.join("piece-barre.ppm"), &t, l, h);
         ppm(&d.join("piece-barre-date.ppm"), &t2, l, h);
-        ppm(&d.join("piece-barre-menu.ppm"), &tm, MENU_WIDTH, mh);
     }
 }
 
@@ -192,7 +172,6 @@ fn bar_software_rendering() {
 #[test]
 fn every_window_of_the_piece_leaks_nothing() {
     crate::preview_memory::window_without_leak("Bar", crate::Bar::new, |_| ());
-    crate::preview_memory::window_without_leak("MenuTray", crate::MenuTray::new, |_| ());
 }
 
 /// 🛑 Every window of the piece rendered SQUARE (18/12/2026, operator: « every screen square, nothing cut »): real
@@ -200,17 +179,4 @@ fn every_window_of_the_piece_leaks_nothing() {
 #[test]
 fn every_window_of_the_piece_is_square() {
     crate::preview_memory::window_judged_square("Bar", crate::Bar::new, fill_realistic, [1920, HEIGHT]);
-    crate::preview_memory::window_judged_square("MenuTray", crate::MenuTray::new, |m| {
-        let line = |text: &str, checked: i32, sub_menu: bool| LineMenu { text: text.into(), separator: false, active: true, checked, sub_menu };
-        m.set_lines(ModelRc::new(VecModel::from(vec![
-            line("Show the main window of the application", -1, false),
-            LineMenu { separator: true, ..Default::default() },
-            line("Start with the session", 1, false),
-            line("Do not disturb", 0, false),
-            line("Status", -1, true),
-            LineMenu { active: false, ..line("Quit", -1, false) },
-        ])));
-        m.set_back(true);
-        m.set_column_checked(true);
-    }, [MENU_WIDTH, height_menu(&[false, true, false, false, false, false], true)]);
 }

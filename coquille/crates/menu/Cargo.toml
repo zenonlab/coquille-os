@@ -1,0 +1,19 @@
+# The ONE floating menu (files in src/menu/): a brick shared by the pieces that offer choices (bar, dock). It depends on
+# the socle only, like a piece, and never on a piece.
+[package]
+name = "coquille-menu"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+path = "../../src/menu/mod.rs"
+
+[dependencies]
+coquille-foundation.workspace = true
+coquille-menu-ui = { path = "../menu-ui" }
+slint.workspace = true
+
+[dev-dependencies]
+coquille-foundation = { workspace = true, features = ["essais"] }

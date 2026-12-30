@@ -14,7 +14,7 @@
 #   day, because `couvre` named four scripts while the rule reads them all);
 # - prouver-mok.sh (end-to-end proof in a VM) writing the shim URL itself instead of reading poser-shim.sh, or losing its sabotage.
 # couvre: tests/banc.sh assay.conf tests/banc/assay/mok.sh outils/prouver-mok.sh outils/mok-ecrans.sh outils/essai-disque.sh outils/guide-premier-demarrage.txt outils/guide-premier-demarrage.fr.txt outils/*.ps1 outils/*.sh
-# sabotage: picker back in the guide ; staging call removed ; fake PC key into the host's firmware ; password as a parameter ; ESP search copied ; MokManager walk copied ; shim URL copied ; file left out of the bench path ; bench step removed ; mok out of the default steps
+# sabotage: ten seconds again ; picker back in the guide ; staging call removed ; fake PC key into the host's firmware ; password as a parameter ; ESP search copied ; MokManager walk copied ; shim URL copied ; file left out of the bench path ; bench step removed ; mok out of the default steps
 . "$(dirname "$0")/commun.sh"
 juger() {   # juger <outils folder> <bench mok.sh> <assay.conf> <tests/banc.sh>: shows each defect
   g=$(cat "$1"/guide-premier-demarrage*.txt)
@@ -28,6 +28,8 @@ juger() {   # juger <outils folder> <bench mok.sh> <assay.conf> <tests/banc.sh>:
   m=$(grep -v '^[[:space:]]*#' "$1/mok-depuis-windows.ps1")
   has "$m" '$mokNew + [Text.Encoding]::Unicode.GetBytes($mdp)' || echo "mok-depuis-windows.ps1: MokAuth is not SHA-256(MokNew || UCS-2 password)"
   has "$m" '$mdp = @($input)[0]' || echo "mok-depuis-windows.ps1: password not read from the pipe"
+  has "$m" '[int32]-1' && has "$m" 'N = "MokTimeout"' || echo "mok-depuis-windows.ps1: the blue screen counts down ten seconds again (MokTimeout)"
+  has "$i" '"bcdefghknprstuvx"' || echo "installer-linux.ps1: password with letters that move on the firmware's QWERTY keyboard"
   echo "$m" | grep -qiE '^param\(.*mdp|^param\(.*(MotDePasse|Password)' && echo "mok-depuis-windows.ps1: password as an argument"
   c=$(find "$1" -name '*.ps1' ! -name linux-gpt.ps1 -exec grep -l 'TypeEsp' {} + | xargs -r grep -l 'Test-PartitionLinux')
   [ -n "$c" ] && echo "Linux ESP search copied outside linux-gpt.ps1: $c"
@@ -51,6 +53,7 @@ cp "$o/installer-linux.ps1" "$t/"
 sed 's/\.Number -Sortie \$Bureau }/.Number -Appliquer }/' "$o/installer-linux.ps1" > "$t/installer-linux.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [host-firmware]"
 cp "$o/installer-linux.ps1" "$t/"
 sed 's/^param(/param([string]$MotDePasse, /' "$o/mok-depuis-windows.ps1" > "$t/mok-depuis-windows.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [argument]"
+grep -v MokTimeout "$o/mok-depuis-windows.ps1" > "$t/mok-depuis-windows.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [countdown]"
 cp "$o/mok-depuis-windows.ps1" "$t/"
 echo '$x = $p.GptType -eq $TypeEsp -and (Test-PartitionLinux $n)' > "$t/essayer-os/copie.ps1"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [copy]"
 rm -f "$t/essayer-os/copie.ps1"; echo '4) vu "Enroll the key" && touches down ret ;;' > "$t/marche.sh"; [ -n "$(juger "$t" "$m" "$c" "$e")" ] || a="$a [walk-copied]"
@@ -60,5 +63,5 @@ grep -vx "step mok" "$c" > "$t/assay.conf"; [ -n "$(juger "$o" "$m" "$t/assay.co
 sed "s/,mok\"/\"/" "$e" > "$t/banc.sh"; [ -n "$(juger "$o" "$m" "$c" "$t/banc.sh")" ] || a="$a [default-steps]"
 rm -rf "$t"
 [ -z "$d" ] && ok "MOK: staged from Windows, no disk picker in the guide, one ESP search" || ko "MOK: $d"
-[ -z "$a" ] && ok "MOK guard seen red on its ten sabotages" || ko "MOK guard BLIND:$a"
+[ -z "$a" ] && ok "MOK guard seen red on its eleven sabotages" || ko "MOK guard BLIND:$a"
 exit $rouge

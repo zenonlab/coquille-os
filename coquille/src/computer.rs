@@ -1,5 +1,6 @@
 //! CLIENT `coquille ordi` (29/11/2026): use the WHOLE machine by the NAME of the elements, through the AT-SPI
 //! accessibility standard (coquille, GTK, Qt, Firefox). Tool of the AI AND of the tests (tests/vm/commun.sh `cliquer_nom`).
+//!   coquille ordi ou <scope> <name>       its box in its window: x y width height
 //!   coquille ordi liste [scope]            tree (application › window › element): role « name »
 //!   coquille ordi activer <scope> <name>   activates the 1st element named <name> under <scope> (application or
 //!                                          window name) by `Action.DoAction(0)`: NO mouse moved.
@@ -45,6 +46,13 @@ pub fn main(args: &[String]) -> i32 {
                 1
             }
         }),
+        (Some("ou"), 3) => bus().map(|c| match place(&c, &args[1], &args[2]) {
+            Some((x, y, l, h)) => {
+                println!("{x} {y} {l} {h}");
+                0
+            }
+            None => 1,
+        }),
         (Some("voir"), 3) => match see(&args[1], std::path::Path::new(&args[2])) {
             Ok(t) => {
                 println!("{t}");
@@ -57,7 +65,7 @@ pub fn main(args: &[String]) -> i32 {
         },
         (Some("mcp"), 1) => return mcp(),
         _ => {
-            eprintln!("usage: coquille ordi liste [scope] | coquille ordi activer <scope> <name> | coquille ordi taper <scope> <name> <text> | coquille ordi voir <window> <file.png> | coquille ordi mcp");
+            eprintln!("usage: coquille ordi liste [scope] | coquille ordi activer <scope> <name> | coquille ordi ou <scope> <name> | coquille ordi taper <scope> <name> <text> | coquille ordi voir <window> <file.png> | coquille ordi mcp");
             return 2;
         }
     };
@@ -247,6 +255,28 @@ fn activate(c: &BusConnection, scope: &str, target: &str) -> Result<String, Stri
     act(c, scope, target, ACTION, "DoAction", &[Value::I32(0)]).map(|_| format!("'{target}' activated under '{scope}'"))
 }
 
+/// Box of the 1st element named `target` under `scope`, from the corner of its window (`Component.GetExtents`): where a
+/// REAL mouse finds it (route 112, tests/vm/commun.sh `souris`).
+fn place(c: &BusConnection, scope: &str, target: &str) -> Option<(i32, i32, i32, i32)> {
+    let mut found = None;
+    walk(c, |n, path, _| {
+        if path.last().is_some_and(|x| x == target) && inside(Some(scope), &path[..path.len() - 1]) {
+            found = call(c, n, coquille_foundation::atspi::COMPONENT, "GetExtents", &[Value::U32(1)]).ok().and_then(|v| extents(&v));
+        }
+        found.is_some()
+    });
+    found
+}
+
+/// `(iiii)` answered by `GetExtents`; nothing shown (empty box) = nothing to aim at. PURE.
+fn extents(v: &[Value]) -> Option<(i32, i32, i32, i32)> {
+    let Some(Value::Struct(p)) = v.first() else { return None };
+    match p[..] {
+        [Value::I32(x), Value::I32(y), Value::I32(l), Value::I32(h)] if l > 0 && h > 0 => Some((x, y, l, h)),
+        _ => None,
+    }
+}
+
 /// Replaces the text of the 1st field named `target` under `portee` (a button of the same name refuses: interface absent).
 fn type_text(c: &BusConnection, scope: &str, target: &str, text: &str) -> Result<String, String> {
     act(c, scope, target, TEXT_EDITABLE, "SetTextContents", &[Value::Str(text.into())])
@@ -310,6 +340,8 @@ fn see(f: &str, file: &std::path::Path) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn window_targeted_by_class_or_title_and_safe_id() {
         use coquille_foundation::bus::hypr::Client;
@@ -320,6 +352,13 @@ mod tests {
         assert!(super::window_targeted(&v, "images - thunar").is_err(), "title: EXACT equality");
         assert!(super::window_targeted(&v, "firefox").unwrap_err().contains("identifier"), "nothing but hexadecimal goes to grim");
         assert!(super::window_targeted(&v, "absente").is_err());
+    }
+
+    #[test]
+    fn a_place_is_a_box_that_is_shown() {
+        let b = |l, h| vec![Value::Struct(vec![Value::I32(4), Value::I32(-2), Value::I32(l), Value::I32(h)])];
+        assert_eq!(extents(&b(30, 24)), Some((4, -2, 30, 24)));
+        assert_eq!((extents(&b(0, 24)), extents(&b(30, 0)), extents(&[]), extents(&[Value::I32(1)])), (None, None, None, None));
     }
 
     #[test]

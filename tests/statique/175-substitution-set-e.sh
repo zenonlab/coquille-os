@@ -21,7 +21,7 @@ if memo_lire 175-substitution "$km" > /dev/null; then ok "set -e substitutions: 
 d=$(juge $fichiers)
 [ -z "$d" ] && ok "set -e scripts: every assignment that expects a failure says what follows it" || ko "set -e script ended by an expected failure (add || true or a fallback): $(echo "$d" | sed "s|$racine/||" | tr '\n' ' ')"
 t=$(mktemp); sed 's/^  avant=$(cat "$zone\/.racine" 2>\/dev\/null || true)$/  avant=$(cat "$zone\/.racine" 2>\/dev\/null)/' "$racine/coquille/outils/chantier.sh" > "$t"
-! cmp -s "$t" "$racine/coquille/outils/chantier.sh" && [ -n "$(juge "$t")" ] && ok "set -e substitution guard seen red on chantier.sh's old racine" || ko "set -e substitution guard BLIND (or sabotage not applied)"
+[ "$(cat "$t")" != "$(cat "$racine/coquille/outils/chantier.sh")" ] && [ -n "$(juge "$t")" ] && ok "set -e substitution guard seen red on chantier.sh's old racine" || ko "set -e substitution guard BLIND (or sabotage not applied)"
 rm -f "$t"
 [ "$rouge" = 0 ] && memo_garder 175-substitution "$km" vert
 exit $rouge

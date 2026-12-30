@@ -8,7 +8,7 @@
 # couvre: coquille/src
 # sabotage: a `"hyprctl"` placed in a piece ; an option name placed in a piece ; a JSON field read in a piece ; a dead exception
 . "$(dirname "$0")/commun.sh"
-PERMIS="bus/hypr.rs bus/hypr_help.rs bus/hypr_shortcuts.rs bus/monitors.rs settings_hypr.rs piece.rs"
+PERMIS="bus/hypr.rs bus/hypr_help.rs bus/hypr_shortcuts.rs bus/hypr_window.rs bus/monitors.rs settings_hypr.rs piece.rs"
 EXCEPTIONS="programs.rs:closed list of started programmes (hyprctl, started by bus::hypr's argv)"
 # + Hyprland OPTION name (`"input:…"`, 02/12: typed readings, `bus::hypr::OptionHypr` alone names them)
 # + Hyprland JSON field read (`field("activeWorkspace")`…: screens, windows, desktops arrive TYPED through the Context).

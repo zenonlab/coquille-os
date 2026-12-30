@@ -23,6 +23,25 @@ ici=$(cd "$(dirname "$0")" && pwd)
 . "$ici/copie-incrementale.sh"   # copier: rsync, replaying = only copying what changed
 command -v node >/dev/null || { echo "REFUSED: node missing (paquets.txt: nodejs)"; exit 2; }
 
+# 🛑 WHATEVER STOPS THE COPY, CLAUDE OPENS (30/12/2026, real PC: one unreadable folder in step 1, and steps 2 to 6 never came: no
+# Claude, no word). Steps 5 and 6 live in this function; the EXIT trap plays it when the script stops before them. Guard 234.
+claude_fait=
+claude_pret() {
+claude_fait=1
+echo "5/6 Claude Code (installateur officiel)"
+# ⚠️ Never `command -v claude`: under WSL the PATH holds Windows' claude (seen on 01/12: installation skipped).
+[ -x "$HOME/.local/bin/claude" ] || curl -fsSL https://claude.ai/install.sh | bash || echo "  Claude Code NOT INSTALLED (no network?): asked again at the next startup"
+
+echo "6/6 Claude Code started at session startup"
+mkdir -p "$HOME/.config/autostart" "$HOME/.local/bin"
+# claude-demarrage.sh: resumes the last conversation if a restart asked for it (marker), otherwise a new Claude.
+install -m 755 "$ici/claude-demarrage.sh" "$HOME/.local/bin/claude-demarrage"
+ln -sf claude-demarrage "$HOME/.local/bin/clauded"; ln -sf claude-demarrage "$HOME/.local/bin/claudedc"
+printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Code' 'Comment=Terminal with Claude Code, opened at startup' 'Comment[fr]=Terminal avec Claude Code, ouvert au démarrage' \
+  "Exec=foot --working-directory=$HOME $HOME/.local/bin/claude-demarrage" 'Terminal=false' > "$HOME/.config/autostart/claude-code.desktop"
+}
+trap 's=$?; set +e; [ -n "$claude_fait" ] || { echo "STOPPED (code $s): Claude Code is set up all the same"; claude_pret; }; exit $s' EXIT
+
 echo "0/6 projects (every git repository of Desktop and Apps, through git)"
 # A project that fails is said and does not stop the environment: the code comes out at the end.
 projets=0; sh "$ici/repliquer-projets.sh" ${secrets:+--avec-secrets} "$src" "$win" || projets=$?
@@ -137,6 +156,10 @@ if [ -f "$sw" ]; then
   else echo "  MCP standard: service NOT MEASURED here (no user systemd session); start by hand: node ~/Desktop/mcp-switchboard/src/main.js"; fi
 else echo "  no MCP standard on this Windows: step skipped"; fi
 
+echo "3b/6 the history of the home itself (rules, docs, hooks) and the name its commits are signed with"
+# 🛑 After every copy above: git brings the history alone, the files are already here with their Linux paths.
+sh "$ici/repliquer-projets.sh" --maison "$src" "$win" || projets=$?
+
 echo "4/6 ctxroute compiled for Linux"
 # 🛑 Through forge ONLY, like every build of the machine (23/12/2026): the memory door counts it and sizes its jobs. A
 # bare cargo here took every core and filled the session's small tmpfs (a tenth of the RAM) with release artifacts.
@@ -166,16 +189,7 @@ for d in ctxroute-policies:ctxroute-policies safe-growth:safe-growth mcp-switchb
 done
 [ -x /usr/bin/stack ] && mkdir -p "$HOME/.cargo/bin" && ln -sf /usr/bin/stack "$HOME/.cargo/bin/stack"
 
-echo "5/6 Claude Code (installateur officiel)"
-# ⚠️ Never `command -v claude`: under WSL the PATH holds Windows' claude (seen on 01/12: installation skipped).
-[ -x "$HOME/.local/bin/claude" ] || curl -fsSL https://claude.ai/install.sh | bash
-
-echo "6/6 Claude Code started at session startup"
-mkdir -p "$HOME/.config/autostart" "$HOME/.local/bin"
-# claude-demarrage.sh: resumes the last conversation if a restart asked for it (marker), otherwise a new Claude.
-install -m 755 "$ici/claude-demarrage.sh" "$HOME/.local/bin/claude-demarrage"
-printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Code' 'Comment=Terminal with Claude Code, opened at startup' 'Comment[fr]=Terminal avec Claude Code, ouvert au démarrage' \
-  "Exec=foot --working-directory=$HOME $HOME/.local/bin/claude-demarrage" 'Terminal=false' > "$HOME/.config/autostart/claude-code.desktop"
+claude_pret
 node "$ici/repliquer-hooks.mjs" "$HOME/.claude/settings.json" || exit 4
 echo "REPLICATED: ctxroute $("$HOME/Desktop/ctxroute-release/bin/ctxroute" doctor --quiet --settings "$HOME/.claude/settings.json" >/dev/null 2>&1 && echo healthy || echo 'to diagnose (ctxroute doctor --settings)')"
 [ "$projets" = 0 ] || { echo "PROJECTS: some did not follow (named above, steps 0 and 0b): play this again"; exit "$projets"; }

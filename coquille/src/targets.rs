@@ -76,11 +76,20 @@ impl Genre {
 
 thread_local! {
     static REGISTRY: RefCell<Vec<Target>> = const { RefCell::new(Vec::new()) };
+    static ASKED: RefCell<Vec<IdSurface>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Empties the registry (before each survey).
 pub fn empty() {
     REGISTRY.with(|r| r.borrow_mut().clear());
+    ASKED.with(|a| a.borrow_mut().clear());
+}
+
+/// The window `surface` is asked for its elements (`collect_targets!`): the survey follows the order of the ASKING.
+/// 🛑 Slint runs the `changed` of several windows in an order of its own (measured on 30/12/2026, two bars: the second
+/// screen's elements came first, the mouse went to the first screen): without this, « the first of a name » is chance.
+pub fn asked(surface: IdSurface) {
+    ASKED.with(|a| a.borrow_mut().push(surface));
 }
 
 /// A piece's answer to `Event::CollectTargets`: its VISIBLE window increments `Targets.request` (Slint reruns its
@@ -90,6 +99,7 @@ pub fn empty() {
 macro_rules! collect_targets {
     ($ctx:expr, $id:expr, $ui:expr) => {
         if $ctx.visible($id) {
+            $crate::targets::asked($id);
             let g = $ui.global::<Targets>();
             g.set_request(g.get_request().wrapping_add(1));
         }
@@ -126,9 +136,14 @@ pub fn note(window: &str, surface: IdSurface, name: &str, genre: i32, active: bo
     });
 }
 
-/// Copy of the last survey, in its order.
+/// Copy of the last survey: windows in the order they were asked, each window's elements in its own order.
 pub fn snapshot() -> Vec<Target> {
-    REGISTRY.with(|r| r.borrow().clone())
+    let mut all = REGISTRY.with(|r| r.borrow().clone());
+    ASKED.with(|a| {
+        let asked = a.borrow();
+        all.sort_by_key(|t| asked.iter().position(|s| *s == t.surface).unwrap_or(asked.len()));
+    });
+    all
 }
 
 /// Scrolling (wheel, logical pixels; positive = content downwards) that brings to the MIDDLE of the area that shows it
@@ -179,6 +194,21 @@ mod tests {
         empty();
         assert!(snapshot().is_empty(), "a new survey keeps nothing of the old one");
         assert_eq!([Genre::from(1), Genre::from(2), Genre::from(3), Genre::from(7)], [Genre::Field, Genre::Secret, Genre::Label, Genre::Button]);
+    }
+
+    /// Two bars, the same names: whatever order they answer in, the first asked comes first (30/12, routes 18 and 19).
+    #[test]
+    fn windows_come_in_the_order_they_were_asked() {
+        empty();
+        let (first, second) = (IdSurface::for_test(1), IdSurface::for_test(2));
+        asked(first);
+        asked(second);
+        for (surface, x) in [(second, 1819.0), (first, 1179.0), (IdSurface::for_test(3), 5.0)] {
+            note("coquille-barre", surface, "Son", 0, true, x, 4.0, 30.0, 24.0);
+            note("coquille-barre", surface, "Date", 0, true, x + 1.0, 4.0, 30.0, 24.0);
+        }
+        assert_eq!(snapshot().iter().map(|t| t.x).collect::<Vec<_>>(), [1179, 1180, 1819, 1820, 5, 6]);
+        empty();
     }
 
     /// Visible ⇒ direct click; below the bottom ⇒ content moved up (negative) to the middle; above ⇒ moved down.

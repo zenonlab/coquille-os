@@ -27,7 +27,7 @@ v=$(lecture "$t/vrai"); [ -z "$v" ] && ok "replacement: asked for, shown, erased
 sab() { rm -rf "$t/s"; cp -r "$t/vrai" "$t/s"; sed "$3" "$t/vrai/$2" > "$t/s/$2"; s "$(lecture "$t/s")" "$1"; }
 sab "erased before the last refusal" installer.sh 's/^table=.*/sgdisk $efface "$disque"; &/'
 sab "the disk skipped in silence" installer-linux.ps1 's/^    if (-not [$]Remplacer) { Write-Host.*/    if (-not $Remplacer) { continue }/'
-sab "the GUIDs not handed over" installer-linux.ps1 's/ "[$]remplace"$//'
+sab "the GUIDs not handed over" installer-linux.ps1 's/ "[$]remplace" "[$]ecrans"$/ "$ecrans"/'
 sab "the fake PC no longer replaces" faux-pc-porte.sh '/^job -Remplacement/d'
 # 2. Disks that are files: 300 GiB, no byte written but their tables. Every one at once: sgdisk sleeps a second per write.
 E=11111111-2222-4333-8444-555555555555; R=66666666-7777-4888-8999-AAAAAAAAAAAA; W=BBBBBBBB-CCCC-4DDD-8EEE-FFFFFFFFFFFF

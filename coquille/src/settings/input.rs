@@ -47,7 +47,8 @@ pub struct Input {
     pub repetition: i32,
     /// Wait before repeating, ms (`repeat_delay`).
     pub delay: i32,
-    /// Focus follows the pointer (`follow_mouse = 1`) or a click (`0`). Hyprland's 2 and 3 read as « yes ».
+    /// Focus follows the pointer (`follow_mouse = 1`) or a click (`2`, the default: the wheel
+    /// still serves the window under the pointer). 0 and 3 read as « a click ».
     pub follow_mouse: bool,
     /// Wheel scroll multiplier (`scroll_factor`), `SCROLL` bounds by 0.1.
     pub scroll: f32,
@@ -56,7 +57,7 @@ pub struct Input {
 impl Default for Input {
     /// Hyprland's defaults measured on 29/11.
     fn default() -> Self {
-        Input { speed: 0.0, mouse_natural: false, block_natural: false, touch_click: true, layout: None, system_layout: String::new(), sticky: false, system_options: String::new(), repetition: 25, delay: 600, follow_mouse: true, scroll: 1.0 }
+        Input { speed: 0.0, mouse_natural: false, block_natural: false, touch_click: true, layout: None, system_layout: String::new(), sticky: false, system_options: String::new(), repetition: 25, delay: 600, follow_mouse: false, scroll: 1.0 }
     }
 }
 
@@ -140,7 +141,7 @@ pub fn read_option(s: &mut Input, o: OptionHypr, v: &ValueHypr) {
         }
         OptionHypr::RepetitionSpeed => s.repetition = v.number().map(|n| n as i32).unwrap_or(s.repetition),
         OptionHypr::RepetitionDelay => s.delay = v.number().map(|n| n as i32).unwrap_or(s.delay),
-        OptionHypr::FollowMouse => s.follow_mouse = v.yes().unwrap_or(s.follow_mouse),
+        OptionHypr::FollowMouse => s.follow_mouse = v.number().map_or(s.follow_mouse, |n| n == 1.0),
         OptionHypr::ScrollFactor => {
             if let Some(f) = v.number() {
                 s.scroll = (f as f32).clamp(SCROLL.0, SCROLL.1);
@@ -168,15 +169,20 @@ pub fn read_kept(s: &mut Input, kept: &str) {
     if let Some(n) = num("input.repeat_delay") { s.delay = (n as i32).clamp(DELAY.0, DELAY.1); }
     if let Some(b) = yes("input.touchpad.natural_scroll") { s.block_natural = b; }
     if let Some(b) = yes("input.touchpad.tap_to_click") { s.touch_click = b; }
-    if let Some(n) = num("input.follow_mouse") { s.follow_mouse = n != 0.0; }
+    if let Some(n) = num("input.follow_mouse") { s.follow_mouse = n == 1.0; }
     if let Some(f) = num("input.scroll_factor") { s.scroll = (f as f32).clamp(SCROLL.0, SCROLL.1); }
 }
 
-/// SINGLE Lua line (applied AND kept). Values bounded here: a caller cannot slip anything in.
-/// Lua written by `bus::hypr::config` (isolated dialect); the layout went through
-/// `layouts::id_of` or the system's list (letters, digits, `_`, `-`: `expect` safe), its variant always written with it: the
-/// PC's variant belongs to the PC's layout.
-pub fn lua(s: &Input) -> Lua {
+/// SINGLE Lua line (applied AND kept) of a change: what the user chose, never the page's other values
+/// (`hypr::config_chosen`). `kept` = the line kept so far. `None` = nothing chosen.
+pub fn lua_chosen(before: &Input, after: &Input, kept: Option<&str>) -> Option<Lua> {
+    hypr::config_chosen(&page(before), &page(after), kept)
+}
+
+/// Every option of the page. Values bounded here: a caller cannot slip anything in. The layout went through
+/// `layouts::id_of` or the system's list (letters, digits, `_`, `-`), its variant always written with it: the PC's variant
+/// belongs to the PC's layout.
+fn page(s: &Input) -> Vec<(&'static str, Value)> {
     let mut options = vec![
         ("input.sensitivity", Value::Decimal(s.speed.clamp(-1.0, 1.0) as f64, 2)),
         ("input.natural_scroll", Value::Yes(s.mouse_natural)),
@@ -184,7 +190,7 @@ pub fn lua(s: &Input) -> Lua {
         ("input.repeat_delay", Value::Integer(s.delay.clamp(DELAY.0, DELAY.1) as i64)),
         ("input.touchpad.natural_scroll", Value::Yes(s.block_natural)),
         ("input.touchpad.tap_to_click", Value::Yes(s.touch_click)),
-        ("input.follow_mouse", Value::Integer(i64::from(s.follow_mouse))),
+        ("input.follow_mouse", Value::Integer(if s.follow_mouse { 1 } else { 2 })),
         ("input.scroll_factor", Value::Decimal(f64::from(s.scroll.clamp(SCROLL.0, SCROLL.1)), 1)),
     ];
     if let Some(c) = &s.layout {
@@ -197,7 +203,7 @@ pub fn lua(s: &Input) -> Lua {
     if xkb != s.system_options || s.sticky || s.layout.as_ref().is_some_and(|c| !c.latin) {
         options.push(("input.kb_options", Value::Text(xkb)));
     }
-    hypr::config(&options).expect("fixed options, layout from the system's list")
+    options
 }
 
 /// Speed in words: « Normal » at 0, otherwise signed percent (-1 ⇒ « -100 % »).
@@ -215,6 +221,28 @@ pub fn layout_shown(s: &Input) -> &str {
 mod tests {
     use super::*;
 
+    /// The whole page in one line, as kept before 30/12/2026.
+    fn lua(s: &Input) -> Lua {
+        hypr::config(&page(s)).expect("fixed options, layout from the system's list")
+    }
+
+    /// Paid on the real PC (30/12): a mouse speed kept the day's `follow_mouse` with it, and the corrected default never came.
+    #[test]
+    fn only_what_the_user_changed_is_kept() {
+        let start = Input::default();
+        let faster = Input { speed: 0.5, ..start.clone() };
+        let first = lua_chosen(&start, &faster, None).expect("one change");
+        assert_eq!(first.text(), "hl.config({ input = { sensitivity = 0.50 } })");
+        let wheel = Input { scroll: 2.0, ..faster.clone() };
+        let second = lua_chosen(&faster, &wheel, Some(first.text())).expect("two changes");
+        assert_eq!(second.text(), "hl.config({ input = { sensitivity = 0.50, scroll_factor = 2.0 } })", "the earlier choice stays");
+        let back = lua_chosen(&wheel, &Input { speed: 0.0, ..wheel.clone() }, Some(second.text())).expect("a choice too");
+        assert_eq!(back.text(), "hl.config({ input = { sensitivity = 0.00, scroll_factor = 2.0 } })", "set back by hand: applied and kept");
+        let layout = Input { layout: Some(Chosen { id: "fr".into(), latin: true }), ..start.clone() };
+        assert_eq!(lua_chosen(&start, &layout, None).expect("layout").text(), "hl.config({ input = { kb_layout = \"fr\", kb_variant = \"\" } })", "the variant goes with its layout");
+        assert_eq!(lua_chosen(&start, &start, None), None, "nothing changed, nothing kept");
+    }
+
     /// Same class as route 75 (08/12): every field written by `lua` is read back by `read_kept`, the touchpad's
     /// `natural_scroll` apart from the mouse's (same leaf name, two tables).
     #[test]
@@ -223,7 +251,7 @@ mod tests {
         let mut again = Input::default();
         read_kept(&mut again, lua(&ru).text());
         assert_eq!(again, Input { system_options: layouts::TOGGLE.into(), ..ru }, "a layout without Latin letters keeps its US companion");
-        let chosen = Input { speed: -0.5, mouse_natural: true, block_natural: false, touch_click: false, layout: Some(Chosen { id: "fr(bepo)".into(), latin: true }), system_layout: String::new(), sticky: true, system_options: STICKY.into(), repetition: 40, delay: 300, follow_mouse: false, scroll: 2.5 };
+        let chosen = Input { speed: -0.5, mouse_natural: true, block_natural: false, touch_click: false, layout: Some(Chosen { id: "fr(bepo)".into(), latin: true }), system_layout: String::new(), sticky: true, system_options: STICKY.into(), repetition: 40, delay: 300, follow_mouse: true, scroll: 2.5 };
         let mut live = Input::default();
         read_kept(&mut live, lua(&chosen).text());
         assert_eq!(live, chosen);
@@ -247,7 +275,9 @@ mod tests {
         read_option(&mut s, OptionHypr::Variant, &v(r#"{"option":"input:kb_variant","str":",bepo","set":true}"#));
         assert_eq!(layout_shown(&s), "fr(bepo)");
         assert_eq!((s.repetition, s.delay), (40, 600), "unreadable answer: nothing changes");
-        read_option(&mut s, OptionHypr::FollowMouse, &v(r#"{"option":"input:follow_mouse","int":0,"set":true}"#));
+        read_option(&mut s, OptionHypr::FollowMouse, &v(r#"{"option":"input:follow_mouse","int":1,"set":true}"#));
+        assert!(s.follow_mouse, "1 = the pointer decides");
+        read_option(&mut s, OptionHypr::FollowMouse, &v(r#"{"option":"input:follow_mouse","int":2,"set":true}"#));
         read_option(&mut s, OptionHypr::ScrollFactor, &v(r#"{"option":"input:scroll_factor","float":1.500000,"set":true}"#));
         assert_eq!((s.follow_mouse, s.scroll), (false, 1.5));
     }
@@ -262,9 +292,9 @@ mod tests {
         assert!(greek.contains("kb_layout = \"us,gr\"") && greek.contains("kb_options = \"grp:alt_shift_toggle\""), "a password can still be typed: {greek}");
         assert!(l.contains("tap_to_click = true") && !l.contains("tap-to-click"), "measured Lua name");
         assert!(!l.contains('\n'));
-        assert!(l.contains("follow_mouse = 1") && l.contains("scroll_factor = 1.0"), "defaults: focus follows, normal speed: {l}");
-        let off = lua(&Input { follow_mouse: false, scroll: 9.0, ..Input::default() }).text().to_string();
-        assert!(off.contains("follow_mouse = 0") && off.contains("scroll_factor = 3.0"), "click to focus, speed bounded: {off}");
+        assert!(l.contains("follow_mouse = 2") && l.contains("scroll_factor = 1.0"), "defaults: focus by click, normal speed: {l}");
+        let off = lua(&Input { follow_mouse: true, scroll: 9.0, ..Input::default() }).text().to_string();
+        assert!(off.contains("follow_mouse = 1") && off.contains("scroll_factor = 3.0"), "focus follows, speed bounded: {off}");
         assert_eq!((scroll_from_position(0.0), scroll_from_position(1.0), scroll_from_position(0.3)), (0.2, 3.0, 1.0));
         assert!((scroll_position(1.0) - 0.8 / 2.8).abs() < 1e-6);
         assert_eq!((text_speed(0.0).as_str(), text_speed(-0.25).as_str(), text_speed(0.5).as_str()), ("Normal", "-25%", "+50%"));

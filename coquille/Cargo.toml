@@ -67,6 +67,7 @@ coquille-core.workspace = true
 coquille-foundation.workspace = true
 coquille-bar = { path = "crates/bar" }
 coquille-dock = { path = "crates/dock" }
+coquille-menu = { path = "crates/menu" }
 coquille-launcher = { path = "crates/launcher" }
 coquille-notifications = { path = "crates/notifications" }
 coquille-osd = { path = "crates/osd" }

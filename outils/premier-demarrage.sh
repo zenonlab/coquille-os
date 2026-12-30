@@ -77,7 +77,15 @@ if [ -n "$trouve" ]; then
   { systemd-inhibit --what=idle:sleep --who=coquille --why="first startup: environment being copied" \
     sh "$ici/repliquer.sh" --avec-secrets "$trouve" "C:/Users/$nom" "D:/Screenshots=$HOME/Captures" "E:/sauvegardes=$HOME/Sauvegardes" 2>&1 &&
     echo "ENVIRONMENT code 0" || echo "ENVIRONMENT code $?"; } | tee "$suivi" | avance
-  tail -n 1 "$suivi" | grep -qx 'ENVIRONMENT code 0' || exit 4
+  if ! tail -n 1 "$suivi" | grep -qx 'ENVIRONMENT code 0'; then
+    # Stopped: Claude opens all the same, asked to read the journal and finish (30/12/2026: an empty desktop, and its owner
+    # alone in front of an error). The entry stays: the next session plays the copy again.
+    [ -t 0 ] && [ -x "$HOME/.local/bin/claude" ] || exit 4
+    dit arret "$(tail -n 1 "$suivi" | sed 's/.* //')" "$suivi"
+    [ -f "$passage" ] || dit reparer "$suivi" > "$passage"
+    kill $garde 2>/dev/null || true
+    exec sh "$ici/claude-demarrage.sh"
+  fi
 elif [ -n "$de_windows" ] && [ -z "$volumes" ]; then
   # Installed from Windows, and no disk of Windows in sight (opened in the try-out window without its photo, disk
   # unplugged): NOT « nothing to bring over ». The entry stays, the next session looks again.

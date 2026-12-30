@@ -4,7 +4,7 @@
 # (KillMode=mixed). The coquille restarts ITSELF once alone in its service (core.rs, doc coquille-maj-en-direct.md).
 # Refused in coquille.install and in every pacman hook text (`Exec = …`, written by a script): restart/stop/kill of coquille,
 # pkill/killall coquille.
-# couvre: coquille/coquille.install *.sh coquille/marque-version.hook
+# couvre: coquille/coquille.install *.sh coquille/*.hook
 # sabotage: a `systemctl --user restart coquille.service` in post_upgrade ; a `pkill -x coquille` in a pacman hook
 . "$(dirname "$0")/commun.sh"
 fautes() {   # fautes <files...>: forbidden restarts, one per line

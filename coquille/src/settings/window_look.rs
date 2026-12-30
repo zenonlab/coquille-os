@@ -78,15 +78,40 @@ pub fn position(which: usize, px: i32) -> f32 {
     (bound(which, px) - lo) as f32 / (hi - lo) as f32
 }
 
-/// SINGLE Lua line (applied AND kept). `expect` safe: fixed paths, integers only.
-pub fn lua(a: &Look) -> Lua {
-    let o: Vec<(&str, Value)> = PATHS.iter().enumerate().map(|(i, p)| (*p, Value::Integer(i64::from(bound(i, a.values[i]))))).collect();
-    hypr::config(&o).expect("fixed options, integers")
+/// SINGLE Lua line (applied AND kept) of a change: what the user chose, never the page's other values
+/// (`hypr::config_chosen`). `kept` = the line kept so far. `None` = nothing chosen.
+pub fn lua_chosen(before: &Look, after: &Look, kept: Option<&str>) -> Option<Lua> {
+    hypr::config_chosen(&page(before), &page(after), kept)
+}
+
+/// Every option of the page, bounded.
+fn page(a: &Look) -> Vec<(&'static str, Value)> {
+    PATHS.iter().enumerate().map(|(i, p)| (*p, Value::Integer(i64::from(bound(i, a.values[i]))))).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The whole page in one line, as kept before 30/12/2026.
+    fn lua(a: &Look) -> Lua {
+        hypr::config(&page(a)).expect("fixed options, integers")
+    }
+
+    #[test]
+    fn only_what_the_user_changed_is_kept() {
+        let start = Look::default();
+        let gaps = Look { values: [8, 3, 14, 1] };
+        let first = lua_chosen(&start, &gaps, None).expect("one change");
+        assert_eq!(first.text(), "hl.config({ general = { gaps_in = 3 } })");
+        let border = lua_chosen(&gaps, &Look { values: [8, 3, 14, 2] }, Some(first.text())).expect("two changes");
+        assert_eq!(border.text(), "hl.config({ general = { gaps_in = 3, border_size = 2 } })");
+        assert_eq!(
+            hypr::mode_game_with(false, Some(first.text())).text(),
+            "hl.config({ animations = { enabled = true }, general = { gaps_in = 3, gaps_out = 14, border_size = 1 } })",
+            "game mode: the choice, then the shipped values"
+        );
+    }
 
     #[test]
     fn lua_line_is_bounded_and_complete() {

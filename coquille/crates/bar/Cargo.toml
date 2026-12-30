@@ -12,6 +12,7 @@ path = "../../src/bar/mod.rs"
 
 [dependencies]
 coquille-foundation.workspace = true
+coquille-menu = { path = "../menu" }
 coquille-bar-ui = { path = "../bar-ui" }
 slint.workspace = true
 chrono.workspace = true

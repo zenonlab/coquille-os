@@ -1,2 +1,10 @@
 ! option = compat
   coquille:sticky = +coquille(sticky)
+
+// The AZERTY layouts, those of xkeyboard-config's own $azerty group (guard 234 compares). Named one by one: libxkbcommon
+// 1.13.3 CRASHES on a group written in this file (30/12/2026: « $azerty » of the other file, then one of ours by its name
+// alone), and a keyboard that crashes = no login screen. NEVER a « $group » here.
+// A variant (bepo, dvorak...) places its keys itself: only the plain layout is touched.
+! layout variant = symbols
+  be <none> = +coquille(azerty_caps)
+  fr <none> = +coquille(azerty_caps)

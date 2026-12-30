@@ -1,27 +1,18 @@
-// Top bar (32 px, 1 px bottom edge) and the icon tray's menu.
+// Top bar (32 px, 1 px bottom edge). Its menus: the shared brick src/menu.
 // Wanted feel: calm, plenty of air, ONE neon accent (active workspace, logo). Parity with waybar.css:
-//   neon logo · workspace dots · time in the centre (date on hover / on click) · music · on the right: microphone/
+//   neon logo · workspace dots · the active window (name, minimize, maximize, close) · time in the centre (date on hover / on click) · music · on the right: microphone/
 //   camera lights, icon tray, do not disturb, volume (blue), Bluetooth, network (purple), power (red).
 // 🛑 No colour written here: everything comes from Theme (coquille/theme/tokens.txt), otherwise tests/verifier.sh RED.
 // 🛑 Glyphs (Material Design of the Nerd font) given by Rust (icones.rs, escapes \u{...}): never written here.
 // 🛑 No blur, no shadow, no transparency (Pareto rule): opaque surfaces, hover = flat background.
 import { Theme } from "../../theme/theme.slint";
-import { Floating, Glyph, Target, Targets, Fit, Label, TextStyle } from "../../theme/components.slint";
+import { Glyph, Target, Targets, Fit, Label, TextStyle } from "../../theme/components.slint";
 // Targets: every button of the bar READABLE AND ACTIVATABLE BY NAME (AT-SPI, `coquille ordi`, guard 130), 08/12/2026.
 export { Targets }
 
 export struct IconTray {
     image: image,
     name: string,
-}
-
-export struct LineMenu {
-    text: string,
-    separator: bool,
-    active: bool,
-    // -1 = nothing, 0 = empty box, 1 = ticked box
-    checked: int,
-    sub-menu: bool,
 }
 
 // Clickable area with a flat hover background (rounded corners DRAWN inside an opaque surface: no transparent pixel).
@@ -54,13 +45,65 @@ component Bullet inherits Rectangle {
     Target { name: root.name; }
 }
 
+// Name of the active window: a click opens its menu, dragged it takes the window where the mouse goes (its title, as
+// everywhere: tiled windows have no title bar of their own). The positions are those of the bar's surface.
+component WindowName inherits Rectangle {
+    in property <string> text;
+    // Widest name: the clock in the middle keeps its place on a small screen.
+    in property <length> most: Theme.dim-240;
+    callback menu(float);
+    callback grab(float, float);
+    callback drag(float, float);
+    callback drop();
+    private property <bool> dragging;
+    // A press that became a drag is no click, even once dropped.
+    private property <bool> dragged;
+    height: Theme.dim-24;
+    width: min(title.preferred-width + 2 * Theme.space-compact, root.most);
+    border-radius: Theme.radius-small;
+    background: zone.has-hover || root.dragging ? Theme.highlight : Theme.background-deep;
+    zone := TouchArea {
+        mouse-cursor: root.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
+        moved => {
+            if (!root.dragging && (abs(self.mouse-x - self.pressed-x) > Theme.dim-8 || abs(self.mouse-y - self.pressed-y) > Theme.dim-8)) {
+                root.dragging = true;
+                root.dragged = true;
+                root.grab((root.absolute-position.x + self.pressed-x) / 1px, (root.absolute-position.y + self.pressed-y) / 1px);
+            }
+            if (root.dragging) {
+                root.drag((root.absolute-position.x + self.mouse-x) / 1px, (root.absolute-position.y + self.mouse-y) / 1px);
+            }
+        }
+        clicked => { if (!root.dragged) { root.menu(root.absolute-position.x / 1px); } }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.dragged = false; }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.menu(root.absolute-position.x / 1px); }
+            if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && root.dragging) {
+                root.dragging = false;
+                root.drop();
+            }
+        }
+    }
+    title := Label {
+        fit: Fit.elide;
+        look: TextStyle.strong;
+        x: Theme.space-compact;
+        width: parent.width - 2 * Theme.space-compact;
+        height: parent.height;
+        text: root.text;
+        vertical-alignment: center;
+    }
+    Target { name: @tr("Window menu: {}", root.text); }
+}
+
 component BarLabel inherits Label {
     fit: Fit.line;
     look: TextStyle.detail;
     vertical-alignment: center;
 }
 
-// Two-half button (idea kept: Noctalia, macOS): left = turn on/off, right = open the settings.
+// Two-half button: the icon turns on what is off and, once on, opens its settings (a click never cuts the network:
+// 30/12/2026); a right click turns on or off; the « › » half opens the settings.
 component Toggle inherits Rectangle {
     in property <string> icon;
     in property <string> text;
@@ -71,6 +114,7 @@ component Toggle inherits Rectangle {
     in property <string> name-right;
     callback left();
     callback right();
+    callback switch();
     height: Theme.dim-24;
     HorizontalLayout {
         spacing: Theme.space-hair;
@@ -78,6 +122,7 @@ component Toggle inherits Rectangle {
             width: Theme.dim-30;
             name: root.name-left;
             left => { root.left(); }
+            right => { root.switch(); }
             Glyph { text: root.icon; font-size: Theme.size-text-glyph; color: root.on ? root.tint : Theme.gray; }
         }
         Rectangle {
@@ -130,6 +175,15 @@ export component Bar inherits Window {
     in property <string> micro-icon;
     in property <string> camera-icon;
     in property <string> power-icon;
+    in property <string> tools-icon;
+    // The window that has the keyboard, on the bar of ITS screen only.
+    in property <bool> window-visible;
+    in property <string> window-name;
+    in property <bool> window-maximised;
+    in property <string> minimize-icon;
+    in property <string> maximize-icon;
+    in property <string> restore-icon;
+    in property <string> close-icon;
     in-out property <bool> date-pinned: false;
 
     callback logo-click();
@@ -137,20 +191,43 @@ export component Bar inherits Window {
     callback music-click();
     // index, button (0 left, 1 right, 2 middle), x of the icon, distance from its right edge to the bar's right edge
     callback tray-click(int, int, float, float);
+    callback bell-click();
     callback npd-click();
+    // Menus: distance from the left edge (or the right one) of the bar to what was clicked.
+    callback tools-click(float);
+    callback desktops-menu(float);
+    callback window-menu(float);
+    callback window-minimize();
+    callback window-maximize();
+    callback window-close();
+    callback window-grab(float, float);
+    callback window-drag(float, float);
+    callback window-drop();
+    // The bare bar: a click closes what is open, the right one offers the tools.
+    callback bare-click();
     callback recording-click();
     callback volume-click();
     callback volume-right();
     callback volume-wheel(float);
     callback bt-left();
     callback bt-right();
+    callback bt-switch();
     callback network-left();
     callback network-right();
+    callback network-switch();
     callback power-click();
 
     background: Theme.background-deep;
 
-    // ---- gauche : logo + bureaux
+    bare := TouchArea {
+        clicked => { root.bare-click(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.tools-click((root.width - self.mouse-x) / 1px); }
+        }
+    }
+    Target { name: ""; }
+
+    // ---- gauche : logo + bureaux + fenêtre active
     HorizontalLayout {
         x: 0px;
         y: (root.height - Theme.dim-1 - Theme.dim-24) / 2;
@@ -172,6 +249,9 @@ export component Bar inherits Window {
                 height: parent.height;
                 mouse-cursor: pointer;
                 clicked => { root.desktop-click(i + 1); }
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.desktops-menu(point.absolute-position.x / 1px); }
+                }
                 Target { name: @tr("Desktop {}", i + 1); }
                 Rectangle {
                     x: (Theme.dim-18 - self.width) / 2;
@@ -182,6 +262,35 @@ export component Bar inherits Window {
                     background: (i + 1) == root.active ? Theme.neon : point.has-hover ? Theme.blue : Theme.inactive;
                     animate width, background { duration: Theme.duration-animation; }
                 }
+            }
+        }
+        if root.window-visible: HorizontalLayout {
+            spacing: Theme.space-micro;
+            WindowName {
+                text: root.window-name;
+                most: min(Theme.dim-240, root.width / 8);
+                menu(x) => { root.window-menu(x); }
+                grab(x, y) => { root.window-grab(x, y); }
+                drag(x, y) => { root.window-drag(x, y); }
+                drop => { root.window-drop(); }
+            }
+            Bullet {
+                width: Theme.dim-30;
+                name: @tr("Minimise");
+                left => { root.window-minimize(); }
+                Glyph { text: root.minimize-icon; font-size: Theme.size-text; color: Theme.text-soft; }
+            }
+            Bullet {
+                width: Theme.dim-30;
+                name: root.window-maximised ? @tr("Restore") : @tr("Maximise");
+                left => { root.window-maximize(); }
+                Glyph { text: root.window-maximised ? root.restore-icon : root.maximize-icon; font-size: Theme.size-text; color: Theme.text-soft; }
+            }
+            closing := Bullet {
+                width: Theme.dim-30;
+                name: @tr("Close");
+                left => { root.window-close(); }
+                Glyph { text: root.close-icon; font-size: Theme.size-text; color: closing.hover ? Theme.red : Theme.text-soft; }
             }
         }
     }
@@ -263,10 +372,18 @@ export component Bar inherits Window {
             }
         }
 
+        tools := Bullet {
+            width: Theme.dim-30;
+            name: @tr("Tools");
+            left => { root.tools-click((root.width - tools.absolute-position.x - tools.width) / 1px); }
+            right => { root.tools-click((root.width - tools.absolute-position.x - tools.width) / 1px); }
+            Glyph { text: root.tools-icon; font-size: Theme.size-text-glyph; color: Theme.text-soft; }
+        }
         Bullet {
             width: Theme.dim-30;
-            name: @tr("Do not disturb");
-            left => { root.npd-click(); }
+            name: @tr("Notifications");
+            left => { root.bell-click(); }
+            right => { root.npd-click(); }
             Glyph { text: root.npd-icon; font-size: Theme.size-text-glyph; color: root.npd ? Theme.neon : Theme.text-soft; }
         }
 
@@ -294,6 +411,7 @@ export component Bar inherits Window {
             name-right: @tr("Bluetooth settings");
             left => { root.bt-left(); }
             right => { root.bt-right(); }
+            switch => { root.bt-switch(); }
         }
 
         Toggle {
@@ -305,6 +423,7 @@ export component Bar inherits Window {
             name-right: @tr("Network settings");
             left => { root.network-left(); }
             right => { root.network-right(); }
+            switch => { root.network-switch(); }
         }
 
         Rectangle { width: Theme.dim-6; }
@@ -318,93 +437,4 @@ export component Bar inherits Window {
     }
 
     Rectangle { x: 0px; y: root.height - Theme.dim-1; width: root.width; height: Theme.dim-1; background: Theme.border; }
-}
-
-// Menu of a tray icon (dbusmenu): floating frame, rounded like every surface above the windows.
-// Height computed by Rust (`height_menu`): SAME constants here (LIGNE 28 px, SEPARATEUR 9 px, MARGE 6 px).
-export component MenuTray inherits Window {
-    in property <[LineMenu]> lines;
-    in property <bool> back;
-    in property <bool> column-checked;
-    callback chosen(int);
-    callback dismiss();
-    public function take-keyboard() { keyboard.focus(); }
-    background: transparent;
-    Floating { background: Theme.card; border-radius: Theme.radius-medium; }
-
-    keyboard := FocusScope {
-        key-pressed(e) => {
-            if (e.text == Key.Escape) { root.dismiss(); return accept; }
-            reject
-        }
-    }
-
-    // The pointer entering then leaving closes the menu (no click outside the surface is visible to a layer-shell surface).
-    // The rows are CHILDREN of `suivi`: hovering a row keeps `followed.has-hover` true.
-    followed := TouchArea {
-        property <bool> between: false;
-        changed has-hover => {
-            if (self.has-hover) { self.between = true; } else if (self.between) { self.between = false; root.dismiss(); }
-        }
-    VerticalLayout {
-        padding: Theme.space-small;
-        spacing: Theme.space-none;
-        if root.back: line-back := Rectangle {
-            height: Theme.dim-28;
-            border-radius: Theme.radius-small;
-            background: zr.has-hover ? Theme.highlight : Theme.card;
-            zr := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(-1); } }
-            Target { name: @tr("Back"); }
-            Label {
-                fit: Fit.line;
-                look: TextStyle.detail;
-                x: Theme.dim-12;
-                text: @tr("\u{2039}  Back");
-                vertical-alignment: center;
-                height: parent.height;
-            }
-        }
-        for l[i] in root.lines: Rectangle {
-            height: l.separator ? Theme.dim-10 : Theme.dim-28;
-            border-radius: Theme.radius-small;
-            background: !l.separator && l.active && z.has-hover ? Theme.highlight : Theme.card;
-            if l.separator: Rectangle { x: Theme.dim-8; y: Theme.dim-4; width: parent.width - Theme.dim-16; height: Theme.dim-1; background: Theme.border; }
-            if !l.separator && l.active && z.has-hover: Rectangle { x: 0px; y: Theme.dim-8; width: Theme.dim-2; height: Theme.dim-14; border-radius: Theme.radius-hair; background: Theme.neon; }
-            z := TouchArea {
-                enabled: !l.separator && l.active;
-                mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-                clicked => { root.chosen(i); }
-            }
-            Target { name: l.separator ? "" : l.text; active: !l.separator && l.active; }
-            // Tick column reserved on ALL rows as soon as one row has one (labels aligned).
-            if l.checked == 1: Label {
-                fit: Fit.line;
-                look: TextStyle.detail;
-                x: Theme.dim-12;
-                height: parent.height;
-                text: "\u{2713}";
-                color: Theme.neon;
-                vertical-alignment: center;
-            }
-            if !l.separator: Label {
-                fit: Fit.elide;
-                look: TextStyle.detail;
-                x: root.column-checked ? Theme.dim-32 : Theme.dim-12;
-                width: parent.width - self.x - Theme.dim-32;
-                height: parent.height;
-                text: l.text;
-                color: l.active ? Theme.text : Theme.gray;
-                vertical-alignment: center;
-            }
-            if l.sub-menu: Label {
-                fit: Fit.line;
-                x: parent.width - Theme.dim-24;
-                height: parent.height;
-                text: "\u{203A}";
-                color: Theme.gray;
-                vertical-alignment: center;
-            }
-        }
-    }
-    }
 }

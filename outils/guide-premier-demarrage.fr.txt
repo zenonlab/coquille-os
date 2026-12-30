@@ -8,8 +8,7 @@ La clé de Linux est déjà préparée par Windows : AUCUN disque à choisir.
    Sinon, au démarrage, la touche du MENU DE DÉMARRAGE (MSI : F11 ; ASUS : F8 ; Dell, Lenovo, Gigabyte : F12 ;
    HP : Échap puis F9), puis le disque où Linux est installé (son nom est dans linux-mot-de-passe.txt).
 
-2. Écran bleu « Press any key to perform MOK management » : appuie sur Entrée TOUT DE SUITE
-   (tu as 10 secondes ; raté = Windows revient, recommence à l'étape 1, rien n'est cassé).
+2. Un écran bleu s'ouvre et T'ATTEND : prends ton temps.
 3. Menu avec « Continue boot » en haut : flèche du BAS 1 fois (« Enroll MOK »), puis Entrée.
 4. « View key 0 » et « Continue » : descends sur « Continue », puis Entrée.
 5. « Enroll the key(s)? » avec « No » et « Yes » : descends sur « Yes », puis Entrée.

@@ -53,7 +53,7 @@ sed 's/^if \[ -n "$trouve" \] && sbctl/if sbctl/' "$f" > "$t"; k=$(joue "$t" non
 sed '/^  exec foot sh/d' "$f" > "$t"; o=$(joue "$t" whole)
 sed 's/; encore=1$//' "$f" > "$t"; n=$(joue "$t" hidden)
 sed '/dossiers_confies/d' "$f" > "$t"; l=$(joue "$t" lent)
-sed "/grep -qx 'ENVIRONMENT code 0'/d" "$f" > "$t"; m=$(joue "$t" failed)
+sed "s/^  if ! tail .*ENVIRONMENT code 0.*/  if false; then/" "$f" > "$t"; m=$(joue "$t" failed)
 sed 's/--what=idle:sleep/--what=shutdown/' "$f" > "$t"; z=$(joue "$t" whole); rm -f "$t"
 [ "$a" = "2 kept no no no" ] && [ "$b" = "0 gone yes yes yes" ] && [ "$d" = "0 gone no yes yes" ] && [ "$w" = "0 gone no yes no" ] &&
   [ "$k" = "0 gone no no yes" ] && [ "$o" != "0 gone yes yes yes" ] && [ "$n" = "0 gone no yes no" ] && [ "$l" = "0 gone no no no" ] && [ "$m" = "0 gone yes yes yes" ] && [ "$z" = "0 gone asleep yes yes" ] && ok "first startup guard seen red on its ten sabotages" ||

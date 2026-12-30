@@ -5,7 +5,7 @@
 use crate::json::Json;
 
 /// A Hyprland screen (`j/monitors`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Monitor {
     pub id: i64,
     pub name: String,
@@ -37,6 +37,16 @@ pub struct Monitor {
     pub vrr: bool,
     /// 10-bit format (`currentFormat` contains « 2101010 »).
     pub ten_bits: bool,
+}
+
+impl Monitor {
+    /// Size in the desktop's own pixels, those of the windows and of the mouse: mode ÷ scale, turned with the screen. PURE.
+    pub fn logical(&self) -> (i32, i32) {
+        let scale = if self.scale_120 == 0 { 120 } else { self.scale_120 };
+        let of = |v: u32| ((v as u64 * 120 + scale as u64 / 2) / scale as u64) as i32;
+        let (w, h) = (of(self.width), of(self.height));
+        if self.rotation % 2 == 1 { (h, w) } else { (w, h) }
+    }
 }
 
 /// `j/monitors` ⇒ screens. ⚠️ `width`/`height` = pixels of the MODE; the scale is ignored (scale = 1, declared).

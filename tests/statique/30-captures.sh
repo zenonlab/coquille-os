@@ -1,7 +1,7 @@
 # VM captures: ONE door, vm_capture.sh, which crops to the window and erases the full screen (the operator's
 # wallpaper, confidential). Any other capture (screendump at the QEMU monitor) is refused.
 # couvre: tout
-# sabotage: the key's trial on an image nobody checked ; the window's trial on a real disk ; a script that asks for a screendump outside the door ; a door that no longer erases the full screen; a crop without scale ; a preparation outside the lock; a capture of Réglages > Fond
+# sabotage: the key's trial on an image nobody checked ; the window's trial on a real disk ; the owner's pictures in sight of the rehearsal ; a script that asks for a screendump outside the door ; a door that no longer erases the full screen; a crop without scale ; a preparation outside the lock; a capture of Réglages > Fond
 . "$(dirname "$0")/commun.sh"
 porte="$racine/vm_capture.sh"
 hors() {   # hors <root>: files (outside the door) that ask for a screendump, comments excluded
@@ -20,6 +20,13 @@ h=$(hors "$racine"); publique "$racine/outils/cle-usb/essai.sh" && publique "$ra
 factice "$racine/outils/essai-fenetre.ps1" "$racine/outils/essai-fenetre.sh" && h=$(echo "$h" | grep -v '/outils/essai-fenetre[.]ps1$')
 t=$(mktemp); grep -v 'File Backed Virtual' "$racine/outils/essai-fenetre.ps1" > "$t"
 factice "$t" "$racine/outils/essai-fenetre.sh" && ko "captures guard BLIND: the window's trial on a real disk"; rm -f "$t"
+# The rehearsal pictures the OWNER'S desktop: held by two facts, his pictures are taken out of sight before the login screen, and
+# the inside stops before the first screen if they are not.
+cachee() { appelle "$1" 'Before=greetd[.]service.*ExecStartPre=/bin/sh /run/repetition[.]sh hide' && avant "$2" 'fond-livre[.]jpg [|][|] .*poweroff|= fond-livre[.]jpg .*poweroff' 'photo login'; }
+p=$racine/outils/repetition.ps1; q=$racine/outils/repetition-dedans.sh
+cachee "$p" "$q" && h=$(echo "$h" | grep -v '/outils/repetition[.]ps1$')
+t=$(mktemp); sed 's#^ExecStartPre=.*##; s#ExecStartPre=/bin/sh /run/repetition.sh hide##' "$p" > "$t"; cachee "$t" "$q" && ko "captures guard BLIND: the owner's pictures left in sight"
+sed '/= fond-livre[.]jpg/d' "$q" > "$t"; cachee "$p" "$t" && ko "captures guard BLIND: a screen taken without checking"; rm -f "$t"
 for x in cle-usb/essai.sh essayer-session.sh; do
   t=$(mktemp); grep -v 'sha256sum --status' "$racine/outils/$x" > "$t"
   publique "$t" && ko "captures guard BLIND: $x on an image nobody checked"; rm -f "$t"

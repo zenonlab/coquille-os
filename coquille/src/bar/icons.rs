@@ -33,11 +33,18 @@ pub const POWER: &str = "\u{F0425}";
 /// Screen recording light (Material « record », full dot), in red.
 pub const RECORDING: &str = "\u{F044A}";
 
+pub const TOOLS: &str = "\u{F1064}";
+pub const MINIMIZE: &str = "\u{F05B0}";
+pub const MAXIMIZE: &str = "\u{F05AF}";
+pub const RESTORE: &str = "\u{F05B2}";
+pub const CLOSE: &str = "\u{F05AD}";
+
 /// Every glyph (test: none in the forbidden private area, all in the Material area).
 #[cfg(test)]
-pub const ALL: [&str; 20] = [
+pub const ALL: [&str; 25] = [
     LOGO, READING, PAUSE, BELL, BELL_OFF, VOLUME_BOTTOM, VOLUME_AVERAGE, VOLUME_TOP, MUTE, BLUETOOTH, BLUETOOTH_CONNECTED,
     BLUETOOTH_OFF, ETHERNET, WIFI, WIFI_OFF, DISCONNECTED, MICRO, CAMERA, POWER, RECORDING,
+    TOOLS, MINIMIZE, MAXIMIZE, RESTORE, CLOSE,
 ];
 
 /// SVG that wraps a PNG (decoded by resvg).

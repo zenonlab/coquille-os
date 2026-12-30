@@ -12,6 +12,7 @@ path = "../../src/dock/mod.rs"
 
 [dependencies]
 coquille-foundation.workspace = true
+coquille-menu = { path = "../menu" }
 coquille-dock-ui = { path = "../dock-ui" }
 slint.workspace = true
 

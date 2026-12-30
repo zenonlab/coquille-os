@@ -6,6 +6,11 @@
 #          --existants: only the ones already here (hand-over: quick, the disk is lent for seconds).
 #        sh outils/repliquer-projets.sh --retour <Linux home, mounted> <Windows home, mounted>
 #          the commits made under Linux, laid in Windows' repositories under linux/<branch>. No working file touched.
+#        sh outils/repliquer-projets.sh --maison <Windows home, mounted> <Windows home, as written>
+#          the home ITSELF when it is a repository (29/12/2026: rules, docs and hooks are kept there; without it a rule
+#          changed under Linux had no history and its commit guards never ran), and the name commits are signed with.
+#          🛑 AFTER the copy of repliquer.sh: git brings the history, the copy brings the files (paths rewritten). A file
+#          already here is NEVER written over; a tracked one the copy did not take is laid if Windows still has it.
 # 🛑 Repositories are FOUND (a `.git` folder), never listed: a project created tomorrow follows by itself.
 # 🛑 Through git ONLY, never a copy of the folder: measured on 23/12, 53 repositories = 32 GB of folders (ignored
 #    renders, models, build outputs, Windows venvs) for about 3 GB of history and sources.
@@ -16,9 +21,9 @@
 # 🛑 What does not travel is SAID: uncommitted files, linked copies (worktrees), submodules, a setting naming a Windows path.
 # Guard: tests/statique/215-repliquer-projets.sh (played both ways on throwaway homes).
 set -eu
-secrets=; existants=; retour=; un=; suivi=${PROJETS_SUIVI:-}
+secrets=; existants=; retour=; maison=; un=; suivi=${PROJETS_SUIVI:-}
 while :; do case ${1:-} in
-  --avec-secrets) secrets=1;; --existants) existants=1;; --retour) retour=1;; --un) un=$2; shift;; *) break;;
+  --avec-secrets) secrets=1;; --existants) existants=1;; --retour) retour=1;; --maison) maison=1;; --un) un=$2; shift;; *) break;;
 esac; shift; done
 src=${1:?"home the projects come from (mounted)"}; vers=${2:?"home they go to (--retour), or the Windows home as written (C:/Users/name)"}
 [ -d "$src" ] || { echo "REFUSED: $src not found"; exit 2; }
@@ -32,14 +37,15 @@ else cote=windows; but=${HOME:-$(getent passwd "$(id -u)" | cut -d: -f6)}; win=$
 reglage=$(mktemp); trap 's=$?; set +e; rm -f "$reglage"; exit $s' EXIT
 printf '[safe]\n\tdirectory = *\n' > "$reglage"; export GIT_CONFIG_GLOBAL="$reglage"
 g() { git -c gc.auto=0 -c maintenance.auto=false "$@"; }
-dire() { echo "  $r: $*"; }
+dire() { case $r in .) echo "  home: $*";; *) echo "  $r: $*";; esac; }
 
 # Uncommitted files of the side we come from. checkStat=minimal and trustctime=false: size and date are enough, so git
 # does not read every file again because the inode numbers differ between Windows' view and ours. The disk may be read-only.
 non_commis() {
   if [ -n "$retour" ]; then crlf=false; else crlf=true; fi
+  case $r in .) crlf=input; neufs_aussi=no;; *) neufs_aussi=normal;; esac   # a home is full of files that are no project
   GIT_OPTIONAL_LOCKS=0 g -C "$1" -c core.checkStat=minimal -c core.trustctime=false -c core.fileMode=false -c core.symlinks=false \
-    -c core.autocrlf=$crlf -c core.safecrlf=false status --porcelain 2>/dev/null | grep -c . || true
+    -c core.autocrlf=$crlf -c core.safecrlf=false status --porcelain --untracked-files=$neufs_aussi 2>/dev/null | grep -c . || true
 }
 
 # The settings a clone does not carry, hooks first: without core.hooksPath every guard of the project is dead IN SILENCE.
@@ -80,6 +86,7 @@ branches() {   # branches <clone>: each branch moves forward, or says why it doe
       dire "$(g -C "$1" rev-list --count "refs/heads/$b..$loin") commit(s) made under Linux on $b: git merge $cote/$b"
     elif ! g -C "$1" merge-base --is-ancestor "refs/heads/$b" "$loin"; then
       dire "commits on both sides of $b, both kept: git merge $cote/$b"
+    elif [ "$b" = "$ici" ] && [ "$r" = . ]; then g -C "$1" reset -q "$loin"
     elif [ "$b" = "$ici" ]; then
       g -C "$1" merge -q --ff-only "$loin" >/dev/null 2>&1 || dire "$b not moved forward: uncommitted files here are in the way"
     else g -C "$1" update-ref "refs/heads/$b" "$loin"; fi
@@ -90,6 +97,23 @@ branches() {   # branches <clone>: each branch moves forward, or says why it doe
 livre() {
   l=$(g -C "$1" config --local coquille.delivered) && [ "$l" = "$(g -C "$1" rev-parse HEAD)" ] && ! g -C "$1" merge-base --is-ancestor HEAD "refs/$cote/HEAD" &&
     [ -z "$(g -C "$1" status --porcelain --untracked-files=no)" ] && [ "$(g -C "$1" for-each-ref refs/heads | grep -c .)" = 1 ]
+}
+
+# The home's files: those the copy did not take, from git, when Windows still has them. checkout-index never writes over.
+poser_maison() {   # poser_maison <Windows home> <home>
+  # Its files were copied from Windows' disk: neither their rights nor their line ends are a change.
+  g -C "$2" config core.fileMode false; g -C "$2" config core.autocrlf input
+  g -C "$2" reset -q
+  g -C "$2" ls-files -d | while IFS= read -r f; do [ ! -e "$1/$f" ] || printf '%s\n' "$f"; done | g -C "$2" checkout-index -q --stdin
+}
+
+# The name commits are signed with lives in ~/.gitconfig, which names Windows' programs too: these keys alone, never over ours.
+identite() {   # identite <Windows home>
+  [ -f "$1/.gitconfig" ] || return 0
+  for k in user.name user.email init.defaultbranch; do
+    v=$(git config -f "$1/.gitconfig" --get "$k") || continue
+    env -u GIT_CONFIG_GLOBAL git config --global --get "$k" >/dev/null || env -u GIT_CONFIG_GLOBAL git config --global "$k" "$v"
+  done
 }
 
 projet() {   # projet <path under the home>: one repository, from its fetch to what it left behind
@@ -107,7 +131,7 @@ projet() {   # projet <path under the home>: one repository, from its fetch to w
     [ -z "$existants" ] || return 0
     # An older hand-over copied some projects WITHOUT their git (seen on 23/12/2026): such a copy would keep
     # the project itself out for good. It is set aside whole, never erased; a second one is left to the operator.
-    if [ -e "$d" ] && [ -n "$(ls -A "$d")" ]; then
+    if [ "$r" != . ] && [ -e "$d" ] && [ -n "$(ls -A "$d")" ]; then
       if [ -e "$d.without-git" ]; then dire "a folder without git is already there, left as it is"; return 0; fi
       mv "$d" "$d.without-git" && dire "a copy without git was there: set aside in $(basename "$d").without-git"
     fi
@@ -136,7 +160,7 @@ projet() {   # projet <path under the home>: one repository, from its fetch to w
     reglages "$s" "$d"
     # A clone made two lines above: nothing of anyone's to lose, HEAD is laid where the source has it, then the files.
     if b=$(g -C "$s" symbolic-ref -q HEAD); then g -C "$d" symbolic-ref HEAD "$b"; else g -C "$d" update-ref --no-deref HEAD "$tete"; fi
-    g -C "$d" reset -q --hard
+    if [ "$r" = . ]; then poser_maison "$s" "$d"; else g -C "$d" reset -q --hard; fi
     rm -f "$marque"
     [ ! -f "$d/.gitmodules" ] || dire "submodules not brought: git submodule update --init"
     h=$(g -C "$d" config core.hooksPath || true)
@@ -149,10 +173,10 @@ projet() {   # projet <path under the home>: one repository, from its fetch to w
     h=$(g -C "$d" config --local core.hooksPath | tr '\\' / || true)
     case $h in "$win"/*) g -C "$d" config --local core.hooksPath "$but${h#"$win"}"; dire "hooks path of an old copy repaired";; esac
   fi
-  [ -z "$secrets" ] || cles "$s" "$d"
+  [ -z "$secrets" ] || [ "$r" = . ] || cles "$s" "$d"
   ! g -C "$s" rev-parse -q --verify refs/stash >/dev/null || dire "work set aside (git stash) stayed on the other side"
   # Reading the state of every file is the long part: not while the disk is only lent (hand-over).
-  if [ -n "$existants" ]; then u=0; else u=$(non_commis "$s"); fi; [ "$u" = 0 ] || dire "$u uncommitted file(s) stayed on the other side"
+  if [ -n "$existants$maison" ]; then u=0; else u=$(non_commis "$s"); fi; [ "$u" = 0 ] || dire "$u uncommitted file(s) stayed on the other side"
   if [ -n "$neuf" ]; then echo new; else echo old; fi >> "$suivi"
 }
 
@@ -166,13 +190,20 @@ if [ -n "$un" ]; then
   [ -z "$o" ] || printf '%s\n' "$o"
   exit 0
 fi
+if [ -n "$maison" ]; then
+  suivi=$(mktemp); trap 's=$?; set +e; rm -f "$reglage" "$suivi"; exit $s' EXIT
+  identite "$src"; projet .
+  ! grep -q failed "$suivi" || exit 4
+  exit 0
+fi
 PROJETS_SUIVI=$(mktemp); export PROJETS_SUIVI; suivi=$PROJETS_SUIVI
 trap 's=$?; set +e; rm -f "$reglage" "$suivi"; exit $s' EXIT
 o=; [ -z "$secrets" ] || o="$o --avec-secrets"; [ -z "$existants" ] || o="$o --existants"; [ -z "$retour" ] || o="$o --retour"
 # From a copy: this script's own folder may be replaced on the way (livre).
 moi=$(mktemp); cat "$0" > "$moi"; trap 's=$?; set +e; rm -f "$reglage" "$suivi" "$moi"; exit $s' EXIT
 # shellcheck disable=SC2086
-for s in "$src"/Desktop/* "$src"/Apps/*; do [ ! -e "$s/.git" ] || printf '%s\0' "${s#"$src"/}"; done |
+{ [ -z "$retour" ] || [ ! -d "$src/.git" ] || printf '.\0'
+  for s in "$src"/Desktop/* "$src"/Apps/*; do [ ! -e "$s/.git" ] || printf '%s\0' "${s#"$src"/}"; done; } |
   xargs -0 -r -P "$(nproc)" -I '{}' sh "$moi" $o --un '{}' "$src" "$vers"
 n=$(grep -cE 'new|old' "$suivi" || true); neufs=$(grep -c new "$suivi" || true); rates=$(grep -c failed "$suivi" || true)
 if [ -n "$retour" ]; then echo "PROJECTS BACK: $n repositories read, $rates failed"

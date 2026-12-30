@@ -46,6 +46,15 @@ sh $T/gtk3.sh $T/gtk4.css $T/gtk3.css clair > ~/.config/gtk-3.0/clair.nouveau; e
 printf '@import url("gtk-sombre.css");\n' > ~/.config/gtk-3.0/gtk.nouveau; entier ~/.config/gtk-3.0/gtk.nouveau ~/.config/gtk-3.0/gtk.css
 cp $T/mpv.conf ~/.config/mpv/mpv.conf
 cp $T/mpv-osc.conf ~/.config/mpv/script-opts/osc.conf
+# Focus under the pointer was the default until 30/12/2026, and Settings keeps it beside any other mouse or keyboard choice:
+# such a line would close every panel the mouse leaves. Turned ONCE to the click; a choice made after that stays.
+ancien_focus() {
+  mkdir -p ~/.config/coquille; garde=~/.config/coquille/hyprland.lua; fait=~/.config/coquille/focus-by-click
+  [ ! -e "$fait" ] || return 0
+  if [ -f "$garde" ]; then sed 's/follow_mouse = 1/follow_mouse = 2/' "$garde" > "$garde.nouveau"; entier "$garde.nouveau" "$garde"; fi
+  : > "$fait"
+}
+ancien_focus
 # ⚠️ GTK 4 / libadwaita apps (Loupe, Papers...) IGNORE gtk-settings.ini and GTK_THEME: they read the system's
 # « color-scheme » preference (dconf, relayed by the portal). Without it: WHITE windows (seen on a capture on 28/11).
 # `--fichiers` = FILES ONLY, stop here: the installer (chroot, no session) places them BEFORE the 1st session, because

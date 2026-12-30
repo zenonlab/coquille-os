@@ -3,7 +3,7 @@
 # Usage (root, Arch of WSL; each call < 10 s, replayable):
 #   sh outils/prouver-mok.sh preparer [--sabotage]   test key + mok-depuis-windows.ps1 -Sortie (the REAL Windows code, password on the
 #                                      pipe) + ESP with the pinned shim + factory Microsoft keys + MokNew/MokAuth, VM started
-#   sh outils/prouver-mok.sh pas <n>    screen n (1-6) of MokManager, read on the serial console, answered at the keyboard
+#   sh outils/prouver-mok.sh pas <n>    screen n (2-6, no countdown) of MokManager, read on the serial console, answered at the keyboard
 #                                      (sendkey); prints the step done, « WAIT » if the screen is not there yet
 #   sh outils/prouver-mok.sh tout       the three in one call (bench step `mok`, tests/banc/assay/mok.sh)
 #   sh outils/prouver-mok.sh verdict    VM stopped, MokList read in the firmware variables: « MOK PROOF OK » or ROUGE
@@ -32,17 +32,17 @@ case ${1:-} in
     openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=MOK proof" -keyout "$w/cle.key" -outform DER -out "$w/cle.der" 2>/dev/null
     printf '%s\n' "$mdp" | "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$r/outils/mok-depuis-windows.ps1")" \
       -Certificat "$(wslpath -w "$w/cle.der")" -Sortie "$(wslpath -w "$w")" | tr -d '\r'
-    [ -s "$w/MokNew.bin" ] && [ -s "$w/MokAuth.bin" ] || refus "mok-depuis-windows.ps1 wrote no MokNew.bin/MokAuth.bin"
+    [ -s "$w/MokNew.bin" ] && [ -s "$w/MokAuth.bin" ] && [ -s "$w/MokTimeout.bin" ] || refus "mok-depuis-windows.ps1 wrote no MokNew.bin/MokAuth.bin/MokTimeout.bin"
     # `preparer --sabotage`: one byte of MokAuth flipped = a wrong password hash; the proof MUST end ROUGE (seen 11/12).
     [ "${2:-}" = --sabotage ] && printf "\\377" | dd of="$w/MokAuth.bin" bs=1 seek=0 conv=notrunc 2>/dev/null
     truncate -s 64M "$w/esp.img"; mkfs.fat -F 32 -n LINUXESP "$w/esp.img" >/dev/null
     mount -o loop "$w/esp.img" "$w/m"; mkdir -p "$w/m/EFI/BOOT"
     cp "$d/shimx64.efi" "$w/m/EFI/BOOT/BOOTX64.EFI"; cp "$d/mmx64.efi" "$w/m/EFI/BOOT/mmx64.efi"; umount "$w/m"
     hex() { od -An -v -tx1 "$1" | tr -d ' \n'; }
-    printf '{"version":2,"variables":[{"name":"MokNew","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokAuth","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"}]}\n' \
-      "$(hex "$w/MokNew.bin")" "$(hex "$w/MokAuth.bin")" > "$w/mok.json"
+    printf '{"version":2,"variables":[{"name":"MokNew","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokAuth","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokTimeout","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"}]}\n' \
+      "$(hex "$w/MokNew.bin")" "$(hex "$w/MokAuth.bin")" "$(hex "$w/MokTimeout.bin")" > "$w/mok.json"
     mok_variables "$w/vars.fd" "$w/mok.json" || refus "no firmware variables"
-    : > "$w/serie.log"; echo 0 > "$w/lu"; echo 0 > "$w/etape"
+    : > "$w/serie.log"; echo 0 > "$w/lu"; echo 1 > "$w/etape"   # MokTimeout -1: no countdown, the walk starts at screen 2
     coeurs=2   # ONE number: QEMU's -smp and the cores the door counts
     lancer_par_porte essai-mok "MOK proof VM" 2600 "$coeurs" \
       qemu-system-x86_64 -enable-kvm -m 1024 -smp "$coeurs" -display none \
@@ -50,7 +50,7 @@ case ${1:-} in
       -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd \
       -drive if=pflash,format=raw,file="$w/vars.fd" -drive file="$w/esp.img",format=raw,if=virtio -nic none \
       -serial file:"$w/serie.log" -pidfile "$w/qemu.pid" -monitor unix:"$w/moniteur.sock",server,nowait
-    echo "MOK proof VM started: sh outils/prouver-mok.sh pas 1 … pas 6, then verdict" ;;
+    echo "MOK proof VM started: sh outils/prouver-mok.sh pas 2 … pas 6, then verdict" ;;
   pas)
     [ -f "$w/etape" ] || refus "nothing prepared: sh outils/prouver-mok.sh preparer"
     # `pas <n>` names the step it expects to do: a replay never answers a screen twice, a lost step is said by name.
@@ -70,7 +70,7 @@ case ${1:-} in
       || refus "key NOT in MokList (or MokNew still there): MokManager refused the staged key" ;;
   tout)   # the whole proof in ONE call (the bench: no 10 s limit there); a screen still missing after its wait = ROUGE
     sh "$0" preparer || exit 1
-    n=1; while [ "$n" -le "$MOK_ECRANS" ]; do sh "$0" pas $n || { sh "$0" verdict; exit 1; }; n=$((n + 1)); done   # verdict stops the VM and says ROUGE
+    n=2; while [ "$n" -le "$MOK_ECRANS" ]; do sh "$0" pas $n || { sh "$0" verdict; exit 1; }; n=$((n + 1)); done   # verdict stops the VM and says ROUGE
     sh "$0" verdict ;;
   *) echo "usage: sh $0 preparer [--sabotage]|pas <n>|verdict|tout"; exit 2 ;;
 esac

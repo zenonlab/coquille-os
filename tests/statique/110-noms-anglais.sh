@@ -12,7 +12,7 @@ EXCEPTIONS="alloc:technique api:technique chrono:technique conf:technique config
 configs:technique dyn:technique env:technique http:technique perf:technique tesseract:technique vad:technique
 sortable:technique bluetooth:technique cpu:technique css:technique ctrl:technique dns:technique ethernet:technique
 gio:technique json:technique rfc:technique ssd:technique unix:technique uri:technique url:technique usb:technique
-vpn:technique revents:technique fff:technique datas:abreviation infos:abreviation seps:abreviation vis:abreviation
+vpn:technique revents:technique fff:technique datas:abreviation infos:abreviation vis:abreviation
 dirs:abreviation envs:abreviation metas:abreviation millis:abreviation probs:abreviation uris:abreviation
 vpns:abreviation ejectable:anglais globals:anglais schemas:anglais
 french:anglais latin:anglais"

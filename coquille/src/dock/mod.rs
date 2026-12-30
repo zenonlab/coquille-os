@@ -4,7 +4,7 @@
 //! - OPEN applications: `j/clients` at startup, then events `openwindow`/`closewindow`/`activewindowv2`/
 //!   `movewindowv2` (never polling); cyan dot below, number of windows if there are several;
 //! - ADAPTIVE CLICK (start / show / go from one window to the next: state.rs), middle click = new window,
-//!   right click = pin/unpin;
+//!   right click = its menu (choices.rs: windows, new one, pin, close);
 //! - ≤ 3 RECENT separated by a line, then the LAUNCHER (round-dot icon drawn by ui.slint);
 //! - SMART HIDING (masquage.rs): unfolded on an empty desktop, folded into a strip when a window takes its place,
 //!   unfolded again after 250 ms at the edge. The surface is never destroyed: it changes size (`Context::adjust`);
@@ -29,6 +29,7 @@ pub use coquille_dock_ui::{CaseDock, Dock, DockKey, Targets};
 use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 mod apps;
+mod choices;
 #[cfg(test)]
 mod preview;
 mod state;
@@ -43,6 +44,10 @@ use slint::Model;
 use crate::piece::prelude::*;
 use crate::bridge::spec::{Anchor, Keyboard, Corners, SurfaceLayer, ExceptionCorners, SpecSurface, Zone};
 use apps::Index;
+use choices::Choice;
+use coquille_menu::{Menu, Place};
+use crate::bridge::spec::Output;
+use crate::bus::hypr::window::{lua, Gesture};
 use state::{Action, Case, Target, State, Window, Key};
 use hiding::{Hiding, Timer};
 
@@ -77,7 +82,9 @@ pub fn spec() -> SpecSurface {
 /// Messages of the Slint callbacks to the piece.
 enum Msg {
     Click(usize),
-    ClickRight(usize),
+    ClickRight(usize, f32),
+    MenuChosen(i32),
+    MenuClose,
     ClickMiddle(usize),
     Hover(bool),
     Key(DockKey),
@@ -140,6 +147,10 @@ pub struct PieceDock {
     /// Screen where the dock was set (the focus's at the moment of `montrer`).
     screen: Option<String>,
     selection: Option<usize>,
+    /// Menu of an icon (brick `menu`): the application it speaks of, what each line does.
+    menu: Option<Menu>,
+    menu_app: String,
+    choices: Vec<Option<Choice>>,
 }
 
 impl PieceDock {
@@ -272,14 +283,8 @@ impl PieceDock {
                     self.launch_app(&a, ctx);
                     Ok(())
                 }
-                Action::Show(adr) => match crate::bus::hypr::lua_focus(&adr) {
-                    Some(lua) => {
-                        ctx.brought_forward(&adr);
-                        ctx.gesture_hypr(&lua)
-                    },
-                    None => Err(format!("window address refused: {adr:?}")),
-                },
-                Action::Nothing => Ok(()),
+                Action::Show(adr) => bring_forward(&adr, ctx),
+                Action::Minimize(adr) => on_window(&adr, Gesture::Minimize, ctx),
             },
             // Launcher: the « lanceur » piece (applications mode), never an external program (wofi removed on 28/11).
             Some(Target::Launcher) => {
@@ -293,9 +298,57 @@ impl PieceDock {
         }
     }
 
-    fn pin(&mut self, i: usize, ctx: &mut Context) {
-        let Some(Target::App(a)) = self.cases.get(i).map(|c| c.target.clone()) else { return };
-        match self.state.toggle_pinned(&a) {
+    /// Menu of the icon `i`, whose left edge is at `x` in the dock.
+    fn open_menu(&mut self, i: usize, x: f32, ctx: &mut Context) {
+        let Some(Target::App(app)) = self.cases.get(i).map(|c| c.target.clone()) else { return };
+        let screen = ctx.screens_hypr(crate::piece::Which::Lit).ok().and_then(|m| hiding::screen(&m, self.screen.as_deref()));
+        let Some(e) = screen else { return };
+        let mine: Vec<String> = self.state.windows_of(&app).iter().map(|w| w.address.clone()).collect();
+        let lines = choices::lines(&mine, &ctx.windows_hypr().unwrap_or_default(), self.state.pins.contains(&app));
+        let (lines, choices) = lines.into_iter().unzip();
+        self.menu_app = app;
+        self.choices = choices;
+        self.mask.menu = true;
+        let place = Place::Above(menu_left(e.rect.l as i32, width(&self.cases) as i32, x as i32), (MARGIN_BOTTOM + HEIGHT) as i32 + 4);
+        if let Some(m) = &mut self.menu {
+            m.show(ctx, self.id, (place, Output::Named(e.name)), lines, false);
+        }
+        self.set(ctx);
+    }
+
+    fn close_menu(&mut self, ctx: &mut Context) {
+        if let Some(m) = &mut self.menu {
+            m.hide(ctx);
+        }
+        self.choices.clear();
+        self.mask.menu = false;
+        self.set(ctx);
+    }
+
+    fn chosen(&mut self, i: i32, ctx: &mut Context) {
+        let choice = usize::try_from(i).ok().and_then(|i| self.choices.get(i).cloned().flatten());
+        self.close_menu(ctx);
+        let app = self.menu_app.clone();
+        let r = match choice {
+            Some(Choice::Show(a)) => bring_forward(&a, ctx),
+            Some(Choice::Launch) => {
+                self.launch_app(&app, ctx);
+                Ok(())
+            }
+            Some(Choice::Pin) => {
+                self.pin(&app, ctx);
+                Ok(())
+            }
+            Some(Choice::Close(windows)) => windows.iter().try_for_each(|a| on_window(a, Gesture::Close, ctx)),
+            None => Ok(()),
+        };
+        if let Err(e) = r {
+            eprintln!("coquille: dock: {e}");
+        }
+    }
+
+    fn pin(&mut self, a: &str, ctx: &mut Context) {
+        match self.state.toggle_pinned(a) {
             Ok(_) => {
                 if let Some(c) = files::path_pins()
                     && let Err(e) = files::write(&c, &self.state.pins, files::CAP_PINS)
@@ -337,7 +390,12 @@ impl PieceDock {
                 self.quit_keyboard(ctx);
                 return self.act(salt, ctx);
             }
-            DockKey::Pin => return self.pin(salt, ctx),
+            DockKey::Pin => {
+                if let Some(Target::App(a)) = self.cases.get(salt).map(|c| c.target.clone()) {
+                    self.pin(&a, ctx);
+                }
+                return;
+            }
             DockKey::Escape => return self.quit_keyboard(ctx),
         };
         self.selection = state::navigate(&self.cases, salt, nav);
@@ -345,6 +403,22 @@ impl PieceDock {
             ui.set_selection(self.selection.map_or(-1, |s| s as i32));
         }
     }
+}
+
+/// Left edge of an icon's menu: centred on the icon, whole on the screen. PURE.
+fn menu_left(screen: i32, dock: i32, icon: i32) -> i32 {
+    let menu = coquille_menu::WIDTH as i32;
+    ((screen - dock) / 2 + icon + CASE as i32 / 2 - menu / 2).clamp(4, (screen - menu - 4).max(4))
+}
+
+fn bring_forward(a: &str, ctx: &mut Context) -> Result<(), String> {
+    let lua = crate::bus::hypr::lua_focus(a).ok_or_else(|| format!("window address refused: {a:?}"))?;
+    ctx.brought_forward(a);
+    ctx.gesture_hypr(&lua)
+}
+
+fn on_window(a: &str, g: Gesture, ctx: &mut Context) -> Result<(), String> {
+    ctx.gesture_hypr(&lua(a, g).ok_or_else(|| format!("window address refused: {a:?}"))?)
 }
 
 impl Piece for PieceDock {
@@ -382,13 +456,15 @@ impl Piece for PieceDock {
         let e = ctx.sender();
         ui.on_click(move |i| e.send(Msg::Click(i.max(0) as usize)));
         let e = ctx.sender();
-        ui.on_click_right(move |i| e.send(Msg::ClickRight(i.max(0) as usize)));
+        ui.on_click_right(move |i, x| e.send(Msg::ClickRight(i.max(0) as usize, x)));
         let e = ctx.sender();
         ui.on_click_middle(move |i| e.send(Msg::ClickMiddle(i.max(0) as usize)));
         let e = ctx.sender();
         ui.on_hover(move |s| e.send(Msg::Hover(s)));
         let e = ctx.sender();
         ui.on_key(move |t| e.send(Msg::Key(t)));
+        let (chosen, dismiss) = (ctx.sender(), ctx.sender());
+        self.menu = Some(Menu::new("coquille-dock-menu", move |i| chosen.send(Msg::MenuChosen(i)), move || dismiss.send(Msg::MenuClose)));
         self.id = Some(id);
         self.ui = Some(ui);
         self.refresh(ctx);
@@ -404,6 +480,9 @@ impl Piece for PieceDock {
     }
 
     fn event(&mut self, ev: &Event, ctx: &mut Context) {
+        if self.menu.as_mut().is_some_and(|m| m.left(ev, ctx)) {
+            self.close_menu(ctx);
+        }
         match ev {
             Event::Hypr(h) => match h {
                 EventHypr::WindowOpen { address, desktop, class, .. } => {
@@ -466,6 +545,12 @@ impl Piece for PieceDock {
             }
             Event::Internal(m) => {
                 let Some(m) = m.downcast_ref::<Msg>() else { return };
+                // A click on the dock closes the open menu; on the same icon, it does nothing more.
+                let same = |i: &usize| matches!(self.cases.get(*i).map(|c| &c.target), Some(Target::App(a)) if *a == self.menu_app);
+                let again = self.mask.menu && matches!(m, Msg::ClickRight(i, _) if same(i));
+                if self.mask.menu && matches!(m, Msg::Click(_) | Msg::ClickRight(..) | Msg::ClickMiddle(_)) {
+                    self.close_menu(ctx);
+                }
                 match m {
                     Msg::Click(i) => {
                         if self.mask.keyboard {
@@ -473,7 +558,10 @@ impl Piece for PieceDock {
                         }
                         self.act(*i, ctx);
                     }
-                    Msg::ClickRight(i) => self.pin(*i, ctx),
+                    Msg::ClickRight(..) if again => {}
+                    Msg::ClickRight(i, x) => self.open_menu(*i, *x, ctx),
+                    Msg::MenuChosen(i) => self.chosen(*i, ctx),
+                    Msg::MenuClose => self.close_menu(ctx),
                     Msg::ClickMiddle(i) => {
                         if let Some(Target::App(a)) = self.cases.get(*i).map(|c| c.target.clone()) {
                             self.launch_app(&a, ctx);
@@ -495,6 +583,9 @@ impl Piece for PieceDock {
                 if let (Some(id), Some(ui)) = (self.id, &self.ui) {
                     coquille_foundation::collect_targets!(ctx, id, ui);
                 }
+                if let Some(m) = &self.menu {
+                    m.collect(ctx);
+                }
             }
             _ => {}
         }
@@ -512,6 +603,15 @@ mod tests {
         assert_eq!(width(&e.cases()), EDGES + 4 * CASE + 2 * TRAIT + 5 * SPACE);
         assert_eq!(spec().validate(), Ok(()));
         assert_eq!(spec().zone, Zone::None, "smart hiding: no reserved area");
+    }
+
+    #[test]
+    fn the_menu_is_above_its_icon_and_whole() {
+        // Dock 400 wide in the middle of 1920: it starts at 760; icon at 100, 48 wide: middle at 884.
+        assert_eq!(menu_left(1920, 400, 100), 884 - 130);
+        assert_eq!(menu_left(300, 300, 0), 4, "never cut on the left");
+        assert_eq!(menu_left(1000, 1000, 940), 1000 - 260 - 4, "nor on the right");
+        assert_eq!(menu_left(200, 100, 0), 4, "a screen narrower than the menu");
     }
 
     /// EXACT leak judge of every window this piece creates (16/12/2026, src/preview_memory.rs): opened and closed

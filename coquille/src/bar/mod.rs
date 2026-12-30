@@ -1,7 +1,8 @@
 //! PIECE « barre »: top bar, replaces waybar (parity with waybar.jsonc/waybar.css on 28/11/2026).
-//! Left: logo (click = launcher) + workspace dots (click = go to the workspace). Centre: time (date in the session's language on
+//! Left: logo (click = launcher) + workspace dots (click = go to the workspace) + the ACTIVE WINDOW (window.rs: name
+//! that opens its menu and is dragged, minimize, maximize, close). A right click offers a menu (menus.rs). Centre: time (date in the session's language on
 //! hover, pinned on click) + MPRIS music (click = play/pause). Right: microphone/camera indicators, icon tray
-//! (StatusNotifierItem), do not disturb, volume (PipeWire), Bluetooth (BlueZ), network (NetworkManager), power.
+//! (StatusNotifierItem), tools, notifications (right click = do not disturb), volume (PipeWire), Bluetooth (BlueZ), network (NetworkManager), power.
 //! REMOVED (polled every 5 s, « no polling » law): waybar's `memory` and `cpu` modules.
 //!
 //! CONTRACT: `Piece` (piece.rs). Scope: this folder ONLY. Event sources, ALL without polling:
@@ -20,36 +21,34 @@
 use coquille_foundation::*;
 
 // Interface = crate `coquille-bar-ui` (src/bar/ui.rs): never `slint!` here (tests/statique/11-crates-ui.sh).
-pub use coquille_bar_ui::{Bar, MenuTray, IconTray, LineMenu, Targets};
+pub use coquille_bar_ui::{Bar, IconTray, Targets};
 // Traits that `slint!` brought into scope by itself (show, window, get::<Global>, map...): MUST stay here.
 #[allow(unused_imports)]
 use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 mod icons;
+mod menus;
 mod mpris;
 mod tray;
 mod network;
 mod sound;
+mod window;
 
 use std::collections::HashMap;
 
 use slint::{ModelRc, VecModel};
 
 use crate::bus::dbus::{BusConnection, Message};
+use coquille_menu::{LineMenu, Menu, Place};
+use menus::Choice;
 use sound::DisplaySound;
+use crate::bus::hypr::window::Gesture;
 use crate::bus::{hypr::common, names::DBUS, Announcement, TOGGLE_DO_NOT_DISTURB, Event, EventHypr, WhichBus};
 use crate::piece::prelude::*;
-use crate::bridge::spec::{Anchor, Keyboard, SurfaceLayer, Output, SpecSurface, Zone};
+use crate::bridge::spec::{Anchor, SurfaceLayer, Output, SpecSurface, Zone};
 
 /// Height of the bar, edge line included (= reserved zone: windows start below).
 pub const HEIGHT: u32 = 32;
-/// Tray menu: geometry shared with ui.slint (`MenuTray`) — SAME values on both sides.
-const MENU_WIDTH: u32 = 260;
-const MENU_LINE: u32 = 28;
-const MENU_SEPARATOR: u32 = 10;
-const MENU_MARGIN: u32 = 6;
-/// Cap of shown lines (hostile or giant menu): beyond, cut (the surface stays bounded).
-const MENU_LINES_MAX: usize = 30;
 /// Wheel: one mouse notch = 15 units (wl_pointer axis) ⇒ one volume step; the touchpad accumulates.
 const NOTCH: f32 = 15.0;
 
@@ -57,6 +56,14 @@ pub fn spec() -> SpecSurface {
     let mut s = SpecSurface::new("coquille-barre", SurfaceLayer::Top, Anchor::TOP_FULL_WIDTH, 0, HEIGHT);
     s.zone = Zone::Reserved(HEIGHT);
     s
+}
+
+/// Bars whose buttons can be named, in the order of their screens' names: every bar has the same buttons, so the FIRST of a
+/// name must always be on the same screen, whatever screens came and went; a bar without a screen is not there. PURE.
+fn named_in_order(screens: &[Option<&str>]) -> Vec<usize> {
+    let mut shown: Vec<usize> = (0..screens.len()).filter(|&i| screens[i].is_some()).collect();
+    shown.sort_by_key(|&i| screens[i]);
+    shown
 }
 
 /// Screen of a bar: "" = the one the compositor chooses (no screen named by Wayland yet).
@@ -79,24 +86,6 @@ struct OneBar {
     screen: Option<String>,
 }
 
-/// Height the tray menu is CREATED with, hidden: never seen, every opening re-specifies it (`height_menu` of its
-/// lines, `ctx.adjust` before `show`). A computed height here would claim a meaning it does not have.
-const MENU_UNSHOWN: u32 = 1;
-
-/// Tray menu: Overlay layer, under the bar (it respects its reserved zone), exclusive keyboard (Esc).
-pub fn spec_menu(height: u32, right: u32) -> SpecSurface {
-    let mut s = SpecSurface::floating("coquille-barre-menu", Anchor::TOP_RIGHT, MENU_WIDTH, height.max(1));
-    s.zone = Zone::None;
-    s.keyboard = Keyboard::Exclusive;
-    s.margins = [4, right as i32, 0, 0];
-    s
-}
-
-/// Height of the menu for these lines (separator or not): PURE, same constants as ui.slint.
-pub fn height_menu(separators: &[bool], back: bool) -> u32 {
-    2 * MENU_MARGIN + back as u32 * MENU_LINE + separators.iter().map(|s| if *s { MENU_SEPARATOR } else { MENU_LINE }).sum::<u32>()
-}
-
 /// Wheel accumulation: (remainder, whole steps). Positive = raise the volume. PURE.
 pub fn step_wheel(rest: f32, delta: f32) -> (f32, i32) {
     let total = rest + delta;
@@ -110,19 +99,42 @@ enum Msg {
     Logo,
     Desktop(i32),
     Music,
-    Tray { index: i32, button: i32, x: f32, right: f32 },
+    Tray { bar: IdSurface, index: i32, button: i32, x: f32, right: f32 },
+    Bell,
     DoNotDisturb,
     Recording,
     Volume,
     VolumeMute,
     Wheel(f32),
+    Bluetooth,
     BluetoothToggle,
     BluetoothSettings,
+    Network,
     NetworkToggle,
     NetworkSettings,
     Power,
     MenuChosen(i32),
     MenuClose,
+    /// Asks for a menu next to what was clicked on this bar.
+    Ask(Asked, IdSurface, f32),
+    /// The bare bar.
+    Bare,
+    Minimize,
+    Maximize,
+    Close,
+    Grab(IdSurface, f32, f32),
+    Drag(f32, f32),
+    Drop,
+}
+
+/// Which menu is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    Tray,
+    Tools,
+    Desktops,
+    Window,
+    SendTo,
 }
 
 #[derive(Default)]
@@ -132,9 +144,13 @@ pub struct PieceBar {
     active: i32,
     recording: bool,
     sound_known: bool,
-    menu: Option<(IdSurface, Win<MenuTray>)>,
-    /// Distance from the right edge of the clicked icon to the right edge of the screen (the menu aligns on it).
-    menu_right: f32,
+    /// The ONE menu of the bar (brick `menu`), created at start without a window.
+    menu: Option<Menu>,
+    /// What it shows, the bar that opened it, its place.
+    opened: Option<(Asked, IdSurface, Place)>,
+    /// What each of its lines does (the tray's lines are its own).
+    choices: Vec<Option<Choice>>,
+    window: window::ActiveWindow,
     mpris: mpris::Mpris,
     tray: tray::Tray,
     network: network::Network,
@@ -166,13 +182,21 @@ impl PieceBar {
         }
         on!(on_logo_click, Msg::Logo);
         on!(on_music_click, Msg::Music);
+        on!(on_bell_click, Msg::Bell);
         on!(on_npd_click, Msg::DoNotDisturb);
+        on!(on_bare_click, Msg::Bare);
+        on!(on_window_minimize, Msg::Minimize);
+        on!(on_window_maximize, Msg::Maximize);
+        on!(on_window_close, Msg::Close);
+        on!(on_window_drop, Msg::Drop);
         on!(on_recording_click, Msg::Recording);
         on!(on_volume_click, Msg::Volume);
         on!(on_volume_right, Msg::VolumeMute);
-        on!(on_bt_left, Msg::BluetoothToggle);
+        on!(on_bt_left, Msg::Bluetooth);
+        on!(on_bt_switch, Msg::BluetoothToggle);
         on!(on_bt_right, Msg::BluetoothSettings);
-        on!(on_network_left, Msg::NetworkToggle);
+        on!(on_network_left, Msg::Network);
+        on!(on_network_switch, Msg::NetworkToggle);
         on!(on_network_right, Msg::NetworkSettings);
         on!(on_power_click, Msg::Power);
         let e = ctx.sender();
@@ -180,7 +204,17 @@ impl PieceBar {
         let e = ctx.sender();
         ui.on_volume_wheel(move |d| e.send(Msg::Wheel(d)));
         let e = ctx.sender();
-        ui.on_tray_click(move |index, button, x, right| e.send(Msg::Tray { index, button, x, right }));
+        ui.on_tray_click(move |index, button, x, right| e.send(Msg::Tray { bar: id, index, button, x, right }));
+        let e = ctx.sender();
+        ui.on_tools_click(move |right| e.send(Msg::Ask(Asked::Tools, id, right)));
+        let e = ctx.sender();
+        ui.on_desktops_menu(move |left| e.send(Msg::Ask(Asked::Desktops, id, left)));
+        let e = ctx.sender();
+        ui.on_window_menu(move |left| e.send(Msg::Ask(Asked::Window, id, left)));
+        let e = ctx.sender();
+        ui.on_window_grab(move |x, y| e.send(Msg::Grab(id, x, y)));
+        let e = ctx.sender();
+        ui.on_window_drag(move |x, y| e.send(Msg::Drag(x, y)));
     }
 
     /// Applies `f` to EACH bar (one per screen).
@@ -228,6 +262,37 @@ impl PieceBar {
             ui.set_micro(e.micro);
             ui.set_camera(e.camera);
         });
+    }
+
+    /// The active window, on the bar of its screen only.
+    fn display_window(&self) {
+        let w = self.window.shown.as_ref();
+        for b in &self.bars {
+            let here = w.filter(|w| self.bars.len() == 1 || w.screen.is_none() || w.screen == b.screen);
+            if let Some(w) = here {
+                b.ui.set_window_name(w.name.as_str().into());
+                b.ui.set_window_maximised(w.maximised);
+            }
+            b.ui.set_window_visible(here.is_some());
+        }
+    }
+
+    /// The active window may have changed: read again; its open menu speaks of another one ⇒ closed.
+    fn follow_window(&mut self, ctx: &mut Context) {
+        let before = self.window.shown.as_ref().map(|w| w.address.clone());
+        if self.window.read(ctx) {
+            self.display_window();
+            let same = before == self.window.shown.as_ref().map(|w| w.address.clone());
+            if !same && matches!(self.opened, Some((Asked::Window | Asked::SendTo, ..))) {
+                self.close_menu(ctx);
+            }
+        }
+    }
+
+    fn gesture(&self, ctx: &mut Context, lua: Option<crate::bus::hypr::Lua>) {
+        if let Some(Err(e)) = lua.map(|l| ctx.gesture_hypr(&l)) {
+            eprintln!("coquille: bar: {e}");
+        }
     }
 
     fn display_npd(&self) {
@@ -293,6 +358,11 @@ impl PieceBar {
                         ui.set_camera_icon(icons::CAMERA.into());
                         ui.set_power_icon(icons::POWER.into());
                         ui.set_recording_icon(icons::RECORDING.into());
+                        ui.set_tools_icon(icons::TOOLS.into());
+                        ui.set_minimize_icon(icons::MINIMIZE.into());
+                        ui.set_maximize_icon(icons::MAXIMIZE.into());
+                        ui.set_restore_icon(icons::RESTORE.into());
+                        ui.set_close_icon(icons::CLOSE.into());
                         self.plug(id, &ui, ctx);
                         self.bars.push(OneBar { id, ui, screen: None });
                         new = true;
@@ -328,6 +398,7 @@ impl PieceBar {
             self.display_sound();
             self.display_tray();
         }
+        self.display_window();
     }
 
     /// Opens the core's sound connection if it is closed (start, gesture following a lost connection), then shows
@@ -347,26 +418,67 @@ impl PieceBar {
         }
     }
 
-    fn close_menu(&mut self, ctx: &mut Context) {
+    /// Closes the open menu, if any: what it was and on which bar.
+    fn close_menu(&mut self, ctx: &mut Context) -> Option<(Asked, IdSurface)> {
         self.tray.menu = None;
-        if let Some((id, _)) = &self.menu {
-            ctx.hide(*id);
+        self.choices.clear();
+        if let Some(m) = &mut self.menu {
+            m.hide(ctx);
+        }
+        self.opened.take().map(|(asked, bar, _)| (asked, bar))
+    }
+
+    fn show_menu(&mut self, ctx: &mut Context, lines: Vec<LineMenu>, back: bool) {
+        let (Some(m), Some((_, bar, place))) = (&mut self.menu, self.opened) else { return };
+        let screen = self.bars.iter().find(|b| b.id == bar).and_then(|b| b.screen.clone()).unwrap_or_default();
+        m.show(ctx, Some(bar), (place, output(&screen)), lines, back);
+    }
+
+    /// Opens one of the bar's own menus.
+    fn open_menu(&mut self, ctx: &mut Context, asked: Asked, bar: IdSurface, place: Place) {
+        let lines = match (asked, &self.window.shown) {
+            (Asked::Tools, _) => menus::tools(self.do_not_disturb),
+            (Asked::Desktops, _) => menus::desktops(),
+            (Asked::Window, Some(w)) => menus::window(w, self.bars.iter().filter(|b| b.screen.is_some()).count()),
+            (Asked::SendTo, Some(_)) => menus::send_to(),
+            _ => return,
+        };
+        self.opened = Some((asked, bar, place));
+        let (lines, choices) = lines.into_iter().unzip();
+        self.choices = choices;
+        self.show_menu(ctx, lines, asked == Asked::SendTo);
+    }
+
+    /// Line `i` of the bar's own menu (-1 = « Back »).
+    fn chosen(&mut self, ctx: &mut Context, i: i32) {
+        let choice = usize::try_from(i).ok().and_then(|i| self.choices.get(i).copied().flatten());
+        let Some((asked, bar, place)) = self.opened else { return };
+        self.close_menu(ctx);
+        match choice {
+            Some(Choice::Window(g)) => self.gesture(ctx, self.window.gesture(g)),
+            Some(Choice::Open(piece, argument)) => ctx.open(piece, argument),
+            Some(Choice::Desktop(lua)) => self.gesture(ctx, Some(lua())),
+            Some(Choice::SendTo) => self.open_menu(ctx, Asked::SendTo, bar, place),
+            None if asked == Asked::SendTo => self.open_menu(ctx, Asked::Window, bar, place),
+            None => {}
         }
     }
 
     /// Shows the tray menu as described by `tray.menu` (nothing ⇒ hides it).
     fn display_menu(&mut self, ctx: &mut Context) {
-        let Some((id, ui)) = &self.menu else { return };
+        if !tray_open(&self.opened) {
+            return;
+        }
         let Some(m) = &self.tray.menu else {
-            ctx.hide(*id);
+            self.close_menu(ctx);
             return;
         };
         let Some(root) = &m.root else { return }; // layout not received yet
-        let level = root.level(&m.battery);
-        let lines: Vec<LineMenu> = level
+        let back = !m.battery.is_empty();
+        let lines: Vec<LineMenu> = root
+            .level(&m.battery)
             .lines()
             .into_iter()
-            .take(MENU_LINES_MAX)
             .map(|n| LineMenu {
                 text: n.text.clone().into(),
                 separator: n.separator,
@@ -375,25 +487,7 @@ impl PieceBar {
                 sub_menu: !n.children.is_empty(),
             })
             .collect();
-        if lines.is_empty() && m.battery.is_empty() {
-            ctx.hide(*id);
-            return;
-        }
-        let back = !m.battery.is_empty();
-        let seps: Vec<bool> = lines.iter().map(|l| l.separator).collect();
-        ui.set_back(back);
-        ui.set_column_checked(lines.iter().any(|l| l.checked >= 0));
-        ui.set_lines(ModelRc::new(VecModel::from(lines)));
-        ctx.hide(*id);
-        let menu = spec_menu(height_menu(&seps, back), self.menu_right.max(0.0) as u32);
-        if let Err(e) = ctx.adjust(*id, |s| *s = menu) {
-            eprintln!("coquille: bar: menu: {e}");
-            return;
-        }
-        match ctx.show(*id) {
-            Ok(()) => ui.invoke_take_keyboard(),
-            Err(e) => eprintln!("coquille: bar: menu: {e}"),
-        }
+        self.show_menu(ctx, lines, back);
     }
 
     fn message_session(&mut self, ctx: &mut Context, m: &Message) {
@@ -423,13 +517,9 @@ impl PieceBar {
     }
 
     fn action(&mut self, msg: Msg, ctx: &mut Context) {
-        // Any gesture elsewhere than in the menu or on a tray icon closes the open menu.
-        if !matches!(msg, Msg::Tray { .. } | Msg::MenuChosen(_)) && self.tray.menu.is_some() {
-            self.close_menu(ctx);
-            if matches!(msg, Msg::MenuClose) {
-                return;
-            }
-        }
+        // Any gesture on the bar closes the open menu; the button that opened it does nothing more. The tray keeps its own.
+        let tray = matches!(msg, Msg::Tray { .. }) && tray_open(&self.opened);
+        let closed = if tray || matches!(msg, Msg::MenuChosen(_)) { None } else { self.close_menu(ctx) };
         match msg {
             Msg::Logo => ctx.open(NamePiece::Launcher, ""),
             Msg::Power => ctx.open(NamePiece::Launcher, "alimentation"),
@@ -443,6 +533,7 @@ impl PieceBar {
                     self.mpris.toggle(c);
                 }
             }
+            Msg::Bell => ctx.open(NamePiece::Notifications, "historique"),
             Msg::DoNotDisturb => ctx.open(NamePiece::Notifications, TOGGLE_DO_NOT_DISTURB),
             // Red indicator clicked = stop the recording (same argument as Super+Alt+R).
             Msg::Recording => ctx.open(NamePiece::Dashboard, "enregistrer"),
@@ -457,37 +548,63 @@ impl PieceBar {
                     self.wpctl(ctx, |c| c.launch(&["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", v.as_str()]));
                 }
             }
-            Msg::BluetoothToggle => {
+            // On: its settings, never cut by a click that only wanted to see.
+            Msg::Bluetooth if self.network.bt.button().on => ctx.open(NamePiece::Settings, "bluetooth"),
+            Msg::Network if self.network.nm.button().on => ctx.open(NamePiece::Settings, "wifi"),
+            Msg::Bluetooth | Msg::BluetoothToggle => {
                 if let Some(c) = system(ctx) {
                     self.network.toggle_bluetooth(c);
                 }
             }
             Msg::BluetoothSettings => ctx.open(NamePiece::Settings, "bluetooth"),
-            Msg::NetworkToggle => {
+            Msg::Network | Msg::NetworkToggle => {
                 if let Some(c) = system(ctx) {
                     self.network.toggle_wifi(c);
                 }
             }
             Msg::NetworkSettings => ctx.open(NamePiece::Settings, "wifi"),
-            Msg::Tray { index, button, x, right } => {
+            Msg::Tray { bar, index, button, x, right } => {
                 let Some(c) = session(ctx) else { return };
-                let menu = self.tray.click(c, index.max(0) as usize, button, x as i32);
-                if menu {
-                    self.menu_right = right;
-                } else if self.tray.menu.is_none()
-                    && let Some((id, _)) = &self.menu
-                {
-                    ctx.hide(*id);
+                if self.tray.click(c, index.max(0) as usize, button, x as i32) {
+                    self.opened = Some((Asked::Tray, bar, Place::UnderFromRight(right as i32)));
+                } else if self.tray.menu.is_none() {
+                    self.close_menu(ctx);
                 }
             }
-            Msg::MenuChosen(i) => {
+            Msg::MenuChosen(i) if tray_open(&self.opened) => {
                 let Some(c) = session(ctx) else { return };
                 self.tray.choose(c, i);
                 self.display_menu(ctx);
             }
-            Msg::MenuClose => self.close_menu(ctx),
+            Msg::MenuChosen(i) => self.chosen(ctx, i),
+            Msg::Ask(asked, bar, _) if closed == Some((asked, bar)) => {}
+            Msg::Ask(asked, bar, x) => {
+                let place = if asked == Asked::Tools { Place::UnderFromRight(x as i32) } else { Place::UnderFromLeft(x as i32) };
+                self.open_menu(ctx, asked, bar, place);
+            }
+            Msg::Minimize => self.gesture(ctx, self.window.gesture(Gesture::Minimize)),
+            Msg::Maximize => {
+                let maximised = self.window.shown.as_ref().is_some_and(|w| w.maximised);
+                self.gesture(ctx, self.window.gesture(if maximised { Gesture::Restore } else { Gesture::Maximize }));
+            }
+            Msg::Close => self.gesture(ctx, self.window.gesture(Gesture::Close)),
+            Msg::Grab(bar, x, y) => {
+                let screen = self.bars.iter().find(|b| b.id == bar).and_then(|b| b.screen.clone()).unwrap_or_default();
+                self.window.grab(ctx, &screen, (x as i32, y as i32));
+            }
+            Msg::Drag(x, y) => self.window.drag_to(ctx, (x as i32, y as i32)),
+            Msg::Drop => {
+                let focus = self.window.drop();
+                self.gesture(ctx, focus);
+                self.follow_window(ctx);
+            }
+            Msg::MenuClose | Msg::Bare => {}
         }
     }
+}
+
+fn tray_open(opened: &Option<(Asked, IdSurface, Place)>) -> bool {
+    matches!(opened, Some((Asked::Tray, ..)))
 }
 
 /// Image of a tray icon: given pixmap, otherwise file of the theme (`IconName`, `IconThemePath`, `Id`).
@@ -521,13 +638,8 @@ impl Piece for PieceBar {
     fn start(&mut self, ctx: &mut Context) -> Result<(), String> {
         // 🛑 AtLogin: NO request here (Hyprland, D-Bus, PipeWire): the bars are drawn first, the sources are asked in
         // `after_first_image` (route 54, 16/12/2026).
-        let menu = ctx.create_surface(spec_menu(MENU_UNSHOWN, 0), MenuTray::new)?;
-        let mid = menu.id();
-        let e = ctx.sender();
-        menu.on_chosen(move |i| e.send(Msg::MenuChosen(i)));
-        menu.on_dismiss(ctx.sender().callback(Msg::MenuClose));
-        menu.global::<Targets>().on_note(coquille_foundation::targets::callback("coquille-barre-menu", mid));
-        self.menu = Some((mid, menu));
+        let (chosen, dismiss) = (ctx.sender(), ctx.sender());
+        self.menu = Some(Menu::new("coquille-barre-menu", move |i| chosen.send(Msg::MenuChosen(i)), move || dismiss.send(Msg::MenuClose)));
         self.follow_screens(ctx);
         if self.bars.is_empty() {
             return Err("no bar could be placed".into());
@@ -561,14 +673,24 @@ impl Piece for PieceBar {
         self.open_sound(ctx);
         let active = self.active;
         self.each(|ui| ui.set_active(active));
+        self.follow_window(ctx);
     }
 
     fn event(&mut self, ev: &Event, ctx: &mut Context) {
         if self.bars.is_empty() {
             return;
         }
+        if self.menu.as_mut().is_some_and(|m| m.left(ev, ctx)) {
+            self.close_menu(ctx);
+        }
+        if matches!(ev, Event::Hypr(e) if window::concerns(e)) {
+            self.follow_window(ctx);
+        }
         match ev {
-            Event::ScreensChanges => self.follow_screens(ctx),
+            Event::ScreensChanges => {
+                self.follow_screens(ctx);
+                self.follow_window(ctx);
+            }
             // Bar closed by the compositor (screen removed or off): FREE, will serve again at the next EcransChanges.
             // ⚠️ DO NOT set it again here: the screen may still be announced (off), it would be closed at once.
             Event::WindowClosed(id) => {
@@ -582,11 +704,11 @@ impl Piece for PieceBar {
             }
             Event::Minute => self.hour(),
             Event::CollectTargets => {
-                for b in &self.bars {
-                    coquille_foundation::collect_targets!(ctx, b.id, b.ui);
+                for i in named_in_order(&self.bars.iter().map(|b| b.screen.as_deref()).collect::<Vec<_>>()) {
+                    coquille_foundation::collect_targets!(ctx, self.bars[i].id, self.bars[i].ui);
                 }
-                if let Some((id, menu)) = &self.menu {
-                    coquille_foundation::collect_targets!(ctx, *id, menu);
+                if let Some(menu) = &self.menu {
+                    menu.collect(ctx);
                 }
             }
             Event::MessageDBus { bus: WhichBus::Session, message } => self.message_session(ctx, message),
@@ -611,7 +733,11 @@ impl Piece for PieceBar {
                 self.each(|ui| ui.set_recording(*b));
             }
             // The date (month and day names) is built in Rust: redone in the new language at once.
-            Event::Announcement(Announcement::LanguageChanged) => self.hour(),
+            Event::Announcement(Announcement::LanguageChanged) => {
+                self.hour();
+                self.window.forget_names();
+                self.follow_window(ctx);
+            }
             Event::Internal(m) => {
                 if let Some(msg) = m.downcast_ref::<Msg>() {
                     self.action(*msg, ctx);

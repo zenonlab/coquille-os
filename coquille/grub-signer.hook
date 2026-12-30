@@ -1,0 +1,14 @@
+# Whatever a transaction wrote in /boot is signed BEFORE it ends, on a living system as in a chroot, where grub-signer.path does
+# not watch (30/12/2026: a real PC updated from outside was left unable to start). Shipped as zz-sign-grub.hook: AFTER zz-sbctl
+# (the .sig covers the final kernel), BEFORE zz-snap-pac-post (a snapshot that is started needs its signatures too). Guard 236.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Signing what GRUB reads...
+When = PostTransaction
+Exec = /bin/sh -c '[ ! -d /var/lib/grub-gpg ] || /usr/lib/coquille/grub-signer.sh'

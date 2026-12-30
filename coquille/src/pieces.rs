@@ -87,7 +87,7 @@ mod tests {
     #[test]
     fn the_bar_is_opaque_what_floats_is_rounded() {
         assert_eq!(coquille_bar::spec().corners, Corners::Opaques);
-        for s in [coquille_dock::spec(), coquille_osd::spec(), coquille_bar::spec_menu(100, 10)] {
+        for s in [coquille_dock::spec(), coquille_osd::spec(), coquille_menu::spec("coquille-barre-menu", coquille_menu::Place::UnderFromRight(10), 100, coquille_foundation::bridge::spec::Output::Compositor)] {
             assert!(matches!(s.corners, Corners::Rounded(_)), "{}", s.name);
             assert_eq!(s.validate(), Ok(()));
         }

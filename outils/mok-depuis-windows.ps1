@@ -9,6 +9,8 @@
 #    vol_handles[val] with the index of the FILTERED list: one unreadable volume before LINUXESP and the name
 #    « LINUXESP » opens ANOTHER disk (E: here). Upstream bug, depends on each PC's disks: NEVER send a human to the
 #    disk picker again (guard 142 refuses « Enroll key from disk » in the guide and the scripts).
+# 🛑 MokTimeout = -1 (what `mokutil --timeout -1` writes, INT32): that screen WAITS for its owner. Paid on 30/12/2026 on the real
+#    PC: its usual ten seconds were missed, MokManager dropped the key and the start ended on « Security Violation ».
 # 🛑 The password typed in MokManager is Linux's (one password to remember); MokManager reads a QWERTY keyboard.
 # PROOF mode (no administrator, nothing written to the firmware): -Certificat <DER file> -Sortie <folder> writes the
 # EXACT bytes into <folder>\MokNew.bin and MokAuth.bin; tests/vm-mok/prouver.sh loads them into a VM with the factory
@@ -36,11 +38,13 @@ $w.Write($shim.ToByteArray()); $w.Write($cert); $w.Flush()
 $mokNew = $liste.ToArray()
 $sha = [Security.Cryptography.SHA256]::Create()
 $mokAuth = $sha.ComputeHash([byte[]]($mokNew + [Text.Encoding]::Unicode.GetBytes($mdp)))
+$attente = [BitConverter]::GetBytes([int32]-1)   # MokTimeoutvar of MokManager.c: below zero = no countdown
 if ($Sortie) {
   [IO.File]::WriteAllBytes((Join-Path $Sortie "MokNew.bin"), $mokNew); [IO.File]::WriteAllBytes((Join-Path $Sortie "MokAuth.bin"), $mokAuth)
-  Write-Output "PROOF: MokNew.bin ($($mokNew.Length) bytes) and MokAuth.bin written to $Sortie, firmware untouched."; exit 0
+  [IO.File]::WriteAllBytes((Join-Path $Sortie "MokTimeout.bin"), $attente)
+  Write-Output "PROOF: MokNew.bin ($($mokNew.Length) bytes), MokAuth.bin and MokTimeout.bin written to $Sortie, firmware untouched."; exit 0
 }
-if (-not $Appliquer) { Write-Output "READ ONLY: MokNew $($mokNew.Length) bytes + MokAuth would be written. -Appliquer to write them."; exit 0 }
+if (-not $Appliquer) { Write-Output "READ ONLY: MokNew $($mokNew.Length) bytes + MokAuth + MokTimeout would be written. -Appliquer to write them."; exit 0 }
 Add-Type -Namespace Mok -Name Fw -MemberDefinition @'
 [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern bool SetFirmwareEnvironmentVariableExW(string n, string g, byte[] v, uint s, uint a);
 [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern uint GetFirmwareEnvironmentVariableExW(string n, string g, byte[] v, uint s, out uint a);
@@ -60,7 +64,7 @@ public static int Enable() {
 $e = [Mok.Fw]::Enable()
 if ($e) { Write-Output "REFUSED: SeSystemEnvironmentPrivilege not granted (Win32 error $e): run as administrator"; exit 2 }
 $g = $shim.ToString("B")
-foreach ($v in @(@{ N = "MokNew"; B = $mokNew }, @{ N = "MokAuth"; B = $mokAuth })) {
+foreach ($v in @(@{ N = "MokNew"; B = $mokNew }, @{ N = "MokAuth"; B = $mokAuth }, @{ N = "MokTimeout"; B = $attente })) {
   if (-not [Mok.Fw]::SetFirmwareEnvironmentVariableExW($v.N, $g, $v.B, $v.B.Length, 7)) {
     Write-Output "REFUSED: firmware refused $($v.N) (Win32 error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))"; exit 1 }
   $lu = New-Object byte[] 65536; $attr = 0

@@ -127,10 +127,10 @@ case ${1:-} in
       # the host's firmware: guard 142) goes into THIS VM's variables, the way prouver-mok.sh does: MokManager then opens.
       mok=""
       if [ -n "${3:-}" ]; then
-        [ -s "$3/MokNew.bin" ] && [ -s "$3/MokAuth.bin" ] || { echo "REFUSED: no MokNew.bin/MokAuth.bin in $3"; exit 2; }
+        [ -s "$3/MokNew.bin" ] && [ -s "$3/MokAuth.bin" ] && [ -s "$3/MokTimeout.bin" ] || { echo "REFUSED: no MokNew.bin/MokAuth.bin/MokTimeout.bin in $3"; exit 2; }
         hex() { od -An -v -tx1 "$1" | tr -d ' \n'; }
-        printf '{"version":2,"variables":[{"name":"MokNew","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokAuth","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"}]}\n' \
-          "$(hex "$3/MokNew.bin")" "$(hex "$3/MokAuth.bin")" > /dev/shm/essai-mok.json
+        printf '{"version":2,"variables":[{"name":"MokNew","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokAuth","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"},{"name":"MokTimeout","guid":"605dab50-e046-4300-abb6-3dd810dd8b23","attr":7,"data":"%s"}]}\n' \
+          "$(hex "$3/MokNew.bin")" "$(hex "$3/MokAuth.bin")" "$(hex "$3/MokTimeout.bin")" > /dev/shm/essai-mok.json
         mok=/dev/shm/essai-mok.json
       fi
       . "$(dirname "$0")/mok-ecrans.sh"; mok_variables /dev/shm/essai-vars.fd "$mok" || exit 2
@@ -160,7 +160,7 @@ case ${1:-} in
       -monitor unix:/dev/shm/essai-moniteur.sock,server,nowait -qmp unix:/dev/shm/essai-qmp.sock,server=on,wait=off
     echo "trial VM started (journal: /dev/shm/essai-serie.log)" ;;
   mok)
-    # Walks MokManager of the fake PC right after `demarrer ms <folder>` IN THE SAME CALL CHAIN (its countdown lasts 10 s),
+    # Walks MokManager of the fake PC right after `demarrer ms <folder>` IN THE SAME CALL CHAIN (no countdown: MokTimeout -1, the walk starts at screen 2),
     # password on stdin (the one mok-depuis-windows.ps1 got). Each screen waits 60 s, counted from QEMU alive.
     # 🛑 The state is ASKED to its authority, never guessed by a delay (17/12/2026: a fixed 300 s said « QEMU not alive »
     # while the memory door was only WAITING for the bench's VM to give its room back; the request then started a VM
@@ -173,7 +173,7 @@ case ${1:-} in
       systemctl is-active -q essai-vm.service || { echo "MOK ROUGE: trial VM unit ended without QEMU: $(journalctl -u essai-vm.service -n 4 -o cat --no-pager | tr '\n' ' ')"; exit 1; }
       [ -n "$mok_dit" ] || { echo "mok: the memory door is waiting for room for the trial VM; held now: $("$(porte_memoire)" status 2>&1 | head -4 | tr '\n' ' ')"; mok_dit=1; }
       sleep 0.5; done
-    echo 0 > /dev/shm/essai-mok-lu; n=1
+    echo 0 > /dev/shm/essai-mok-lu; n=2
     while [ "$n" -le "$MOK_ECRANS" ]; do
       mok_repondre "$n" /dev/shm/essai-serie.log /dev/shm/essai-moniteur.sock /dev/shm/essai-mok-lu 60 || { echo "MOK ROUGE: screen $n « $mok_texte » never shown"; exit 1; }
       n=$((n + 1))

@@ -253,7 +253,26 @@ pointer() { hyprctl dispatch "hl.dsp.cursor.move({ x = $1, y = $2 })" >/dev/null
   hyprctl dispatch "hl.dsp.cursor.move({ x = $1, y = $2 })" >/dev/null; }
 # The click waits for Hyprland to REPORT the pointer at the target (`hyprctl cursorpos` = « x, y »), never a delay.
 cliquer() { pointer "$1" "$2"; attendre "[ \"\$(hyprctl cursorpos)\" = '$1, $2' ]" || ko "click: pointer never at $1, $2 ($({ hyprctl cursorpos; } 2>&1 | extrait '' 1))"
-  ydotool click 0xC0 >/dev/null; }
+  ydotool click "${3:-0xC0}" >/dev/null; }
+# souris <window> "<name>" [droit]: the REAL mouse goes to the element of that name, where the eye sees it, and clicks (left,
+# or right). Its place = the window's (layers, else clients) + the element's in it (`coquille ordi ou`, AT-SPI): never a
+# coordinate in a route. This is the way of the USER (routes 112, 113); `cliquer_nom` stays the way of an AI, without mouse.
+souris() { _so=$(souris_point "$1" "$2") || { ko "mouse: « $2 » nowhere in $1 (seen: $(coquille ordi liste "$1" 2>&1 | tr -s ' \n' ' ' | cut -c1-300))"; return 1; }
+  case "${3:-gauche}" in droit) _sc=0xC1 ;; *) _sc=0xC0 ;; esac
+  cliquer ${_so% *} ${_so#* } "$_sc"; }
+souris_point() {   # « x y » on the screen of the middle of an element, waited for (bounded ~5 s)
+  attendre "coquille ordi ou '$1' \"$2\" >/dev/null 2>&1" || return 1
+  # One bar per screen, the same names in each: the first screen by its name, the order the bar itself tells them in
+  # (bar/mod.rs `named_in_order`). Paid on 30/12: a place read in one bar, clicked in the other (18, 19 red).
+  _sf=$(hyprctl layers | awk -v n="namespace: $1," '/^Monitor/ {m = $2} index($0, n) {for (i = 1; i < NF; i++) if ($i == "xywh:") print m, $(i + 1), $(i + 2)}' | sort | awk 'NR == 1 {print $2, $3}')
+  [ -n "$_sf" ] || _sf=$(fenetre "$1" | awk -F'[ ,]+' '/^\tat:/ {print $2, $3; exit}')
+  [ -n "$_sf" ] || return 1
+  echo "$_sf $(coquille ordi ou "$1" "$2")" | awk 'NF == 6 {print int($1 + $3 + $5 / 2), int($2 + $4 + $6 / 2); f = 1} END {exit !f}'; }
+# tirer <x1> <y1> <x2> <y2>: real drag, button held, through the middle.
+tirer() { pointer "$1" "$2"; sleep 0.1; ydotool click 0x40 >/dev/null; sleep 0.1; pointer $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 0.1   # DECLARED time: ydotool's moves and press reach Hyprland through uinput (ydotoold), the warps through hyprctl IPC: no event says the uinput queue is drained
+  pointer "$3" "$4"; sleep 0.1; ydotool click 0x80 >/dev/null; }   # DECLARED time: same uinput/IPC ordering, no drained-queue event
+# cliquer_bureau: a click on the bare desktop, left edge under the bar: the gesture that puts a panel away.
+cliquer_bureau() { cliquer 3 200; }
 # 🛑 SINGLE DOOR for clicks INSIDE A WINDOW: by the element's NAME, through the AT-SPI accessibility standard
 # (`coquille ordi`, src/computer.rs), the SAME path as an AI: the element is activated INSIDE its window, the mouse does not
 # move. Never a hard-coded coordinate (guard tests/statique/20-clics.sh). Paid on 29/11: a message placed

@@ -59,6 +59,8 @@ suite() { for c in 'Europe/Paris fr///fr alice' 'America/Argentina/Buenos_Aires 
     printf '%s ' "$(refuse "$1" $c)"; done; }
 attendu="ok ok refused refused refused refused "
 v=$(suite "$o/installer.sh"); [ "$v" = "$attendu" ] && ok "installer.sh: malformed zone, keyboard and name, system account: refused before any write" || ko "installer.sh checks gave « $v »"
+v="$(ECRANS=0102030405060708_1920x1080@60_-1920x0,1112131415161718_800x600@75_0x0 refuse "$o/installer.sh" Etc/UTC us///us bob) $(ECRANS='x;y' refuse "$o/installer.sh" Etc/UTC us///us bob)"
+[ "$v" = "ok refused" ] && ok "installer.sh: the screens' places taken, a malformed one refused" || ko "installer.sh on the screens gave « $v »"
 avant "$o/installer.sh" '^fuseau=' '^sgdisk -n' || ko "installer.sh checks the owner's settings after its first write"
 # 4. The launcher: nothing of the operator by default, keyboard asked before the disk changes, never an empty argument.
 lanceur() {   # lanceur <installer-linux.ps1> <installer-trouver.sh>
@@ -68,8 +70,8 @@ lanceur() {   # lanceur <installer-linux.ps1> <installer-trouver.sh>
   grep -qF "} else { '-' }" "$d/p" && grep -qF "if (-not \$cartes) { \$cartes = '-' }" "$d/p" || echo "an empty argument reaches wsl.exe (PowerShell drops it, the next one takes its place)"
   # The finder, PLAYED up to its call: « - » becomes empty, the others arrive in their place.
   { awk '/^wifi=/' "$2"; grep '^sous_plafond_porte env' "$2" | sed 's/^sous_plafond_porte env/env -i/; s/ sh "$ici\/installer.sh".*/ \/usr\/bin\/env/'; } > "$d/t.sh"
-  r=$(modele=m part_depot=p sh "$d/t.sh" g u p fr_FR.UTF-8 - - Europe/Paris fr///fr 2>&1 | grep -E '^(WIFI|CARTES|FUSEAU|CLAVIER)' | sort | tr '\n' ' ')
-  [ "$r" = "CARTES_MODALIAS= CLAVIER=fr///fr FUSEAU=Europe/Paris WIFI_EXPORT= " ] || echo "installer-trouver.sh hands over « $r »"
+  r=$(modele=m part_depot=p sh "$d/t.sh" g u p fr_FR.UTF-8 - - Europe/Paris fr///fr - 0102_1x1 2>&1 | grep -E '^(WIFI|CARTES|ECRANS|FUSEAU|CLAVIER)' | sort | tr '\n' ' ')
+  [ "$r" = "CARTES_MODALIAS= CLAVIER=fr///fr ECRANS=0102_1x1 FUSEAU=Europe/Paris WIFI_EXPORT= " ] || echo "installer-trouver.sh hands over « $r »"
 }
 nl=$(lanceur "$o/installer-linux.ps1" "$o/installer-trouver.sh")
 [ -z "$nl" ] && ok "launcher: owner read on the PC, keyboard refused before the disk changes, « - » for nothing" || ko "launcher: $(echo "$nl" | tr '\n' ';')"

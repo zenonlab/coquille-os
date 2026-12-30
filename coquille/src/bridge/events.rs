@@ -205,6 +205,11 @@ impl PointerHandler for Bridge {
                 }
             }
             let Some(i) = p.index(&ev.surface) else { continue };
+            match ev.kind {
+                PointerEventKind::Enter { .. } => p.pointer_on = Some(IdSurface::new(i, p.surfaces.generation(i))),
+                PointerEventKind::Leave { .. } => p.pointer_on = None,
+                _ => {}
+            }
             let position = LogicalPosition::new(ev.position.0 as f32, ev.position.1 as f32);
             let mouse_button = |b: u32| match b {
                 0x110 => Some(PointerEventButton::Left),

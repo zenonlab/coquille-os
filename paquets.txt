@@ -6,6 +6,8 @@ hyprland
 hyprlock
 hypridle
 power-profiles-daemon
+# Spare memory compressed in memory (coquille/memoire/zram-generator.conf): no write to the SSD.
+zram-generator
 upower
 # Updates (Settings): search without touching the real database (checkupdates requires fakeroot); btrfs snapshot
 # before/after each pacman transaction (snapper + snap-pac, config placed by coquille/instantanes.sh).
