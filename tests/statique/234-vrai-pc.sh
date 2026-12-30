@@ -17,14 +17,14 @@ v=$(focus "$racine/hyprland.lua"); [ -z "$v" ] && ok "a panel keeps the keyboard
 
 fermants=$(for f in launcher dashboard notifications preview settings; do
   grep -q 'WindowClosed(id) | Event::WindowLeft(id)' "$racine/coquille/src/$f/mod.rs" && grep -rhoE 'SpecWindow(::fixed\(| \{ app_id: )"coquille-[a-z]+"' "$racine/coquille/src/$f" | grep -o 'coquille-[a-z]*'; done | sort -u)
-survol() {   # survol <hyprland.lua>: its own two handlers played on a false compositor, one line « class:during:after » per panel
-  { echo 'local v, f = 1, {}'
+survol() {   # survol <hyprland.lua>: its own two handlers played on a false compositor, one line « class:hover:clicks » per panel
+  { echo 'local v, f, k = 1, {}, 0; coquille_gestes = { suivre_clics = function (oui) k = oui and 1 or 0 end }'
     echo 'hl = { on = function (n, g) f[n] = g end, get_config = function () return v end, config = function (c) v = c.input.follow_mouse end }'
     sed -n '/^local panneaux = /,/^hl.window_rule/p' "$1" | sed '$d'
     echo 'for c in io.lines() do local a, b = { class = c, address = "a" }, { class = "coquille-lanceur", address = "b" }'
-    echo '  v = 1; f["window.open_early"](a); local p = v; f["window.open_early"](b); f["window.close"](a); local q = v; f["window.close"](b)'
-    echo '  io.write(c, ":", p, q, v); v = 2; f["window.open_early"](a); f["window.close"](a); io.write(v, "\n") end'; } > "$d/s.lua"
-  printf '%s\ncoquille-motdepasse\n' "$fermants" | lua "$d/s.lua" 2>&1 | grep -v ':2212$'; }
+    echo '  v = 1; f["window.open_early"](a); local p, s = v, k; f["window.open_early"](b); f["window.close"](a); local q, t = v, k; f["window.close"](b)'
+    echo '  io.write(c, ":", p, q, v); v = 2; f["window.open_early"](a); f["window.close"](a); io.write(v, ":", s, t, k, "\n") end'; } > "$d/s.lua"
+  printf '%s\ncoquille-motdepasse\n' "$fermants" | lua "$d/s.lua" 2>&1 | grep -v ':2212:110$'; }
 [ "$(echo "$fermants" | grep -c .)" -ge 4 ] || ko "closing panels not found any more: « $fermants »"
 v=$(survol "$racine/hyprland.lua"); [ -z "$v" ] && ok "an open panel suspends the hover, then the user's choice comes back" || ko "hover while a panel is open: $(echo "$v" | tr '\n' ' ')"
 

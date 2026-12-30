@@ -17,6 +17,10 @@ impl App {
             while let Some((a, ev)) = self.core.file.take() {
                 n += 1;
                 if let Event::Hypr(e) = &ev {
+                    if crate::bus::hypr::window::clicked(e) {
+                        self.bridge.where_clicked();
+                        continue;
+                    }
                     self.bridge.windows_changed(e);
                 }
                 for i in 0..self.pieces.len() {

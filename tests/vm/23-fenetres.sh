@@ -14,7 +14,7 @@ attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: coquille-lanceur"
 wtype -k Return
 attendre 'hyprctl activewindow | grep -q "title: fenetre-a"' \
   && vert "Super+Tab then Enter: back to the previous window" || ko "Super+Tab then Enter: active = $(hyprctl activewindow 2>&1 | extrait -E 'title:|class:' 5)"
-hyprctl activeworkspace | grep -qE '^workspace (ID )?2 ' && vert "Super+Tab: workspace 2 shown to go there" || ko "Super+Tab: workspace $(hyprctl activeworkspace 2>&1 | extrait '' 1)"
+sur_bureau 2 && vert "Super+Tab: workspace 2 shown to go there" || ko "Super+Tab: workspace $(hyprctl activeworkspace 2>&1 | extrait '' 1)"
 ! hyprctl clients | grep -qi "^[[:space:]]*class: coquille-lanceur" && vert "Super+Tab: closed after the choice" || ko "Super+Tab: launcher still open"
 # What comes forward is SEEN, and nothing is lost: Settings floats, it would hide any program; it goes behind (its page
 # kept) and comes back when asked or when the program leaves. ONE rule of the core (bridge/front.rs), for a window already

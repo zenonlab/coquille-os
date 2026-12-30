@@ -63,6 +63,10 @@ pub enum Event {
     /// (`wl_keyboard.leave`), never guessed. Addressed to the owning piece: a transient panel (launcher,
     /// notification centre) closes there, like the Start menu; Settings ignores it (work window).
     WindowLeft(IdSurface),
+    /// The user clicked, with the surface of ours it fell on (`None` = a window, the bare desktop). 🛑 The place travels WITH
+    /// the click: Hyprland says the click on one socket and the pointer on another, in no order (30/12/2026: a click on a line
+    /// of the launcher closed it before starting anything).
+    Click(Option<IdSurface>),
     /// List of displays changed (display plugged, removed, or its name finally known): said by WAYLAND (`wl_output`), the
     /// only authority (a Hyprland event may arrive before the display on the Wayland side). BROADCAST; the list is read
     /// through `Context::screens()`.

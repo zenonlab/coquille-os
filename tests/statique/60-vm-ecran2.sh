@@ -17,6 +17,8 @@ defauts() {   # defauts <preparer.sh>
     || echo "screen 1 position never put back to 0x0, or kept screen lines left (14/12: launcher on the 2nd screen)"
   # 04/12: focus left on Virtual-2 ⇒ launcher and centre opened on the 2nd screen, desktop 1 missing (02, 08, 53, 56).
   echo "$c" | grep -q "hl.dsp.focus({ workspace = \"1\" })" && has "$c" 'desktop 1 not given back on Virtual-1' || echo "desktop 1 never rendered on Virtual-1 with the focus"
+  # 30/12: a terminal left by a manual capture became the state to give back (113).
+  has "$c" 'hl.dsp.window.close({ window = ' && has "$c" 'windows left open by the previous gesture' || echo "windows of a previous gesture never closed"
   # 04/12: fake proxy surviving, restarted coquille inheriting it ⇒ checkupdates through a nonexistent proxy (41, 63).
   has "$c" 'dconf reset -f /system/proxy/' && has "$c" 'unset-environment http_proxy' \
     && has "$c" 'proxy not put back to its delivered state' || echo "proxy never put back to its shipped state (dconf, systemd, coquille)"
@@ -54,6 +56,7 @@ grep -v "output = \"Virtual-1\"" "$racine/tests/vm/preparer.sh" > "$t/q.sh"; [ -
 grep -v 'workspace = "1" })' "$racine/tests/vm/preparer.sh" > "$t/b.sh"; [ -n "$(defauts "$t/b.sh")" ] && ok "guard seen red on a preparation that does not render desktop 1" || ko "desktop 1 guard BLIND"
 sed "s/'1 0 0x0'/'1 0'/" "$racine/tests/vm/preparer.sh" > "$t/y.sh"; [ -n "$(defauts "$t/y.sh")" ] && ok "guard seen red on a preparation that never judges screen 1's position" || ko "screen 1 position guard BLIND"
 grep -v "coquille:ecran/,+1d" "$racine/tests/vm/preparer.sh" > "$t/z.sh"; [ -n "$(defauts "$t/z.sh")" ] && ok "guard seen red on a preparation that leaves kept screen lines" || ko "kept screen lines guard BLIND"
+grep -v 'hl.dsp.window.close' "$racine/tests/vm/preparer.sh" > "$t/w.sh"; [ -n "$(defauts "$t/w.sh")" ] && ok "guard seen red on a preparation that leaves windows open" || ko "open windows guard BLIND"
 grep -v 'dconf reset -f /system/proxy/' "$racine/tests/vm/preparer.sh" > "$t/x.sh"; [ -n "$(defauts "$t/x.sh")" ] && ok "guard seen red on a preparation that leaves the proxy" || ko "proxy guard BLIND"
 rm -rf "$t"
 exit $rouge

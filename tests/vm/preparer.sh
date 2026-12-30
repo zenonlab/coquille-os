@@ -111,6 +111,15 @@ if [ "$_e" != "1 0 0x0" ]; then
   attendre "[ \"\$($etat_ecran1)\" = '1 0 0x0' ]" 50 || { echo "ROUGE  preparation: Virtual-1 not put back to scale 1, landscape, at 0x0 (scale, rotation, position: $(sh -c "$etat_ecran1"))"; exit 1; }
   echo "preparation: Virtual-1 put back to its delivered state (left by the previous gesture, scale, rotation, position: $_e)"
 fi
+# 🛑 NO WINDOW OPEN before EACH route: the delivered state. Paid on 30/12: a terminal left by a manual capture became the
+# state to give back, 113 red for having closed it. Closed politely, AND said.
+_w=$(hyprctl clients | sed -n 's/^Window \([0-9a-f]*\) .*/\1/p')
+if [ -n "$_w" ]; then
+  _wc=$(hyprctl clients | sed -n 's/^[[:space:]]*class: //p' | paste -sd,)
+  for _wa in $_w; do hyprctl dispatch "hl.dsp.window.close({ window = \"address:0x$_wa\" })" >/dev/null; done
+  attendre '! hyprctl clients | grep -q "^Window "' 50 || { echo "ROUGE  preparation: windows left open by the previous gesture ($_wc)"; exit 1; }
+  echo "preparation: windows of the previous gesture closed ($_wc)"
+fi
 # 🛑 DESKTOP 1 ON VIRTUAL-1, FOCUS INCLUDED, before EACH route. Paid on 04/12: focus left on Virtual-2 (desktop
 # 2 active, measured) ⇒ launcher and centre opened on the 2nd screen (02, 08 red: x = 1280 + 600), desktop 1 missing at
 # the time of 56 (« bureau 1 resté () »), 53 red. Put back AND said; impossible ⇒ RED that names the active desktop.

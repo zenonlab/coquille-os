@@ -410,11 +410,6 @@ impl<'a> Context<'a> {
         self.bridge.give_way_to(address);
     }
 
-    /// The surface of ours under the mouse (`None` = a window, the bare desktop).
-    pub fn pointer_on(&self) -> Option<IdSurface> {
-        self.bridge.pointer_on()
-    }
-
     /// TRANSIENT SETTING wanted unkept (`eval`: game mode, dictation, corner). 🛑 Only for the pieces of the closed
     /// list `TRANSIENTS` of tests/statique/62-reglages-persistants.sh; any other setting goes through `set_hypr`.
     pub fn transient_hypr(&mut self, l: &Lua) -> Result<(), String> {

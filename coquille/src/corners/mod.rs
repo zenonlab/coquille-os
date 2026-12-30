@@ -272,7 +272,8 @@ mod tests {
     #[test]
     fn desktop_through_the_super_d_function() {
         let lua = std::fs::read_to_string(crate::preview_memory::repo().join("hyprland.lua")).unwrap();
-        assert!(lua.contains("coquille_gestes = { montrer_bureau = montrer_bureau }"), "hyprland.lua DOIT exposer montrer_bureau");
+        let exposed = lua.split_once("\ncoquille_gestes = {\n").and_then(|(_, t)| t.split_once("\n}")).map(|(t, _)| t);
+        assert!(exposed.is_some_and(|t| t.lines().any(|l| l.trim() == "montrer_bureau = montrer_bureau,")), "hyprland.lua DOIT exposer montrer_bureau");
     }
 
     /// EXACT leak judge of every window this piece creates (16/12/2026, src/preview_memory.rs): opened and closed

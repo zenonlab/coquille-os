@@ -46,20 +46,12 @@ impl Dispatch2<wl_keyboard::WlKeyboard, Bridge> for DataKeyboard {
                 }
             }
             wl_keyboard::Event::Leave { .. } => {
-                let mut left = None;
-                if let Some(i) = p.focus_keyboard.take() {
+                let left = p.focus_keyboard.take();
+                if let Some(i) = left {
                     p.surfaces[i].window.window().dispatch_event(WindowEvent::WindowActiveChanged(false));
-                    // NORMAL window still shown that loses the keyboard ⇒ its piece knows it (transient panel closed).
-                    // ⚠️ A surface hidden by the piece itself has already emptied `focus_keyboard` (`hide`): nothing is
-                    // sent for it (no loop close ⇒ left ⇒ close).
-                    if matches!(p.surfaces[i].decl, Declaration::Window(_)) && p.surfaces[i].layer.is_some() {
-                        left = Some((p.surfaces[i].piece, IdSurface::new(i, p.surfaces.generation(i))));
-                    }
                 }
                 p.stop_repetition();
-                if let Some((piece, id)) = left {
-                    p.file.push(Address::Piece(piece), Event::WindowLeft(id));
-                }
+                p.window_left(left);
             }
             wl_keyboard::Event::Key { key, state, .. } => {
                 p.key(key, state == WEnum::Value(wl_keyboard::KeyState::Pressed));
@@ -76,6 +68,14 @@ impl Dispatch2<wl_keyboard::WlKeyboard, Bridge> for DataKeyboard {
 }
 
 impl Bridge {
+    /// NORMAL window still shown that the user leaves (keyboard gone, click elsewhere) ⇒ its piece knows it (transient
+    /// panel closed). ⚠️ A surface hidden by the piece itself has already emptied `focus_keyboard` (`hide`): nothing is
+    /// sent for it (no loop close ⇒ left ⇒ close).
+    pub(super) fn window_left(&mut self, i: Option<usize>) {
+        let Some(i) = i.filter(|&i| matches!(self.surfaces[i].decl, Declaration::Window(_)) && self.surfaces[i].layer.is_some()) else { return };
+        self.file.push(Address::Piece(self.surfaces[i].piece), Event::WindowLeft(IdSurface::new(i, self.surfaces.generation(i))));
+    }
+
     /// The compositor closed surface `i` (a layer or a window): hidden, never the whole program, and its piece
     /// told through `WindowClosed`. ONE door for both handlers (guard 90 found the two copies on 07/12/2026).
     fn closed_by_compositor(&mut self, i: usize) {

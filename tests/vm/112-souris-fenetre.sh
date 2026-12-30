@@ -15,7 +15,7 @@ souris coquille-barre "Réduire"
 attendre 'hyprctl clients | grep -q "workspace: .*special:coquille-reduites"' && vert "mouse window: minimised by its button" || ko "mouse window: « Réduire » does nothing ($(fenetre foot 2>&1 | extrait workspace 2))"
 souris coquille-dock "Foot"
 attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: foot"' && attendre '! hyprctl clients | grep -q "workspace: .*special:coquille-reduites"' \
-  && vert "mouse window: back by its icon in the dock" || ko "mouse window: the dock does not bring it back ($(fenetre foot 2>&1 | extrait workspace 2))"
+  && sur_bureau 1 && vert "mouse window: back where it was, by its icon in the dock" || ko "mouse window: the dock does not bring it back ($(fenetre foot 2>&1 | extrait workspace 2))"
 # Its menu: floating, then dragged by its name in the bar, then resized by its edge.
 menu_fenetre() { souris coquille-barre "Menu de la fenêtre : Foot" droit && souris coquille-barre-menu "$1"; }
 menu_fenetre "Fenêtre flottante"
@@ -31,12 +31,14 @@ tirer $(($1 + $3 + 2)) $(($2 + $4 / 2)) $(($1 + $3 - 90)) $(($2 + $4 / 2))
 attendre "[ \"\$(sh /tmp/place-foot | cut -d' ' -f3)\" -lt $3 ]" && vert "mouse window: resized by its edge ($avant ⇒ $(sh /tmp/place-foot))" || ko "mouse window: its edge does not resize it ($avant ⇒ $({ sh /tmp/place-foot; } 2>&1 | extrait '' 1))"
 menu_fenetre "Envoyer sur un bureau"; souris coquille-barre-menu "Bureau 2"
 attendre 'hyprctl clients | awk -v RS= "/class: foot\n/" | grep -q "workspace: 2 "' && vert "mouse window: sent to another desktop by its menu" || ko "mouse window: not on desktop 2 ($(fenetre foot 2>&1 | extrait workspace 2))"
+# The keyboard is already where the window went (desktop 2 is on the other screen): back first, so that the dot really changes something.
+souris coquille-barre "Bureau 1"; sur_bureau 1 || ko "mouse window: the dot does not come back to desktop 1"
 souris coquille-barre "Bureau 2"
-attendre 'hyprctl activeworkspace | grep -q "workspace ID 2 "' && attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: foot"' && vert "mouse window: desktop 2 by its dot" || ko "mouse window: the dot does not go to desktop 2 ($({ hyprctl activeworkspace; } 2>&1 | extrait workspace 2))"
+sur_bureau 2 && attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: foot"' && vert "mouse window: desktop 2 by its dot" || ko "mouse window: the dot does not go to desktop 2 ($({ hyprctl activeworkspace; } 2>&1 | extrait workspace 2))"
 souris coquille-barre "Fermer"
-attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: foot"' && vert "mouse window: closed by its button" || ko "mouse window: « Fermer » does nothing"
+attendre '! hyprctl clients | grep -qi "^[[:space:]]*class: foot"' && vert "mouse window: closed by its button" || ko "mouse window: « Fermer » does nothing (pointer $({ hyprctl cursorpos; } 2>&1 | extrait '' 1); $({ hyprctl activeworkspace; } 2>&1 | extrait '^workspace' 1); $(fenetre foot 2>&1 | extrait 'at:\|size:\|workspace:' 3))"
 souris coquille-barre "Bureau 1"
-attendre 'hyprctl activeworkspace | grep -q "workspace ID 1 "' || ko "mouse window: the dot does not come back to desktop 1"
+sur_bureau 1 || ko "mouse window: the dot does not come back to desktop 1"
 rm -f /tmp/place-foot
 arreter foot
 exit $rouge

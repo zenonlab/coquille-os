@@ -71,7 +71,7 @@ pub fn width(cases: &[Case]) -> u32 {
 
 /// Declaration of the surface (unfolded, default pinned: the width then follows the cells).
 pub fn spec() -> SpecSurface {
-    let default = State::new(files::PINS_DEFAULT.map(String::from).to_vec(), vec![]);
+    let default = State::new(files::PINS_DEFAULT.map(String::from).to_vec(), vec![], |_| true);
     let mut s = SpecSurface::new("coquille-dock", SurfaceLayer::Top, Anchor::BOTTOM, width(&default.cases()), HEIGHT);
     s.margins = [0, 0, MARGIN_BOTTOM as i32, 0];
     s.zone = Zone::None;
@@ -444,7 +444,7 @@ impl Piece for PieceDock {
             }
         }
         let recent = files::load_recent().iter().map(|r| self.index.key(r)).collect();
-        self.state = State::new(pins, recent);
+        self.state = State::new(pins, recent, |a| self.index.reopens(a));
         // The user's choice « Dock always shown »: read at start, then again on `REREAD_DOCK_HIDING` (never polled).
         self.mask.always = crate::switches::Switch::DockAlwaysShown.active();
 
@@ -491,7 +491,7 @@ impl Piece for PieceDock {
                     self.recompute(ctx);
                 }
                 EventHypr::WindowClosed { address } => {
-                    if self.state.closed(&state::address(address)) {
+                    if self.state.closed(&state::address(address), |a| self.index.reopens(a)) {
                         self.write_recent();
                     }
                     self.refresh(ctx);
@@ -598,7 +598,7 @@ mod tests {
 
     #[test]
     fn width_follows_cells_and_spec_valid() {
-        let e = State::new(vec!["a".into(), "b".into()], vec!["c".into()]);
+        let e = State::new(vec!["a".into(), "b".into()], vec!["c".into()], |_| true);
         // a b | c | lanceur : 4 cases de 48, 2 traits de 9, 5 espacements de 4.
         assert_eq!(width(&e.cases()), EDGES + 4 * CASE + 2 * TRAIT + 5 * SPACE);
         assert_eq!(spec().validate(), Ok(()));

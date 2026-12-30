@@ -465,6 +465,12 @@ impl Index {
         self.by_key.get(&name.to_lowercase()).map(|&i| &self.apps[i])
     }
 
+    /// The user can open it again: installed, and an application of its own. The file chooser of a portal
+    /// (`NoDisplay`) or a program uninstalled since is not (30/12/2026: two nameless gears among the dock's recent ones).
+    pub fn reopens(&self, name: &str) -> bool {
+        self.find(name).is_some_and(|a| a.visible)
+    }
+
     /// Canonical key of a window class or of a pinned item (see the header).
     pub fn key(&self, name: &str) -> String {
         self.find(name).map(|a| a.key().to_string()).unwrap_or_else(|| name.to_string())
@@ -498,6 +504,7 @@ mod tests {
         assert_eq!(i.key("Steam"), "steam");
         assert_eq!(i.key("inconnue"), "inconnue");
         assert_eq!(i.find("cache").map(|a| a.icon.as_str()), Some("cache"));
+        assert_eq!(["loupe", "cache", "inconnue"].map(|n| i.reopens(n)), [true, false, false], "installed and shown, hidden, uninstalled");
         assert_eq!(i.find("loupe").map(|a| a.name.as_str()), Some("Visionneuse d'images"));
         assert_eq!(i.find("loupe").map(|a| a.argv.clone()), Some(vec!["loupe".to_string()]));
     }

@@ -37,7 +37,7 @@ use smithay_client_toolkit::{
         client::{
             Connection, QueueHandle, WEnum,
             globals::GlobalList,
-            protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+            protocol::{wl_callback, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
         },
     },
     registry::{ProvidesRegistryState, RegistryState},

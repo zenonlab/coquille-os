@@ -22,6 +22,17 @@ fn screens_changed_broadcast_to_every_piece() {
     assert!(recipient(Address::All, &Event::ScreensChanges, NamePiece::Bar, Subscriptions::default()), "without subscription too");
 }
 
+/// A click reaches the pieces with its place, asked after it was said (30/12/2026: judged on the pointer known at that
+/// moment, a click on a line of the launcher closed it before starting anything).
+#[test]
+fn a_click_travels_with_its_place() {
+    assert!(recipient(Address::All, &Event::Click(None), NamePiece::Bar, Subscriptions::default()), "any piece may hold a menu");
+    let shape = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (app, front) = (shape(include_str!("core_app.rs")), shape(include_str!("bridge/front.rs")));
+    assert!(app.contains("window::clicked(e) { self.bridge.where_clicked(); continue; }"), "the bare click goes to no piece");
+    assert!(front.contains("self.conn.display().sync(&self.qh, WhereClicked);"), "judged only after the round trip");
+}
+
 #[test]
 fn closed_window_never_broadcast() {
     for ev in [Event::WindowClosed(crate::bridge::IdSurface::for_test(0)), Event::WindowLeft(crate::bridge::IdSurface::for_test(0))] {

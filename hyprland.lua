@@ -142,6 +142,8 @@ local panneaux_ouverts, survol_choisi = {}, nil
 hl.on("window.open_early", function (w)
   if not panneaux[w.class] then return end
   panneaux_ouverts[w.address] = true
+  -- A click on the bare desktop leaves the keyboard where it is: said to the coquille, which closes the panel.
+  coquille_gestes.suivre_clics(true, "panneau")
   if hl.get_config("input.follow_mouse") == 1 then
     survol_choisi = 1
     hl.config({ input = { follow_mouse = 2 } })
@@ -150,7 +152,9 @@ end)
 hl.on("window.close", function (w)
   if not panneaux_ouverts[w.address] then return end
   panneaux_ouverts[w.address] = nil
-  if survol_choisi and next(panneaux_ouverts) == nil then
+  if next(panneaux_ouverts) ~= nil then return end
+  coquille_gestes.suivre_clics(false, "panneau")
+  if survol_choisi then
     hl.config({ input = { follow_mouse = survol_choisi } })
     survol_choisi = nil
   end
@@ -241,24 +245,48 @@ do
   hl.define_submap("coquille-saisie", function() r.bind("CTRL + ALT + Escape", hl.dsp.submap("reset")) end)
 end
 
+-- OUT OF SIGHT AND BACK (minimised, or put away by « show the desktop »): ONE way out, ONE way back, whoever asks (the
+-- coquille, a program's own button, Super+D). A window comes back to the desktop it left when a screen shows it, else to
+-- the desktop in front of the user. Paid on 30/12: minimised on one screen, it came back on the screen of the dock.
+local depart = {}
+local function cacher(w, ou)
+  if not w or w.workspace.name == ou then return end
+  if w.workspace.name:sub(1, 8) ~= "special:" then depart[w.address] = w.workspace.name end
+  hl.dispatch(hl.dsp.window.move({ window = w, workspace = ou, follow = false }))
+end
+local function ramener(w)
+  if not w then return end
+  local d, bureau = depart[w.address], hl.get_active_workspace().name
+  for _, m in ipairs(hl.get_monitors()) do
+    if m.active_workspace and m.active_workspace.name == d then bureau = d end
+  end
+  depart[w.address] = nil
+  hl.dispatch(hl.dsp.window.move({ window = w, workspace = bureau, follow = false }))
+end
+hl.on("window.close", function (w) depart[w.address] = nil end)
+
 -- Show the desktop (Super+D, Super+M): toggle WITHOUT polling. The windows of the current workspace go into the special
--- workspace « bureau-cache »; at the 2nd press (cache not empty), they come back to the current workspace.
+-- workspace « bureau-cache »; at the 2nd press (cache not empty), they come back.
 local function montrer_bureau()
   local ici = hl.get_active_workspace()
   local cache = hl.get_workspace("special:bureau-cache")
   if cache and not cache.is_empty then
     for _, w in ipairs(hl.get_windows({ workspace = cache })) do
-      hl.dispatch(hl.dsp.window.move({ window = w, workspace = ici.name, follow = false }))
+      ramener(w)
     end
   else
     for _, w in ipairs(hl.get_windows({ workspace = ici })) do
-      hl.dispatch(hl.dsp.window.move({ window = w, workspace = "special:bureau-cache", follow = false }))
+      cacher(w, "special:bureau-cache")
     end
   end
 end
 -- 🛑 Exposed to the coquille (bottom-right hot corner: `hyprctl eval 'coquille_gestes.montrer_bureau()'`, coquille/src/corners):
 -- the SAME function as Super+D, never a copy. Renaming = changing coins::LUA_BUREAU (Rust test bureau_par_la_fonction_de_super_d).
-coquille_gestes = { montrer_bureau = montrer_bureau }
+coquille_gestes = {
+  montrer_bureau = montrer_bureau,
+  reduire = function (w) cacher(hl.get_window(w), "special:coquille-reduites") end,
+  ramener = function (w) ramener(hl.get_window(w)) end,
+}
 
 -- Close the workspace (Super+Ctrl+F4): its windows go to the previous workspace, then we go there (the empty workspace disappears).
 local function fermer_bureau()
@@ -270,12 +298,14 @@ local function fermer_bureau()
 end
 coquille_gestes.fermer_bureau = fermer_bureau
 
--- While a menu of the coquille is open, every click is SAID to it (a click elsewhere closes the menu); the click still does
--- its work. Asked by the menu when it opens, taken back when it closes: nothing at rest.
-local clics_suivis = false
-local function suivre_clics(oui)
-  if oui == clics_suivis then return end
-  clics_suivis = oui
+-- While a menu or a panel of the coquille is open, every click is SAID to it (a click elsewhere closes it); the click still
+-- does its work. Asked by `qui` when it opens, taken back when it closes: nothing at rest.
+local suivent = {}
+local function suivre_clics(oui, qui)
+  local avant = next(suivent) ~= nil
+  suivent[qui] = oui or nil
+  oui = next(suivent) ~= nil
+  if oui == avant then return end
   for _, bouton in ipairs({ "mouse:272", "mouse:273" }) do
     if oui then
       coquille_raccourcis.bind(bouton, hl.dsp.event("coquille-clic"), { non_consuming = true, ignore_mods = true })
@@ -289,9 +319,7 @@ coquille_gestes.suivre_clics = suivre_clics
 -- A program that minimises itself (its own button) goes where the coquille's « Minimise » sends a window: the dock keeps
 -- its icon and brings it back.
 hl.on("window.minimize", function (w, oui)
-  if not w then return end
-  local bureau = oui and "special:coquille-reduites" or hl.get_active_workspace().name
-  hl.dispatch(hl.dsp.window.move({ window = w, workspace = bureau, follow = false }))
+  if oui then cacher(w, "special:coquille-reduites") else ramener(w) end
 end)
 
 -- Super+↓: maximised window ⇒ restored; otherwise floated, like « restore » under Windows.

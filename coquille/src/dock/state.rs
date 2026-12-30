@@ -71,10 +71,11 @@ pub struct State {
 }
 
 impl State {
-    pub fn new(pins: Vec<String>, recent: Vec<String>) -> State {
+    /// `reopens`: the ones the user can open again (`Index::reopens`), asked at both entries of the recent ones.
+    pub fn new(pins: Vec<String>, recent: Vec<String>, reopens: impl Fn(&str) -> bool) -> State {
         let mut s = State { pins, ..State::default() };
         // Most recent first, as read: the first `CAP_RECENT` kept, never the oldest pushing the newest out.
-        recent.into_iter().take(s.recent.cap()).for_each(|r| {
+        recent.into_iter().filter(|r| reopens(r)).take(s.recent.cap()).for_each(|r| {
             s.recent.push_back(r);
         });
         s
@@ -89,14 +90,14 @@ impl State {
     }
 
     /// Window closed. Returns `true` if the recent ones changed (the last window of an unpinned application).
-    pub fn closed(&mut self, adr: &str) -> bool {
+    pub fn closed(&mut self, adr: &str, reopens: impl Fn(&str) -> bool) -> bool {
         let Some(i) = self.windows.iter().position(|f| f.address == adr) else { return false };
         let f = self.windows.remove(i);
         self.recency.retain(|a| a != adr);
         if self.active.as_deref() == Some(adr) {
             self.active = None;
         }
-        if f.desktop == DESKTOP_IGNORE || self.pins.contains(&f.app) || self.windows.iter().any(|x| x.app == f.app) {
+        if f.desktop == DESKTOP_IGNORE || self.pins.contains(&f.app) || self.windows.iter().any(|x| x.app == f.app) || !reopens(&f.app) {
             return false;
         }
         self.recent.retain(|r| *r != f.app);
@@ -230,7 +231,7 @@ mod tests {
     }
 
     fn state() -> State {
-        State::new(vec!["thunar".into(), "foot".into()], vec![])
+        State::new(vec!["thunar".into(), "foot".into()], vec![], |_| true)
     }
 
     #[test]
@@ -269,18 +270,23 @@ mod tests {
         assert_eq!((c[1].windows, c[1].active), (2, false));
         assert_eq!((c[2].windows, c[2].active, c[2].pinned), (1, true, false));
         // The last window of an unpinned application that closes ⇒ recent; a pinned one ⇒ no.
-        assert!(e.closed("c1"));
-        assert!(!e.closed("a1"));
-        assert!(!e.closed("a2"));
+        assert!(e.closed("c1", |_| true));
+        assert!(!e.closed("a1", |_| true));
+        assert!(!e.closed("a2", |_| true));
         for (i, a) in ["v", "w", "x", "y"].iter().enumerate() {
             e.open(f(&format!("r{i}"), a));
-            assert!(e.closed(&format!("r{i}")));
+            assert!(e.closed(&format!("r{i}"), |_| true));
         }
         assert_eq!(*e.recent, vec!["y", "x", "w"], "3 at most, the most recent first");
         let c = e.cases();
         assert_eq!(c[2].target, Target::Trait);
         assert!(c[3].recent && c[3].target == Target::App("y".into()));
         assert_eq!(c.len(), 2 + 1 + 3 + 2);
+        // What the user cannot open again (file chooser, uninstalled) never enters, neither by a window nor by the file.
+        e.open(f("p", "portal"));
+        assert!(!e.closed("p", |a| a != "portal"));
+        assert_eq!(*e.recent, vec!["y", "x", "w"]);
+        assert_eq!(*State::new(vec![], vec!["portal".into(), "y".into()], |a| a != "portal").recent, vec!["y"]);
         // Reopened ⇒ leaves the recent ones.
         e.open(f("z", "x"));
         assert_eq!(*e.recent, vec!["y", "w"]);

@@ -160,6 +160,8 @@ pub fn recipient(a: Address, ev: &Event, name: NamePiece, ab: Subscriptions) -> 
             Event::Stop => true,
             // Collection of the targets (AI, tests): any piece can have clickable elements.
             Event::CollectTargets => true,
+            // Any piece can have a menu open: a click elsewhere closes it.
+            Event::Click(_) => true,
             // Ouvrir, Fd, ProcessusTermine, Interne, FenetreFermee, FenetreQuittee only make sense for ONE piece:
             // never broadcast.
             _ => false,

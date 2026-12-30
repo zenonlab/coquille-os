@@ -2,11 +2,12 @@
 //! does it, always on the window NAMED by its address, never on « the active one » (a click could have changed it).
 //! 🛑 ONE place: a piece names a `Gesture`, it never writes how Hyprland does it.
 
-use super::{address, lua_move, target, Client, Lua};
+use super::{address, target, Client, Lua};
 use crate::monitors::Monitor;
+use crate::EventHypr;
 
-/// Where a minimised window waits. The dock keeps its icon; asked again, it comes back to the desktop on screen
-/// (`bridge/front.rs`). hyprland.lua sends there the programs that minimize themselves.
+/// Where a minimised window waits. The dock keeps its icon; asked again, it comes back where it was (`bridge/front.rs`).
+/// hyprland.lua sends it there and remembers its desktop, for the programs that minimise themselves too.
 pub const MINIMISED: &str = "special:coquille-reduites";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,7 +28,7 @@ pub fn lua(window: &str, g: Gesture) -> Option<Lua> {
     let w = target(window)?;
     Some(Lua(match g {
         Gesture::Close => format!("hl.dsp.window.close({{ {w} }})"),
-        Gesture::Minimize => return lua_move(window, MINIMISED),
+        Gesture::Minimize => return named("reduire", window),
         Gesture::Maximize => format!("hl.dsp.window.fullscreen({{ {w}, mode = \"maximized\", action = \"set\" }})"),
         // `mode` mandatory: « unset » alone leaves the window maximised (measured on 28/11).
         Gesture::Restore => format!("hl.dsp.window.fullscreen({{ {w}, mode = \"maximized\", action = \"unset\" }})"),
@@ -37,6 +38,11 @@ pub fn lua(window: &str, g: Gesture) -> Option<Lua> {
         Gesture::NextScreen => format!("hl.dsp.window.move({{ {w}, monitor = \"+1\" }})"),
         Gesture::Desktop(n) => format!("hl.dsp.window.move({{ {w}, workspace = {n} }})"),
     }))
+}
+
+/// A function of hyprland.lua on this window.
+fn named(function: &str, window: &str) -> Option<Lua> {
+    target(window).map(|w| Lua(format!("coquille_gestes.{function}({})", w.trim_start_matches("window = "))))
 }
 
 /// Exchanges the places of two tiled windows.
@@ -50,12 +56,17 @@ fn shift(window: &str, dx: i32, dy: i32) -> Option<Lua> {
     target(window).map(|w| Lua(format!("hl.dsp.window.move({{ {w}, x = {dx}, y = {dy}, relative = true }})")))
 }
 
-/// Name of the event Hyprland sends for each click while a menu is open (`custom>>…`), said in hyprland.lua.
+/// Name of the event Hyprland sends for each click while a menu or a panel is open (`custom>>…`), said in hyprland.lua.
 pub const CLICK: &str = "coquille-clic";
+
+/// Is it a click, wherever it fell? PURE.
+pub fn clicked(ev: &EventHypr) -> bool {
+    matches!(ev, EventHypr::Other { name, data } if name == "custom" && data == CLICK)
+}
 
 /// Asks for every click (or stops): only while a menu is open, so that a click elsewhere closes it.
 pub fn track_clicks(on: bool) -> Lua {
-    Lua(format!("coquille_gestes.suivre_clics({on})"))
+    Lua(format!("coquille_gestes.suivre_clics({on}, \"menu\")"))
 }
 
 /// Special workspaces where a window waits out of sight: minimised, or put away by « show the desktop ».
@@ -66,10 +77,10 @@ pub fn out_of_sight(c: &Client) -> bool {
     OUT_OF_SIGHT.contains(&c.desktop.as_str())
 }
 
-/// A window asked by the user while it waits out of sight comes back to the desktop on screen. PURE.
-pub fn back(clients: &[Client], window: &str, on_screen: i32) -> Option<Lua> {
+/// A window asked by the user while it waits out of sight comes back to the desktop it left. PURE.
+pub fn back(clients: &[Client], window: &str) -> Option<Lua> {
     let c = clients.iter().find(|c| c.address == address(window))?;
-    if out_of_sight(c) { lua_move(window, &on_screen.to_string()) } else { None }
+    if out_of_sight(c) { named("ramener", window) } else { None }
 }
 
 /// Opens or folds the drop-down terminal (Super+T).
@@ -133,7 +144,7 @@ mod tests {
         let t = |g| lua("0xab12", g).unwrap().text().to_string();
         for (g, wanted) in [
             (Gesture::Close, "hl.dsp.window.close({ window = \"address:0xab12\" })"),
-            (Gesture::Minimize, "hl.dsp.window.move({ window = \"address:0xab12\", workspace = \"special:coquille-reduites\", follow = false })"),
+            (Gesture::Minimize, "coquille_gestes.reduire(\"address:0xab12\")"),
             (Gesture::Maximize, "hl.dsp.window.fullscreen({ window = \"address:0xab12\", mode = \"maximized\", action = \"set\" })"),
             (Gesture::Restore, "hl.dsp.window.fullscreen({ window = \"address:0xab12\", mode = \"maximized\", action = \"unset\" })"),
             (Gesture::Float, "hl.dsp.window.float({ window = \"address:0xab12\", action = \"toggle\" })"),
@@ -188,9 +199,9 @@ mod tests {
     fn a_window_out_of_sight_comes_back_when_asked() {
         let c = |a: &str, desktop: &str| Client { address: a.into(), desktop: desktop.into(), ..Default::default() };
         let v = [c("a", MINIMISED), c("b", "special:bureau-cache"), c("c", "2"), c("d", "special:terminal")];
-        let to = |a: &str| back(&v, a, 3).map(|l| l.text().to_string());
+        let to = |a: &str| back(&v, a).map(|l| l.text().to_string());
         for a in ["a", "b"] {
-            assert_eq!(to(a), Some(format!("hl.dsp.window.move({{ window = \"address:0x{a}\", workspace = \"3\", follow = false }})")));
+            assert_eq!(to(a), Some(format!("coquille_gestes.ramener(\"address:0x{a}\")")));
         }
         assert_eq!((to("c"), to("d"), to("e")), (None, None, None), "in sight, the drop-down terminal, unknown");
     }
@@ -203,7 +214,12 @@ mod tests {
             assert!(lua.contains(&format!("\"{name}\"")), "{name}");
         }
         assert!(lua.contains(&format!("hl.dsp.event(\"{CLICK}\")")));
-        assert_eq!((track_clicks(true).text(), track_clicks(false).text()), ("coquille_gestes.suivre_clics(true)", "coquille_gestes.suivre_clics(false)"));
+        assert_eq!((track_clicks(true).text(), track_clicks(false).text()), ("coquille_gestes.suivre_clics(true, \"menu\")", "coquille_gestes.suivre_clics(false, \"menu\")"));
+        for name in ["reduire", "ramener"] {
+            assert!(lua.contains(&format!("  {name} = function (w)")), "{name}");
+        }
+        let said = |name: &str, data: &str| clicked(&EventHypr::Other { name: name.into(), data: data.into() });
+        assert_eq!((said("custom", CLICK), said("custom", "other"), said("submap", CLICK)), (true, false, false));
         for name in ["suivre_clics", "fermer_bureau"] {
             assert!(lua.contains(&format!("coquille_gestes.{name} = {name}")), "{name}");
         }

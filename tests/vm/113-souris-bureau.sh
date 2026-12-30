@@ -21,9 +21,14 @@ attendre 'hyprctl layers | grep -q "namespace: coquille-barre-menu,"' || ko "mou
 cliquer_bureau
 attendre '! hyprctl layers | grep -q "namespace: coquille-barre-menu,"' && vert "mouse desktop: a click elsewhere closes a menu" || ko "mouse desktop: the menu stays after a click elsewhere"
 # An application found, then started by a click on its line; its icon in the dock closes it.
-souris coquille-barre "Applications"
-chercher_lanceur foot && souris coquille-lanceur "Foot"
-attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: foot"' && vert "mouse desktop: an application started by a click" || ko "mouse desktop: foot not started by a click"
+# FOUR times in a row, at the speed of a machine: a click lost now and then is what a user feels (30/12/2026, 1 in 5 runs).
+journal_repere
+for _tour in 1 2 3 4; do
+  arreter foot; souris coquille-barre "Applications"
+  chercher_lanceur foot && souris coquille-lanceur "Foot"
+  attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: foot"' || { ko "mouse desktop: foot not started by click $_tour (pointer $({ hyprctl cursorpos; } 2>&1 | extrait '' 1); active $({ hyprctl activewindow; } 2>&1 | extrait class 1); programs $({ pgrep -ax foot; } 2>&1 | extrait '' 2); shell $(sh -c "$J" 2>&1 | extrait launcher 4))"; break; }
+done
+[ "$rouge" -ne 0 ] || vert "mouse desktop: an application started by a click, four times out of four"
 # The dock folds under a window: the pointer at the bottom edge brings it back, as the eye expects.
 set -- $(hyprctl monitors | awk '/^\t[0-9]+x[0-9]+@/ {split($1, a, "[x@]"); print a[1], a[2]; exit}'); pointer $(($1 / 2)) $(($2 - 1))
 souris coquille-dock "Foot" droit; souris coquille-dock-menu "Fermer"

@@ -16,7 +16,7 @@ use slint::{ModelRc, VecModel};
 use std::rc::Rc;
 
 use crate::bridge::spec::{Anchor, Keyboard, Output, SpecSurface, Zone};
-use crate::bus::hypr::window::{track_clicks, CLICK};
+use crate::bus::hypr::window::track_clicks;
 use crate::piece::prelude::*;
 
 /// Geometry shared with ui.slint: SAME values on both sides.
@@ -76,9 +76,8 @@ pub fn separator() -> LineMenu {
 }
 
 /// Is this event a click outside the menu and outside what opened it (whose own click closes it)? PURE.
-fn elsewhere(ev: &Event, pointer: Option<IdSurface>, menu: IdSurface, opener: Option<IdSurface>) -> bool {
-    matches!(ev, Event::Hypr(EventHypr::Other { name, data }) if name == "custom" && data == CLICK)
-        && (pointer.is_none() || (pointer != Some(menu) && pointer != opener))
+fn elsewhere(ev: &Event, menu: IdSurface, opener: Option<IdSurface>) -> bool {
+    matches!(ev, Event::Click(on) if on.is_none() || (*on != Some(menu) && *on != opener))
 }
 
 /// The menu of a piece. Its window exists only while it is open.
@@ -146,7 +145,7 @@ impl Menu {
     /// The user went elsewhere, or the compositor closed the menu: closed. `true` if it was open and is not any more.
     pub fn left(&mut self, ev: &Event, ctx: &mut Context) -> bool {
         let Some(id) = self.ui.as_ref().map(|u| u.id()) else { return false };
-        let gone = matches!(ev, Event::WindowClosed(c) if *c == id) || elsewhere(ev, ctx.pointer_on(), id, self.opener);
+        let gone = matches!(ev, Event::WindowClosed(c) if *c == id) || elsewhere(ev, id, self.opener);
         if gone {
             self.hide(ctx);
         }

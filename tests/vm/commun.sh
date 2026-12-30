@@ -254,20 +254,32 @@ pointer() { hyprctl dispatch "hl.dsp.cursor.move({ x = $1, y = $2 })" >/dev/null
 # The click waits for Hyprland to REPORT the pointer at the target (`hyprctl cursorpos` = « x, y »), never a delay.
 cliquer() { pointer "$1" "$2"; attendre "[ \"\$(hyprctl cursorpos)\" = '$1, $2' ]" || ko "click: pointer never at $1, $2 ($({ hyprctl cursorpos; } 2>&1 | extrait '' 1))"
   ydotool click "${3:-0xC0}" >/dev/null; }
+# sur_bureau <n>: that desktop is in front of the user, waited for. ONE copy of the words hyprctl says (112 red on 30/12: a
+# route looked for « workspace ID 1 », a form this version never writes).
+sur_bureau() { attendre "hyprctl activeworkspace | grep -q '^workspace $1 '"; }
 # souris <window> "<name>" [droit]: the REAL mouse goes to the element of that name, where the eye sees it, and clicks (left,
 # or right). Its place = the window's (layers, else clients) + the element's in it (`coquille ordi ou`, AT-SPI): never a
 # coordinate in a route. This is the way of the USER (routes 112, 113); `cliquer_nom` stays the way of an AI, without mouse.
 souris() { _so=$(souris_point "$1" "$2") || { ko "mouse: « $2 » nowhere in $1 (seen: $(coquille ordi liste "$1" 2>&1 | tr -s ' \n' ' ' | cut -c1-300))"; return 1; }
   case "${3:-gauche}" in droit) _sc=0xC1 ;; *) _sc=0xC0 ;; esac
   cliquer ${_so% *} ${_so#* } "$_sc"; }
-souris_point() {   # « x y » on the screen of the middle of an element, waited for (bounded ~5 s)
+souris_point() {   # « x y » of the middle of an element, waited for (bounded ~5 s)
   attendre "coquille ordi ou '$1' \"$2\" >/dev/null 2>&1" || return 1
+  # Seen by nobody = not clicked: a dock still folded says a place under its screen (113 red on 30/12), asked again.
+  _si=0; until souris_lieu "$1" "$2"; do _si=$((_si + 1)); [ $_si -lt 25 ] || return 1; sleep 0.1; done; }
+souris_lieu() {   # one look: « x y », 1 when the element is outside every screen
   # One bar per screen, the same names in each: the first screen by its name, the order the bar itself tells them in
   # (bar/mod.rs `named_in_order`). Paid on 30/12: a place read in one bar, clicked in the other (18, 19 red).
-  _sf=$(hyprctl layers | awk -v n="namespace: $1," '/^Monitor/ {m = $2} index($0, n) {for (i = 1; i < NF; i++) if ($i == "xywh:") print m, $(i + 1), $(i + 2)}' | sort | awk 'NR == 1 {print $2, $3}')
+  # A name that ONE bar alone shows belongs to the active window: the bar of its screen (112 red, window on screen 2).
+  _sm=""; [ "$(coquille ordi liste "$1" | grep -cF "« $2 »")" != 1 ] || _sm=$(hyprctl activeworkspace | sed -n 's/.* on monitor \(.*:\)$/\1/p')
+  _sf=$(hyprctl layers | awk -v n="namespace: $1," '/^Monitor/ {m = $2} index($0, n) {for (i = 1; i < NF; i++) if ($i == "xywh:") print m, $(i + 1), $(i + 2)}' | sort | awk -v m="$_sm" 'NR == 1 || $1 == m {p = $2 " " $3} END {print p}')
   [ -n "$_sf" ] || _sf=$(fenetre "$1" | awk -F'[ ,]+' '/^\tat:/ {print $2, $3; exit}')
   [ -n "$_sf" ] || return 1
-  echo "$_sf $(coquille ordi ou "$1" "$2")" | awk 'NF == 6 {print int($1 + $3 + $5 / 2), int($2 + $4 + $6 / 2); f = 1} END {exit !f}'; }
+  { hyprctl monitors; echo "place $_sf $(coquille ordi ou "$1" "$2")"; } | awk '/^\t[0-9]+x[0-9]+@/ {split($1, a, "[x@]"); split($3, b, "x"); n++; w[n] = a[1]; h[n] = a[2]; l[n] = b[1]; t[n] = b[2]}
+    $1 == "scale:" {w[n] /= $2; h[n] /= $2}
+    $1 == "place" && NF == 7 {x = int($2 + $4 + $6 / 2); y = int($3 + $5 + $7 / 2)
+      for (i = 1; i <= n; i++) if (x >= l[i] && x < l[i] + w[i] && y >= t[i] && y < t[i] + h[i]) f = 1
+      if (f) print x, y} END {exit !f}'; }
 # tirer <x1> <y1> <x2> <y2>: real drag, button held, through the middle.
 tirer() { pointer "$1" "$2"; sleep 0.1; ydotool click 0x40 >/dev/null; sleep 0.1; pointer $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 0.1   # DECLARED time: ydotool's moves and press reach Hyprland through uinput (ydotoold), the warps through hyprctl IPC: no event says the uinput queue is drained
   pointer "$3" "$4"; sleep 0.1; ydotool click 0x80 >/dev/null; }   # DECLARED time: same uinput/IPC ordering, no drained-queue event

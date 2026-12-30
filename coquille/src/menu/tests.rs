@@ -20,15 +20,12 @@ fn placed_from_what_was_clicked_and_rounded() {
 #[test]
 fn a_click_elsewhere_closes_never_one_in_the_menu() {
     let [menu, bar, other] = [1usize, 2, 3].map(|slot| IdSurface::new(slot, 1));
-    let click = |data: &str| Event::Hypr(EventHypr::Other { name: "custom".into(), data: data.into() });
-    let e = click(CLICK);
-    assert!(elsewhere(&e, None, menu, Some(bar)), "on a window or the bare desktop");
-    assert!(elsewhere(&e, None, menu, None));
-    assert!(elsewhere(&e, Some(other), menu, Some(bar)), "on another surface of ours");
-    assert!(!elsewhere(&e, Some(menu), menu, Some(bar)), "in the menu: the line decides");
-    assert!(!elsewhere(&e, Some(bar), menu, Some(bar)), "on what opened it: its own click decides");
-    assert!(!elsewhere(&click("other"), None, menu, None));
-    assert!(!elsewhere(&Event::Minute, None, menu, None));
+    assert!(elsewhere(&Event::Click(None), menu, Some(bar)), "on a window or the bare desktop");
+    assert!(elsewhere(&Event::Click(None), menu, None));
+    assert!(elsewhere(&Event::Click(Some(other)), menu, Some(bar)), "on another surface of ours");
+    assert!(!elsewhere(&Event::Click(Some(menu)), menu, Some(bar)), "in the menu: the line decides");
+    assert!(!elsewhere(&Event::Click(Some(bar)), menu, Some(bar)), "on what opened it: its own click decides");
+    assert!(!elsewhere(&Event::Minute, menu, None));
 }
 
 #[test]

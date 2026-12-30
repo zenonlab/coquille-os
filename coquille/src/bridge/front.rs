@@ -2,7 +2,7 @@
 //! 🛑 ONLY place where a window of the coquille makes room for a program: never a piece's own rule.
 
 use coquille_bus::hypr::{self, front, lua_focus, lua_move, Client, Lua};
-use coquille_bus::EventHypr;
+use coquille_bus::{Address, Event, EventHypr};
 
 use super::*;
 
@@ -17,6 +17,19 @@ pub(super) struct Behind {
 fn gesture(l: Option<Lua>) {
     if l.and_then(|l| hypr::gesture(&l)).is_none() {
         eprintln!("coquille: a window could not be moved behind or back");
+    }
+}
+
+/// The answer to `where_clicked`: all that Hyprland sent before is read.
+pub(super) struct WhereClicked;
+
+impl Dispatch2<wl_callback::WlCallback, Bridge> for WhereClicked {
+    fn event(&self, p: &mut Bridge, _: &wl_callback::WlCallback, _: wl_callback::Event, _: &Connection, _: &QueueHandle<Bridge>) {
+        // Outside our surfaces: Hyprland leaves the keyboard to the panel when the click falls on the bare desktop.
+        if p.pointer_on.is_none() {
+            p.window_left(p.focus_keyboard);
+        }
+        p.file.push(Address::All, Event::Click(p.pointer_on));
     }
 }
 
@@ -76,16 +89,16 @@ impl Bridge {
 
     /// The user asks for a window that waits out of sight (minimised, or put away by « show the desktop »): it comes back.
     pub fn back_in_sight(&mut self, address: &str) {
-        let (Some(clients), Some(here)) = (hypr::windows(), hypr::common::desktop_active()) else { return };
-        let back = hypr::window::back(&clients, address, here);
+        let Some(clients) = hypr::windows() else { return };
+        let back = hypr::window::back(&clients, address);
         if back.is_some() {
             gesture(back);
         }
     }
 
-    /// The surface of ours under the mouse.
-    pub fn pointer_on(&self) -> Option<IdSurface> {
-        self.pointer_on
+    /// Hyprland said a click: ONE round trip, so that the pointer it moved before that click is known (`Event::Click`).
+    pub fn where_clicked(&self) {
+        self.conn.display().sync(&self.qh, WhereClicked);
     }
 
     /// The user asks for one of our windows (dock, list, its shortcut): if it is behind, it comes back in front.

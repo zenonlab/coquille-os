@@ -75,7 +75,7 @@ fn preview() {
     let index = Index::load();
     let mut cache = HashMap::new();
     let win = |a: &str, app: &str| Window { address: a.into(), app: app.into(), desktop: "1".into() };
-    let mut state = State::new(vec!["thunar".into(), "foot".into(), LOUPE.into()], vec![]);
+    let mut state = State::new(vec!["thunar".into(), "foot".into(), LOUPE.into()], vec![], |_| true);
 
     // `survol`: pointer set AFTER the cells are set (a new model recreates the cells, hover included; the real
     // dock updates its model in place).
@@ -107,7 +107,7 @@ fn preview() {
     state.activate(Some("c1"));
     for (i, r) in ["gimp", "firefox"].iter().enumerate() {
         state.open(win(&format!("r{i}"), r));
-        state.closed(&format!("r{i}"));
+        state.closed(&format!("r{i}"), |_| true);
     }
     write("plusieurs", &state, &ui, false, None);
 

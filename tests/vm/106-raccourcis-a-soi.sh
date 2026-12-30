@@ -10,7 +10,6 @@ table=$HOME/.config/coquille/raccourcis.lua
 rm -f "$conf" "$table"
 # hyprland.lua binds « code:N »; the kernel's code is N - 8, whatever the key types.
 touche_1=$((10 - 8)); touche_2=$((11 - 8))
-sur_bureau() { attendre "hyprctl activeworkspace | grep -q '^workspace $1 '"; }
 sur_bureau 1 || ko "digits: not on desktop 1 at the start ($(hyprctl activeworkspace 2>&1 | extrait '' 3))"
 ydotool key 125:1 "$touche_2:1" "$touche_2:0" 125:0 >/dev/null
 sur_bureau 2 && vert "digits: Super+2 goes to desktop 2 on this keyboard ($($HOPT input:kb_layout))" \
