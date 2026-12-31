@@ -3,12 +3,12 @@
 # not need the real PC is green, or its red fixed, then everything checked once more »).
 #   sh tests/banc/detacher.sh lancer --lignes     (banc.sh --lignes runs THIS script as the bench body, detached)
 # Plays, in ONE go and in this order, the proofs tests/banc/a-faire.txt still asks of this PC: the bench pass (--vm,
-# the tests assay CHOOSES), one sabotage per route 42 to 54, every hardware profile, the speed measures (forge test of
+# the tests assay CHOOSES), every route never seen red on its defect, every hardware profile, the speed measures (forge test of
 # a built crate, clean rebuild, cold static checks). Then ONE verdict per line of the list, keyed by its first words.
 # 🛑 « Every line checked » means the tests THAT ARE NEEDED (operator 20/12/2026: « all the tests means all the tests
 # that are needed »), never every test there is: 45 min a launch were spent replaying proofs already green.
 #  - The full suite is assay's own automatism (C12, alone in the background queue): the launch NEVER waits for the queue to drain nor asks for it (that wait was the 45 min).
-#  - A proof seen GREEN once is written to .git/banc/lignes-prouvees (key, tree, date; sabotage:<route> and
+#  - A proof seen GREEN once is written to .git/banc/lignes-prouvees (key, tree, date;
 #    profil:<name> per item) and NEVER replayed: its line is done, its regression rides with the bench's own tests
 #    (routes, guards, step budgets, mutation). The launch then orders its line retired from a-faire.txt.
 #   LINE <key>: GREEN|RED|UNKNOWN <fact>        LINES: <g> green, <r> red, <u> unknown, <s> skipped
@@ -92,11 +92,11 @@ echo "bench pass: exit $code_banc in $tour s"
 # its answer is `assay proven`, asked by publier.sh before `main` moves.
 
 # --- 3. Every route of sabotages.txt seen RED on its real defect (24/12/2026: thirteen blind answers were written as
-# proven here, no defect placed). A route already seen red is never played again: sabotages.sh reads lignes-prouvees.
+# proven here, no defect placed). A route already seen red is never played again (assay C41).
 touch "$out/profils"
 section "one real defect per route"
-sh "$r/tests/banc/sabotages.sh" > "$out/sabotages" 2>&1; code_sabotages=$?
-grep -E '^(MUTATION|ROUGE)' "$out/sabotages"
+sh "$r/tests/banc.sh" --sabotages > "$out/sabotages" 2>&1; code_sabotages=$?
+grep -E '^(MUTATION|ROUGE|BENCH|REFUSED)' "$out/sabotages"
 
 # --- 4. Every hardware profile once; a profile already green is never replayed (profil:<name>).
 if a_jouer hardware-matrix; then
@@ -195,7 +195,8 @@ elif [ "$tour" -le "$EXIGE_TOUR_S" ]; then ligne replay-round GREEN "bench pass 
 elif grep -q '^== demarrer' "$out/banc.log"; then ligne replay-round UNKNOWN "bench pass $tour s, $froide: judged on a warm VM only"
 else ligne replay-round RED "bench pass $tour s on a warm VM ($EXIGE_TOUR_S max)"; fi
 if [ "$code_sabotages" -eq 0 ]; then ligne routes-seen-red GREEN "every route of sabotages.txt seen red on its defect"
-else ligne routes-seen-red RED "$(tail -n 1 "$out/sabotages")"; fi
+elif [ "$code_sabotages" -eq 3 ]; then ligne routes-seen-red UNKNOWN "$(grep -E '^(MUTATION defects|BENCH)' "$out/sabotages" | tail -n 1)"
+else ligne routes-seen-red RED "$(grep -E '^(MUTATION defects|BENCH|REFUSED)' "$out/sabotages" | tail -n 1)"; fi
 pv=$(awk '$2 == 0' "$out/profils" | wc -l); pt=$(wc -l < "$out/profils")
 pr=$(awk '$2 != 0 { printf "%s(%s) ", $1, $2 }' "$out/profils")
 [ "$pv" -eq "$pt" ] && ligne hardware-matrix GREEN "$pv of $pt profiles green" || ligne hardware-matrix RED "$pv of $pt green; others: $pr"

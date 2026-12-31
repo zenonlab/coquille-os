@@ -1,4 +1,4 @@
-# ONE REAL DEFECT PER VM ROUTE, played by tests/banc/sabotages.sh (guard 176).
+# ONE REAL DEFECT PER VM ROUTE, played by assay (`defects` of assay.conf, C41; guard 176).
 #   <route> @@ <file> @@ <text found EXACTLY once in the file> @@ <text put in its place>
 # The defect must still COMPILE and change what the user gets, never only a message.
 42-applications @@ coquille/src/settings/software.rs @@ ["pkexec", "pacman", "-S", "--noconfirm", "--", name].iter() @@ ["pkexec", "pacman", "-Sp", "--noconfirm", "--", name].iter()
@@ -23,6 +23,6 @@
 115-carte-perdue @@ coquille/hyprland-gpu-survival.cpp @@ refillWindows(); @@ ;
 116-bureau-prioritaire @@ coquille/hyprland-lancer.sh @@ exec chrt -R -r 1 Hyprland @@ exec Hyprland
 117-verrou-revient @@ coquille/hyprland-lancer.sh @@ --locked-cmd /usr/lib/coquille/verrou.sh @@ --locked
-118-pannes-dites @@ coquille/src/settings/boot_health.rs @@ damaged: damaged(Path::new(BTRFS)), @@ damaged: damaged(Path::new(CRASHES)),
+118-pannes-dites @@ coquille/src/settings/boot_health.rs @@ damaged: damaged(Path::new(BTRFS)), @@ damaged: damaged(Path::new(BTRFS)).into_iter().take(0).collect(),
 119-programme-plante @@ coquille/src/folder_watch.rs @@ libc::IN_CREATE | libc::IN_MOVED_TO @@ libc::IN_DELETE
 120-bureau-fige @@ coquille/src/bus/hypr_silent.rs @@ if !matches!(e.kind(), TimedOut | WouldBlock) { @@ if matches!(e.kind(), TimedOut | WouldBlock) {

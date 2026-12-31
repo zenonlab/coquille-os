@@ -12,6 +12,8 @@
 set -u
 r=$(cd "$(dirname "$0")/.." && pwd)
 . "$r/coquille/outils/lieux.sh"
+# A TEST NOBODY SAW FAIL PROTECTS NOTHING (31/12/2026: three routes shipped so, found only because the operator asked).
+m=$(cd "$r" && assay defects) || { echo "routes never seen red on their defect: $(echo "$m" | tr '\n' ' ')(sh tests/banc/detacher.sh lancer --sabotages)"; exit 1; }
 # Two packages, two stale refusals (the coquille first, then the tools: zenonlab-outils, 20/12/2026): each round
 # builds the ONE package `verifier` names, publishes it, asks again. Three rounds at most: a third stale answer means a
 # build that does not make it fresh, refused by name (never a loop).

@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
     --sabotage) [ -n "${2:-}" ] || { echo "usage: sh tests/banc.sh --sabotage <route>|auto"; exit 2; }; mutation=$2; etapes=""; shift ;;
     --instable-corrige) [ -n "${2:-}" ] && [ "$(printf '%s' "${3:-}" | wc -w)" -ge 4 ] || { echo "usage: sh tests/banc.sh --instable-corrige <route> \"<cause found and fixed, 4 words or more>\""; exit 2; }
       exec assay flaky-fixed "$2" "$3" ;;
-    --sabotages) exec sh "$racine/tests/banc/sabotages.sh" ;;   # every route of sabotages.txt on its real defect (24/12/2026)
+    --sabotages) exec assay run --mutate defects ;;   # every route of sabotages.txt not yet seen red (assay C41; a green --vm pass asks it alone)
     --lignes) exec sh "$racine/tests/banc/tout-verifier.sh" ;;   # every line of a-faire.txt in ONE launch (18/12/2026)
     # --again <step>:<test>[,...]: replay on UNCHANGED code (assay C1, 19/12): a proof whose conditions changed.
     --again) [ -n "${2:-}" ] || { echo "usage: sh tests/banc.sh --again <step>:<test>[,...]"; exit 2; }; again=$2; shift ;;
