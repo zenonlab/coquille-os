@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Hotaru
+Comment=Hyprland, restarted by itself after a crash
+Exec=/usr/bin/start-hyprland --path /usr/lib/coquille/hyprland-lancer.sh
+TryExec=/usr/lib/coquille/hyprland-lancer.sh
+Type=Application
+DesktopNames=Hyprland

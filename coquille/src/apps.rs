@@ -19,7 +19,7 @@
 //! - identifier = relative path with `/` ⇒ `-`, WITH `.desktop` (key of the launcher's counters: DO NOT change);
 //!   `key()` = WITHOUT `.desktop` (key of the dock's pinned items: DO NOT change); the FIRST folder that holds it wins (XDG_DATA_HOME before
 //!   XDG_DATA_DIRS: a user's `.desktop` masks the system's, like wofi).
-//! - `Terminal=true` ⇒ started in foot (`foot -e ...`). `Actions` ignored (`no_actions=true` in wofi.config).
+//! - `Terminal=true` ⇒ started in foot (`foot -e terminal-garde.sh lancer ...`). `Actions` ignored (`no_actions=true` in wofi.config).
 //! HOUSE rule (beyond the specification, 28/11/2026): `hide_variants` — a TECHNICAL entry or a duplicate
 //!   of the same application (same icon, same program or a program that EXTENDS its name: « Foot Server » = `foot
 //!   --server`, « Foot Client » = `footclient`, « Bulk Rename » = `thunar --bulk-rename`) is not shown in the
@@ -285,12 +285,13 @@ pub fn toggle_startup(text: &str, active: bool) -> String {
     r
 }
 
+/// The only way to run a program in a terminal: it outlives a crash of the desktop (coquille/reprise.sh). Guard 240.
+const TERMINAL: [&str; 4] = ["foot", "-e", "/usr/lib/coquille/terminal-garde.sh", "lancer"];
+
 /// Command really started (terminal ⇒ in foot).
 pub fn command(a: &App) -> Vec<String> {
     if a.terminal {
-        let mut v = vec!["foot".to_string(), "-e".to_string()];
-        v.extend(a.argv.iter().cloned());
-        v
+        TERMINAL.map(String::from).into_iter().chain(a.argv.iter().cloned()).collect()
     } else {
         a.argv.clone()
     }
@@ -634,7 +635,7 @@ mod tests {
     fn terminal_inside_foot() {
         frame_test(|c| {
             let a = parse("htop.desktop", "[Desktop Entry]\nType=Application\nName=htop\nExec=htop\nTerminal=true\n", c).unwrap();
-            assert_eq!(command(&a), vec!["foot", "-e", "htop"]);
+            assert_eq!(command(&a), vec!["foot", "-e", "/usr/lib/coquille/terminal-garde.sh", "lancer", "htop"]);
         });
     }
 

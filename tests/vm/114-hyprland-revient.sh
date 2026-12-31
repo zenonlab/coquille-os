@@ -1,0 +1,34 @@
+# couvre: coquille/reprise.sh coquille/hyprland-lancer.sh coquille/terminal-garde.sh coquille/terminal-garde.conf foot.ini vm_session.sh
+# plafond: 40
+# --- HYPRLAND CRASHES FOR REAL (31/12/2026, real PC: the graphics card restarted, Hyprland stopped on purpose, came back
+# in safe mode with a box of questions, and the terminal died with the work in progress). Expected here, nobody touching
+# anything: the usual desktop back, no safe mode, the same program still working in a terminal back on screen, said once.
+_t=/tmp/reprise-travail; rm -f "$_t" "$XDG_RUNTIME_DIR/coquille-hyprland-crashes"
+printf 'echo $$ > %s.pid; n=0; while :; do n=$((n+1)); echo $n > %s; echo work-$n; sleep 0.2; done\n' "$_t" "$_t" > "$_t.sh"   # DECLARED time: pace of the counter that plays the work, nothing waits on it
+_sig=$HYPRLAND_INSTANCE_SIGNATURE; _hp=$(hyprland_compositeur); _depart=$(date +%s)
+hyprctl dispatch 'hl.dsp.exec_cmd("foot")' >/dev/null
+attendre 'hyprctl activewindow | grep -qi "^[[:space:]]*class: foot"' || ko "crash: no terminal opened ($(hyprctl clients 2>&1 | extrait 'class:' 3))"
+wtype "sh $_t.sh" -k Return
+attendre "[ -s $_t ]" || ko "crash: the work never started in the terminal ($({ pgrep -af coquille-; } 2>&1 | extrait '' 3))"
+_travail=$(cat "$_t.pid" 2>/dev/null)
+# The real end of a crash (SIGABRT, as its own assertion does); limit 1 = no core file written (core(5)).
+prlimit --core=1 --pid "$_hp" 2>/dev/null; kill -ABRT "$_hp"
+attendre "s=\$(ls -t $XDG_RUNTIME_DIR/hypr | head -1); [ \"\$s\" != '$_sig' ] && HYPRLAND_INSTANCE_SIGNATURE=\$s hyprctl version" 200 \
+  || ko "crash: Hyprland never came back ($(extrait_fichier /tmp/hypr.log '' 3))"
+export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr" | head -1)
+attendre 'hyprctl layers | grep -q "namespace: coquille-barre," && hyprctl layers | grep -q "namespace: coquille-dock,"' 200 \
+  && vert "crash: Hyprland, bar and dock back by themselves" || ko "crash: bar or dock never back ($(hyprctl layers 2>&1 | extrait 'namespace' 6))"
+jalon "crash: full desktop back"
+tr '\0' ' ' < "/proc/$(hyprland_compositeur)/cmdline" | grep -q -- --safe-mode && ko "crash: back in safe mode ($(extrait_fichier /tmp/hypr.log 'hyprland-lancer' 3))"
+attendre 'hyprctl clients | grep -qi "^[[:space:]]*class: foot"' 100 || ko "crash: the terminal never came back ($({ pgrep -af coquille-; } 2>&1 | extrait '' 3))"
+_compte=$(cat "$_t")
+attendre "[ \"\$(cat $_t)\" -gt '$_compte' ]" && kill -0 "$_travail" && vert "crash: the same work goes on, its terminal back on screen" || ko "crash: the work stopped ($({ pgrep -af reprise-travail; } 2>&1 | extrait '' 3))"
+_autres=$(hyprctl clients | grep -i '^[[:space:]]*class: ' | grep -vic 'class: foot')
+[ "$_autres" -eq 0 ] && vert "crash: no box of questions" || ko "crash: a window nobody asked for ($(hyprctl clients 2>&1 | extrait -i 'class: ' 4))"
+attendre 'pgrep -x hypridle && pgrep -x hyprsunset' 100 || ko "crash: idle or evening colours not back ($({ pgrep -a hypr; } 2>&1 | extrait '' 4))"
+attendre "journalctl --user -u coquille-sante --since @$_depart --no-pager -o cat | grep -q 'came back by itself'" 150 \
+  && vert "crash: said once to the user" || ko "crash: not said ($(journalctl --user -u coquille-sante --since "@$_depart" --no-pager -o cat 2>&1 | extrait '' 4))"
+# Closed by the user: its programs end, as in any terminal.
+fermer_fenetre foot
+attendre "! kill -0 '$_travail'" && vert "crash: a terminal closed by the user ends its programs" || ko "crash: programs left behind by a closed terminal ($({ pgrep -af coquille-; } 2>&1 | extrait '' 3))"
+ouvrir notifications fermer-tout; rm -f "$_t" "$_t.sh" "$_t.pid" "$XDG_RUNTIME_DIR/coquille-hyprland-crashes"

@@ -50,7 +50,7 @@ sh "$depot/poser-bureau.sh" "$depot"
 
 dit environnement
 if [ -z "$fenetre" ] && { [ -n "$de_windows" ] || [ -f "$passage" ]; }; then
-  exec foot sh "$ici/premier-demarrage.sh" --fenetre
+  exec foot sh "$depot/coquille/terminal-garde.sh" lancer sh "$ici/premier-demarrage.sh" --fenetre
 fi
 trouve=""; volumes=""; encore=""
 if [ -n "$de_windows" ]; then

@@ -16,6 +16,7 @@ license=('LicenseRef-prive')
 # System libraries called directly (ldd of the binary, 28/11) + the files read at run time.
 depends=('glibc' 'gcc-libs' 'dbus' 'libxkbcommon' 'libpipewire' 'fontconfig' 'freetype2' 'papirus-icon-theme' 'inter-font' 'hyprland' 'zram-generator'
          'polkit' 'pacman-contrib' 'fakeroot' 'snapper' 'snap-pac' 'nftables' 'efibootmgr'
+         'tmux'                    # what runs in a terminal outlives a crash of the desktop (terminal-garde.sh)
          'greetd-tuigreet')   # text login when the card cannot open the graphical welcome (accueil.sh)
 # System snapshots (snapper) configured at install and at every update of the package: instantanes.sh.
 install=coquille.install
@@ -56,6 +57,13 @@ package() {
   install -Dm755 maj-auto-retour.sh "$pkgdir/usr/lib/coquille/maj-auto-retour.sh"
   install -Dm644 fr.coquille.maj-hyprland.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.maj-hyprland.policy"
   install -Dm755 maj-hyprland.sh "$pkgdir/usr/lib/coquille/maj-hyprland.sh"
+  # Hyprland back by itself after a crash; the session file sorts BEFORE hyprland.desktop (greetd::session takes the first).
+  install -Dm755 hyprland-lancer.sh "$pkgdir/usr/lib/coquille/hyprland-lancer.sh"
+  install -Dm644 hyprland-coquille.desktop "$pkgdir/usr/share/wayland-sessions/hyprland-coquille.desktop"
+  # ... and what runs in the terminals outlives that crash (foot.ini `shell=`); reprise.sh = the settings of both.
+  install -Dm644 reprise.sh "$pkgdir/usr/lib/coquille/reprise.sh"
+  install -Dm755 terminal-garde.sh "$pkgdir/usr/lib/coquille/terminal-garde.sh"
+  install -Dm644 terminal-garde.conf "$pkgdir/usr/lib/coquille/terminal-garde.conf"
   # Settings > Games: Steam and the 32-bit drivers (root, no argument), and the target that says a game is open.
   install -Dm644 fr.coquille.jeux.policy "$pkgdir/usr/share/polkit-1/actions/fr.coquille.jeux.policy"
   install -Dm755 jeux.sh "$pkgdir/usr/lib/coquille/jeux.sh"

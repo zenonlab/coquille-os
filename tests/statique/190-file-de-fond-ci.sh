@@ -68,19 +68,24 @@ sed 's/; annuler;/;/' "$d" > "$t/s"; [ -n "$(annulation "$t/s")" ] || b="$b [cal
 sed '/^parti= /d' "$d" > "$t/s"; [ -n "$(annulation "$t/s")" ] || b="$b [finished run]"
 sed '/^remote-superseded/d' "$racine/assay.conf" > "$t/s"; [ -n "$(jeune "$t/s")" ] || b="$b [stale never called off]"
 # 31/12/2026: GitHub without machines held 105 routes for 94 minutes. EXECUTED against the same GitHub of paper: a run still
-# queued past the bound is given back, the line runs HERE with its own code; a run that has its machine is left alone.
-repli() {  # $1 distant.sh: what is wrong
-  sed -n '/^annuler() {/,/^}/p; /^ici() {/,/^}/p; /^sans_machine() /p' "$1" > "$t/repli.sh"
-  joue_ici() { sh -c 'api=A; run=42; parti=1; ligne="echo played; exit 7"; FILE_GITHUB_MAX_S=300; journal=$2; appel() { echo "$*" >> "$journal"; }; etat_git() { echo "$3"; }; : > "$2"; . "$1"; sans_machine "$4" "$5" && ici why; echo left' "$t/repli.sh" "$t/repli.sh" "$t/appels" "$t" "$1" "$2" 2>&1; echo "code $?"; cat "$t/appels"; }
-  s=$(joue_ici queued 300)
-  has "$s" played && has "$s" 'code 7' && has "$s" 'runs/42/cancel' || echo "a run without a machine is not played here"
-  ! printf '%s\n' "$s" | grep -q '^remote: GitHub run [0-9]*$' || echo "a line played here is said to be GitHub's"
-  has "$(joue_ici queued 299)" left && has "$(joue_ici in_progress 9000)" left || echo "a run that has its machine, or is young, is given up"
-  appelle "$1" '^ *sans_machine .*&& ici ' && appelle "$1" 'dispatch.*|| ici "dispatch refused"' || echo "the wait never falls back here"
+# queued past `remote-start` is given back and said by assay's word; one that has its machine is left alone, and the time
+# comes from assay.conf alone.
+repli() {  # $1 distant.sh, $2 assay.conf: what is wrong
+  sed -n '/^annuler() {/,/^}/p; /^sans() {/,/^}/p; /^trop_attendu() /p; /^sans_machine() /p' "$1" > "$t/repli.sh"
+  joue_sans() { ASSAY_REMOTE_START_MS=$1 sh -c 'api=A; run=42; parti=1; journal=$2; appel() { echo "$*" >> "$journal"; }; : > "$2"; . "$1"; sans_machine "$3" "$4" && sans why; echo left' "$t/repli.sh" "$t/repli.sh" "$t/appels" "$2" "$3" 2>&1; echo "code $?"; cat "$t/appels"; }
+  s=$(joue_sans 300000 queued 300)
+  has "$s" 'assay-remote: none why' && has "$s" 'code 3' && has "$s" 'runs/42/cancel' || echo "a run without a machine is not said to assay"
+  has "$(joue_sans 300000 queued 299)" left && has "$(joue_sans 300000 in_progress 9000)" left || echo "a run that has its machine, or is young, is given up"
+  has "$(joue_sans '' queued 9000)" left || echo "the script holds a duration of its own"
+  appelle "$1" '^ *sans_machine .*&& sans ' && appelle "$1" 'dispatch.*|| sans ' || echo "the wait never ends"
+  grep -qE '^remote-start [0-9]+$' "$2" || echo "assay.conf: no remote-start, a queue without a machine waits for nothing"
 }
-v=$(repli "$d"); [ -z "$v" ] && ok "remote: GitHub without a machine, the line is played here" || ko "remote: $v"
-sed 's/^ *sans_machine .*&& ici .*//' "$d" > "$t/s"; [ -n "$(repli "$t/s")" ] || b="$b [endless queue]"
-sed 's/  sh -c "$ligne"; exit $?/  exit 3/' "$d" > "$t/s"; [ -n "$(repli "$t/s")" ] || b="$b [line not played]"
+reglages=$racine/assay.conf
+v=$(repli "$d" "$reglages"); [ -z "$v" ] && ok "remote: GitHub without a machine is said to assay, after the time of assay.conf" || ko "remote: $v"
+sed 's/^ *sans_machine .*&& sans .*//' "$d" > "$t/s"; [ -n "$(repli "$t/s" "$reglages")" ] || b="$b [endless queue]"
+sed 's/^  echo "assay-remote: none.*/  exit 3/' "$d" > "$t/s"; [ -n "$(repli "$t/s" "$reglages")" ] || b="$b [never said]"
+sed 's/ASSAY_REMOTE_START_MS:-}/ASSAY_REMOTE_START_MS:=300000}/' "$d" > "$t/s"; [ -n "$(repli "$t/s" "$reglages")" ] || b="$b [duration in the script]"
+sed '/^remote-start/d' "$reglages" > "$t/s"; [ -n "$(repli "$d" "$t/s")" ] || b="$b [setting removed]"
 [ -z "$b" ] && ok "cancellation guard seen red on its sabotages" || ko "cancellation guard BLIND:$b"
 # Paid on 2026-12-22: `run: echo "assay-remote-commit: $(...)"` is a PLAIN scalar holding ": ", invalid YAML (GitHub:
 # « error in your yaml syntax on line 36 »); every dispatch was refused « no workflow_dispatch trigger » for a day.

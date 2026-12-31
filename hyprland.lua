@@ -63,6 +63,7 @@ hl.on("hyprland.start", function ()
   -- Settings > Power rewrites its config then restarts it (`systemctl --user restart`), it never rereads it by itself.
   hl.exec_cmd("wl-paste --watch cliphist store")        -- clipboard history
   hl.exec_cmd("hyprsunset")                             -- warmer colours in the evening
+  hl.exec_cmd("/usr/lib/coquille/terminal-garde.sh rouvrir") -- after a crash: the terminals come back (coquille/reprise.sh)
   hl.exec_cmd("xdg-user-dirs-update")                   -- Documents, Pictures, Downloads... folders
   -- « Start at login » apps (Discord, Steam...: ~/.config/autostart and /etc/xdg/autostart, managed in
   -- Dashboard › Startup). 🛑 Hyprland does NOT start them by itself: systemd makes units of them (systemd-xdg-autostart-

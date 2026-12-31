@@ -8,6 +8,9 @@ printf '[Service]\nExecStart=\nExecStart=-/usr/bin/agetty --autologin arch --noc
 cat > /home/arch/.bash_profile <<'EOF'
 if [ "$(tty)" = /dev/tty1 ] && [ -z "$WAYLAND_DISPLAY" ]; then
   export LIBGL_ALWAYS_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1 AQ_NO_ATOMIC=1
+  # As on the real PC (hyprland-coquille.desktop); the package may not be there yet at the first login.
+  l=/usr/lib/coquille/hyprland-lancer.sh
+  [ -x "$l" ] && exec start-hyprland --path "$l" > /tmp/hypr.log 2>&1
   exec start-hyprland > /tmp/hypr.log 2>&1 || exec Hyprland > /tmp/hypr.log 2>&1
 fi
 EOF

@@ -3793,6 +3793,9 @@ msgctxt "PanelSettings"
 msgid "Software search"
 msgstr "Recherche de logiciels"
 
+msgid "Some applications may have to be opened again."
+msgstr "Certaines applications sont peut-être à rouvrir."
+
 msgid "Something does not work on this computer"
 msgstr "Quelque chose ne fonctionne pas sur cet ordinateur"
 
@@ -4196,6 +4199,9 @@ msgstr "Le service des disques (udisks2) ne répond pas."
 
 msgid "The display setting could not be applied."
 msgstr "Le réglage de l'écran n'a pas pu être appliqué."
+
+msgid "The display stopped and came back by itself"
+msgstr "L'affichage s'est arrêté, puis est revenu tout seul"
 
 msgid "The displays could not be read."
 msgstr "Les écrans n'ont pas pu être lus."

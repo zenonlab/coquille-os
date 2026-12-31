@@ -52,7 +52,7 @@ case "$c" in
     d=/etc/systemd/system/greetd.service.d
     case "$a" in
       1)
-        cmd=$(sed -n 's/^Exec=//p' /usr/share/wayland-sessions/hyprland.desktop 2>/dev/null | head -n 1 | sed 's/ %[A-Za-z]//g')
+        cmd=$(sed -n 's/^Exec=//p' /usr/share/wayland-sessions/hyprland-coquille.desktop 2>/dev/null | head -n 1 | sed 's/ %[A-Za-z]//g')
         case "$cmd" in ''|*'"'*|*'\'*) echo "no usable Hyprland session file" >&2; exit 5 ;; esac
         mkdir -p "$d"
         { cat /etc/coquille/greetd.toml; printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$cmd" "$l"; } > "$auto.tmp"

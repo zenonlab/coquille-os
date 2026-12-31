@@ -179,6 +179,22 @@ mod tests {
         assert_eq!(session(&[], &all, false), None);
     }
 
+    /// Our session (Hyprland back by itself after a crash) is the one the welcome screen opens, ahead of the two that
+    /// Hyprland's package ships; without its script the plain one still opens.
+    #[test]
+    fn the_session_that_survives_a_crash_is_chosen_first() {
+        let f = vec![
+            ("hyprland.desktop".to_string(), "[Desktop Entry]\nExec=/usr/bin/start-hyprland\n".to_string()),
+            ("hyprland-uwsm.desktop".to_string(), "[Desktop Entry]\nExec=uwsm start hyprland.desktop\n".to_string()),
+            ("hyprland-coquille.desktop".to_string(), include_str!("../../hyprland-coquille.desktop").to_string()),
+        ];
+        let script = "/usr/lib/coquille/hyprland-lancer.sh";
+        let ours = vec!["/usr/bin/start-hyprland".to_string(), "--path".to_string(), script.to_string()];
+        assert_eq!(session(&f, &|_| true, false), Some(ours));
+        let without = |p: &str| p != script && p != "uwsm";
+        assert_eq!(session(&f, &without, false), Some(vec!["/usr/bin/start-hyprland".to_string()]));
+    }
+
     #[test]
     fn session_with_absent_program_skipped() {
         // The real PC's sessions (11/12/2026): uwsm absent, sorted first ("-" before ".").

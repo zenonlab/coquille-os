@@ -79,10 +79,14 @@ if [ -n "$heard" ]; then
 fi
 judge "spare memory compressed in RAM is on" "swapon --show=NAME --noheadings | grep -q zram" "systemctl status systemd-zram-setup@zram0 --no-pager"
 judge "memory guard watches the applications" "oomctl | grep -q app.slice" "oomctl"
+# Judged on ITS unit, never on a program's name (anyone may run a `tail`): the manager wrote that it was killed, and its group
+# empties in its own time (31/12/2026: looked at once, red on programs that were dying).
+greedy=rehearsal-greedy.scope
+killed() { journalctl -b --no-pager -o cat USER_UNIT=$greedy -g 'killed' | grep -q . && [ -z "$(find /sys/fs/cgroup/user.slice -type d -name $greedy)" ]; }
 hp=$(hy instances | sed -n 's/^[[:space:]]*pid: *//p' | tail -n 1); cp=$(as systemctl --user show -p MainPID --value coquille.service)
 timeout 60 runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$id" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$id/bus" \
-  systemd-run --user --scope -q --collect --slice=app.slice --unit=rehearsal-greedy sh -c 'tail /dev/zero & tail /dev/zero & wait' >/dev/null 2>&1
-judge "memory filled for real: the greedy program is gone" "! pgrep -u $u -x tail"
+  systemd-run --user --scope -q --collect --slice=app.slice --unit=$greedy sh -c 'tail /dev/zero & tail /dev/zero & wait' >/dev/null 2>&1
+judge "memory filled for real: the greedy program is gone" "wait_for killed 20" "journalctl -b --no-pager -o cat USER_UNIT=$greedy; find /sys/fs/cgroup/user.slice -type d -name $greedy; oomctl | grep -i swap"
 judge "memory filled for real: the desktop never moved" "[ -n '$hp' ] && [ -d /proc/$hp ] && [ \"\$(as systemctl --user show -p MainPID --value coquille.service)\" = '$cp' ] && desktop"
 judge "no system service failed" "[ -z \"\$(systemctl --failed --no-legend --plain)\" ]" "systemctl --failed --no-legend --plain"
 judge "no service of the session failed" "[ -z \"\$(as systemctl --user --failed --no-legend --plain)\" ]" "as systemctl --user --failed --no-legend --plain; as journalctl --user -b --no-pager -o cat -u coquille-sante.service"

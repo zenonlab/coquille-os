@@ -20,9 +20,9 @@ joue() {   # joue <premier-demarrage.sh> <none|claude|whole|hidden|lent|failed>:
   [ "$2" = hidden ] && rm -rf "$h/w"   # its Windows disks out of sight: the entry stays for the next session
   case $2 in none|hidden) ;; *) mkdir -p "$h/w/Users/x/.claude";; esac
   case $2 in whole|lent|failed) true;; *) false;; esac && mkdir -p "$h/w/Users/x/Desktop/ctxroute-release"
-  # A firmware without keys (Setup Mode); `sudo` is the only way to it. `foot` = the window: its command is run.
+  # A firmware without keys (Setup Mode); `sudo` is the only way to it. `foot` = the window: the command given to the terminal's door is run.
   printf '#!/bin/sh\necho "Setup Mode: Enabled"\n' > "$h/bin/sbctl"; printf '#!/bin/sh\ncase $* in *disques-windows.sh) ls -d "%s/w" || :;; "-n -v") exit 1;; *) : > "%s/keys";; esac\n' "$h" "$h" > "$h/bin/sudo"
-  printf '#!/bin/sh\n: > "%s/window"\nexec "$@"\n' "$h" > "$h/bin/foot"; chmod +x "$h/bin/"*
+  printf '#!/bin/sh\n: > "%s/window"\nwhile [ "$1" != lancer ]; do shift; done; shift; exec "$@"\n' "$h" > "$h/bin/foot"; chmod +x "$h/bin/"*
   HOME=$h CONFIES=$h/k FSTAB=$h/fstab XDG_STATE_HOME= PATH="$h/bin:$PATH" sh "$h/d/outils/premier-demarrage.sh" >/dev/null 2>&1 </dev/null; c=$?
   e=gone; [ -e "$h/.config/autostart/premier-demarrage.desktop" ] && e=kept
   r=no; [ ! -e "$h/replicated" ] || r=$(cat "$h/replicated")   # « asleep »: the PC may lock or sleep during the copy

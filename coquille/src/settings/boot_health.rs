@@ -11,6 +11,7 @@
 //! - Report: `$XDG_STATE_HOME/coquille/sante` (rewritten ONLY when it changes: the SSD), the journal
 //!   (`coquille sante: healthy` / `coquille sante: sick: …`, English, read by the VM route), a notification when sick.
 //!   Read from Windows: the Linux disk mounted in WSL (`wsl --mount`), the same file.
+//! - After a crash of Hyprland that came back by itself (coquille/reprise.sh), says it ONCE in a small notification.
 //! - Writes `share::session_marks::REACHED`: the greeter's backup session (home/greetd.rs `previous_died`).
 //! 🛑 NEVER repair from here (no restart, no kill, no setting changed): the check SAYS, the user or Claude decides.
 
@@ -304,11 +305,23 @@ fn keep(file: &Path, text: &str) {
     }
 }
 
+/// `REPRISE_ANNONCE` of coquille/reprise.sh, written by hyprland-lancer.sh (same name: test below).
+const CRASH_TO_SAY: &str = "coquille-hyprland-annonce";
+
+/// Did the desktop crash and come back, and was it not said yet? The mark is TAKEN: said once, whatever restarts later.
+fn crash_to_say(runtime: &Path) -> bool {
+    std::fs::remove_file(runtime.join(CRASH_TO_SAY)).is_ok()
+}
+
 /// `coquille sante`: observe, judge, say. Code 0 healthy, 1 sick (the unit stays clean either way: `-` in ExecStart is
 /// not used, a sick code is the truth the route reads).
 pub fn main() -> i32 {
     if let Err(e) = std::fs::write(crate::share::session_marks::REACHED, b"") {
         eprintln!("coquille sante: {} not written: {e}", crate::share::session_marks::REACHED);
+    }
+    if crate::xdg::execution().is_some_and(|d| crash_to_say(&d)) {
+        eprintln!("coquille sante: Hyprland crashed and came back by itself");
+        notify(tr!("The display stopped and came back by itself"), tr!("Some applications may have to be opened again."));
     }
     let sick = judge(&observe());
     let text = report(&sick);
@@ -329,6 +342,18 @@ pub fn main() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_crash_is_said_once_under_the_name_the_launcher_writes() {
+        let d = std::env::temp_dir().join(format!("coquille-crash-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(!crash_to_say(&d), "nothing crashed");
+        std::fs::write(d.join(CRASH_TO_SAY), b"").unwrap();
+        assert_eq!([crash_to_say(&d), crash_to_say(&d)], [true, false]);
+        std::fs::remove_dir_all(&d).unwrap();
+        let named = format!("REPRISE_ANNONCE=${{XDG_RUNTIME_DIR:-}}/{CRASH_TO_SAY} ");
+        assert!(include_str!("../../reprise.sh").contains(&named), "reprise.sh writes another name");
+    }
 
     fn healthy() -> Observed {
         Observed {

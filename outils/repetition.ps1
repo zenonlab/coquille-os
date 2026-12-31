@@ -18,7 +18,6 @@ $linux = Get-InstalledLinux $NumeroDisque
 if (-not $linux) { 'REFUSED: no Linux installed on this PC'; exit 2 }
 $qemu = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'coquille-essai') -Directory | Where-Object Name -match '^qemu-[\d-]+$' | Sort-Object Name | Select-Object -Last 1).FullName
 if (-not $qemu) { 'REFUSED: QEMU not prepared (open the try-out window once: essayer-os.ps1)'; exit 2 }
-Remove-Item $Lieu -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory -Force $Lieu
 
 $parts = @(Get-Partition -DiskNumber $linux.Number | Sort-Object Offset); $esp = @(Find-EspLinux $parts)[0]
 $racine = @($parts | Where-Object { (Test-PartitionLinux $_) -and $_.Offset -gt $esp.Offset })[0]
@@ -29,6 +28,7 @@ if ($Preuve) {
   if ((Test-Path $passee) -and (Get-Content $passee -TotalCount 1) -eq "$avant") { "REHEARSED: this disk, as it is, started and was judged ($((Get-Item $passee).LastWriteTime.ToString('yyyy-MM-dd HH:mm')))"; exit 0 }
   'NOT REHEARSED: the disk was written since its last green rehearsal, or never had one'; exit 1
 }
+Remove-Item $Lieu -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory -Force $Lieu
 
 # What the inside runs, in the firmware's table: the script laid in /run, its service, and who asks for it (systemd.system-credentials(7)).
 $64 = { param($t) [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) }

@@ -28,6 +28,8 @@ awww
 ffmpeg
 kdeconnect
 foot
+# What runs in a terminal outlives a crash of the desktop (coquille/terminal-garde.sh)
+tmux
 # Capture (the coquille's capture piece): grim freezes the screen, satty edits; recording (dashboard): wf-recorder
 grim
 satty

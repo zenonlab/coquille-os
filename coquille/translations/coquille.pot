@@ -3701,6 +3701,9 @@ msgctxt "PanelSettings"
 msgid "Software search"
 msgstr ""
 
+msgid "Some applications may have to be opened again."
+msgstr ""
+
 msgid "Something does not work on this computer"
 msgstr ""
 
@@ -4085,6 +4088,9 @@ msgid "The disk service (udisks2) is not responding."
 msgstr ""
 
 msgid "The display setting could not be applied."
+msgstr ""
+
+msgid "The display stopped and came back by itself"
 msgstr ""
 
 msgid "The displays could not be read."
