@@ -25,7 +25,7 @@ pub const REVERSE: u32 = 3;
 /// 🛑 « Restart into Windows » MUST stay LAST: it is shown only when the firmware has a Windows entry
 /// (`Data::windows_boot`, `boot_choice::read`), and `power_shown` cuts it off the end.
 pub const POWER: [(&str, &str, &[&str]); 5] = [
-    ("\u{F033E}", n_!("Lock"), &["hyprlock"]),
+    ("\u{F033E}", n_!("Lock"), &["sh", "/usr/lib/coquille/verrou.sh"]),
     ("\u{F0343}", n_!("Sign out"), crate::bus::hypr::ARGV_QUIT),
     ("\u{F0709}", n_!("Restart"), crate::share::power::RESTART),
     ("\u{F0425}", n_!("Shut down"), crate::share::power::TURN_OFF),

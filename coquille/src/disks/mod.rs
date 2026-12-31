@@ -5,6 +5,7 @@
 //!   « Key "X" mounted » notification with two buttons: Open (Thunar) and Eject.
 //! - Eject (button, or `Ouvrir disques ejecter` = every key): `Unmount` of each mounted volume of the drive,
 //!   then `PowerOff` (or `Eject`) ⇒ « you can remove it ». Busy ⇒ the reason in the user's language + the button again.
+//! - A disk (internal ones too) that says it is about to fail (SMART, read by UDisks) ⇒ said at once, stays on screen.
 //! - Removed while still mounted ⇒ warning (copies in progress may be lost).
 //! 🔑 Notifications go through the public PROTOCOL `org.freedesktop.Notifications` (Notify, ActionInvoked,
 //! NotificationClosed), never through the entrails of the `notifications` piece: another notification server
@@ -19,6 +20,7 @@ use crate::bus::notifier::{self, Notify};
 use coquille_foundation::{tr, trf};
 use coquille_foundation::*;
 
+mod space;
 pub mod state;
 
 use crate::capped::CappedMap;
@@ -34,6 +36,7 @@ pub const EJECT_ALL: &str = "ejecter";
 /// Action keys of the notifications (protocol: `ActionInvoked(id, key)`).
 pub const ACTION_OPEN: &str = "ouvrir";
 pub const ACTION_EJECT: &str = "ejecter";
+const ACTION_SPACE: &str = "place";
 /// Cap of the pending calls and followed notifications (a key = a few entries; bounds the space).
 const CAP: usize = 64;
 
@@ -59,6 +62,7 @@ pub struct PieceDisks {
     notif_of: CappedMap<String, u32, CAP>,
     /// Drive being ejected ⇒ remaining unmounts.
     ejections: CappedMap<String, usize, CAP>,
+    space: space::Watch,
 }
 
 impl PieceDisks {
@@ -98,6 +102,43 @@ impl PieceDisks {
         }
     }
 
+    /// After every change UDisks announces: a disk about to fail is said while its files can still be copied.
+    fn tell_failing(&mut self, ctx: &mut Context) {
+        for name in self.state.take_failing() {
+            eprintln!("coquille: disks: « {name} » says it is about to fail (SMART)");
+            let body = trf!("Copy your files from “{}” to another disk now, then replace it.", name);
+            self.warn(ctx, tr!("A disk is about to fail"), &body, None);
+        }
+    }
+
+    /// A warning that stays on screen until it is read, with the button that answers it if there is one.
+    fn warn(&mut self, ctx: &mut Context, title: &str, body: &str, button: Option<(&str, &str)>) {
+        let m = Notify {
+            app: tr!("Disks"),
+            icon: "drive-harddisk",
+            title,
+            body,
+            actions: notifier::buttons(button.as_slice()),
+            hints: vec![("urgency", Value::Octet(2))],
+            expire: 0,
+            ..Default::default()
+        }
+        .message();
+        self.call(ctx, WhichBus::Session, m, Wait::Notifier(button.map(|b| b.0.into())));
+    }
+
+    /// The disk of the user's files and of the system (one and the same here, `/`).
+    fn tell_full(&mut self, ctx: &mut Context) {
+        let Some(r) = crate::disk_space::room(std::path::Path::new("/")) else { return };
+        if !self.space.low(r, space::limit(crate::files::own(space::FILE).as_deref(), r.total)) {
+            return;
+        }
+        eprintln!("coquille: disks: almost full, {} bytes left", r.free);
+        let title = trf!("The disk is almost full: {} left", crate::sizes::capacity(r.free));
+        let body = tr!("When it is full, programs stop and what you save can be lost.");
+        self.warn(ctx, &title, body, Some((ACTION_SPACE, tr!("Free up space"))));
+    }
+
     fn eject(&mut self, ctx: &mut Context, volume: &str) {
         let reader = self.state.volumes.get(volume).map(|v| v.reader.clone()).unwrap_or_default();
         let mounted = self.state.mounted_from_the_same_drive(volume);
@@ -135,6 +176,7 @@ impl PieceDisks {
                         self.state.add(path, ifaces);
                     }
                 }
+                self.tell_failing(ctx);
                 self.mount_what_must_be(ctx);
             }
             Wait::Mount(v) => {
@@ -196,6 +238,7 @@ impl PieceDisks {
             (Some(OBJECT_MANAGER), Some("InterfacesAdded")) if path == ROOT => {
                 if let (Some(o), Some(ifaces)) = (args.first().and_then(text), args.get(1)) {
                     self.state.add(o, ifaces);
+                    self.tell_failing(ctx);
                     self.mount_what_must_be(ctx);
                 }
             }
@@ -214,6 +257,7 @@ impl PieceDisks {
             (Some(PROPERTIES), Some("PropertiesChanged")) if path.starts_with(ROOT) => {
                 if let (Some(iface), Some(props)) = (args.first().and_then(text), args.get(1)) {
                     self.state.properties(&path, iface, props);
+                    self.tell_failing(ctx);
                 }
             }
             // UDisks restarted: read everything again (its objects may have changed during its absence).
@@ -245,6 +289,7 @@ impl PieceDisks {
                         }
                     }
                     Some(ACTION_EJECT) => self.eject(ctx, &v),
+                    Some(ACTION_SPACE) => ctx.open(NamePiece::Settings, "stockage"),
                     _ => {}
                 }
             }
@@ -268,6 +313,10 @@ impl Piece for PieceDisks {
         NamePiece::Disks
     }
 
+    fn subscriptions(&self) -> Subscriptions {
+        Subscriptions { minute: true, calls: &[WhichBus::System, WhichBus::Session], ..Default::default() }
+    }
+
     fn start(&mut self, ctx: &mut Context) -> Result<(), String> {
         // Rules = LOCAL D-Bus daemon (short call). UDisks' signals + its (re)start; the notifications' buttons.
         let system = [
@@ -281,6 +330,7 @@ impl Piece for PieceDisks {
         let r = "type='signal',interface='org.freedesktop.Notifications',path='/org/freedesktop/Notifications'";
         ctx.dbus(WhichBus::Session)?.add_rule(r).map_err(|e| format!("rule '{r}': {e}"))?;
         self.read_all(ctx);
+        self.tell_full(ctx);
         Ok(())
     }
 
@@ -296,6 +346,8 @@ impl Piece for PieceDisks {
                     }
                 }
             }
+            Event::Minute => self.tell_full(ctx),
+            Event::Open { argument } if argument == ACTION_SPACE => self.tell_full(ctx),
             Event::Open { argument } => eprintln!("coquille: disks: unknown argument « {argument} » ({EJECT_ALL})"),
             Event::MessageDBus { bus, message } => match message.genre() {
                 Genre::Reply | Genre::Error => {

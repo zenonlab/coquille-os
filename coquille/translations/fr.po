@@ -64,6 +64,14 @@ msgstr "Une copie en cours a pu être perdue : éjectez-la la prochaine fois."
 msgid "A device"
 msgstr "Un appareil"
 
+msgid "A disk is about to fail"
+msgstr "Un disque va bientôt tomber en panne"
+
+#, rust-format
+msgid "A disk returned damaged files, take them back from a backup: {}."
+msgstr ""
+"Un disque a rendu des fichiers abîmés, reprenez-les dans une sauvegarde : {}."
+
 msgid "A file of the launcher cannot be read."
 msgstr "Un fichier du lanceur ne peut pas être lu."
 
@@ -264,6 +272,9 @@ msgstr "Toujours"
 msgctxt "PanelSettings"
 msgid "Always on: {}"
 msgstr "Toujours activé : {}"
+
+msgid "An application"
+msgstr "Une application"
 
 msgid "An application asks to run a program as administrator."
 msgstr "Une application demande à lancer un programme en administrateur."
@@ -922,6 +933,12 @@ msgstr "Copier la réponse"
 msgid "Copy the text of a screen area"
 msgstr "Copier le texte d'une zone de l'écran"
 
+#, rust-format
+msgid "Copy your files from “{}” to another disk now, then replace it."
+msgstr ""
+"Copiez tout de suite les fichiers de « {} » sur un autre disque, puis "
+"remplacez-le."
+
 msgctxt "PanelSettings"
 msgid "Corner rounding"
 msgstr "Arrondi des coins"
@@ -1141,6 +1158,9 @@ msgstr "Disque {}"
 #, rust-format
 msgid "Disk {} ({})"
 msgstr "Disque {} ({})"
+
+msgid "Disks"
+msgstr "Disques"
 
 #, rust-format
 msgid "Display on {}"
@@ -1433,6 +1453,9 @@ msgstr "France"
 #, rust-format
 msgid "Free ({} × {})"
 msgstr "Libre ({} × {})"
+
+msgid "Free up space"
+msgstr "Libérer de la place"
 
 msgctxt "PanelSettings"
 msgid "FreeSync"
@@ -3335,6 +3358,9 @@ msgctxt "PanelSettings"
 msgid "Rename"
 msgstr "Renommer"
 
+msgid "Reopen"
+msgstr "Rouvrir"
+
 msgctxt "PanelSettings"
 msgid "Repeat rate"
 msgstr "Vitesse de répétition"
@@ -4139,6 +4165,10 @@ msgstr "Impossible d'éteindre l'ordinateur."
 msgid "The computer could not restart."
 msgstr "L'ordinateur n'a pas pu redémarrer."
 
+#, rust-format
+msgid "The computer crashed; the cause is kept in {}."
+msgstr "L'ordinateur a planté ; la cause est gardée dans {}."
+
 msgid "The computer name cannot be empty."
 msgstr "Le nom de l'ordinateur ne peut pas être vide."
 
@@ -4193,6 +4223,10 @@ msgstr ""
 
 msgid "The desktop's graphics card could not be saved."
 msgstr "La carte graphique du bureau n'a pas pu être enregistrée."
+
+#, rust-format
+msgid "The disk is almost full: {} left"
+msgstr "Le disque est presque plein : il reste {}"
 
 msgid "The disk service (udisks2) is not responding."
 msgstr "Le service des disques (udisks2) ne répond pas."
@@ -4873,6 +4907,9 @@ msgctxt "PanelSettings"
 msgid "What you copy is kept in a history (Super+V)."
 msgstr "Ce que vous copiez est gardé dans un historique (Super+V)."
 
+msgid "When it is full, programs stop and what you save can be lost."
+msgstr "Quand il est plein, les programmes s'arrêtent et ce que vous enregistrez peut être perdu."
+
 msgctxt "PanelSettings"
 msgid ""
 "Who is using the microphone, the camera or the screen right now, and what "
@@ -4927,6 +4964,9 @@ msgstr "Fichier WireGuard à importer"
 msgctxt "PanelSettings"
 msgid "Wireless networks nearby; type the password right here."
 msgstr "Réseaux sans fil à proximité ; le mot de passe se tape ici même."
+
+msgid "Work that was not saved may be lost."
+msgstr "Le travail non enregistré peut être perdu."
 
 msgid "Write"
 msgstr "Écriture"
@@ -5563,6 +5603,10 @@ msgstr[0] "{} service"
 msgstr[1] "{} services"
 
 #, rust-format
+msgid "{} stopped unexpectedly"
+msgstr "{} : arrêt inattendu"
+
+#, rust-format
 msgid "{} thread"
 msgid_plural "{} threads"
 msgstr[0] "{} fil"
@@ -5573,6 +5617,10 @@ msgid "{} update available."
 msgid_plural "{} updates available."
 msgstr[0] "{} mise à jour disponible."
 msgstr[1] "{} mises à jour disponibles."
+
+#, rust-format
+msgid "{} was closed: the memory was full"
+msgstr "{} : fermeture, la mémoire était pleine"
 
 #, rust-format
 msgid "{} word"

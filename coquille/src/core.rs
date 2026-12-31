@@ -14,6 +14,7 @@
 //! bars on top of each other. 🛑 Code 3 is excluded from automatic restart (`RestartPreventExitStatus=3`).
 
 mod core_engine;
+pub mod core_frozen;
 mod core_app;
 
 // The core's bricks seen under `crate::`, as in a piece.
@@ -213,9 +214,7 @@ fn pidfd_of(pid: u32) -> Option<OwnedFd> {
 /// and the `StartTransientUnit(ssa(sv)a(sa(sv)))` arguments. A character a unit name refuses becomes `_`.
 pub fn app_scope(id: &str, pid: u32) -> (String, Vec<crate::bus::Value>) {
     use crate::bus::Value::{Array, Str, Struct, Variant, U32};
-    let base = id.strip_suffix(".desktop").unwrap_or(id);
-    let clean: String = base.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':') { c } else { '_' }).collect();
-    let name = format!("app-coquille-{clean}-{pid}.scope");
+    let name = crate::scopes::name(id, pid);
     let props = vec![
         Struct(vec![Str("PIDs".into()), Variant(Box::new(Array("u".into(), vec![U32(pid)])))]),
         Struct(vec![Str("CollectMode".into()), Variant(Box::new(Str("inactive-or-failed".into())))]),
@@ -462,6 +461,7 @@ pub fn start(all: Vec<Box<dyn crate::piece::Piece>>, coverage: Option<Coverage>)
         // ONE wake-up per minute, aligned on the change of minute (never a loop every second).
         let file = app.core.file.clone();
         h.insert_source(Timer::from_duration(common::delay_next_minute()), move |_, _, _| {
+            core_frozen::minute();
             file.push(Address::All, Event::Minute);
             TimeoutAction::ToDuration(common::delay_next_minute())
         })
@@ -680,48 +680,24 @@ fn watch_own_program(h: &LoopHandle<'static, App>) {
         eprintln!("coquille: own program path unreadable: an update will wait for the next login");
         return;
     };
-    let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-    let c = std::ffi::CString::new(std::os::unix::ffi::OsStrExt::as_bytes(folder.as_os_str())).unwrap_or_default();
-    if fd < 0 || unsafe { libc::inotify_add_watch(fd, c.as_ptr(), libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) } < 0 {
-        eprintln!("coquille: update watch on {} not set ({}): an update will wait for the next login", folder.display(), std::io::Error::last_os_error());
-        if fd >= 0 {
-            unsafe { libc::close(fd) };
+    let fd = match folder_watch::watch(&folder, libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) {
+        Ok(fd) => fd,
+        Err(e) => {
+            eprintln!("coquille: update watch on {} not set ({e}): an update will wait for the next login", folder.display());
+            return;
         }
-        return;
-    }
-    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    };
     let name = std::os::unix::ffi::OsStrExt::as_bytes(name.as_os_str()).to_vec();
     let r = h.insert_source(Generic::new(fd, Interest::READ, Mode::Level), move |_, fd, app: &mut App| {
-        let mut buffer = [0u8; 4096];
-        loop {
-            let n = unsafe { libc::read(std::os::fd::AsRawFd::as_raw_fd(&**fd), buffer.as_mut_ptr().cast(), buffer.len()) };
-            if n <= 0 {
-                break;
-            }
-            if program_replaced(&inotify_names(&buffer[..n as usize]), &name, app.core.update) {
-                app.core.update = Update::Waiting;
-                eprintln!("coquille: own program replaced on disk: restart once nothing of ours runs beside us");
-            }
+        if program_replaced(&folder_watch::changed(&**fd), &name, app.core.update) {
+            app.core.update = Update::Waiting;
+            eprintln!("coquille: own program replaced on disk: restart once nothing of ours runs beside us");
         }
         Ok(PostAction::Continue)
     });
     if let Err(e) = r {
         eprintln!("coquille: update watch not inserted: {e}");
     }
-}
-
-/// Names carried by a buffer of `inotify_event` (PURE, tested): `wd i32, mask u32, cookie u32, len u32, name[len]`
-/// (name padded with NULs).
-pub fn inotify_names(mut b: &[u8]) -> Vec<&[u8]> {
-    const HEAD: usize = 16;
-    let mut out = Vec::new();
-    while b.len() >= HEAD {
-        let len = u32::from_ne_bytes([b[12], b[13], b[14], b[15]]) as usize;
-        let Some(name) = b.get(HEAD..HEAD + len) else { break };
-        out.push(&name[..name.iter().position(|&c| c == 0).unwrap_or(len)]);
-        b = &b[HEAD + len..];
-    }
-    out
 }
 
 /// Processes of our own cgroup (the service), read from the kernel: `/proc/self/cgroup` (`0::<path>`, cgroup v2)
@@ -739,8 +715,8 @@ pub fn restart_due(update: Update, stopping: bool, procs: impl FnOnce() -> Optio
 }
 
 /// Does this inotify batch say OUR program file was replaced, for the first time? (PURE, tested.)
-pub fn program_replaced(names: &[&[u8]], own: &[u8], update: Update) -> bool {
-    update == Update::Idle && names.iter().any(|n| *n == own)
+pub fn program_replaced(names: &[Vec<u8>], own: &[u8], update: Update) -> bool {
+    update == Update::Idle && names.iter().any(|n| n == own)
 }
 
 /// Are we the ONLY process of the service? (PURE, tested; `cgroup.procs` lists processes, never threads.)

@@ -472,6 +472,27 @@ impl Index {
         self.find(name).is_some_and(|a| a.visible)
     }
 
+    /// Opened again by itself after a crash of the desktop: what the user can reopen, minus the games (heavy, a menu to go
+    /// through, maybe the cause) and the terminals (terminal-garde.sh brings them back WITH their work).
+    pub fn comes_back(&self, name: &str) -> bool {
+        self.keeps_its_place(name) && !self.is_terminal(name) && self.find(name).is_some_and(|a| !a.terminal)
+    }
+
+    /// Put back where it was after a crash of the desktop, whoever opens it again: everything but the games.
+    pub fn keeps_its_place(&self, name: &str) -> bool {
+        self.find(name).is_some_and(|a| a.visible && !a.categories.iter().any(|c| c == "Game"))
+    }
+
+    /// The program that shows terminals, not one that runs in it.
+    pub fn is_terminal(&self, name: &str) -> bool {
+        self.find(name).is_some_and(|a| a.categories.iter().any(|c| c == "TerminalEmulator"))
+    }
+
+    /// Key of the first application `f` recognises.
+    pub fn key_where(&self, f: impl Fn(&str) -> bool) -> Option<String> {
+        self.apps.iter().map(App::key).find(|k| f(k)).map(str::to_string)
+    }
+
     /// Canonical key of a window class or of a pinned item (see the header).
     pub fn key(&self, name: &str) -> String {
         self.find(name).map(|a| a.key().to_string()).unwrap_or_else(|| name.to_string())
@@ -508,6 +529,20 @@ mod tests {
         assert_eq!(["loupe", "cache", "inconnue"].map(|n| i.reopens(n)), [true, false, false], "installed and shown, hidden, uninstalled");
         assert_eq!(i.find("loupe").map(|a| a.name.as_str()), Some("Visionneuse d'images"));
         assert_eq!(i.find("loupe").map(|a| a.argv.clone()), Some(vec!["loupe".to_string()]));
+    }
+
+    #[test]
+    fn after_a_crash_neither_game_nor_terminal_comes_back() {
+        let app = |id: &str, more: &str| read(id, &format!("[Desktop Entry]\nType=Application\nName=A\nExec=a\n{more}"));
+        let i = Index::from(vec![
+            app("web.desktop", "Categories=Network;WebBrowser;\n"),
+            app("game.desktop", "Categories=Game;\n"),
+            app("term.desktop", "Categories=System;TerminalEmulator;\n"),
+            app("htop.desktop", "Terminal=true\n"),
+            app("chooser.desktop", "NoDisplay=true\n"),
+        ]);
+        let back = ["web", "game", "term", "htop", "chooser", "gone"].map(|n| i.comes_back(n));
+        assert_eq!(back, [true, false, false, false, false, false]);
     }
 
     fn frame_test(f: impl FnOnce(&Frame)) {

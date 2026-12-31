@@ -38,7 +38,7 @@ mkdir -p "$HOME/.config/autostart" "$HOME/.local/bin"
 install -m 755 "$ici/claude-demarrage.sh" "$HOME/.local/bin/claude-demarrage"
 ln -sf claude-demarrage "$HOME/.local/bin/clauded"; ln -sf claude-demarrage "$HOME/.local/bin/claudedc"
 printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Code' 'Comment=Terminal with Claude Code, opened at startup' 'Comment[fr]=Terminal avec Claude Code, ouvert au démarrage' \
-  "Exec=foot --working-directory=$HOME $HOME/.local/bin/claude-demarrage" 'Terminal=false' > "$HOME/.config/autostart/claude-code.desktop"
+  "Exec=foot --working-directory=$HOME /usr/lib/coquille/terminal-garde.sh lancer $HOME/.local/bin/claude-demarrage" 'Terminal=false' > "$HOME/.config/autostart/claude-code.desktop"
 }
 trap 's=$?; set +e; [ -n "$claude_fait" ] || { echo "STOPPED (code $s): Claude Code is set up all the same"; claude_pret; }; exit $s' EXIT
 

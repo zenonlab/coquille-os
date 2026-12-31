@@ -36,3 +36,5 @@ ExecStart=/usr/bin/coquille
 ExecStartPost=-/usr/bin/pkexec /usr/lib/coquille/maj-demarrage-ok.sh
 Restart=on-failure
 RestartPreventExitStatus=3
+# The shell FROZEN, not crashed: it says it is alive on its minute (src/core_frozen.rs); three missed, it is started again.
+WatchdogSec=3min

@@ -106,6 +106,7 @@ hl.config({
     force_default_wallpaper = 0,
     disable_hyprland_logo = true,
     disable_splash_rendering = true,
+    allow_session_lock_restore = true,  -- a lock screen that dies is started again (coquille/verrou.sh)
     background_color = fond,  -- « rgb(…) »: a bare 0x number has no opacity and shows BLACK (23/12/2026)
   },
   -- Updates are announced by the coquille, in the user's language: never by Hyprland's own English window (24/12/2026).
@@ -407,7 +408,7 @@ hl.bind(mod .. " + P",             hl.dsp.exec_cmd(coquille("reglages", "ecrans"
 hl.bind(mod .. " + K",             hl.dsp.exec_cmd(coquille("reglages", "ecrans")))              -- aide: Display settings
 hl.bind(mod .. " + T",             hl.dsp.workspace.toggle_special("terminal")) -- aide: Drop-down terminal
 hl.bind("ALT + Tab",               hl.dsp.window.cycle_next())                  -- aide: Switch to the next window
-hl.bind(mod .. " + L",             hl.dsp.exec_cmd("hyprlock"))                 -- aide: Lock the screen
+hl.bind(mod .. " + L",             hl.dsp.exec_cmd("/usr/lib/coquille/verrou.sh")) -- aide: Lock the screen
 -- Capture (the coquille's capture piece, Windows' gestures): area on a frozen screen, whole screen, active window.
 hl.bind(mod .. " + SHIFT + S",     hl.dsp.exec_cmd(coquille("capture", "zone")))                 -- aide: Capture an area, a window or the screen
 hl.bind(mod .. " + SHIFT + T",     hl.dsp.exec_cmd(coquille("capture", "texte")))                -- aide: Copy the text of a screen area
@@ -425,6 +426,14 @@ hl.bind("XF86AudioNext",        hl.dsp.exec_cmd("playerctl next"),              
 hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),                        { locked = true }) -- aide: Previous track
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })       -- aide: Move with the mouse (Super + left click)
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })       -- aide: Resize with the mouse (Super + right click)
+
+-- The desktop stays when the graphics card restarts (official plugin, coquille/hyprland-gpu-survival.cpp; settings:
+-- coquille/reprise.sh, handed over by hyprland-lancer.sh). `io.open` first: a missing plugin shows an error box. Guard 241.
+do
+  local f = "/usr/lib/coquille/hyprland-gpu-survival.so"
+  local o = os.getenv("REPRISE_CARTE") == "1" and io.open(f)
+  if o then o:close(); hl.plugin.load(f) end
+end
 
 -- 🛑 USER SETTINGS (mouse, keyboard, screens...): written by the COQUILLE alone (Settings, the socle's door
 -- `reglages_hypr`) in ~/.config/coquille/hyprland.lua, loaded LAST to win over the defaults

@@ -27,3 +27,7 @@ act assay-judge exclusive assay between vm "\$p"
 
 # assay's own foreground lock (read only, to name who holds the VM).
 resource assay-front $etat/assay/bench.lock
+
+# coquille/verrou.sh: one lock screen per Hyprland.
+resource lock-screen $ici/coquille-verrou
+act lock-screen exclusive until hyprlock

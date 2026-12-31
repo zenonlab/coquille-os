@@ -105,10 +105,36 @@ impl State {
         true
     }
 
+    /// Application of a window.
+    pub fn app_at(&self, adr: &str) -> Option<String> {
+        self.windows.iter().find(|f| f.address == adr).map(|f| f.app.clone())
+    }
+
+    /// Every window, in opening order.
+    pub fn windows(&self) -> &[Window] {
+        &self.windows
+    }
+
+    /// Applications with a window, once each, in opening order.
+    pub fn apps_open(&self) -> Vec<String> {
+        let mut l: Vec<String> = Vec::new();
+        for f in &self.windows {
+            if !l.contains(&f.app) {
+                l.push(f.app.clone());
+            }
+        }
+        l
+    }
+
     pub fn moved(&mut self, adr: &str, desktop: &str) {
         if let Some(f) = self.windows.iter_mut().find(|f| f.address == adr) {
             f.desktop = desktop.to_string();
         }
+    }
+
+    /// The user is in this window.
+    pub fn is_active(&self, adr: &str) -> bool {
+        self.active.as_deref() == Some(adr)
     }
 
     /// Active window (`None` = none).
@@ -232,6 +258,18 @@ mod tests {
 
     fn state() -> State {
         State::new(vec!["thunar".into(), "foot".into()], vec![], |_| true)
+    }
+
+    #[test]
+    fn open_applications_once_each_in_order() {
+        let mut e = State::default();
+        for (a, app) in [("1", "firefox"), ("2", "discord"), ("3", "firefox")] {
+            e.open(f(a, app));
+        }
+        assert_eq!(e.apps_open(), ["firefox", "discord"]);
+        assert_eq!([e.app_at("2").as_deref(), e.app_at("9").as_deref()], [Some("discord"), None]);
+        e.closed("2", |_| true);
+        assert_eq!(e.apps_open(), ["firefox"]);
     }
 
     #[test]

@@ -161,12 +161,14 @@ pub fn delay_neighbor(s: u32, direction: i32) -> u32 {
     DELAYS[(i as i64 + direction as i64).clamp(0, DELAYS.len() as i64 - 1) as usize]
 }
 
+/// `inhibit_sleep = 3`: the PC sleeps only once LOCKED. 🛑 Never left out: hypridle then guesses it from the word
+/// « hyprlock » in `lock_cmd`, and the desktop shows at wake-up (31/12/2026, route 103).
 /// WHOLE hypridle config. A delay at 0 = its listener is not written.
 pub fn conf_hypridle(v: &Sleep) -> String {
     let mut s = format!(
         "# Sleep, written by Settings > Power (single source: coquille/src/settings/power.rs).\n\
          # Lock: {}, displays off: {}, sleep: {}. The displays come back on at the slightest gesture.\n\
-         general {{\n  lock_cmd = pidof hyprlock || hyprlock\n  before_sleep_cmd = {LOCK}\n}}\n",
+         general {{\n  lock_cmd = /usr/lib/coquille/verrou.sh\n  inhibit_sleep = 3\n  before_sleep_cmd = {LOCK}\n}}\n",
         text_delay(v.lock),
         text_delay(v.screen),
         text_delay(v.sleep),

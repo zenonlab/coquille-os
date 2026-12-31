@@ -1,0 +1,16 @@
+# The plugin fits one exact Hyprland: built again whenever it or a library named in its version changes. Guard 241.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = hyprland
+Target = aquamarine
+Target = hyprutils
+Target = hyprlang
+Target = hyprcursor
+Target = hyprgraphics
+
+[Action]
+Description = Fitting the desktop to this Hyprland...
+When = PostTransaction
+Exec = /usr/lib/coquille/hyprland-gpu-survival.sh

@@ -43,6 +43,8 @@ fn main() {
         ("maj-auto", Entry::Exit(coquille_settings::updates_auto::main)),
         // Health of the real hardware (13/12/2026): coquille-sante.service at every session start; `--rapport` = hardware ids.
         ("sante", Entry::Args(coquille_settings::boot_health::main_args)),
+        // Is the desktop frozen? Asked at once, by hand (the shell asks each minute): src/core_frozen.rs.
+        ("bureau-fige", Entry::Exit(coquille_core::core_frozen::main)),
         // Light mode (gap 12/21): poser-bureau.sh, applies the kept choice again to the applications.
         ("apparence", Entry::Exit(coquille_foundation::appearance::main)),
         // Remote desktop (gap 4/21): coquille-bureau-distance.service alone; becomes wayvnc (exec).

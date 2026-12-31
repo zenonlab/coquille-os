@@ -3,6 +3,7 @@
 //!   lines of `CAP_LINE` bytes at most ⇒ ≤ 8 KiB, for life. Written only when the user pins/unpins.
 //! - recent: `$XDG_STATE_HOME/coquille/dock-recentes` (default `~/.local/state`), `CAP_RECENT` lines ⇒ ≤ 1 KiB.
 //!   Written when the last window of an unpinned application closes.
+//! - open now, and where: `places.rs` (memory, never the disk).
 //! Eviction = bounded complete rewrite (never an append at the end of the file). ATOMIC write (`.tmp` file then
 //! `rename`): a power cut leaves the old one or the new one, never a truncated file.
 //! Migration: if `dock-epingles` does not exist and `~/.cache/nwg-dock-pinned` (same format: one key per

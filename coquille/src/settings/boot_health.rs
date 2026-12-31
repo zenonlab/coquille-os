@@ -8,6 +8,9 @@
 //!   known, never a sickness); Hyprland opened only the cards of `AQ_DRM_DEVICES` (the desktop's card, Settings >
 //!   Graphics cards: the AI card must stay free; automatic = not judged); a default sound output that is not
 //!   PipeWire's `auto_null`; no failed unit, system or user.
+//!   What is PAST but must be known: data a disk returned damaged (btrfs counters in sysfs, fed by every read and by the
+//!   monthly check, `btrfs-scrub@-.timer`) and a crash of the kernel (its cause archived by systemd-pstore). Each is said
+//!   ONCE (`SAID`), then only kept in the report (`known: …`).
 //! - Report: `$XDG_STATE_HOME/coquille/sante` (rewritten ONLY when it changes: the SSD), the journal
 //!   (`coquille sante: healthy` / `coquille sante: sick: …`, English, read by the VM route), a notification when sick.
 //!   Read from Windows: the Linux disk mounted in WSL (`wsl --mount`), the same file.
@@ -23,6 +26,16 @@ use super::updates_auto::{notify, run};
 
 /// State file of the last report (one report, rewritten: bounded).
 pub const STATE: &str = "sante";
+
+/// Past facts already told to the user, one per line, beside the report.
+pub const SAID: &str = "sante-dit";
+
+/// Error counters of every mounted btrfs disk (`<uuid>/devinfo/<n>/error_stats`), readable by everyone, kept by the
+/// file system across reboots.
+const BTRFS: &str = "/sys/fs/btrfs";
+
+/// Where systemd-pstore.service (on by default) archives what the kernel wrote as it died; emptied after 14 days.
+const CRASHES: &str = "/var/lib/systemd/pstore";
 
 /// What the session start observed. Filled by `observe` (I/O), judged by `judge` (PURE).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -43,6 +56,19 @@ pub struct Observed {
     pub sink: Option<String>,
     /// Failed units (system, then user).
     pub failed: Vec<String>,
+    /// Disks that returned damaged data (`damaged_read`).
+    pub damaged: Vec<String>,
+    /// Reports left by a crash of the kernel.
+    pub crashes: Vec<String>,
+    /// Past facts the user already knows.
+    pub said: Vec<String>,
+}
+
+impl Observed {
+    /// Past facts, whether told or not. PURE.
+    pub fn past(&self) -> Vec<String> {
+        [self.damaged.as_slice(), self.crashes.as_slice()].concat()
+    }
 }
 
 /// One reason the session is not healthy.
@@ -54,6 +80,8 @@ pub enum Sickness {
     CardsUnwanted(Vec<String>),
     NoSound,
     FailedUnits(Vec<String>),
+    DamagedData(Vec<String>),
+    KernelCrash(Vec<String>),
 }
 
 impl Sickness {
@@ -66,6 +94,8 @@ impl Sickness {
             Sickness::CardsUnwanted(c) => trf!("The desktop holds graphics cards it should leave free: {}", c.join(", ")),
             Sickness::NoSound => tr!("No sound output.").into(),
             Sickness::FailedUnits(u) => trf!("Services that failed: {}", u.join(", ")),
+            Sickness::DamagedData(d) => trf!("A disk returned damaged files, take them back from a backup: {}.", d.join(", ")),
+            Sickness::KernelCrash(_) => trf!("The computer crashed; the cause is kept in {}.", CRASHES),
         }
     }
 
@@ -78,6 +108,8 @@ impl Sickness {
             Sickness::CardsUnwanted(c) => format!("Hyprland holds cards outside AQ_DRM_DEVICES: {}", c.join(",")),
             Sickness::NoSound => "no sound output".into(),
             Sickness::FailedUnits(u) => format!("failed units: {}", u.join(",")),
+            Sickness::DamagedData(d) => format!("damaged data returned by {}", d.join(",")),
+            Sickness::KernelCrash(c) => format!("kernel crash reports: {}", c.join(",")),
         }
     }
 }
@@ -112,7 +144,23 @@ pub fn judge(o: &Observed) -> Vec<Sickness> {
     if !failed.is_empty() {
         s.push(Sickness::FailedUnits(failed));
     }
+    let new = |facts: &[String]| -> Vec<String> { facts.iter().filter(|f| !o.said.contains(f)).cloned().collect() };
+    let damaged = new(&o.damaged);
+    if !damaged.is_empty() {
+        s.push(Sickness::DamagedData(damaged));
+    }
+    let crashes = new(&o.crashes);
+    if !crashes.is_empty() {
+        s.push(Sickness::KernelCrash(crashes));
+    }
     s
+}
+
+/// `error_stats` of one btrfs disk (`corruption_errs 3`…) ⇒ `<disk> (corruption_errs 3)`, `None` = never an error. The
+/// counts are part of the fact: a count that grows is a new fact, said again. PURE.
+pub fn damaged_read(disk: &str, stats: &str) -> Option<String> {
+    let bad: Vec<&str> = stats.lines().map(str::trim).filter(|l| l.split_once(' ').is_some_and(|(_, n)| n.trim().parse::<u64>().is_ok_and(|n| n > 0))).collect();
+    (!bad.is_empty()).then(|| format!("{disk} ({})", bad.join(" ")))
 }
 
 /// The unit that runs this check (coquille-sante.service, shipped by the PKGBUILD).
@@ -126,7 +174,10 @@ pub fn config_errors_read(json: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// `systemctl --failed --plain --no-legend` ⇒ unit names. PURE.
+/// Given up, or falling again and again (pannes/relance.conf starts the essential ones for ever: never « failed »).
+const BROKEN: &str = "--state=failed,auto-restart";
+
+/// `systemctl list-units --state=… --plain --no-legend` ⇒ unit names. PURE.
 pub fn failed_read(output: &str) -> Vec<String> {
     output.lines().filter_map(|l| l.split_whitespace().next()).map(String::from).collect()
 }
@@ -134,23 +185,31 @@ pub fn failed_read(output: &str) -> Vec<String> {
 /// Target whose activation starts THIS graphical session (Hyprland 0.57 starts it, then stops it at its end).
 pub const SESSION_TARGET: &str = "graphical-session.target";
 
-/// `systemctl --user show -p Id,ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic <SESSION_TARGET> <failed…>`
+/// `systemctl --user show -p Id,PartOf,ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic <SESSION_TARGET> <failed…>`
 /// ⇒ the user units that failed DURING this session. PURE. ⚠️ OBLIGATORY: a unit that failed BEFORE (killed with the
 /// previous session's display: Thunar, a portal) belongs to a closed session; the user manager outlives a logout by
 /// `UserStopDelaySec` (10 s), so a quick login again would read it as sick forever (measured 15/12/2026, route 54).
 /// Start unknown (target never active, unreadable) ⇒ every unit kept: never a sickness hidden by a missing clock.
-pub fn failed_this_session(show: &str) -> Vec<String> {
-    let blocks: Vec<(String, u64, u64)> = show
+/// ⚠️ OBLIGATORY: `compositor` = start of the LIVING Hyprland (`started_monotonic_us`, 0 = unknown). A crash of Hyprland
+/// never stops the target (measured 31/12/2026: same start before and after), so what died WITH the desktop was said to
+/// the user as a sickness of the desktop that came back. The LATER of the two starts opens this session.
+/// ⚠️ OBLIGATORY: a unit bound to the session (`PartOf=graphical-session.target`: every startup app) and started before
+/// the living Hyprland belonged to the desktop that fell, WHENEVER it finishes dying: the new Hyprland is up in 0.2 s, a
+/// terminal ends later (rehearsal of the real disk, 31/12/2026). A time alone is a race.
+pub fn failed_this_session(show: &str, compositor: u64) -> Vec<String> {
+    let blocks: Vec<(String, u64, u64, bool)> = show
         .split("\n\n")
         .filter_map(|b| {
             let get = |k: &str| b.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix('=')).map(str::trim);
             let id = get("Id")?.to_string();
             let num = |k| get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-            Some((id, num("ActiveEnterTimestampMonotonic"), num("InactiveEnterTimestampMonotonic")))
+            let bound = get("PartOf").is_some_and(|p| p.split_whitespace().any(|t| t == SESSION_TARGET));
+            Some((id, num("ActiveEnterTimestampMonotonic"), num("InactiveEnterTimestampMonotonic"), bound))
         })
         .collect();
-    let start = blocks.iter().find(|(id, ..)| id == SESSION_TARGET).map_or(0, |b| b.1);
-    blocks.into_iter().filter(|(id, _, failed_at)| id != SESSION_TARGET && (start == 0 || *failed_at >= start)).map(|b| b.0).collect()
+    let start = blocks.iter().find(|(id, ..)| id == SESSION_TARGET).map_or(0, |b| b.1).max(compositor);
+    let of_this_desktop = |started: u64, failed_at: u64, bound: bool| (start == 0 || failed_at >= start) && !(bound && started < compositor);
+    blocks.into_iter().filter(|(id, started, failed_at, bound)| id != SESSION_TARGET && of_this_desktop(*started, *failed_at, *bound)).map(|b| b.0).collect()
 }
 
 /// `wpctl inspect @DEFAULT_AUDIO_SINK@` ⇒ `node.name`. PURE.
@@ -220,7 +279,7 @@ fn devices() -> Vec<(&'static str, String)> {
 /// `coquille sante --rapport`: the health report plus the hardware ids, written to `HARDWARE` and printed.
 fn hardware_main() -> i32 {
     let text = hardware_report(&judge(&observe()), &devices());
-    let Some(f) = crate::xdg::state().map(|s| s.join("coquille").join(HARDWARE)) else {
+    let Some(f) = state_file(HARDWARE) else {
         eprintln!("coquille sante: no state folder (XDG_STATE_HOME, HOME): report not written");
         return 1;
     };
@@ -240,6 +299,29 @@ pub fn main_args(args: &[String]) -> i32 {
             2
         }
     }
+}
+
+/// Names in a folder, sorted; missing or unreadable = none.
+fn names_in(folder: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(folder).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// Every btrfs disk under `root` (`BTRFS`) that ever returned an error.
+fn damaged(root: &Path) -> Vec<String> {
+    let mut v = vec![];
+    for fs in names_in(root) {
+        let disks = names_in(&root.join(&fs).join("devices")).join("+");
+        let info = root.join(&fs).join("devinfo");
+        v.extend(names_in(&info).into_iter().filter_map(|n| damaged_read(&disks, &std::fs::read_to_string(info.join(n).join("error_stats")).ok()?)));
+    }
+    v
+}
+
+/// `$XDG_STATE_HOME/coquille/<name>`.
+fn state_file(name: &str) -> Option<std::path::PathBuf> {
+    crate::xdg::state().map(|s| s.join("coquille").join(name))
 }
 
 /// Connected connectors read from sysfs.
@@ -279,19 +361,22 @@ fn observe() -> Observed {
         cards_wanted: wanted,
         cards_open: hyprland_pid.map(cards_open).unwrap_or_default(),
         sink: crate::pw::sound::output_within(SOUND_BOUND).then(|| run(&["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"]).1).and_then(|o| sink_read(&o)),
-        failed: [failed_read(&run(&["systemctl", "--failed", "--plain", "--no-legend"]).1), user_failed()].concat(),
+        failed: [failed_read(&run(&["systemctl", "list-units", BROKEN, "--plain", "--no-legend"]).1), user_failed(hyprland_pid)].concat(),
+        damaged: damaged(Path::new(BTRFS)),
+        crashes: names_in(Path::new(CRASHES)),
+        said: state_file(SAID).and_then(|f| std::fs::read_to_string(f).ok()).map(|t| t.lines().map(String::from).collect()).unwrap_or_default(),
     }
 }
 
 /// Failed user units, those of THIS session only (`failed_this_session`): one `show` for all of them.
-fn user_failed() -> Vec<String> {
-    let failed = failed_read(&run(&["systemctl", "--user", "--failed", "--plain", "--no-legend"]).1);
+fn user_failed(hyprland: Option<u32>) -> Vec<String> {
+    let failed = failed_read(&run(&["systemctl", "--user", "list-units", BROKEN, "--plain", "--no-legend"]).1);
     if failed.is_empty() {
         return failed;
     }
-    let mut argv = vec!["systemctl", "--user", "show", "-p", "Id,ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic", SESSION_TARGET];
+    let mut argv = vec!["systemctl", "--user", "show", "-p", "Id,PartOf,ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic", SESSION_TARGET];
     argv.extend(failed.iter().map(String::as_str));
-    failed_this_session(&run(&argv).1)
+    failed_this_session(&run(&argv).1, hyprland.and_then(crate::process::started_monotonic_us).unwrap_or(0))
 }
 
 /// Rewrites `file` only when its text changes (the SSD).
@@ -323,13 +408,20 @@ pub fn main() -> i32 {
         eprintln!("coquille sante: Hyprland crashed and came back by itself");
         notify(tr!("The display stopped and came back by itself"), tr!("Some applications may have to be opened again."));
     }
-    let sick = judge(&observe());
+    let seen = observe();
+    let sick = judge(&seen);
     let text = report(&sick);
     for l in text.lines() {
         eprintln!("coquille sante: {l}");
     }
-    if let Some(f) = crate::xdg::state().map(|s| s.join("coquille").join(STATE)) {
-        keep(&f, &format!("{text}\n"));
+    let lines = |prefix: &str| seen.past().iter().map(|p| format!("{prefix}{p}\n")).collect::<String>();
+    if let Some(f) = state_file(STATE) {
+        keep(&f, &format!("{text}\n{}", lines("known: ")));
+    }
+    if let Some(f) = state_file(SAID)
+        && (f.exists() || !seen.past().is_empty())
+    {
+        keep(&f, &lines(""));
     }
     if sick.is_empty() {
         return 0;
@@ -399,6 +491,34 @@ mod tests {
     }
 
     #[test]
+    fn a_past_fact_is_said_once_and_again_when_it_grows() {
+        let mut o = healthy();
+        o.damaged = vec!["sda2 (corruption_errs 3)".into()];
+        o.crashes = vec!["1798700000".into()];
+        assert_eq!(judge(&o), vec![Sickness::DamagedData(o.damaged.clone()), Sickness::KernelCrash(o.crashes.clone())]);
+        o.said = o.past();
+        assert_eq!(judge(&o), vec![], "already told");
+        o.damaged = vec!["sda2 (corruption_errs 4)".into()];
+        assert_eq!(judge(&o), vec![Sickness::DamagedData(o.damaged.clone())], "one more damaged block");
+    }
+
+    #[test]
+    fn damaged_disks_read_in_sysfs() {
+        let clean = "write_errs 0\nread_errs 0\nflush_errs 0\ncorruption_errs 0\ngeneration_errs 0\n";
+        assert_eq!(damaged_read("sda2", clean), None);
+        assert_eq!(damaged_read("sda2", &clean.replace("read_errs 0", "read_errs 2")), Some("sda2 (read_errs 2)".into()));
+        let d = std::env::temp_dir().join(format!("coquille-btrfs-{}", std::process::id()));
+        for (fs, stats) in [("a", clean), ("b", "corruption_errs 7\n")] {
+            std::fs::create_dir_all(d.join(fs).join("devices/loop0")).unwrap();
+            std::fs::create_dir_all(d.join(fs).join("devinfo/1")).unwrap();
+            std::fs::write(d.join(fs).join("devinfo/1/error_stats"), stats).unwrap();
+        }
+        assert_eq!(damaged(&d), ["loop0 (corruption_errs 7)"]);
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(damaged(&d), Vec::<String>::new(), "no btrfs disk");
+    }
+
+    #[test]
     fn the_own_unit_is_the_shipped_one() {
         let shipped = include_str!("../../PKGBUILD");
         assert!(shipped.contains(&format!("{SELF_UNIT} \"$pkgdir/usr/lib/systemd/user/{SELF_UNIT}\"")), "SELF_UNIT names the unit the PKGBUILD installs");
@@ -410,10 +530,25 @@ mod tests {
                     Id=thunar.service\nActiveEnterTimestampMonotonic=100\nInactiveEnterTimestampMonotonic=450\n\n\
                     Id=pipewire.service\nActiveEnterTimestampMonotonic=510\nInactiveEnterTimestampMonotonic=500\n\n\
                     Id=late.service\nActiveEnterTimestampMonotonic=510\nInactiveEnterTimestampMonotonic=900\n";
-        assert_eq!(failed_this_session(show), ["pipewire.service", "late.service"]);
+        assert_eq!(failed_this_session(show, 0), ["pipewire.service", "late.service"]);
+        // Hyprland crashed and came back at 550: what died with it is no sickness of the desktop back on screen.
+        assert_eq!(failed_this_session(show, 550), ["late.service"]);
+        assert_eq!(failed_this_session(show, 1), ["pipewire.service", "late.service"], "the later of the two starts");
+        // Bound to the desktop that fell, dead only after the new one was up (600 > 550): still not its sickness. Started
+        // under the living desktop, or bound to nothing: its sickness.
+        let app = |bound: &str, started: u32| {
+            format!(
+                "Id=graphical-session.target\nActiveEnterTimestampMonotonic=500\n\nId=app.service\nPartOf={bound}\n\
+                 ActiveEnterTimestampMonotonic={started}\nInactiveEnterTimestampMonotonic=600\n"
+            )
+        };
+        assert_eq!(failed_this_session(&app("graphical-session.target", 510), 550), Vec::<String>::new());
+        assert_eq!(failed_this_session(&app("graphical-session.target", 550), 550), ["app.service"]);
+        assert_eq!(failed_this_session(&app("graphical-session.target", 510), 0), ["app.service"], "compositor unknown: nothing hidden");
+        assert_eq!(failed_this_session(&app("other.target", 510), 550), ["app.service"]);
         let unknown = "Id=graphical-session.target\nActiveEnterTimestampMonotonic=0\n\nId=thunar.service\nInactiveEnterTimestampMonotonic=450\n";
-        assert_eq!(failed_this_session(unknown), ["thunar.service"]);
-        assert_eq!(failed_this_session("Id=thunar.service\nInactiveEnterTimestampMonotonic=450\n"), ["thunar.service"]);
+        assert_eq!(failed_this_session(unknown, 0), ["thunar.service"]);
+        assert_eq!(failed_this_session("Id=thunar.service\nInactiveEnterTimestampMonotonic=450\n", 0), ["thunar.service"]);
     }
 
     #[test]

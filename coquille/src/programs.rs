@@ -27,7 +27,7 @@ pub const PROGRAMS: &[&str] = &[
     "grim",        // capture: frozen screen (PPM), whole screen, active window
     "gsettings",   // settings: accessibility (text and pointer size, contrast, animations; glib2)
     "hyprctl",     // started ONLY by bus::hypr's argv (settings, trials, transients, launcher, dictation)
-    "hyprlock",    // lanceur : verrouiller
+    "hyprlock",    // the lock screen, started ONLY by verrou.sh (launcher: `sh /usr/lib/coquille/verrou.sh`)
     "hyprsunset",  // settings: night light restarted on its new config (no documented reload)
     "ip",          // settings: Tailscale address of the remote desktop (`ip -j -4 addr show dev tailscale0`, iproute2)
     "lp",          // settings: printers (test page)

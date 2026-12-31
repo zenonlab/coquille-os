@@ -15,7 +15,7 @@ use coquille_foundation::tr;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bus::Value;
-use crate::bus::values::{boolean, field, inputs, nu, text};
+use crate::bus::values::{boolean, field, inputs, nu, strings, text};
 
 pub const UDISKS: &str = "org.freedesktop.UDisks2";
 /// Path of UDisks' ObjectManager (its InterfacesAdded/Removed signals carry THIS path).
@@ -23,6 +23,11 @@ pub const ROOT: &str = "/org/freedesktop/UDisks2";
 pub const IFACE_BLOC: &str = "org.freedesktop.UDisks2.Block";
 pub const IFACE_FS: &str = "org.freedesktop.UDisks2.Filesystem";
 pub const IFACE_READER: &str = "org.freedesktop.UDisks2.Drive";
+/// A disk's own health (SMART), read by UDisks when it starts then every 10 minutes: no program of ours, no polling.
+pub const IFACE_ATA: &str = "org.freedesktop.UDisks2.Drive.Ata";
+pub const IFACE_NVME: &str = "org.freedesktop.UDisks2.NVMe.Controller";
+/// NVMe warnings that do NOT announce a dying disk (UDisks' documented values): a hot disk cools down.
+const NVME_PASSING: [&str; 1] = ["temperature"];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Volume {
@@ -43,6 +48,10 @@ pub struct Reader {
     pub turn_off: bool,
     pub ejectable: bool,
     pub model: String,
+    /// The disk itself says it is about to fail.
+    pub failing: bool,
+    /// Already told to the user (once per session of the shell).
+    pub told: bool,
 }
 
 /// Mount by itself? (see the RULE at the top of the file)
@@ -121,8 +130,31 @@ impl State {
                     }
                 }
             }
+            IFACE_ATA => {
+                if let Some(b) = field(props, "SmartFailing").and_then(boolean) {
+                    self.readers.entry(path.to_string()).or_default().failing = b;
+                }
+            }
+            IFACE_NVME => {
+                if let Some(w) = field(props, "SmartCriticalWarning") {
+                    let dying = strings(w).iter().any(|x| !NVME_PASSING.contains(&x.as_str()));
+                    self.readers.entry(path.to_string()).or_default().failing = dying;
+                }
+            }
             _ => {}
         }
+    }
+
+    /// Disks that say they are about to fail and were not told yet: their names (told once).
+    pub fn take_failing(&mut self) -> Vec<String> {
+        self.readers
+            .iter_mut()
+            .filter(|(_, r)| r.failing && !r.told)
+            .map(|(path, r)| {
+                r.told = true;
+                if r.model.is_empty() { path.rsplit('/').next().unwrap_or_default().to_string() } else { r.model.clone() }
+            })
+            .collect()
     }
 
     /// `InterfacesRemoved`: the removed volume (if it loses its `Block` interface), to say « removed without ejecting ».
@@ -286,6 +318,25 @@ pub mod tests {
         assert_eq!(e.name(B), "Cruzer");
         assert!(e.readers["/org/freedesktop/UDisks2/drives/Cle"].turn_off);
         assert_eq!(e.name("/inconnu"), "stick");
+    }
+
+    #[test]
+    fn a_dying_disk_is_told_once_a_hot_one_never() {
+        let list = |l: &[&str]| Value::Array("s".into(), l.iter().map(|s| Value::Str((*s).into())).collect());
+        let (ssd, disk) = ("/org/freedesktop/UDisks2/drives/Ssd", "/org/freedesktop/UDisks2/drives/Disk_1");
+        let mut e = State::default();
+        e.properties(ssd, IFACE_READER, &dict_sv(vec![("Model", Value::Str("Fast SSD".into()))]));
+        e.properties(ssd, IFACE_NVME, &dict_sv(vec![("SmartCriticalWarning", list(&[]))]));
+        e.properties(disk, IFACE_ATA, &dict_sv(vec![("SmartFailing", Value::Boolean(false))]));
+        assert!(e.take_failing().is_empty(), "healthy disks");
+        e.properties(ssd, IFACE_NVME, &dict_sv(vec![("SmartCriticalWarning", list(&["temperature"]))]));
+        assert!(e.take_failing().is_empty(), "a hot disk is not a dying one");
+        e.properties(ssd, IFACE_NVME, &dict_sv(vec![("SmartCriticalWarning", list(&["temperature", "spare"]))]));
+        assert_eq!(e.take_failing(), ["Fast SSD"]);
+        e.properties(ssd, IFACE_NVME, &dict_sv(vec![("SmartUpdated", Value::Boolean(true))]));
+        assert!(e.take_failing().is_empty(), "told once");
+        e.properties(disk, IFACE_ATA, &dict_sv(vec![("SmartFailing", Value::Boolean(true))]));
+        assert_eq!(e.take_failing(), ["Disk_1"], "no model: the name UDisks gives");
     }
 
     #[test]

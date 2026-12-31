@@ -597,7 +597,8 @@ mod tests {
                 shrunk.insert(chain);
             }
         }
-        added.difference(&shrunk).cloned().collect()
+        // A `Capped` evicts by itself: the cap is in its type.
+        added.difference(&shrunk).filter(|f| !code.contains(&format!("{f}: Capped<"))).cloned().collect()
     }
 
     /// 🛑 A piece's state lives for the whole session (16/12/2026, operator: « zero leak, impossible by design »).
@@ -648,6 +649,8 @@ mod tests {
 
     #[test]
     fn state_guard_seen_red_on_its_sabotages() {
+        assert_eq!(append_only("x: Vec<u8>,\nself.x.push(1);"), ["x"]);
+        assert!(append_only("x: Capped<u8, 9>,\nself.x.push_back(1);").is_empty(), "bounded by its type");
         assert_eq!(hand_caps("self.x.push_back(1);\nwhile self.x.len() > N {\n    self.x.pop_front();\n}"), ["while self.x.len() > N {"]);
         assert_eq!(hand_caps("self.h.truncate(9);\nv.truncate(3);\nself.t.remove(0);"), ["self.h.truncate(9);", "self.t.remove(0);"]);
         assert!(hand_caps("// while self.x.len() > N {\nself.x.push_back(1);").is_empty(), "a comment is not code");

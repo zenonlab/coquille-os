@@ -49,6 +49,16 @@ filet_memoire() {
     || echo "coquille: no protection against a full memory until the next start"
 }
 
+# 🛑 EVERY FILE READ BACK ONCE A MONTH (31/12/2026, guard 244): btrfs knows when a file is damaged, only if somebody reads it.
+#    btrfs-progs ships the timer turned off. Idle priority, reads only (no wear of the SSD); `coquille sante` says what it
+#    finds. Once: turned off by the user, no later update turns it back on. Not a btrfs disk: nothing to turn on.
+verification_fichiers() {
+  [ "$(stat -f -c %T /)" = btrfs ] || return 0
+  systemctl -q --no-reload enable btrfs-scrub@-.timer || echo "coquille: monthly check of the files NOT enabled (systemctl enable btrfs-scrub@-.timer)"
+  systemd-detect-virt -q --chroot && return 0
+  systemctl start btrfs-scrub@-.timer || echo "coquille: monthly check of the files only from the next start"
+}
+
 # 🛑 GRUB's signer handed over to the package (28/12/2026, guard 229): the installer used to write its two units in /etc, where
 #    no update could fix them and where they would hide the package's. Removed once, by the update that brings the package's,
 #    and the signer watches again BEFORE the rest of that update: the hooks after this script write the kernel's files and the
@@ -72,10 +82,12 @@ signataire_au_paquet() {
 post_install() {
   sh /usr/lib/coquille/instantanes.sh
   reglages_systeme
+  /usr/lib/coquille/hyprland-gpu-survival.sh
   sh /usr/lib/coquille/parefeu.sh activer
   services_systeme
   services_inutiles
   filet_memoire
+  verification_fichiers
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
   systemctl -q --no-reload enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
@@ -89,12 +101,19 @@ post_install() {
 post_upgrade() {
   sh /usr/lib/coquille/instantanes.sh
   reglages_systeme
+  /usr/lib/coquille/hyprland-gpu-survival.sh
   if [ "$(vercmp "${2:-0}" 0.1.0.r909)" -lt 0 ]; then services_systeme; fi
   if [ "$(vercmp "${2:-0}" 0.1.0.r929)" -lt 0 ]; then services_inutiles; fi
   if [ "$(vercmp "${2:-0}" 0.1.0.r1069)" -lt 0 ]; then signataire_au_paquet; fi
   if [ "$(vercmp "${2:-0}" 0.1.0.r1086)" -lt 0 ]; then filet_memoire; fi
+  if [ "$(vercmp "${2:-0}" 0.1.0.r1105)" -lt 0 ]; then verification_fichiers; fi
   if ! systemd-detect-virt -q --chroot && systemctl -q is-active coquille-parefeu.service; then sh /usr/lib/coquille/parefeu.sh charger; fi
   # Local copy of the signed repository refreshed from D: at every boot (depot-local.sh): enabled on update
   # too (packages laid before it). Idempotent.
   systemctl -q --no-reload enable coquille-depot.service || echo "coquille: local copy of the repository NOT enabled (systemctl enable coquille-depot.service)"
+}
+
+# The plugin is built on the PC, so pacman does not know it.
+post_remove() {
+  rm -f /usr/lib/coquille/hyprland-gpu-survival.so /usr/lib/coquille/hyprland-gpu-survival.so.for
 }

@@ -241,6 +241,11 @@ fenetre() { hyprctl clients | awk -v RS= "/class: $1\n/"; }
 # `ecran_champ Virtual-2 mirrorOf`. For a message or a direct test; in `attendre`, write the command.
 ecran_champ() { hyprctl monitors all | awk -v e="$1" -v c="$2:" '$1 == "Monitor" {m = ($2 == e)} m && $1 == c {print $2; exit}'; }
 
+# The session's password (« arch ») then Enter, by real KEYS, on a lock screen: ONLY after `attendre "$_prise"` (103 says why).
+mdp() { case "$($HOPT input:kb_layout)" in fr*) _lettre_a=16 ;; *) _lettre_a=30 ;; esac
+  for touche in $_lettre_a 19 46 35 28; do ydotool key $touche:1 $touche:0 >/dev/null; done; }
+# Take a mark in the journal; `$_prise` then says that the lock takes keys (« onLockLocked », hyprlock's own word).
+repere_prise() { _prise="journalctl --user --after-cursor='$(journalctl --user -n 0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')' -t coquille-verrou --no-pager -o cat | grep -q 'onLockLocked'"; }
 # UNLOCKED session: hypridle locks the VM left alone 10 min, and typing (wtype, ydotool) would then go into
 # hyprlock (seen on 29/11: the test Wi-Fi password typed into the lock screen). SIGUSR1 = unlock
 # (documented signal of hyprlock). VM only: this script is never run on the real machine.

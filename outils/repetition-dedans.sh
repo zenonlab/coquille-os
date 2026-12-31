@@ -93,6 +93,27 @@ judge "no service of the session failed" "[ -z \"\$(as systemctl --user --failed
 judge "no program crashed" "[ -z \"\$(journalctl -b --no-pager -o cat -g 'dumped core|segfault')\" ]" "journalctl -b --no-pager -o cat -g 'dumped core|segfault'"
 echo "REHEARSAL health: $(as env HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "/run/user/$id/hypr" | sed -n 1p)" coquille sante --rapport 2>&1 | tail -n 12 | tr '\n' ';' | cut -c1-900)"
 echo "REHEARSAL errors of this start:"; journalctl -b -p err --no-pager -o cat | sort | uniq -c | sort -rn | sed -n 1,25p | cut -c1-200
+# THE CRASHES, on the owner's own system (31/12/2026: the real card restarted, Hyprland fell, the work died with it and the desktop
+# asked for commands). Last, and after « no program crashed »: these are wanted. Nobody touches anything between them.
+compositor() { hy instances | sed -n 's/^[[:space:]]*pid: *//p' | tail -n 1; }
+card() { hy gpu-survival | cut -d' ' -f2; }
+work=$(pgrep -u "$u" -x claude | tr '\n' ' '); hp=$(compositor); lost=$(card)
+hy gpu-survival lose >/dev/null
+judge "graphics card lost: the same Hyprland draws again" "[ -n '$lost' ] && wait_for '[ \"\$(card)\" -gt \"$lost\" ]' 10 && [ \"\$(compositor)\" = '$hp' ] && desktop" "hy gpu-survival; ls -l /usr/lib/coquille/hyprland-gpu-survival.so; journalctl -b --no-pager -o cat -g gpu-survival"
+since=$(date +%s); prlimit --core=1 --pid "$hp"; kill -ABRT "$hp"
+judge "Hyprland killed: the desktop comes back alone" "wait_for '[ ! -d /proc/$hp ] && desktop' 40" "hy layers; journalctl -b --no-pager -o cat -g 'yprland' | tail -n 4"
+judge "Hyprland killed: no safe mode" "n=\$(compositor); [ -n \"\$n\" ] && ! tr '\\0' ' ' < /proc/\$n/cmdline | grep -q -- --safe-mode" "hy instances"
+judge "Hyprland killed: the same Claude goes on, its terminal on screen" "[ -n '$work' ] && kill -0 $work && wait_for '[ \$(terminals) -ge 1 ]' 20" "pgrep -u $u -a claude; hy clients | grep class"
+photo after-a-crash
+# The way out told to the owner when the screen stays black: this command from a console, then the usual login.
+systemctl restart greetd
+if wait_for welcome 60; then
+  ok "login screen back after « systemctl restart greetd »"; echo "REHEARSAL KEYS password"
+  judge "desktop back after the second login" "wait_for desktop 60" "hy layers"
+  # Two returns, two health checks: what died with a desktop is never said as a sickness of the next one (31/12/2026).
+  said() { as journalctl --user -u coquille-sante.service --since "@$since" --no-pager -o cat | grep -c "sante: $1"; }
+  judge "both returns said healthy, no false alarm" "wait_for '[ \$(said healthy) -ge 2 ]' 30 && [ \"\$(said sick)\" = 0 ]" "as journalctl --user -u coquille-sante.service --since @$since --no-pager -o cat"
+else ko "no login screen after « systemctl restart greetd »: $(systemctl status greetd --no-pager -n 4 | tail -n 4 | tr '\n' ' ' | cut -c1-500)"; fi
 photo end
 echo "REHEARSAL FIN $reds"
 systemctl poweroff

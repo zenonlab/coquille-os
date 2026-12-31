@@ -44,6 +44,8 @@ src/settings/updates/health.rs|failed units|journal
 src/settings/boot_health.rs|connected screens unknown to Hyprland|journal
 src/settings/boot_health.rs|Hyprland holds cards outside|journal
 src/settings/boot_health.rs|failed units:|journal
+src/settings/boot_health.rs|damaged data returned by|journal
+src/settings/boot_health.rs|kernel crash reports:|journal
 src/settings/actions.rs|Err(r) => self.say(r.text())|traduit
 src/launcher/mod.rs|Err(err) => err,|traduit
 src/settings/updates_piece.rs|note_back = r.unwrap_or_else(|traduit

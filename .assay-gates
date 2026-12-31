@@ -61,3 +61,4 @@ concurrency-model vm_coquille.sh serialized every player of the bench VM holds i
 concurrency-model vm_emballage.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
 concurrency-model vm_capture.sh serialized every player of the bench VM holds its lock for its whole act (assay locks, C32)
 copied-code . ceiling 18 copies already there when the gate was laid (2026-12-30): each one extracted lowers it
+concurrency-model coquille/verrou.sh serialized one lock screen per Hyprland: the kernel holds the file lock for its whole act, nobody waits

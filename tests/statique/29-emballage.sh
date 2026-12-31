@@ -1,6 +1,6 @@
 # Packaging of the coquille package (tests/banc/emballage.sh): each file installed by package() and the script
 # `install=` are followed by the bench (changed ⇒ package rebuilt), and exist in the repository.
-# couvre: coquille/PKGBUILD tests/banc/emballage.sh tests/banc/assay/emballage.sh tests/banc/assay/commun.sh assay.conf vm_emballage.sh coquille/*.conf coquille/*.desktop coquille/*.install coquille/*.js coquille/*.lock coquille/*.lua coquille/*.md coquille/*.policy coquille/*.rules coquille/*.service coquille/*.sh coquille/*.target coquille/*.timer coquille/*.toml coquille/initcpio-* coquille/torrc coquille/grub-signer.path coquille/*.hook
+# couvre: coquille/PKGBUILD tests/banc/emballage.sh tests/banc/assay/emballage.sh tests/banc/assay/commun.sh assay.conf vm_emballage.sh coquille/*.conf coquille/*.cpp coquille/*.desktop coquille/*.install coquille/*.js coquille/*.lock coquille/*.lua coquille/*.md coquille/*.policy coquille/*.rules coquille/*.service coquille/*.sh coquille/*.target coquille/*.timer coquille/*.toml coquille/initcpio-* coquille/torrc coquille/grub-signer.path coquille/*.hook
 # sabotage: an `install` line added to a copy of the PKGBUILD must enter the list
 . "$(dirname "$0")/commun.sh"
 k=$(memo_cle "$racine/coquille/PKGBUILD" "$racine/tests/banc/emballage.sh" "$racine/tests/banc/assay/emballage.sh" "$racine/assay.conf" "$racine/vm_emballage.sh" $(find "$racine/coquille" -maxdepth 1 -type f | sort))
@@ -30,6 +30,12 @@ sed 's|^package() {|package() {\n  install -Dm644 nouveau.conf "$pkgdir/etc/nouv
 sh "$e" "$t" | grep -qx nouveau.conf && ok "packaging guard seen red on a sabotage" || ko "packaging guard BLIND"
 sed 's|^package() {|package() {\n  install -m644 autre.conf "$pkgdir/etc/autre.conf"|' "$racine/coquille/PKGBUILD" > "$t"
 [ "$(non_poses "$t")" = autre.conf ] && ok "placements guard seen red on a sabotage (line without -Dm)" || ko "placements guard BLIND"
+# 🛑 One destination written in full per line (31/12/2026: a `for u in …` in package() was right in the real package and
+# placed `$u.service.d` in the VM, the seven services never received their setting).
+variable() { sh "$e" --poses "$1" | grep -F '$'; }
+v=$(variable "$racine/coquille/PKGBUILD"); [ -z "$v" ] && ok "coquille: every destination written in full" || ko "coquille: loop or variable in package(), never placed in the VM: $v"
+sed 's|^package() {|package() {\n  install -Dm644 a.conf "$pkgdir/etc/$u.conf"|' "$racine/coquille/PKGBUILD" > "$t"
+[ -n "$(variable "$t")" ] && ok "destinations guard seen red on a sabotage (variable)" || ko "destinations guard BLIND"
 # 🛑 depends= reaches the VM (16/12/2026: greetd-tuigreet missing, text login dead): read by emballage.sh --depends,
 # installed by vm_emballage.sh (pacman -T then -S), and the stage replays when the placing scripts change.
 d=$(sh "$e" --depends "$racine/coquille/PKGBUILD")

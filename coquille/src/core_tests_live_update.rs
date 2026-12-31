@@ -1,22 +1,4 @@
-use super::{alone_in_cgroup, exit_code, inotify_names, program_replaced, restart_due, Core, Update, CODE_ALREADY_LAUNCHED, CODE_RESTART};
-
-fn event(name: &[u8], padded: usize) -> Vec<u8> {
-    let mut e = vec![1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0];
-    e.extend_from_slice(&(padded as u32).to_ne_bytes());
-    let mut n = name.to_vec();
-    n.resize(padded, 0);
-    e.extend(n);
-    e
-}
-
-#[test]
-fn the_kernel_events_name_the_replaced_file() {
-    let mut b = event(b"coquille", 16);
-    b.extend(event(b"other", 8));
-    b.extend(event(b"coquille.new", 16));
-    assert_eq!(inotify_names(&b), [&b"coquille"[..], b"other", b"coquille.new"]);
-    assert!(inotify_names(&b[..20]).is_empty(), "a cut event is never read past its end");
-}
+use super::{alone_in_cgroup, exit_code, program_replaced, restart_due, Core, Update, CODE_ALREADY_LAUNCHED, CODE_RESTART};
 
 #[test]
 fn restart_only_alone_and_by_a_code_systemd_restarts() {
@@ -43,7 +25,7 @@ fn restart_due_only_when_waiting_not_stopping_and_alone() {
 
 #[test]
 fn program_replaced_once_and_only_for_our_file() {
-    let names: [&[u8]; 2] = [b"other", b"coquille"];
+    let names = [b"other".to_vec(), b"coquille".to_vec()];
     assert!(program_replaced(&names, b"coquille", Update::Idle));
     assert!(!program_replaced(&names, b"coquille", Update::Waiting), "already waiting: said once");
     assert!(!program_replaced(&names, b"coquille", Update::Restarting), "already restarting");

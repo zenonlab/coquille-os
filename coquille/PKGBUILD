@@ -17,6 +17,7 @@ license=('LicenseRef-prive')
 depends=('glibc' 'gcc-libs' 'dbus' 'libxkbcommon' 'libpipewire' 'fontconfig' 'freetype2' 'papirus-icon-theme' 'inter-font' 'hyprland' 'zram-generator'
          'polkit' 'pacman-contrib' 'fakeroot' 'snapper' 'snap-pac' 'nftables' 'efibootmgr'
          'tmux'                    # what runs in a terminal outlives a crash of the desktop (terminal-garde.sh)
+         'gcc' 'pkgconf'           # the plugin fitted to this PC's Hyprland (hyprland-gpu-survival.sh)
          'greetd-tuigreet')   # text login when the card cannot open the graphical welcome (accueil.sh)
 # System snapshots (snapper) configured at install and at every update of the package: instantanes.sh.
 install=coquille.install
@@ -62,6 +63,11 @@ package() {
   install -Dm644 hyprland-coquille.desktop "$pkgdir/usr/share/wayland-sessions/hyprland-coquille.desktop"
   # ... and what runs in the terminals outlives that crash (foot.ini `shell=`); reprise.sh = the settings of both.
   install -Dm644 reprise.sh "$pkgdir/usr/lib/coquille/reprise.sh"
+  # Hyprland stays when the graphics card restarts: built on the PC for its exact Hyprland, again at each of its updates.
+  install -Dm644 hyprland-gpu-survival.cpp "$pkgdir/usr/lib/coquille/hyprland-gpu-survival.cpp"
+  install -Dm755 hyprland-gpu-survival.sh "$pkgdir/usr/lib/coquille/hyprland-gpu-survival.sh"
+  install -Dm644 hyprland-gpu-survival.hook "$pkgdir/usr/share/libalpm/hooks/coquille-gpu-survival.hook"
+  install -Dm755 verrou.sh "$pkgdir/usr/lib/coquille/verrou.sh"
   install -Dm755 terminal-garde.sh "$pkgdir/usr/lib/coquille/terminal-garde.sh"
   install -Dm644 terminal-garde.conf "$pkgdir/usr/lib/coquille/terminal-garde.conf"
   # Settings > Games: Steam and the 32-bit drivers (root, no argument), and the target that says a game is open.
@@ -87,6 +93,18 @@ package() {
   install -Dm644 memoire/sysctl.conf "$pkgdir/usr/lib/sysctl.d/99-coquille-memoire.conf"
   install -Dm644 memoire/tmpfiles.conf "$pkgdir/usr/lib/tmpfiles.d/coquille-memoire.conf"
   install -Dm644 memoire/app-slice.conf "$pkgdir/usr/lib/systemd/user/app.slice.d/coquille-memoire.conf"
+  # What falls: every service comes back for ever, crash reports are bounded, the lock screen outlives hypridle.
+  install -Dm755 pannes/relance-generateur.sh "$pkgdir/usr/lib/systemd/system-generators/coquille-relance"
+  install -Dm755 pannes/relance-generateur.sh "$pkgdir/usr/lib/systemd/user-generators/coquille-relance"
+  install -Dm644 pannes/sysctl.conf "$pkgdir/usr/lib/sysctl.d/99-coquille-pannes.conf"
+  install -Dm644 pannes/hypridle.conf "$pkgdir/usr/lib/systemd/user/hypridle.service.d/coquille-verrou.conf"
+  install -Dm644 pannes/rapports.conf "$pkgdir/usr/lib/systemd/coredump.conf.d/coquille.conf"
+  # A program that does not answer no longer holds the shutdown for 90 s (reasons in the file).
+  install -Dm644 arret/arret.conf "$pkgdir/usr/lib/systemd/system.conf.d/20-coquille-arret.conf"
+  install -Dm644 arret/arret.conf "$pkgdir/usr/lib/systemd/user.conf.d/20-coquille-arret.conf"
+  install -Dm644 priorite/limits.conf "$pkgdir/etc/security/limits.d/20-coquille.conf"
+  install -Dm644 priorite/session-scope.conf "$pkgdir/usr/lib/systemd/system/session-.scope.d/coquille-priorite.conf"
+  install -Dm644 priorite/session-slice.conf "$pkgdir/usr/lib/systemd/user/session.slice.d/coquille-priorite.conf"
   install -Dm644 80-coquille-cartes.rules "$pkgdir/usr/lib/udev/rules.d/80-coquille-cartes.rules"
   install -Dm644 coquille-reglages.desktop "$pkgdir/usr/share/applications/coquille-reglages.desktop"
   install -Dm644 50-coquille-heure.rules "$pkgdir/usr/share/polkit-1/rules.d/50-coquille-heure.rules"

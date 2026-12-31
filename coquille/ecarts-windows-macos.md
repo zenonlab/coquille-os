@@ -71,6 +71,32 @@ Legend of the « Decision » column:
 | Accessibility | Text size, contrast, pointer, magnifier, narrator, on-screen keyboard, sticky keys, colour filters, captions | VoiceOver, zoom, contrast, reduce motion, accessibility keyboard | Text size, contrast, pointer, animations, magnifier, screen reader (orca), colour filters (gap 18/21: greyscale, deuteranopia, protanopia, tritanopia, Hyprland screen shader) | Sticky keys, on-screen keyboard, captions missing | Sticky keys: **DROPPED by the operator on 07/12** (xkeyboard-config 2.49 has NO sticky-keys option, its man page lists only `lv3:*_switch_latch`; Hyprland exposes no AccessX control: no standard way); on-screen keyboard and captions: **OPERATOR** |
 | Privacy | Per permission (microphone, camera, location…), history | Per permission | Right now (microphone, camera), portal permissions, remove | — | — |
 
+## When something breaks (31/12/2026)
+
+| Failure | Coquille | Proof |
+|---|---|---|
+| The desktop crashes | Comes back alone, terminals reopened with their work, applications opened again, every window back on its desktop, its screen, at its size (macOS does it, Windows leaves it off); never a game, never twice in 2 min; `REPRISE_APPLIS=0` in reprise.conf | Routes 114, 117 |
+| The desktop freezes without crashing | Asked each minute; 60 s without an answer (`REPRISE_FIGE_S`), it is ended and comes back as after a crash (macOS does it; on Windows the user must know a shortcut) | Route 120 |
+| The bar and the dock freeze | systemd is told each minute that they live; 3 missed, started again | Rust test |
+| A program crashes alone | Said, with a « Reopen » button (macOS: « quit unexpectedly »); never opened again by itself | Route 119 |
+| The graphics card resets | The desktop stays | Route 115 |
+| A program freezes | Asked after a few seconds: « Force stop » or « Wait », in the user's language (Hyprland's own window, `enable_anr_dialog`) | Route 119 (the question is asked; its window needs a real card) |
+| Memory full | One application closed, never the desktop; said by its name with « Reopen » (neither Windows nor macOS says it) | Routes 111, 119 |
+| Disk almost full | Said once, with a button to free some space; `disque-plein.conf` = GiB left (default 5 %, 10 at most) | Route 119 |
+| Any service of the system falls, again and again | Started again for ever, up to 30 s apart, whichever package brought it (a generator asks the unit files, no list); said by the health check | Guard 245, route 119 |
+| The lock screen crashes | Started again, the session stays locked | Route 117 |
+| A crash report of 32 GB | Cut at 512 MB, 1 GB for all: the SSD is spared | Guard 245 |
+| A disk about to fail (SMART) | Said at once, during the session too | Rust test; never seen on a real dying disk |
+| Damaged files (btrfs) | Every file read back once a month, said once | Route 118 |
+| Crash of the kernel | Cause archived by systemd-pstore, said at the next start | Route 118 (report simulated) |
+| A program that blocks the shutdown | Waited for 45 s instead of 90 | Route 118 |
+| Computer totally frozen | Never restarted by itself (operator). By hand, without damage: Alt + Print Screen held, then S, U, B (`kernel.sysrq`) | Guard 245 |
+| The computer no longer starts after an update | The system before the update comes back by itself (Windows: automatic repair; macOS: by hand) | Guard 154 |
+| Repair fetched from the internet (Windows « quick machine recovery »), reports sent to the maker | NOT covered: they send the computer's data to a server; ours never leave it | Decision |
+| Text typed and never saved | Kept only by an application that does it itself, as on Windows; macOS asks each application to use its own system for it | Decision |
+| SSD never told what is free | Nothing to add: btrfs does it alone (`discard=async` by default since Linux 6.2) | btrfs(5) |
+| Firmware updates (fwupd), AppArmor | NOT covered: they prevent no failure seen here | Decision |
+
 ## Summary
 
 - At parity or beyond: Devices, Backup, Privacy, Displays (brightness: real DDC/CI and backlight still to prove on the real machine), Printers.

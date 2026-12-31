@@ -50,6 +50,30 @@ pub fn read_process(uid: u32) -> Vec<Reading> {
         .collect()
 }
 
+/// `/proc/<pid>/stat` ⇒ start of the process, in ticks since the PC started (field 22, proc_pid_stat(5)). PURE: read
+/// after the LAST `)`, a name may hold spaces and parentheses.
+pub fn stat_start(stat: &str) -> Option<u64> {
+    stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()
+}
+
+/// Ticks since the PC started ⇒ microseconds of the clock systemd dates its units with. The kernel counts sleep in the
+/// first, systemd does not in the second: `asleep_us` is taken off. PURE. A sleep AFTER the start makes the answer too
+/// early, never too late.
+pub fn ticks_to_monotonic_us(ticks: u64, per_second: u64, asleep_us: u64) -> u64 {
+    (ticks.saturating_mul(1_000_000) / per_second.max(1)).saturating_sub(asleep_us)
+}
+
+/// Start of a living process, on the clock of `systemctl show -p …TimestampMonotonic`.
+pub fn started_monotonic_us(pid: u32) -> Option<u64> {
+    let ticks = stat_start(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
+    let now = |clock| {
+        let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        (unsafe { libc::clock_gettime(clock, &mut t) } == 0).then_some(t.tv_sec as u64 * 1_000_000 + t.tv_nsec as u64 / 1_000)
+    };
+    let asleep = now(libc::CLOCK_BOOTTIME)?.saturating_sub(now(libc::CLOCK_MONOTONIC)?);
+    Some(ticks_to_monotonic_us(ticks, unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as u64, asleep))
+}
+
 /// User of the current process (the session's).
 pub fn uid() -> u32 {
     unsafe { libc::getuid() }
@@ -58,6 +82,19 @@ pub fn uid() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_of_a_process_on_the_clock_of_systemd() {
+        let stat = "638 (a) b (c)) S 1 638 638 0 -1 4194560 100 0 0 0 5 6 0 0 20 0 1 0 4242 1000 50";
+        assert_eq!(stat_start(stat), Some(4242));
+        assert_eq!(stat_start("638 (cut) S 1"), None);
+        assert_eq!(ticks_to_monotonic_us(4242, 100, 0), 42_420_000);
+        assert_eq!(ticks_to_monotonic_us(4242, 100, 2_420_000), 40_000_000, "sleep is not counted by systemd");
+        assert_eq!(ticks_to_monotonic_us(1, 100, 2_420_000), 0);
+        // The real clock: this very process started after the PC did, and before now.
+        let mine = started_monotonic_us(std::process::id()).expect("own start readable");
+        assert!(mine > 0 && started_monotonic_us(u32::MAX).is_none());
+    }
 
     #[test]
     fn stat_with_parentheses_and_spaces_in_name() {

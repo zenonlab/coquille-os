@@ -30,12 +30,16 @@ use slint::{ComponentHandle as _, Global as _, ModelExt as _};
 
 mod apps;
 mod choices;
+mod crashes;
 #[cfg(test)]
 mod preview;
 mod state;
 mod files;
 mod hiding;
+mod places;
 
+use crate::bus::hypr::{self, place::Place as WindowPlace, Client};
+use crate::bus::monitors::Monitor;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -47,6 +51,7 @@ use apps::Index;
 use choices::Choice;
 use coquille_menu::{Menu, Place};
 use crate::bridge::spec::Output;
+use crate::bus::WhichBus;
 use crate::bus::hypr::window::{lua, Gesture};
 use state::{Action, Case, Target, State, Window, Key};
 use hiding::{Hiding, Timer};
@@ -151,6 +156,11 @@ pub struct PieceDock {
     menu: Option<Menu>,
     menu_app: String,
     choices: Vec<Option<Choice>>,
+    /// Windows written as open (`write_open`): the file is touched only when they change.
+    open_written: Vec<places::Entry>,
+    /// Windows a crash of the desktop closed, expected back in their place.
+    returning: places::Returning,
+    crashes: crashes::Crashes,
 }
 
 impl PieceDock {
@@ -175,6 +185,11 @@ impl PieceDock {
     }
 
     /// Initial state of the windows: ONE `j/clients` request (+ `j/activewindow`), then everything arrives by events.
+    /// The screen Hyprland gives first, before any choice of ours.
+    fn find_screen(&mut self, ctx: &Context) {
+        self.screen = ctx.screens_hypr(crate::piece::Which::Lit).ok().and_then(|m| hiding::screen(&m, None)).map(|e| e.name);
+    }
+
     fn read_clients(&mut self, ctx: &Context) {
         let Some(clients) = ctx.windows_hypr() else {
             eprintln!("coquille: dock: j/clients unreadable (Hyprland missing?)");
@@ -249,6 +264,7 @@ impl PieceDock {
     /// Does a window take the dock's place? ONE-OFF requests, called on events only.
     fn recompute(&mut self, ctx: &mut Context) {
         let (Ok(m), Some(c)) = (ctx.screens_hypr(crate::piece::Which::Lit), ctx.windows_hypr()) else { return };
+        self.write_open(&c, &m);
         let Some(e) = hiding::screen(&m, self.screen.as_deref()) else { return };
         let r = hiding::rect_dock(&e, width(&self.cases), HEIGHT, MARGIN_BOTTOM);
         self.mask.occupy(hiding::busy(&c, &e.desktops, &r));
@@ -374,6 +390,66 @@ impl PieceDock {
         }
     }
 
+    /// What is open and where, for the day the desktop crashes: read with what `recompute` has just asked, nothing more.
+    fn write_open(&mut self, clients: &[Client], screens: &[Monitor]) {
+        let entry = |w: &state::Window| {
+            let c = clients.iter().find(|c| c.address == w.address)?;
+            let terminal = if self.index.is_terminal(&w.app) { places::terminal_of(c.pid) } else { String::new() };
+            Some(places::Entry { app: w.app.clone(), terminal, active: self.state.is_active(&w.address), place: WindowPlace::of(c, screens) })
+        };
+        let l: Vec<places::Entry> = self.state.windows().iter().filter(|w| self.index.keeps_its_place(&w.app)).filter_map(entry).collect();
+        if l == self.open_written {
+            return;
+        }
+        if let Some(c) = places::path_open()
+            && let Err(e) = places::write(&c, &l)
+        {
+            eprintln!("coquille: dock: open windows not written: {e}");
+        }
+        self.open_written = l;
+    }
+
+    fn say_stopped(&mut self, cause: crashes::Cause, app: &str, ctx: &mut Context) {
+        let known = self.index.find(app).map(|a| (app, a.name.as_str(), a.icon.as_str()));
+        self.crashes.say(cause, known, ctx);
+    }
+
+    /// Back after a crash of the desktop: what it closed is opened again, once, except what is already there.
+    fn reopen(&mut self, ctx: &mut Context) {
+        let l = crate::xdg::execution().map(|d| places::take_to_reopen(&d)).unwrap_or_default();
+        let mut open = self.state.apps_open();
+        for e in &l {
+            if self.index.comes_back(&e.app) && !open.contains(&e.app) {
+                eprintln!("coquille: dock: {} opened again after a crash of the desktop", e.app);
+                self.launch_app(&e.app, ctx);
+                open.push(e.app.clone());
+            }
+        }
+        self.returning.start(l, std::time::Instant::now());
+        for w in self.state.windows().to_vec() {
+            self.put_back(&w.address, ctx);
+        }
+    }
+
+    /// A window that opens after a crash goes back to its desktop, its screen, its size; the user to the one they were in.
+    fn put_back(&mut self, address: &str, ctx: &mut Context) {
+        let Some(app) = self.state.app_at(&state::address(address)) else { return };
+        if !self.returning.expects(&app, std::time::Instant::now()) {
+            return;
+        }
+        let (Ok(screens), Some(clients)) = (ctx.screens_hypr(crate::piece::Which::Lit), ctx.windows_hypr()) else { return };
+        let Some(c) = clients.iter().find(|c| c.address == state::address(address)) else { return };
+        let terminal = if self.index.is_terminal(&app) { places::terminal_of(c.pid) } else { String::new() };
+        let Some(e) = self.returning.next(&app, &terminal) else { return };
+        let mut gestures = e.place.map(|p| p.gestures(c, &screens)).unwrap_or_default();
+        gestures.extend(hypr::lua_focus(&c.address).filter(|_| e.active));
+        for g in gestures {
+            if let Err(e) = ctx.gesture_hypr(&g) {
+                eprintln!("coquille: dock: {app} not put back in its place: {e}");
+            }
+        }
+    }
+
     fn quit_keyboard(&mut self, ctx: &mut Context) {
         self.mask.keyboard = false;
         self.selection = None;
@@ -435,7 +511,8 @@ impl Piece for PieceDock {
     }
 
     fn subscriptions(&self) -> Subscriptions {
-        Subscriptions::HYPR
+        // The minute: a floating window dragged says nothing, its place is read again there.
+        Subscriptions { minute: true, ..Subscriptions::HYPR }
     }
 
     fn start(&mut self, ctx: &mut Context) -> Result<(), String> {
@@ -478,7 +555,11 @@ impl Piece for PieceDock {
     /// Hyprland asked once the first image is out (`Piece::after_first_image`): open windows, then the screen.
     fn after_first_image(&mut self, ctx: &mut Context) {
         self.read_clients(ctx);
-        self.screen = ctx.screens_hypr(crate::piece::Which::Lit).ok().and_then(|m| hiding::screen(&m, None)).map(|e| e.name);
+        self.reopen(ctx);
+        if let Err(e) = self.crashes.start(ctx) {
+            eprintln!("coquille: dock: a program that crashes will not be said: {e}");
+        }
+        self.find_screen(ctx);
         self.refresh(ctx);
         self.recompute(ctx);
     }
@@ -491,12 +572,20 @@ impl Piece for PieceDock {
             Event::Hypr(h) => match h {
                 EventHypr::WindowOpen { address, desktop, class, .. } => {
                     self.open_window(address, class, desktop);
+                    self.put_back(address, ctx);
                     self.refresh(ctx);
                     self.recompute(ctx);
                 }
                 EventHypr::WindowClosed { address } => {
+                    let app = self.state.app_at(&state::address(address));
                     if self.state.closed(&state::address(address), |a| self.index.reopens(a)) {
                         self.write_recent();
+                    }
+                    if let Some(a) = app
+                        && !self.state.apps_open().contains(&a)
+                        && self.crashes.gone(&a, std::time::Instant::now())
+                    {
+                        self.say_stopped(crashes::Cause::Crash, &a, ctx);
                     }
                     self.refresh(ctx);
                     self.recompute(ctx);
@@ -528,7 +617,7 @@ impl Piece for PieceDock {
                         if let Err(e) = ctx.show(id) {
                             eprintln!("coquille: dock: {e}");
                         }
-                        self.screen = ctx.screens_hypr(crate::piece::Which::Lit).ok().and_then(|m| hiding::screen(&m, None)).map(|e| e.name);
+                        self.find_screen(ctx);
                     }
                     self.recompute(ctx);
                 }
@@ -580,6 +669,25 @@ impl Piece for PieceDock {
                     Msg::Key(t) => self.key_pressed(*t, ctx),
                 }
             }
+            ev if crashes::Crashes::is_mine(ev) => {
+                for p in self.crashes.programs() {
+                    let a = self.index.key(&p);
+                    let open = self.state.apps_open().contains(&a);
+                    if self.index.reopens(&a) && self.crashes.crashed(&a, open, std::time::Instant::now()) {
+                        self.say_stopped(crashes::Cause::Crash, &a, ctx);
+                    }
+                }
+            }
+            Event::MessageDBus { bus: WhichBus::Session, message } => {
+                if let Some(a) = self.crashes.clicked(message) {
+                    self.launch_app(&a, ctx);
+                }
+                if let Some(unit) = self.crashes.memory_full(message) {
+                    let app = crate::scopes::application(&unit).and_then(|c| self.index.key_where(|k| crate::scopes::clean(k) == c));
+                    self.say_stopped(crashes::Cause::MemoryFull, app.as_deref().unwrap_or(&unit), ctx);
+                }
+            }
+            Event::Minute => self.recompute(ctx),
             Event::CollectTargets => {
                 if let (Some(id), Some(ui)) = (self.id, &self.ui) {
                     coquille_foundation::collect_targets!(ctx, id, ui);

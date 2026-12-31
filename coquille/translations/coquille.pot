@@ -53,6 +53,13 @@ msgstr ""
 msgid "A device"
 msgstr ""
 
+msgid "A disk is about to fail"
+msgstr ""
+
+#, rust-format
+msgid "A disk returned damaged files, take them back from a backup: {}."
+msgstr ""
+
 msgid "A file of the launcher cannot be read."
 msgstr ""
 
@@ -249,6 +256,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "Always on: {}"
+msgstr ""
+
+msgid "An application"
 msgstr ""
 
 msgid "An application asks to run a program as administrator."
@@ -896,6 +906,10 @@ msgstr ""
 msgid "Copy the text of a screen area"
 msgstr ""
 
+#, rust-format
+msgid "Copy your files from “{}” to another disk now, then replace it."
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "Corner rounding"
 msgstr ""
@@ -1109,6 +1123,9 @@ msgstr ""
 
 #, rust-format
 msgid "Disk {} ({})"
+msgstr ""
+
+msgid "Disks"
 msgstr ""
 
 #, rust-format
@@ -1398,6 +1415,9 @@ msgstr ""
 
 #, rust-format
 msgid "Free ({} × {})"
+msgstr ""
+
+msgid "Free up space"
 msgstr ""
 
 msgctxt "PanelSettings"
@@ -3249,6 +3269,9 @@ msgctxt "PanelSettings"
 msgid "Rename"
 msgstr ""
 
+msgid "Reopen"
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid "Repeat rate"
 msgstr ""
@@ -4036,6 +4059,10 @@ msgstr ""
 msgid "The computer could not restart."
 msgstr ""
 
+#, rust-format
+msgid "The computer crashed; the cause is kept in {}."
+msgstr ""
+
 msgid "The computer name cannot be empty."
 msgstr ""
 
@@ -4082,6 +4109,10 @@ msgid "The desktop holds graphics cards it should leave free: {}"
 msgstr ""
 
 msgid "The desktop's graphics card could not be saved."
+msgstr ""
+
+#, rust-format
+msgid "The disk is almost full: {} left"
 msgstr ""
 
 msgid "The disk service (udisks2) is not responding."
@@ -4731,6 +4762,9 @@ msgctxt "PanelSettings"
 msgid "What you copy is kept in a history (Super+V)."
 msgstr ""
 
+msgid "When it is full, programs stop and what you save can be lost."
+msgstr ""
+
 msgctxt "PanelSettings"
 msgid ""
 "Who is using the microphone, the camera or the screen right now, and what "
@@ -4782,6 +4816,9 @@ msgstr ""
 
 msgctxt "PanelSettings"
 msgid "Wireless networks nearby; type the password right here."
+msgstr ""
+
+msgid "Work that was not saved may be lost."
 msgstr ""
 
 msgid "Write"
@@ -5404,6 +5441,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, rust-format
+msgid "{} stopped unexpectedly"
+msgstr ""
+
+#, rust-format
 msgid "{} thread"
 msgid_plural "{} threads"
 msgstr[0] ""
@@ -5414,6 +5455,10 @@ msgid "{} update available."
 msgid_plural "{} updates available."
 msgstr[0] ""
 msgstr[1] ""
+
+#, rust-format
+msgid "{} was closed: the memory was full"
+msgstr ""
 
 #, rust-format
 msgid "{} word"

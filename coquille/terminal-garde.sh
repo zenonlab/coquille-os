@@ -39,7 +39,14 @@ else
   # `env`: several words are run as they are, one word alone would be read again by a shell (tmux(1), new-session).
   if [ "${1:-}" = lancer ]; then shift; set -- env "$@"; else set --; fi
   g=coquille-$$-$(cut -d. -f1 /proc/uptime)
-  tmux -L "$g" -f "$ici/terminal-garde.conf" new-session "$@"
+  # 🛑 Opened by a unit of the user manager (« start at login »: Claude Code), the work gets a scope of ITS OWN: left in the
+  # unit, it kept it alive after the crash, then the unit ended « failed » the day the user closed the terminal.
+  # Already in a scope (every other terminal, `app()` of hyprland.lua): nothing more.
+  hors=; case "$(cat /proc/self/cgroup 2>/dev/null)" in
+    */app.slice/*.service) if systemd-run --user --scope -q true 2>/dev/null; then hors='systemd-run --user --scope -q --collect --slice=app.slice'; fi ;;
+  esac
+  # shellcheck disable=SC2086 # the words of the line above, or none
+  $hors tmux -L "$g" -f "$ici/terminal-garde.conf" new-session "$@"
 fi
 if tmux -L "$g" has-session 2>/dev/null && hyprland_vivant; then tmux -L "$g" kill-server 2>/dev/null; fi
 exit 0

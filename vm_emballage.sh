@@ -29,19 +29,25 @@ sh "$ici/vm_ssh.sh" 'rm -rf /tmp/emballage && mkdir -p /tmp/emballage'
 sshpass -p arch scp $o $(echo "$poses" | awk -v c="$c" '{ print c "/" $2 }') ${inst:+"$c/$inst"} arch-apercu:/tmp/emballage/
 # scp places each file under its NAME alone: a source outside the folder (`../outils/revenir.sh`) is read there by its name.
 cmd=$(echo "$poses" | awk '{ n = split($2, p, "/"); printf "install -Dm%s /tmp/emballage/%s %s || exit 4\n", $1, p[n], $3 }')
+# What a session only takes at its start: the plugin, its launcher, the settings, the right to a priority.
+session='/usr/lib/coquille/hyprland-gpu-survival.so /usr/lib/coquille/hyprland-lancer.sh /usr/lib/coquille/reprise.sh /etc/security/limits.d/20-coquille.conf'
 # One sudo for every file (23/12/2026: 55 sudo, 0.7 s), one reload of systemd after the script (guard 197).
 sh "$ici/vm_ssh.sh" "set -e
 m=\$(pacman -T $deps || true)
 if [ -n \"\$m\" ]; then sudo -n pacman -S --needed --noconfirm \$m >/tmp/emballage-deps.txt 2>&1 || { tail -3 /tmp/emballage-deps.txt; echo \"ERROR: dependencies not installed: \$m\"; exit 5; }; echo \"dependencies installed: \$m\"; fi
 k=\$(cat /usr/lib/coquille/pc.lua 2>/dev/null | md5sum)
+g=\$(cat $session 2>/dev/null | md5sum)
 sudo -n sh -c '$cmd'
 ${inst:+sudo -n sh -c '. /tmp/emballage/$inst; post_upgrade'}
 sudo -n systemctl daemon-reload
 export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user daemon-reload
 # The live session reads its keyboard in pc.lua: placed or changed after Hyprland started, it is read again.
 [ \"\$k\" = \"\$(md5sum < /usr/lib/coquille/pc.lua)\" ] || hyprctl -i 0 reload >/dev/null
+# One of these changed ⇒ the session starts again (the plugin only serves the windows opened after it).
+if [ \"\$g\" != \"\$(cat $session 2>/dev/null | md5sum)\" ]; then sudo -n systemctl restart getty@tty1; touch /tmp/session-relancee; fi
 rm -rf /tmp/emballage
 echo \"packaging placed: $(echo "$poses" | wc -l) files\""
+if sh "$ici/vm_ssh.sh" 'rm /tmp/session-relancee 2>/dev/null'; then sh "$ici/vm_ssh.sh" "$(cat "$ici/tests/vm_bureau.sh")"; fi
 # 🛑 Placed in the bench VM ⇒ its FROZEN state no longer matches it: dropped here (16/12/2026: copies cloned from a
 #    state frozen before the placement played the OLD program, bench UNKNOWN « the VM's program differs »). Guard 162.
 sh "$ici/vm_instantane.sh" oublier

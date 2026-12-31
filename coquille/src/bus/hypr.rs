@@ -16,11 +16,17 @@ pub mod shortcuts;
 /// Gestures on one window (buttons of the bar, menus, title dragged).
 #[path = "hypr_window.rs"]
 pub mod window;
+/// Where a window is, and how it goes back there after a crash of the desktop.
+#[path = "hypr_place.rs"]
+pub mod place;
+#[path = "hypr_silent.rs"]
+pub mod frozen;
 #[path = "hypr_front.rs"]
 pub mod front;
 
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
+use std::time::Duration;
 
 /// Hyprland event, typed. `Autre` keeps everything that is not (yet) typed: nothing is lost.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,11 +84,20 @@ pub fn translate(line: &str) -> Option<EventHypr> {
 /// ONE-OFF request on `.socket.sock` (e.g. `j/clients`, `j/activeworkspace`): local socket, Hyprland answers
 /// at once. ⚠️ NEVER in a loop nor on a timer: the following changes arrive through the events.
 pub fn request(command: &str) -> Option<String> {
-    let mut s = UnixStream::connect(common::folder_hypr()?.join(".socket.sock")).ok()?;
-    s.write_all(command.as_bytes()).ok()?;
+    ask(&common::folder_hypr()?, command, ANSWERS_WITHIN).ok()
+}
+
+/// A frozen Hyprland never freezes the shell with it. Longer than the wait for a card that restarts (reprise.sh, 10 s).
+const ANSWERS_WITHIN: Duration = Duration::from_secs(15);
+
+fn ask(folder: &std::path::Path, command: &str, limit: Duration) -> std::io::Result<String> {
+    let mut s = UnixStream::connect(folder.join(".socket.sock"))?;
+    s.set_read_timeout(Some(limit))?;
+    s.set_write_timeout(Some(limit))?;
+    s.write_all(command.as_bytes())?;
     let mut rep = String::new();
-    s.read_to_string(&mut rep).ok()?;
-    Some(rep)
+    s.read_to_string(&mut rep)?;
+    Ok(rep)
 }
 
 /// Hyprland address (`0x5a1b` or `5a1b`) in the form WITHOUT `0x`.
