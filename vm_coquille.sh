@@ -44,6 +44,9 @@ perime=$(awk 'NR == 1 { sub(/^[^:]*: */, ""); n = split($0, f, " "); for (i = 1;
 # 🛑 `if`, NEVER `[ … ] && { … }` as the loop's last command: under `set -e` a fresh program left the loop on status 1
 #    and the script died SILENT, code 1 (08/12/2026: bench RED at programme, empty output). Guard 78 RUNS these lines.
 [ -z "$perime" ] || { echo "ERROR: stale program ($perime is newer or gone): compiler.ps1 'build --bin coquille' first"; exit 2; }
+# Compiled from THIS tree too, not only after its own inputs (a defect placed on purpose, another folder). A program
+# handed by profil.sh was judged where it was taken.
+[ -n "${COQUILLE_PROGRAMME:-}" ] || entrees_de "$ici" "$dep" || { echo "ERROR: stale program (compiled from another state of the sources): compiler.ps1 'build --bin coquille' first"; exit 2; }
 # `--frais`: freshness only (0 fresh, 2 missing or stale), asked by the rust step's rules (tests/banc/assay/regles-rust.txt, `fresh-check`)
 # so a programme gone with its build zone (forge gives the zone back after 10 idle min) is rebuilt BEFORE the VM.
 if [ "${1:-}" = --frais ]; then exit 0; fi

@@ -547,6 +547,22 @@ arbre_linux() {
   (cd "$1" && GIT_INDEX_FILE=$_i git add -A && GIT_INDEX_FILE=$_i git write-tree); rm -f "$_i"
 }
 
+# arbre_de <root>: the git tree of what this folder holds NOW; a frozen copy knows its own (miroir.sh's marker).
+arbre_de() { if [ -f "$1/.arbre-miroir" ]; then cat "$1/.arbre-miroir"; else arbre_travail "$1" 2>/dev/null; fi; }
+
+# entrees_de <root> <cargo's input list>: was the programme of this list compiled from what <root> holds? Every build reads
+# $ARBRE_COMPILE, whose tree is recorded: its inputs, and they alone, are compared between both trees by git.
+# 🛑 31/12/2026 (pass 1798730746): a defect placed on purpose stayed in $ARBRE_COMPILE, its programme newer than every
+#    input THERE: called fresh, placed, a route red on healthy code. Dates say « built after », never « built from this ».
+#    A folder git cannot read is compiled in place: its dates alone judge. Guard 246.
+entrees_de() {
+  _a=$(arbre_de "$1") || _a=; [ -n "$_a" ] || return 0
+  _m=$(cat "$ARBRE_COMPILE/.arbre-miroir" 2>/dev/null) || return 1
+  [ "$_a" != "$_m" ] || return 0
+  _l=$(sed -n '1s/^[^:]*: *//p' "$2" | tr ' ' '\n' | sed -n "s|^$ARBRE_COMPILE/||p")
+  [ -n "$_l" ] && printf '%s\n' "$_l" | xargs git -c safe.directory='*' -C "$1" diff --quiet "$_m" "$_a" -- 2>/dev/null
+}
+
 # etat_git <root>: the folder that holds this checkout's git state (`.git/banc`, `.git/assay` live under it). 🛑 NEVER
 # write `<root>/.git/...` in a script: in a copy (assay's mutants copy, a `git worktree`) `.git` is a FILE pointing at
 # the real one, and every write under it failed (17/12/2026: « vm_coquille.sh: .git/banc/programme-vm: Not a

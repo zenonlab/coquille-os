@@ -30,8 +30,7 @@ zone=$ZONE
 #    `chantier.sh racine` below stays as the net for a folder git cannot read (compiled in place, said, rebuilt once).
 racine=$(cd "$src/.." && pwd)
 if [ "$racine" != "$ARBRE_COMPILE" ]; then
-  if [ -f "$racine/.arbre-miroir" ]; then arbre=$(cat "$racine/.arbre-miroir")
-  else arbre=$(arbre_travail "$racine" 2>/dev/null) || arbre=; fi
+  arbre=$(arbre_de "$racine") || arbre=
   case "$arbre" in
     *[!0-9a-f]*|'') echo "build tree: $racine has no tree git can read: compiled in place (our crates rebuilt once when the zone switches)" ;;
     *)
